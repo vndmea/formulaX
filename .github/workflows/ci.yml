@@ -139,18 +139,37 @@ jobs:
         run: corepack pnpm install --frozen-lockfile
 
       - name: Install Chromium
+        id: install-chromium
         run: corepack pnpm exec playwright install --with-deps chromium
 
       - name: Playwright runtime regression
+        id: playwright-runtime
+        if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
         run: corepack pnpm exec playwright test --config packages/runtime/test/playwright.config.ts --trace retain-on-failure --reporter list,html
 
-      - name: Upload Playwright artifacts
-        if: failure()
+      - name: Playwright formula-editor regression
+        id: playwright-formula-editor
+        if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
+        run: corepack pnpm exec playwright test --config packages/formula-editor/test/playwright.config.ts --trace retain-on-failure --reporter list,html
+
+      - name: Upload Playwright runtime artifacts
+        if: ${{ !cancelled() && steps.playwright-runtime.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
         with:
           name: playwright-runtime-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             packages/runtime/test-results
             packages/runtime/playwright-report
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Playwright formula-editor artifacts
+        if: ${{ !cancelled() && steps.playwright-formula-editor.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-formula-editor-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            packages/formula-editor/test-results
+            packages/formula-editor/playwright-report
           if-no-files-found: warn
           retention-days: 14

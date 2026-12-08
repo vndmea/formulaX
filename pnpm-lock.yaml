@@ -220,6 +220,8 @@ importers:
         specifier: workspace:*
         version: link:../runtime-kity
 
+  packages/formula-editor: {}
+
   packages/renderer:
     dependencies:
       '@formulaxjs/runtime':

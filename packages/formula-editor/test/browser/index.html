@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FormulaX editor demo</title>
+    <style>
+      body { font: 16px system-ui, sans-serif; margin: 2rem; }
+      #formula { margin-block: 1rem; }
+      .spacious { --formula-editor-surface-padding: 1rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>FormulaX editor</h1>
+      <button type="button" id="insert">Insert fraction</button>
+      <div id="formula"></div>
+      <button type="button" id="save">Save LaTeX</button>
+      <button type="button" id="reopen">Reopen saved formula</button>
+      <p><output id="result" aria-live="polite"></output></p>
+      <div id="second"></div>
+    </main>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>
