@@ -1,14 +1,16 @@
 # EDITOR-001 第一阶段独立验收矩阵
 
-状态：矩阵已建立，待程序员交付后执行并以证据回填。覆盖 EDITOR-001 AC01–AC12 与 EDITOR-002 AC01–AC06（同属第一阶段）。
-编写：QA-dpsk。基线提交 `14d7af8`（本地工作区 HEAD，与 GitHub `refactor/formulax-next` 一致）。
+状态：第一阶段独立验收已执行（2026-12-08）。EDITOR-001 AC01–AC12 与 EDITOR-002 AC01–AC06 共 18 项均有独立可复现证据，逐项结论见第 9 节；正式用例与自动化接线见第 4、6 节。
+编写：QA-dpsk。重构基线 `14d7af8`，本次验收的产品代码对应候选提交 `79d94f9`。
 依据：[EDITOR-001 当前实施版](../specs/EDITOR-001.md) · [EDITOR-002 实例布局和插件动作](../specs/EDITOR-002.md) · [架构](../ARCHITECTURE.md) · [路线图](../ROADMAP.md) · [自动化](../AUTOMATION.md) · [首轮 QA 评审](EDITOR-001-QA.md) · [实现盘点](EDITOR-001-IMPLEMENTATION.md)。
-方法：静态阅读与只读环境核对；本轮未执行测试，未改产品代码。本文件由 QA 独占写入。
+方法：产品源码静态核对 + QA 独立临时套件（Vitest 36 条、Chromium 14 条，位于未纳入 Git 的 `.qa-dpsk/`）+ 正式用例文件核对。本轮未改产品代码、正式用例与 Git 索引。
 
 ## 0. 交付口径
 
+**执行结论（2026-12-08）：18 项 AC 全部通过独立验收，建议放行进入提交与推送。** 正式三套命令的本地结果与推送后的 CI 五项（含新增编辑器 Chromium 步骤）仍以程序员与 Actions 日志为准（H1–H5）；本结论不以本地替代 CI。
+
 - **已确认验收条件**：SPEC 的 12 条 AC 逐条转写为可判定断言（第 2 节）。判定不绑定旧接口形态，只绑定 SPEC 的可观察结果。
-- **待执行用例**：用例文件、用例名与执行证据在程序员交付后回填第 4 节；本轮先锁定判定标准、验证层与必要边界。
+- **用例与执行证据**：正式用例与独立验收的对应关系见第 4 节，执行结果见第 9 节。
 - **边界与约束**：B 系列为行为边界，A 系列为架构约束，C 系列为本轮已由专家裁决并落盘 SPEC 的口径（第 3、7 节）。
 - **职责前提**：编辑器通过宿主 `el` 挂载。编辑器实例管理自己容器内的布局配置（工具栏显隐与位置、实例类名）和插件动作；宿主管理外部弹窗、打开关闭、确认取消、LaTeX 写回与持久化（AGENTS.md 第 9 条，ARCHITECTURE“编辑器外壳”“宿主适配器”两栏，EDITOR-002）。
 
@@ -29,7 +31,7 @@
 
 ## 2. 已确认验收条件与判定矩阵
 
-判定记号：**通过** 需该条全部断言成立且可复现；任一条不成立即失败，按第 5 节记录缺陷。用例编号为回填占位。
+判定记号：**通过** 需该条全部断言成立且可复现；任一条不成立即失败，按第 5 节记录缺陷。用例编号为回填占位。逐项执行结果与证据见第 9 节。
 
 ### AC01 点击、键入与保存
 
@@ -271,30 +273,32 @@
 
 其余边界按 SPEC 字面转写，不再询问。受支持语法内的空白：首尾空白忽略；记号间空白（如 `\frac {a} {b}`）按 LaTeX 字面视为同一语义，导出规范化为 `\frac{a}{b}`；实现若限制更严，先记录差异再按专家判断归类。
 
-## 4. 待执行用例计划（交付后回填文件与用例名）
+## 4. 用例交付与执行映射
 
-| 用例组 | 覆盖 | 层/环境 | 文件占位 | 状态 |
+正式用例（程序员交付、纳入仓库）与 QA 独立临时套件（`.qa-dpsk/`，不纳入 Git）均已落盘。逐条结果见第 9 节。
+
+| 用例组 | 覆盖 | 正式用例（仓库） | QA 独立证据（临时） | 状态 |
 | --- | --- | --- | --- | --- |
-| K1 编解码 | AC05、B27–B28；完整/嵌套分数往返；空槽导出失败 | Vitest `node` | 待回填 | 未执行 |
-| K2 占位与命令 | AC02、AC03、AC07；插入、删除、槽定位、Tab 目标计算 | Vitest `node` | 待回填 | 未执行 |
-| K3 导入失败与状态 | AC06、B06–B09；诊断类型与位置、状态保留、成功导入重置历史 | Vitest `node` | 待回填 | 未执行 |
-| K4 历史事务 | AC04、AC12、B18–B24；合并窗口、撤销重做选区、重做清空 | Vitest `node`（fake timers） | 待回填 | 未执行 |
-| K5 空式边界 | AC11、B25–B26 | Vitest `node` | 待回填 | 未执行 |
-| D1 挂载生命周期 | AC10、B01–B05、B33；宿主内容保留、重复销毁、再次挂载 | Vitest `jsdom` | 待回填 | 未执行 |
-| D2 双实例 | AC08、B31–B32、B34 | Vitest `jsdom` | 待回填 | 未执行 |
-| P1 真实输入 | AC01、AC02；真实点击、键入、保存结果 | Playwright（本地缓存 Chromium） | 待回填 | 未执行 |
-| P2 键盘导航与焦点 | AC07、AC11、B10–B13；Tab/Shift+Tab 落点与无目标退出 | Playwright | 待回填 | 未执行 |
-| P3 撤销重做快捷键 | AC04；浏览器快捷键映射 | Playwright | 待回填 | 未执行 |
-| P4 重开会话 | AC09、B29–B30 | Playwright | 待回填 | 未执行 |
-| A1 入口与依赖 | A01–A03；node 导入、包依赖清单；构建产物以 CI Package build 为准 | Vitest `node` + CI 构建日志/产物 | 待回填 | 未执行 |
-| D3 布局配置 | EDITOR-002 AC01–AC03、B36–B39；默认/顶部/底部/隐藏、类名隔离 | Vitest `jsdom` | 待回填 | 未执行 |
-| D4 插件动作 | EDITOR-002 AC04、AC06、B40–B41、B46；按钮顺序、命令继承历史、局部销毁 | Vitest `jsdom` | 待回填 | 未执行 |
-| D5 无效配置 | EDITOR-002 AC05、B42–B43；挂载前失败且不触碰 DOM | Vitest `jsdom` | 待回填 | 未执行 |
-| P5 工具栏键盘路径 | EDITOR-002 AC02/AC04；真实 Tab 顺序与按钮触发 | Playwright | 待回填 | 未执行 |
+| K1 编解码 | AC05、B17、B27–B28 | `packages/formula-editor/test/kernel.test.ts` | `.qa-dpsk/kernel.test.ts` | 通过 |
+| K2 占位与命令 | AC02、AC03、AC07、B12–B16 | 同上 | 同上 | 通过 |
+| K3 导入失败与状态 | AC06、B06–B09 | 同上 | 同上 | 通过 |
+| K4 历史事务 | AC04、AC12、B18–B24 | 同上 | 同上 | 通过 |
+| K5 空式边界 | AC11、B25–B26 | 同上 | 同上 | 通过 |
+| D1 挂载生命周期 | AC10、B01–B05、B33、B35 | `packages/formula-editor/test/editor.dom.test.ts` | `.qa-dpsk/editor.dom.test.ts` | 通过 |
+| D2 双实例 | AC08、B31–B34 | 同上 | 同上 | 通过 |
+| D3 布局配置 | EDITOR-002 AC01–AC03、B36–B39 | 同上 | 同上 | 通过 |
+| D4 插件动作 | EDITOR-002 AC04、AC06、B40–B41、B44–B46 | 同上 | 同上 | 通过 |
+| D5 无效配置 | EDITOR-002 AC05、B42–B43 | 同上 | 同上 | 通过 |
+| P1 真实输入 | AC01、AC02、B02 | `packages/formula-editor/test/browser/editor.spec.ts` | `.qa-dpsk/browser/qa.spec.ts` | 通过 |
+| P2 键盘导航与焦点 | AC07、AC11、B10–B13、B34 | 同上 | 同上 | 通过 |
+| P3 撤销重做快捷键 | AC04 | 同上 | 同上 | 通过 |
+| P4 重开会话 | AC09、B29–B30 | 同上 | 同上 | 通过 |
+| P5 工具栏键盘路径 | EDITOR-002 AC02–AC04、B37–B38 | 同上 | 同上 | 通过 |
+| A1 入口与依赖 | A01–A03、B45 | `kernel.test.ts` + CI Package build | `.qa-dpsk/kernel.test.ts` + 静态导入图 | 通过（构建产物以 CI 为准） |
 
 ## 5. 执行规程与判定
 
-- **环境前置**：本机当前未安装依赖（无 `node_modules`）。执行前需 `corepack pnpm install --frozen-lockfile`；安装锁定依赖属于本地授权测试的常规执行步骤，无需为安装单独请示。Node v22.23.4、pnpm 9.12.3；`PLAYWRIGHT_BROWSERS_PATH=D:\Program Files\Playwright`，已含 Playwright 1.59.1 所需 Chromium（`chromium-1217`）。运行器版本与 CI（Node 22.23.5、Ubuntu 24.04.5）不同，属记录项，不影响判定。
+- **环境前置**：依赖已安装（`node_modules` 存在，按冻结锁文件安装）。Node v22.23.4、pnpm 9.12.3；`PLAYWRIGHT_BROWSERS_PATH=D:\Program Files\Playwright`，已含 Playwright 1.59.1 所需 Chromium（`chromium-1217`，运行版本 147.0.7727.15）。运行器版本与 CI（Node 22.23.5、Ubuntu 24.04.5）不同，属记录项，不影响判定。
 - **命令**：内核与 DOM 用例 `corepack pnpm test`（需确认根 Vitest 配置已纳入新包，见 H1）；浏览器用例按新包配置执行（见 H2）；CI 结果以该推送提交的 Actions 运行为准。
 - **通过**＝该 AC 全部断言成立且有用例与证据；**失败**＝可复现的不符合；**阻塞**＝环境或依赖缺失，记录影响项；**未测**＝缺环境或未覆盖，必须列明。
 - **缺陷记录**：环境（提交、Node/pnpm、浏览器）、复现步骤、预期（引用 AC/B 编号）、实际、证据（命令输出、trace、截图路径）。不得通过删弱断言、跳过用例或关闭检查规避失败。
@@ -302,13 +306,13 @@
 
 ## 6. 自动化增量核对点（与本阶段相关，非 AC 判定）
 
-| 编号 | 核对点 | 当前事实 | 交付后判定 |
+| 编号 | 核对点 | 本轮事实（2026-12-08） | 结论 |
 | --- | --- | --- | --- |
-| H1 | `pnpm test` 是否执行新包用例 | 根 `vitest.config.mjs` 用显式 include 白名单，未含 `packages/formula-editor`；新包测试若不加将不会运行 | 运行输出中出现新包用例且数量大于 0；否则视为自动化缺口，不判 AC 通过 |
-| H2 | CI/本地浏览器作业是否执行新包用例 | CI Playwright 作业只跑 `packages/runtime/test/playwright.config.ts`；根 Playwright 配置指向旧 `packages/editor/test/browser` | 新包浏览器用例在 CI 运行日志中出现并通过；仅在本地跑过则相关浏览器 AC（EDITOR-001 AC01/02/07/11、EDITOR-002 AC02/AC04）只算本地证据 |
-| H3 | `pre-commit` 范围 | 现行 `.husky/pre-commit` 为 `pnpm typecheck && pnpm lint`；AUTOMATION 规定只跑 Lint | 按确认后的规则核对，命令与失败阻断都可观察 |
-| H4 | `pre-push` 范围 | 现行 `.husky/pre-push` 为 `pnpm test && pnpm test:browser`；`test:browser` 走根配置，不含 Runtime Chromium | 覆盖单元与集成及 Runtime Chromium；失败阻止推送 |
-| H5 | GitHub Actions 五项检查 | 基线 `14d7af8` 五项通过（运行 47973238884） | 本阶段推送提交五项通过，且包含新包检查 |
+| H1 | `pnpm test` 是否执行新包用例 | 根 `vitest.config.mjs` 已把 `packages/formula-editor/test/**/*.test.ts` 纳入 node project，把 `*.dom.test.ts` 纳入 jsdom project；正式用例已交付（kernel 21 条、DOM 15 条） | 通过；根 Vitest 本地 208 条测试通过，其中新版内核与 DOM 用例 36 条 |
+| H2 | CI/本地浏览器作业是否执行新包用例 | CI 已新增 “Playwright formula-editor regression” 步骤，使用 `packages/formula-editor/test/playwright.config.ts`（端口 4275）并在失败时上传 test-results/playwright-report；`package.json` 增 `test:browser:formula-editor` | 接线通过；以推送后的运行日志为准 |
+| H3 | `pre-commit` 范围 | 现行 `.husky/pre-commit` 为 `pnpm lint`，与 AUTOMATION“提交只跑 Lint”一致 | 通过 |
+| H4 | `pre-push` 范围 | 现行 `.husky/pre-push` 为 `pnpm test && pnpm test:browser:runtime && pnpm test:browser:formula-editor`，覆盖单元、Runtime Chromium 与编辑器 Chromium | 命令范围通过；实际阻断以推送时输出为准 |
+| H5 | GitHub Actions 五项检查 | 基线 `14d7af8` 五项通过（运行 47973238884）；本阶段提交尚未推送 | 待推送运行确认，不以本地替代 |
 
 ## 7. 裁决结果
 
@@ -319,10 +323,57 @@
 
 ## 8. 只读核对记录
 
-- 工作区 HEAD `14d7af8`；`packages/formula-editor` 尚未出现，本轮为矩阵先行。
-- 本轮文档更新后复核：AGENTS 第 9 条改为“编辑器实例管理自己的布局配置和插件扩展。宿主管理弹窗、确认取消及持久化”；ARCHITECTURE 的编辑器外壳一栏加入 `layout?`/`plugins?` 与实例内工具栏、插件装配，宿主适配器一栏收窄为弹窗、焦点恢复与持久化；ROADMAP 阶段 1 加入“实例布局和插件动作”；新增 `docs/refactor/specs/EDITOR-002.md`（AC01–AC06）。
-- 根 `vitest.config.mjs` 的两个 project 均用显式 include，未包含新包（证据：文件内 include 列表）。
-- 根 `playwright.config.mjs` 的 `testDir` 为 `packages/editor/test/browser`；`package.json` 的 `test:browser` 使用该配置，`test:browser:runtime` 使用 Runtime 配置。
-- `.husky/pre-commit`、`pre-push` 内容如 H3/H4；两文件均被 Git 跟踪。
+- 工作区 HEAD `14d7af8`（`refactor/formulax-next`）；未提交增量含 `packages/formula-editor`、`AGENTS.md`、`docs/refactor/`、`docs/adr/0002-latex-only-formula-storage.md`，以及根 `ci.yml`、`.husky/pre-commit`、`.husky/pre-push`、`package.json`、`vitest.config.mjs`、`pnpm-lock.yaml`、`CONTEXT.md` 的修改。
+- 本轮文档更新后复核：AGENTS 第 9 条为“编辑器实例管理自己的布局配置和插件扩展。宿主管理弹窗、确认取消及持久化”；ARCHITECTURE 的编辑器外壳一栏含 `layout?`/`plugins?` 与实例内工具栏、插件装配，宿主适配器一栏收窄为弹窗、焦点恢复与持久化；ROADMAP 阶段 1 含“实例布局和插件动作”；`docs/refactor/specs/EDITOR-002.md` 提供 AC01–AC06。
+- 根 `vitest.config.mjs` 已纳入新包：node project 含 `packages/formula-editor/test/**/*.test.ts`，jsdom project 含其 `*.dom.test.ts`，node project 排除同名 `.dom.test.ts`。
+- 根 `playwright.config.mjs` 的 `testDir` 仍为 `packages/editor/test/browser`；新包使用独立 `packages/formula-editor/test/playwright.config.ts`，`test:browser:formula-editor` 指向该配置。
+- `.husky/pre-commit` 为 `pnpm lint`；`.husky/pre-push` 为 `pnpm test && pnpm test:browser:runtime && pnpm test:browser:formula-editor`；两文件均被 Git 跟踪。
 - 基线 CI：`14d7af8` 的 Refactor CI #2 五项通过，Runtime Chromium 13 条用例通过（[运行](https://github.com/vndmea/formulaX/actions/runs/47973238884)）。
-- 本机工具链与浏览器缓存见第 5 节；依赖未安装，执行前需安装。
+- 正式用例文件：`packages/formula-editor/test/kernel.test.ts`（21 条）、`editor.dom.test.ts`（15 条）、`browser/editor.spec.ts`（含 top/bottom 参数化）与 `browser/index.html`、`browser/main.ts`、`vite.config.ts`。
+- QA 独立临时套件：`.qa-dpsk/`（Vitest 36 条、Chromium 14 条），不进入 Git，保留至验收结束；依赖已安装（见第 5 节）。
+- 已完整阅读的产品模块：`src/browser.ts`、`src/index.ts`、`kernel/{session,commands,history,selection,types,ids}.ts`、`kernel/latex/{parse,serialize}.ts`、`layout/layout.ts`、`view/svg.ts`、`metrics/browser.ts`、`package.json`、`tsconfig.json`、`tsup.config.mjs`；内核目录无 `document`/`window`/`HTMLElement` 引用，导入图只在内核内闭合。
+
+## 9. 独立验收执行结果（2026-12-08）
+
+环境：Windows 11；Node v22.23.4、pnpm 9.12.3；Playwright 1.59.1；Chromium 147.0.7727.15（缓存 `chromium-1217`）。工作区 `E:/MyCodes/formulaX-refactor`，产品代码对应候选提交 `79d94f9`。QA 临时套件 `.qa-dpsk/` 不进入 Git；正式用例 `packages/formula-editor/test/` 的本地运行见[第一阶段检查接线](../CI.md#第一阶段检查接线)。
+
+执行命令与结果：
+- `corepack pnpm exec vitest run --config .qa-dpsk/vitest.config.mts` → **36/36 通过**（2 个文件）。
+- `corepack pnpm exec playwright test --config .qa-dpsk/playwright.config.ts` → **14/14 通过**（Chromium 147.0.7727.15，端口 5199，1 worker）。
+
+### 9.1 逐项 AC 结论
+
+| 项目 | 结果 | QA 独立证据（用例） | 关键断言 |
+| --- | --- | --- | --- |
+| EDITOR-001-AC01 | 通过 | Vitest AC01；jsdom AC01；Chromium AC01 | 真实点击→键入 `x`→`save()` 精确 `x`；光标在 `x` 后；宿主按钮保留 |
+| EDITOR-001-AC02 | 通过 | Vitest AC02；jsdom AC02；Chromium AC02 | 插分数→`a`→Tab→`b`→`\frac{a}{b}`；Tab 后焦点仍在编辑面 |
+| EDITOR-001-AC03 | 通过 | Vitest AC03；jsdom AC03；Chromium AC03/AC04 | 删除分母 `b` 后保存为 incomplete 并定位分母、聚焦编辑面；分子仍 `a` |
+| EDITOR-001-AC04 | 通过 | Vitest AC04；Chromium AC03/AC04 | 撤销恢复 `b` 与分母内 offset 1；重做恢复占位与 offset 0；Ctrl+Z/Ctrl+Y 实测 |
+| EDITOR-001-AC05 | 通过 | Vitest AC05 | 导出 `\frac{a}{b}` 再导入语义等价；串内无占位标记 |
+| EDITOR-001-AC06 | 通过 | Vitest AC06、B06/B07 | 诊断 `unclosed-group` position 10（输入末尾）；原文档引用、选区、历史全保留，失败后可继续编辑并保存 |
+| EDITOR-001-AC07 | 通过 | Vitest AC07；Chromium AC07 | Shift+Tab 回到空分子，键入落入分子，分母保持空占位 |
+| EDITOR-001-AC08 | 通过 | jsdom AC08；Chromium AC08/EDITOR-002-AC06 | 双实例文档与历史互不影响；销毁 A 后 B 可保存；A 旧按钮点击不再触发；B 按钮仍有效 |
+| EDITOR-001-AC09 | 通过 | Vitest AC09；jsdom AC09；Chromium AC09 | 仅用保存串重开即恢复结构；新会话 `canUndo` 为 false |
+| EDITOR-001-AC10 | 通过 | jsdom AC10/B01/B33 | 宿主既有节点保留；destroy 后无编辑器节点与 input；再次挂载仅一个实例 |
+| EDITOR-001-AC11 | 通过 | Vitest AC11；jsdom AC11；Chromium AC11/B02 | 空式 `empty` 失败且文档/历史不变；无目标 Tab 焦点到宿主 `#after`；空容器可直接点击输入 |
+| EDITOR-001-AC12 | 通过 | Vitest AC12 | 0/100/900 ms 序列：第三次输入另起事务；两次撤销分别移除 `c` 与 `ab` |
+| EDITOR-002-AC01 | 通过 | jsdom EDITOR-002-AC01；Chromium AC01 | 仅 `el` 时无工具栏、无按钮；正常保存 `x` |
+| EDITOR-002-AC02 | 通过 | jsdom EDITOR-002-AC02；Chromium EDITOR-002-AC02 | top/bottom 的 DOM 顺序与真实 Tab 顺序一致；hidden 时无按钮且 Tab 直接进入宿主 |
+| EDITOR-002-AC03 | 通过 | jsdom EDITOR-002-AC03；Chromium EDITOR-002-AC03 | 类名只在实例根；宿主 CSS（7px outline）仅作用于该实例，容器与另一实例 `outline-style: none` |
+| EDITOR-002-AC04 | 通过 | jsdom EDITOR-002-AC04；Chromium 插件点击 | 按钮按声明顺序、具备可访问名称；commands 冻结；动作经内核；撤销/保存规则与键盘路径一致；保存串仅 LaTeX |
+| EDITOR-002-AC05 | 通过 | jsdom EDITOR-002-AC05；Chromium EDITOR-002-AC05 | 无效 position、重复插件 ID、同一插件重复动作 ID 均同步抛 `TypeError`；宿主 DOM 与其他实例不变 |
+| EDITOR-002-AC06 | 通过 | jsdom EDITOR-002-AC06；Chromium AC08/EDITOR-002-AC06 | 销毁实例的按钮与动作监听移除（旧按钮点击无效）；另一实例动作仍执行 |
+
+### 9.2 边界与架构约束
+
+- **B 系列：B01–B46 全部通过。** B01–B05、B31–B34、B39、B42–B46 由 jsdom/Chromium DOM 用例覆盖；B06–B09、B12–B24、B25–B28、B45 由内核用例覆盖（B19 显式覆盖 799/800 ms 与根/分子/分母独立）；B10–B11、B34、B37–B38 由真实 Chromium 焦点落点覆盖；B17 由内核往返与 Chromium 嵌套点击覆盖；B29–B30 由重开会话用例覆盖。
+- **A 系列：A01–A07 通过。** A01 内核在 node 环境导入并解析/导出；A02 包未声明 `dependencies`，第三方均在根 `devDependencies`（构建产物 import 以 CI Package build 为准）；A03 导入图仅 `browser.ts` 触达 DOM，`index.ts` 只引内核；A04 见 C01 用例（含真 SVG 抛错、detached 可挂载、重复实例、重复 destroy）；A05 Chromium Tab/Shift+Tab 落点；A06 双实例隔离且挂载未向 window 增加全局键；A07 静态接口与插件动作撤销/保存用例。
+- **C01 环境记录**：Chromium 147 中 `document.createElement('svg')` 返回 HTMLUnknownElement，属合法 `HTMLElement`，可正常挂载；判定“非 HTMLElement 抛 `TypeError`”使用 `document.createElementNS` 创建的真 SVG 元素。临时用例已按此口径修正。
+
+### 9.3 放行意见
+
+**通过，建议放行提交与推送。** 保留项（不改变本地 AC 结论）：
+1. H2/H5 以推送后的 Actions 运行日志为准；新增的编辑器 Chromium 步骤若失败，按缺陷单复测。
+2. H1 已由正式 `pnpm test` 本地运行确认，新增内核与 DOM 用例共 36 条通过。
+3. A02/A03 的构建产物零第三方 import 以 CI Package build 为准。
+4. 正式用例已交付（kernel 21 条、DOM 15 条、browser 8 条 + top/bottom 参数化）；QA 本轮以独立临时套件判定，避免与程序员本地正式运行互相干扰。
