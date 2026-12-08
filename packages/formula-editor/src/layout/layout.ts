@@ -1,20 +1,19 @@
-import type { FormulaDoc, FormulaNode, FormulaRow } from '../kernel/types';
+import { getChildRows } from '../kernel/nodes';
+import type { FormulaDoc, FormulaNode, FormulaRow, FormulaRowRole } from '../kernel/types';
 import type {
   FormulaLayout,
   FormulaLayoutBox,
   FormulaLayoutOptions,
   FormulaMetrics,
-  FormulaPlaceholderRole,
+  FormulaVisualLine,
 } from './types';
 
 export const FORMULA_FONT_FAMILY = 'Cambria, Georgia, "Times New Roman", serif';
 export const DEFAULT_FONT_SIZE = 32;
 
-interface NodeBoxMetrics {
-  width: number;
-  height: number;
+interface MeasuredBox extends FormulaLayoutBox {
   ascent: number;
-  descent: number;
+  children?: MeasuredBox[];
 }
 
 export function layoutFormula(
@@ -23,149 +22,180 @@ export function layoutFormula(
   options: FormulaLayoutOptions = {},
 ): FormulaLayout {
   const fontSize = options.fontSize ?? DEFAULT_FONT_SIZE;
-  const root = layoutRow(doc.root, 0, 0, 'root', fontSize, metrics);
-  return { root, width: root.width, height: root.height };
+  const maxWidth = options.maxWidth && options.maxWidth > 0 ? options.maxWidth : Number.POSITIVE_INFINITY;
+  const { box, lines } = layoutRow(doc.root, 'root', fontSize, metrics, maxWidth);
+  const root = absoluteBox(box, 0, 0);
+  return { root, width: root.width, height: root.height, lines };
 }
 
 function layoutRow(
   row: FormulaRow,
-  x: number,
-  y: number,
-  role: FormulaPlaceholderRole,
+  role: FormulaRowRole,
   fontSize: number,
   metrics: FormulaMetrics,
-): FormulaLayoutBox {
-  const rowMetrics = measureRow(row, role, fontSize, metrics);
-  const children: FormulaLayoutBox[] = [];
-  let cursorX = x;
-  for (const child of row.children) {
-    const childMetrics = measureNode(child, fontSize, metrics);
-    const childY = y + (rowMetrics.ascent - childMetrics.ascent);
-    if (child.type === 'symbol') {
-      children.push({
-        kind: 'symbol',
-        nodeId: child.id,
-        x: cursorX,
-        y: childY,
-        width: childMetrics.width,
-        height: childMetrics.height,
-        text: child.value,
-      });
-    } else {
-      children.push(layoutFraction(child, cursorX, childY, fontSize, metrics));
-    }
-    cursorX += childMetrics.width;
+  maxWidth = Number.POSITIVE_INFINITY,
+): { box: MeasuredBox; lines: FormulaVisualLine[] } {
+  const box: MeasuredBox = { kind: 'row', nodeId: row.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
+  const items = row.children.map((node) => layoutNode(node, fontSize, metrics));
+  if (items.length === 0) {
+    box.width = fontSize * (role === 'root' ? 2.5 : 0.875);
+    box.height = fontSize * 1.25;
+    box.ascent = box.height / 2;
+    box.children = [{ ...box, kind: 'placeholder', placeholderRole: role }];
+    return { box, lines: [{ start: 0, end: 0, y: 0, height: box.height }] };
   }
-  if (row.children.length === 0) {
-    children.push({
-      kind: 'placeholder',
-      nodeId: row.id,
-      x,
-      y,
-      width: rowMetrics.width,
-      height: rowMetrics.height,
-      placeholderRole: role,
-    });
-  }
-  return {
-    kind: 'row',
-    nodeId: row.id,
-    x,
-    y,
-    width: rowMetrics.width,
-    height: rowMetrics.height,
-    children,
-  };
-}
 
-function layoutFraction(
-  fraction: Extract<FormulaNode, { type: 'frac' }>,
-  x: number,
-  y: number,
-  fontSize: number,
-  metrics: FormulaMetrics,
-): FormulaLayoutBox {
-  const fractionMetrics = measureFraction(fraction, fontSize, metrics);
-  const numeratorMetrics = measureRow(fraction.numerator, 'numerator', fontSize, metrics);
-  const denominatorMetrics = measureRow(fraction.denominator, 'denominator', fontSize, metrics);
-  const numeratorX = x + (fractionMetrics.width - numeratorMetrics.width) / 2;
-  const denominatorX = x + (fractionMetrics.width - denominatorMetrics.width) / 2;
-  const ruleY = y + numeratorMetrics.height + fontSize * 0.3;
-  const denominatorY = ruleY + 1 + fontSize * 0.3;
-  const numeratorBox = layoutRow(fraction.numerator, numeratorX, y, 'numerator', fontSize, metrics);
-  const denominatorBox = layoutRow(
-    fraction.denominator,
-    denominatorX,
-    denominatorY,
-    'denominator',
-    fontSize,
-    metrics,
-  );
-  return {
-    kind: 'frac',
-    nodeId: fraction.id,
-    x,
-    y,
-    width: fractionMetrics.width,
-    height: fractionMetrics.height,
-    ruleY,
-    children: [numeratorBox, denominatorBox],
-  };
-}
-
-function measureNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics): NodeBoxMetrics {
-  if (node.type === 'symbol') {
-    const measured = metrics.measureText(node.value, {
-      fontSize,
-      fontFamily: FORMULA_FONT_FAMILY,
-    });
-    return {
-      width: measured.width,
-      height: measured.height,
-      ascent: measured.height / 2,
-      descent: measured.height / 2,
-    };
-  }
-  return measureFraction(node, fontSize, metrics);
-}
-
-function measureFraction(
-  fraction: Extract<FormulaNode, { type: 'frac' }>,
-  fontSize: number,
-  metrics: FormulaMetrics,
-): NodeBoxMetrics {
-  const numerator = measureRow(fraction.numerator, 'numerator', fontSize, metrics);
-  const denominator = measureRow(fraction.denominator, 'denominator', fontSize, metrics);
-  const width = Math.max(numerator.width, denominator.width) + fontSize * 0.5;
-  const ruleOffset = numerator.height + fontSize * 0.3;
-  const denominatorOffset = ruleOffset + 1 + fontSize * 0.3;
-  const height = denominatorOffset + denominator.height;
-  const ascent = ruleOffset + 0.5;
-  return { width, height, ascent, descent: height - ascent };
-}
-
-function measureRow(
-  row: FormulaRow,
-  role: FormulaPlaceholderRole,
-  fontSize: number,
-  metrics: FormulaMetrics,
-): NodeBoxMetrics {
-  if (row.children.length === 0) {
-    const width = role === 'root' ? fontSize * 2.5 : fontSize * 0.875;
-    const height = fontSize * 1.25;
-    return { width, height, ascent: height / 2, descent: height / 2 };
-  }
+  const lines: FormulaVisualLine[] = [];
+  let start = 0;
   let width = 0;
   let ascent = 0;
   let descent = 0;
-  for (const child of row.children) {
-    const childMetrics = measureNode(child, fontSize, metrics);
-    width += childMetrics.width;
-    ascent = Math.max(ascent, childMetrics.ascent);
-    descent = Math.max(descent, childMetrics.descent);
+  let y = 0;
+  const lineGap = fontSize * 0.25;
+
+  function finishLine(end: number): void {
+    const height = ascent + descent;
+    for (let index = start; index < end; index += 1) {
+      items[index].y = y + ascent - items[index].ascent;
+    }
+    lines.push({ start, end, y, height });
+    if (start === 0) {
+      box.ascent = ascent;
+    }
+    box.width = Math.max(box.width, width);
+    box.height = y + height;
+    y = box.height + lineGap;
+    start = end;
+    width = 0;
+    ascent = 0;
+    descent = 0;
   }
-  if (ascent === 0) {
-    ascent = fontSize * 0.75;
+
+  for (const [index, item] of items.entries()) {
+    if (index > start && width + item.width > maxWidth) {
+      finishLine(index);
+    }
+    item.x = width;
+    width += item.width;
+    ascent = Math.max(ascent, item.ascent);
+    descent = Math.max(descent, item.height - item.ascent);
   }
-  return { width, height: ascent + descent, ascent, descent };
+  finishLine(items.length);
+  box.children = items;
+  return { box, lines };
+}
+
+function layoutNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics): MeasuredBox {
+  const box: MeasuredBox = { kind: node.type, nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
+  if (node.type === 'symbol') {
+    const text = metrics.measureText(node.value, { fontSize, fontFamily: FORMULA_FONT_FAMILY });
+    return { ...box, ...text, ascent: text.height / 2, text: node.value, fontSize };
+  }
+  const slots = getChildRows(node).map(({ role, row }) => {
+    const size = role === 'index' ? fontSize * 0.55
+      : role === 'sub' || role === 'sup' ? fontSize * 0.68 : fontSize;
+    return layoutRow(row, role, size, metrics).box;
+  });
+  box.children = slots;
+  const first = slots[0];
+
+  switch (node.type) {
+    case 'frac': {
+      const [numerator, denominator] = slots;
+      box.width = Math.max(numerator.width, denominator.width) + fontSize * 0.5;
+      box.ruleY = numerator.height + fontSize * 0.3;
+      numerator.x = (box.width - numerator.width) / 2;
+      denominator.x = (box.width - denominator.width) / 2;
+      denominator.y = box.ruleY + 1 + fontSize * 0.3;
+      box.height = denominator.y + denominator.height;
+      box.ascent = box.ruleY + 0.5;
+      break;
+    }
+    case 'radical': {
+      const index = node.index ? first : undefined;
+      const body = slots.at(-1)!;
+      const signWidth = fontSize * 0.55;
+      const lineY = index ? Math.max(fontSize * 0.1, index.height - fontSize * 0.12) : fontSize * 0.1;
+      const signX = index ? Math.max(0, index.width - signWidth * 0.45) : 0;
+      body.x = signX + signWidth;
+      body.y = lineY + fontSize * 0.13;
+      box.width = body.x + body.width + fontSize * 0.1;
+      box.ascent = body.y + body.ascent;
+      box.height = body.y + body.height;
+      const knee = signX + signWidth * 0.43;
+      const path = 'M ' + signX + ' ' + (body.y + body.height * 0.65)
+        + ' L ' + (signX + signWidth * 0.2) + ' ' + (body.y + body.height * 0.56)
+        + ' L ' + knee + ' ' + (box.height - 1)
+        + ' L ' + body.x + ' ' + lineY + ' H ' + box.width;
+      box.marks = [{ role: 'radical-sign', path }];
+      break;
+    }
+    case 'scripts': {
+      const base = first;
+      const sub = node.sub ? slots[1] : undefined;
+      const sup = node.sup ? slots.at(-1) : undefined;
+      const gap = fontSize * 0.07;
+      const subTop = base.ascent + gap;
+      const supTop = base.ascent - gap - (sup?.height ?? 0);
+      base.y = sup ? Math.max(0, -supTop) : 0;
+      if (sup) {
+        sup.x = base.width + gap;
+        sup.y = supTop + base.y;
+      }
+      if (sub) {
+        sub.x = base.width + gap;
+        sub.y = subTop + base.y;
+      }
+      box.width = base.width + gap + Math.max(sub?.width ?? 0, sup?.width ?? 0);
+      box.height = Math.max(base.y + base.height, sub ? sub.y + sub.height : 0);
+      box.ascent = base.y + base.ascent;
+      break;
+    }
+    case 'delimiters': {
+      const body = first;
+      const height = node.stretchy ? body.height + fontSize * 0.2 : fontSize;
+      const markWidth = fontSize * 0.3;
+      const markY = Math.max(0, body.ascent - height / 2);
+      body.y = Math.max(0, height / 2 - body.ascent);
+      body.x = markWidth;
+      box.width = body.width + markWidth * 2;
+      box.height = Math.max(markY + height, body.y + body.height);
+      box.ascent = body.y + body.ascent;
+      box.marks = [
+        { role: 'delimiter-open', path: delimiterPath(node.open, 0, markWidth, markY, height, true) },
+        { role: 'delimiter-close', path: delimiterPath(node.open, box.width - markWidth, markWidth, markY, height, false) },
+      ];
+      break;
+    }
+    case 'group':
+      box.width = first.width;
+      box.height = first.height;
+      box.ascent = first.ascent;
+      break;
+  }
+  return box;
+}
+
+function delimiterPath(open: '(' | '[', x: number, width: number, y: number, height: number, left: boolean): string {
+  const outer = x + width * (left ? 0.16 : 0.84);
+  const inner = x + width * (left ? 0.84 : 0.16);
+  const start = 'M ' + inner + ' ' + (y + 1);
+  if (open === '[') {
+    return start + ' H ' + outer + ' V ' + (y + height - 1) + ' H ' + inner;
+  }
+  const control = x + width * (left ? -0.12 : 1.12);
+  return start + ' Q ' + control + ' ' + (y + height / 2) + ' ' + inner + ' ' + (y + height - 1);
+}
+
+function absoluteBox(box: MeasuredBox, parentX: number, parentY: number): FormulaLayoutBox {
+  const { x, y, children, ruleY, ...rest } = box;
+  const left = x + parentX;
+  const top = y + parentY;
+  return {
+    ...rest,
+    x: left,
+    y: top,
+    children: children?.map((child) => absoluteBox(child, left, top)),
+    ruleY: ruleY === undefined ? undefined : top + ruleY,
+  };
 }

@@ -1,99 +1,53 @@
+import { getChildRows } from './nodes';
 import type {
   FormulaCaretSelection,
   FormulaDoc,
-  FormulaFractionNode,
+  FormulaNode,
   FormulaRow,
   FormulaRowRole,
+  FormulaSelection,
 } from './types';
 
 export interface FormulaRowEntry {
   row: FormulaRow;
   role: FormulaRowRole;
+  parent?: { row: FormulaRow; node: FormulaNode; index: number };
+}
+
+function* visitRows(
+  row: FormulaRow,
+  role: FormulaRowRole = 'root',
+  parent?: FormulaRowEntry['parent'],
+): Generator<FormulaRowEntry> {
+  yield { row, role, parent };
+  for (const [index, node] of row.children.entries()) {
+    for (const slot of getChildRows(node)) {
+      yield* visitRows(slot.row, slot.role, { row, node, index });
+    }
+  }
+}
+
+export function findRowEntry(row: FormulaRow, rowId: string): FormulaRowEntry | undefined {
+  for (const entry of visitRows(row)) {
+    if (entry.row.id === rowId) {
+      return entry;
+    }
+  }
+  return undefined;
 }
 
 export function findRowById(row: FormulaRow, rowId: string): FormulaRow | null {
-  if (row.id === rowId) {
-    return row;
-  }
-  for (const child of row.children) {
-    if (child.type !== 'frac') {
-      continue;
-    }
-    const numerator = findRowById(child.numerator, rowId);
-    if (numerator) {
-      return numerator;
-    }
-    const denominator = findRowById(child.denominator, rowId);
-    if (denominator) {
-      return denominator;
-    }
-  }
-  return null;
-}
-
-export function findFracParent(row: FormulaRow, rowId: string): FormulaFractionNode | null {
-  for (const child of row.children) {
-    if (child.type !== 'frac') {
-      continue;
-    }
-    if (child.numerator.id === rowId || child.denominator.id === rowId) {
-      return child;
-    }
-    const nestedNumerator = findFracParent(child.numerator, rowId);
-    if (nestedNumerator) {
-      return nestedNumerator;
-    }
-    const nestedDenominator = findFracParent(child.denominator, rowId);
-    if (nestedDenominator) {
-      return nestedDenominator;
-    }
-  }
-  return null;
-}
-
-export function findNodeLocation(
-  row: FormulaRow,
-  nodeId: string,
-): { rowId: string; index: number } | null {
-  for (let index = 0; index < row.children.length; index += 1) {
-    const child = row.children[index];
-    if (child.id === nodeId) {
-      return { rowId: row.id, index };
-    }
-    if (child.type === 'frac') {
-      const numerator = findNodeLocation(child.numerator, nodeId);
-      if (numerator) {
-        return numerator;
-      }
-      const denominator = findNodeLocation(child.denominator, nodeId);
-      if (denominator) {
-        return denominator;
-      }
-    }
-  }
-  return null;
-}
-
-export function flattenRowsWithRoles(doc: FormulaDoc): FormulaRowEntry[] {
-  const entries: FormulaRowEntry[] = [];
-  const walk = (row: FormulaRow, role: FormulaRowRole): void => {
-    entries.push({ row, role });
-    for (const child of row.children) {
-      if (child.type !== 'frac') {
-        continue;
-      }
-      walk(child.numerator, 'numerator');
-      walk(child.denominator, 'denominator');
-    }
-  };
-  walk(doc.root, 'root');
-  return entries;
+  return findRowEntry(row, rowId)?.row ?? null;
 }
 
 export function collectRequiredEmptyRows(doc: FormulaDoc): FormulaRow[] {
-  return flattenRowsWithRoles(doc)
-    .filter((entry) => entry.role !== 'root' && entry.row.children.length === 0)
-    .map((entry) => entry.row);
+  const slots: FormulaRow[] = [];
+  for (const { row, role } of visitRows(doc.root)) {
+    if (role !== 'root' && row.children.length === 0) {
+      slots.push(row);
+    }
+  }
+  return slots;
 }
 
 export function getInitialSelection(doc: FormulaDoc): FormulaCaretSelection {
@@ -113,6 +67,55 @@ export function clampSelection(doc: FormulaDoc, selection: FormulaCaretSelection
   return { rowId: row.id, offset };
 }
 
+export interface FormulaRange {
+  row: FormulaRow;
+  start: number;
+  end: number;
+}
+
+function pathToRow(doc: FormulaDoc, point: FormulaCaretSelection): FormulaRowEntry[] {
+  const path: FormulaRowEntry[] = [];
+  let entry = findRowEntry(doc.root, point.rowId);
+  while (entry) {
+    path.unshift(entry);
+    entry = entry.parent ? findRowEntry(doc.root, entry.parent.row.id) : undefined;
+  }
+  return path;
+}
+
+export function getSelectionRange(doc: FormulaDoc, selection: FormulaSelection): FormulaRange | null {
+  if (!selection.anchor || samePoint(selection.anchor, selection)) {
+    return null;
+  }
+  const anchorPath = pathToRow(doc, selection.anchor);
+  const headPath = pathToRow(doc, selection);
+  let depth = 0;
+  while (anchorPath[depth] && anchorPath[depth].row === headPath[depth]?.row) {
+    depth += 1;
+  }
+  const common = headPath[depth - 1];
+  if (!common) {
+    return null;
+  }
+  const anchorParent = anchorPath[depth]?.parent;
+  const headParent = headPath[depth]?.parent;
+  const anchorStart = anchorParent?.index ?? selection.anchor.offset;
+  const headStart = headParent?.index ?? selection.offset;
+  return {
+    row: common.row,
+    start: Math.min(anchorStart, headStart),
+    end: Math.max(anchorStart + Number(Boolean(anchorParent)), headStart + Number(Boolean(headParent))),
+  };
+}
+
+export function samePoint(a: FormulaCaretSelection, b: FormulaCaretSelection): boolean {
+  return a.rowId === b.rowId && a.offset === b.offset;
+}
+
+export function sameSelection(a: FormulaSelection, b: FormulaSelection): boolean {
+  return samePoint(a, b) && (a.anchor && b.anchor ? samePoint(a.anchor, b.anchor) : a.anchor === b.anchor);
+}
+
 export function updateRow(
   doc: FormulaDoc,
   rowId: string,
@@ -130,18 +133,17 @@ function updateRowWithin(
   if (row.id === rowId) {
     return updater(row);
   }
-  let changed = false;
-  const children = row.children.map((child) => {
-    if (child.type !== 'frac') {
-      return child;
+  const children = row.children.map((node) => {
+    let updated = node;
+    for (const slot of getChildRows(node)) {
+      const child = updateRowWithin(slot.row, rowId, updater);
+      if (child !== slot.row) {
+        updated = { ...updated, [slot.role]: child };
+      }
     }
-    const numerator = updateRowWithin(child.numerator, rowId, updater);
-    const denominator = updateRowWithin(child.denominator, rowId, updater);
-    if (numerator === child.numerator && denominator === child.denominator) {
-      return child;
-    }
-    changed = true;
-    return { ...child, numerator, denominator };
+    return updated;
   });
-  return changed ? { ...row, children } : row;
+  return children.some((node, index) => node !== row.children[index])
+    ? { ...row, children }
+    : row;
 }

@@ -9,9 +9,15 @@ import type { FormulaDoc, FormulaRow } from '../src/index';
 
 function shape(doc: FormulaDoc): unknown {
   const row = (current: FormulaRow): unknown[] =>
-    current.children.map((child) =>
-      child.type === 'symbol' ? child.value : { frac: [row(child.numerator), row(child.denominator)] },
-    );
+    current.children.map((child) => {
+      if (child.type === 'symbol') {
+        return child.value;
+      }
+      if (child.type !== 'frac') {
+        throw new Error('Unexpected node in the fraction round-trip fixture');
+      }
+      return { frac: [row(child.numerator), row(child.denominator)] };
+    });
   return row(doc.root);
 }
 

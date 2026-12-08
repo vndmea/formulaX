@@ -23,3 +23,6 @@ _Avoid_: First-screen icon, eager preview
 
 **Formula Source**:
 The LaTeX string used to reopen a saved FormulaX formula for display or editing.
+
+**Formula Slot**:
+An editable part of a formula structure, such as a numerator, root index, or superscript. A required slot shows a placeholder when empty.

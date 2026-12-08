@@ -1,200 +1,242 @@
 import { createNodeId } from './ids';
-import {
-  clampSelection,
-  collectRequiredEmptyRows,
-  findFracParent,
-  findNodeLocation,
-  findRowById,
-  updateRow,
-} from './selection';
+import { canAttachScript, closeDelimiter, createRow, createSymbol, getChildRows, isFormulaCharacter } from './nodes';
+import { clampSelection, findRowEntry, getSelectionRange, updateRow } from './selection';
 import type {
   FormulaCaretSelection,
   FormulaCommandResult,
   FormulaDoc,
   FormulaNode,
   FormulaRow,
+  FormulaSelection,
+  FormulaStructure,
 } from './types';
 
-const SUPPORTED_TEXT = /^[A-Za-z0-9]$/;
-
 export function createEmptyDoc(): FormulaDoc {
-  return {
-    type: 'doc',
-    id: createNodeId('doc'),
-    root: { type: 'row', id: createNodeId('row'), children: [] },
-  };
+  return { type: 'doc', id: createNodeId('doc'), root: createRow() };
+}
+
+export function replaceSelection(
+  doc: FormulaDoc,
+  selection: FormulaSelection,
+  inserted: FormulaNode[],
+): FormulaCommandResult {
+  const caret = clampSelection(doc, selection);
+  const range = getSelectionRange(doc, selection);
+  const row = range?.row ?? findRowEntry(doc.root, caret.rowId)?.row;
+  if (!row || (!range && inserted.length === 0)) {
+    return { doc, selection, changed: false };
+  }
+  const start = range?.start ?? caret.offset;
+  const end = range?.end ?? caret.offset;
+  return replaceItems(doc, row, start, end, inserted, { rowId: row.id, offset: start + inserted.length });
 }
 
 export function insertTextAtSelection(
   doc: FormulaDoc,
-  selection: FormulaCaretSelection,
+  selection: FormulaSelection,
   text: string,
 ): FormulaCommandResult {
-  const chars = Array.from(text ?? '').filter((char) => SUPPORTED_TEXT.test(char));
-  const row = findRow(doc, selection.rowId);
-  if (chars.length === 0 || !row) {
-    return { doc, selection: clamp(doc, selection), changed: false };
+  const characters = Array.from(text);
+  if (characters.length === 0 || !characters.every(isFormulaCharacter)) {
+    return { doc, selection, changed: false };
   }
-  const clamped = clamp(doc, selection);
-  const inserted: FormulaNode[] = chars.map((value) => ({
-    type: 'symbol' as const,
-    id: createNodeId('sym'),
-    value,
-  }));
-  const nextChildren = [
-    ...row.children.slice(0, clamped.offset),
-    ...inserted,
-    ...row.children.slice(clamped.offset),
-  ];
-  const nextDoc = replaceRowChildren(doc, row.id, nextChildren);
-  return {
-    doc: nextDoc,
-    selection: { rowId: row.id, offset: clamped.offset + inserted.length },
-    changed: true,
-  };
+  return replaceSelection(doc, selection, characters.map(createSymbol));
 }
 
 export function insertFractionAtSelection(
   doc: FormulaDoc,
-  selection: FormulaCaretSelection,
+  selection: FormulaSelection,
 ): FormulaCommandResult {
-  const row = findRow(doc, selection.rowId);
-  if (!row) {
-    return { doc, selection: clamp(doc, selection), changed: false };
-  }
-  const clamped = clamp(doc, selection);
-  const numerator: FormulaRow = { type: 'row', id: createNodeId('row'), children: [] };
-  const denominator: FormulaRow = { type: 'row', id: createNodeId('row'), children: [] };
-  const fraction: FormulaNode = {
-    type: 'frac' as const,
-    id: createNodeId('frac'),
-    numerator,
-    denominator,
-  };
-  const nextChildren = [
-    ...row.children.slice(0, clamped.offset),
-    fraction,
-    ...row.children.slice(clamped.offset),
-  ];
-  const nextDoc = replaceRowChildren(doc, row.id, nextChildren);
-  return {
-    doc: nextDoc,
-    selection: { rowId: numerator.id, offset: 0 },
-    changed: true,
-  };
+  return insertStructureAtSelection(doc, selection, { type: 'frac' });
 }
 
-export function deleteBackwardAtSelection(
+export function insertStructureAtSelection(
   doc: FormulaDoc,
-  selection: FormulaCaretSelection,
+  selection: FormulaSelection,
+  structure: FormulaStructure,
 ): FormulaCommandResult {
-  const row = findRow(doc, selection.rowId);
+  const caret = clampSelection(doc, selection);
+  const range = getSelectionRange(doc, selection);
+  const row = range?.row ?? findRowEntry(doc.root, caret.rowId)?.row;
   if (!row) {
-    return { doc, selection: clamp(doc, selection), changed: false };
+    return { doc, selection, changed: false };
   }
-  const clamped = clamp(doc, selection);
-  if (clamped.offset === 0) {
-    return { doc, selection: moveCaretLeft(doc, clamped), changed: false };
+  const start = range?.start ?? caret.offset;
+  const end = range?.end ?? caret.offset;
+  const chosen = range ? row.children.slice(start, end) : [];
+
+  switch (structure.type) {
+    case 'frac': {
+      const numerator = createRow(chosen);
+      const denominator = createRow();
+      const node: FormulaNode = { type: 'frac', id: createNodeId('frac'), numerator, denominator };
+      const slot = range ? denominator : numerator;
+      return replaceItems(doc, row, start, end, [node], { rowId: slot.id, offset: 0 });
+    }
+    case 'radical': {
+      const index = structure.indexed ? createRow() : undefined;
+      const body = createRow(chosen);
+      const node: FormulaNode = { type: 'radical', id: createNodeId('radical'), index, body };
+      const slot = index ?? body;
+      return replaceItems(doc, row, start, end, [node], { rowId: slot.id, offset: 0 });
+    }
+    case 'delimiters': {
+      const body = createRow(chosen);
+      const node: FormulaNode = {
+        type: 'delimiters',
+        id: createNodeId('delimiters'),
+        open: structure.open,
+        stretchy: structure.stretchy ?? false,
+        body,
+      };
+      return replaceItems(doc, row, start, end, [node], { rowId: body.id, offset: chosen.length });
+    }
+    case 'scripts': {
+      const baseStart = range ? start : start - 1;
+      const baseItems = range ? chosen : row.children.slice(Math.max(0, baseStart), start);
+      const item = baseItems.length === 1 ? baseItems[0] : undefined;
+      const existing = !range && item?.type === 'scripts' ? item : undefined;
+      if (baseItems.length === 0 || (!range && !canAttachScript(item)) || existing?.[structure.role]) {
+        return { doc, selection, changed: false };
+      }
+      const script = createRow();
+      const base = item?.type === 'group' ? item.body : createRow(baseItems);
+      const node: FormulaNode = existing
+        ? { ...existing, [structure.role]: script }
+        : { type: 'scripts', id: createNodeId('scripts'), base, [structure.role]: script };
+      return replaceItems(doc, row, baseStart, end, [node], { rowId: script.id, offset: 0 });
+    }
   }
-  const nextChildren = [
-    ...row.children.slice(0, clamped.offset - 1),
-    ...row.children.slice(clamped.offset),
-  ];
-  const nextDoc = replaceRowChildren(doc, row.id, nextChildren);
-  return {
-    doc: nextDoc,
-    selection: { rowId: row.id, offset: clamped.offset - 1 },
-    changed: true,
-  };
 }
 
-export function moveCaretLeft(
+export function closeDelimiterAtCaret(
   doc: FormulaDoc,
-  selection: FormulaCaretSelection,
-): FormulaCaretSelection {
-  const clamped = clamp(doc, selection);
-  const row = findRow(doc, clamped.rowId);
-  if (!row) {
-    return clamped;
-  }
-  if (clamped.offset > 0) {
-    return { rowId: clamped.rowId, offset: clamped.offset - 1 };
-  }
-  const frac = findFracParent(doc.root, clamped.rowId);
-  if (!frac) {
-    return clamped;
-  }
-  if (frac.denominator.id === clamped.rowId) {
-    return { rowId: frac.numerator.id, offset: frac.numerator.children.length };
-  }
-  const location = findNodeLocation(doc.root, frac.id);
-  if (location) {
-    return { rowId: location.rowId, offset: location.index };
-  }
-  return clamped;
-}
-
-export function moveCaretRight(
-  doc: FormulaDoc,
-  selection: FormulaCaretSelection,
-): FormulaCaretSelection {
-  const clamped = clamp(doc, selection);
-  const row = findRow(doc, clamped.rowId);
-  if (!row) {
-    return clamped;
-  }
-  if (clamped.offset < row.children.length) {
-    return { rowId: clamped.rowId, offset: clamped.offset + 1 };
-  }
-  const frac = findFracParent(doc.root, clamped.rowId);
-  if (!frac) {
-    return clamped;
-  }
-  if (frac.numerator.id === clamped.rowId) {
-    return { rowId: frac.denominator.id, offset: 0 };
-  }
-  const location = findNodeLocation(doc.root, frac.id);
-  if (location) {
-    return { rowId: location.rowId, offset: location.index + 1 };
-  }
-  return clamped;
-}
-
-export function moveCaretUp(
-  doc: FormulaDoc,
-  selection: FormulaCaretSelection,
-): FormulaCaretSelection {
-  const clamped = clamp(doc, selection);
-  const frac = findFracParent(doc.root, clamped.rowId);
-  if (frac && frac.denominator.id === clamped.rowId) {
-    return { rowId: frac.numerator.id, offset: frac.numerator.children.length };
-  }
-  return clamped;
-}
-
-export function moveCaretDown(
-  doc: FormulaDoc,
-  selection: FormulaCaretSelection,
-): FormulaCaretSelection {
-  const clamped = clamp(doc, selection);
-  const frac = findFracParent(doc.root, clamped.rowId);
-  if (frac && frac.numerator.id === clamped.rowId) {
-    return { rowId: frac.denominator.id, offset: 0 };
-  }
-  return clamped;
-}
-
-export function moveNextPlaceholderTarget(
-  doc: FormulaDoc,
-  selection: FormulaCaretSelection,
+  selection: FormulaSelection,
+  delimiter: ')' | ']',
 ): FormulaCaretSelection | null {
+  if (selection.anchor) {
+    return null;
+  }
+  const entry = findRowEntry(doc.root, selection.rowId);
+  const parent = entry?.parent;
+  if (!parent || parent.node.type !== 'delimiters' || closeDelimiter[parent.node.open] !== delimiter
+    || entry.row.children.length !== selection.offset) {
+    return null;
+  }
+  return { rowId: parent.row.id, offset: parent.index + 1 };
+}
+
+export function deleteBackwardAtSelection(doc: FormulaDoc, selection: FormulaSelection): FormulaCommandResult {
+  return deleteAtSelection(doc, selection, -1);
+}
+
+export function deleteForwardAtSelection(doc: FormulaDoc, selection: FormulaSelection): FormulaCommandResult {
+  return deleteAtSelection(doc, selection, 1);
+}
+
+function deleteAtSelection(
+  doc: FormulaDoc,
+  selection: FormulaSelection,
+  direction: -1 | 1,
+): FormulaCommandResult {
+  if (getSelectionRange(doc, selection)) {
+    return replaceSelection(doc, selection, []);
+  }
+  const caret = clampSelection(doc, selection);
+  const row = findRowEntry(doc.root, caret.rowId)?.row;
+  if (!row) {
+    return { doc, selection: caret, changed: false };
+  }
+  const index = direction === -1 ? caret.offset - 1 : caret.offset;
+  const item = row.children[index];
+  if (!item) {
+    return { doc, selection: moveHorizontally(doc, caret, direction), changed: false };
+  }
+  const start = { rowId: row.id, offset: index };
+  if (item.type !== 'symbol') {
+    const end = { rowId: row.id, offset: index + 1 };
+    return { doc, changed: false, selection: direction === -1 ? { ...start, anchor: end } : { ...end, anchor: start } };
+  }
+  return replaceItems(doc, row, index, index + 1, [], start);
+}
+
+export function moveCaretLeft(doc: FormulaDoc, selection: FormulaCaretSelection): FormulaCaretSelection {
+  return moveHorizontally(doc, selection, -1);
+}
+
+export function moveCaretRight(doc: FormulaDoc, selection: FormulaCaretSelection): FormulaCaretSelection {
+  return moveHorizontally(doc, selection, 1);
+}
+
+function moveHorizontally(
+  doc: FormulaDoc,
+  selection: FormulaCaretSelection,
+  direction: -1 | 1,
+): FormulaCaretSelection {
+  const caret = clampSelection(doc, selection);
+  const entry = findRowEntry(doc.root, caret.rowId);
+  if (!entry) {
+    return caret;
+  }
+  const offset = caret.offset + direction;
+  if (offset >= 0 && offset <= entry.row.children.length) {
+    return { rowId: caret.rowId, offset };
+  }
+  if (!entry.parent) {
+    return caret;
+  }
+  const { node, row, index } = entry.parent;
+  const slots = getChildRows(node);
+  const slotIndex = slots.findIndex((slot) => slot.row.id === caret.rowId);
+  const next = slots[slotIndex + direction]?.row;
+  if (next) {
+    return { rowId: next.id, offset: direction === -1 ? next.children.length : 0 };
+  }
+  return { rowId: row.id, offset: direction === -1 ? index : index + 1 };
+}
+
+export function moveCaretUp(doc: FormulaDoc, selection: FormulaCaretSelection): FormulaCaretSelection {
+  return moveVertically(doc, selection, true);
+}
+
+export function moveCaretDown(doc: FormulaDoc, selection: FormulaCaretSelection): FormulaCaretSelection {
+  return moveVertically(doc, selection, false);
+}
+
+function moveVertically(
+  doc: FormulaDoc,
+  selection: FormulaCaretSelection,
+  up: boolean,
+): FormulaCaretSelection {
+  const caret = clampSelection(doc, selection);
+  const entry = findRowEntry(doc.root, caret.rowId);
+  if (!entry?.parent) {
+    return caret;
+  }
+  const { node } = entry.parent;
+  let target: FormulaRow | undefined;
+  if (node.type === 'frac' && entry.role === (up ? 'denominator' : 'numerator')) {
+    target = up ? node.numerator : node.denominator;
+    return { rowId: target.id, offset: up ? target.children.length : 0 };
+  }
+  if (node.type === 'radical' && entry.role === (up ? 'body' : 'index')) {
+    target = up ? node.index : node.body;
+  }
+  if (node.type === 'scripts') {
+    if (entry.role === 'base') {
+      target = up ? node.sup : node.sub;
+    } else if (entry.role === (up ? 'sub' : 'sup')) {
+      target = node.base;
+    }
+  }
+  return target ? { rowId: target.id, offset: Math.min(caret.offset, target.children.length) } : caret;
+}
+
+export function moveNextPlaceholderTarget(doc: FormulaDoc, selection: FormulaCaretSelection): FormulaCaretSelection | null {
   return findAdjacentPlaceholder(doc, selection, true);
 }
 
-export function movePreviousPlaceholderTarget(
-  doc: FormulaDoc,
-  selection: FormulaCaretSelection,
-): FormulaCaretSelection | null {
+export function movePreviousPlaceholderTarget(doc: FormulaDoc, selection: FormulaCaretSelection): FormulaCaretSelection | null {
   return findAdjacentPlaceholder(doc, selection, false);
 }
 
@@ -215,9 +257,10 @@ function findAdjacentPlaceholder(
         yield caretMarker;
       }
       const child = row.children[offset];
-      if (child?.type === 'frac') {
-        yield* visit(child.numerator, true);
-        yield* visit(child.denominator, true);
+      if (child) {
+        for (const slot of getChildRows(child)) {
+          yield* visit(slot.row, true);
+        }
       }
     }
   }
@@ -239,23 +282,18 @@ function findAdjacentPlaceholder(
   return null;
 }
 
-export function findFirstRequiredEmptySlot(doc: FormulaDoc): FormulaCaretSelection | null {
-  const first = collectRequiredEmptyRows(doc)[0];
-  return first ? { rowId: first.id, offset: 0 } : null;
-}
-
-function replaceRowChildren(
+function replaceItems(
   doc: FormulaDoc,
-  rowId: string,
-  children: FormulaNode[],
-): FormulaDoc {
-  return updateRow(doc, rowId, (row) => ({ ...row, children }));
-}
-
-function clamp(doc: FormulaDoc, selection: FormulaCaretSelection): FormulaCaretSelection {
-  return clampSelection(doc, selection);
-}
-
-function findRow(doc: FormulaDoc, rowId: string): FormulaRow | null {
-  return findRowById(doc.root, rowId);
+  row: FormulaRow,
+  start: number,
+  end: number,
+  nodes: FormulaNode[],
+  selection: FormulaCaretSelection,
+): FormulaCommandResult {
+  const children = [...row.children.slice(0, start), ...nodes, ...row.children.slice(end)];
+  return {
+    doc: updateRow(doc, row.id, (oldRow) => ({ ...oldRow, children })),
+    selection,
+    changed: true,
+  };
 }

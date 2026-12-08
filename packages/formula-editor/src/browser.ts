@@ -4,12 +4,15 @@ import type {
   FormulaCaretSelection,
   FormulaLoadResult,
   FormulaSaveResult,
+  FormulaSelection,
+  FormulaStructure,
 } from './kernel/types';
 import { createBrowserMetrics } from './metrics/browser';
 import { createSvgView } from './view/svg';
 
 export interface FormulaEditorPluginCommands {
   insertFraction(): boolean;
+  insertStructure(structure: FormulaStructure): boolean;
   focus(): void;
 }
 
@@ -40,14 +43,12 @@ export interface FormulaEditorOptions {
   plugins?: FormulaEditorPlugin[];
 }
 
-export interface FormulaEditorHandle {
+export interface FormulaEditorHandle extends FormulaEditorPluginCommands {
   loadLatex(source: string): FormulaLoadResult;
   save(): FormulaSaveResult;
-  insertFraction(): boolean;
-  focus(): void;
   destroy(): void;
   getLatex(): string;
-  getSelection(): FormulaCaretSelection | null;
+  getSelection(): FormulaSelection | null;
   canUndo(): boolean;
   canRedo(): boolean;
 }
@@ -84,7 +85,9 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   const root = document.createElement('div');
   root.className = ['formula-editor', resolvedLayout.className].filter(Boolean).join(' ');
   Object.assign(root.style, {
-    display: 'inline-flex',
+    display: 'flex',
+    width: '100%',
+    minWidth: '0',
     flexDirection: 'column',
     gap: 'var(--formula-editor-gap, 6px)',
   } satisfies Partial<CSSStyleDeclaration>);
@@ -103,7 +106,8 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     borderRadius: '6px',
     background: 'var(--formula-editor-surface-background, #ffffff)',
     cursor: 'text',
-    overflow: 'hidden',
+    overflowX: 'auto',
+    minWidth: '0',
   } satisfies Partial<CSSStyleDeclaration>);
 
   const input = document.createElement('input');
@@ -127,7 +131,11 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     pointerEvents: 'none',
   } satisfies Partial<CSSStyleDeclaration>);
 
-  const pluginCommands: FormulaEditorPluginCommands = Object.freeze({ insertFraction, focus });
+  const feedback = document.createElement('div');
+  feedback.className = 'formula-editor__feedback';
+  feedback.setAttribute('role', 'status');
+  feedback.setAttribute('data-fx-role', 'feedback');
+  const pluginCommands: FormulaEditorPluginCommands = Object.freeze({ insertFraction, insertStructure, focus });
 
   const showToolbar = resolvedLayout.toolbarVisible && plugins.some((plugin) => plugin.actions.length > 0);
   let toolbar: HTMLDivElement | null = null;
@@ -181,22 +189,133 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   const metrics = createBrowserMetrics(root);
   const view = createSvgView(document, metrics);
   surface.appendChild(view.getElement());
+  root.appendChild(feedback);
   el.appendChild(root);
 
-  const syncView = (): void => {
-    view.sync(session.getDoc(), session.getSelection());
-  };
+  function syncView(): void {
+    const style = document.defaultView?.getComputedStyle(surface);
+    const padding = (Number.parseFloat(style?.paddingLeft ?? '') || 0)
+      + (Number.parseFloat(style?.paddingRight ?? '') || 0);
+    view.sync(session.getDoc(), session.getSelection(), surface.clientWidth - padding);
+  }
   const unsubscribe = session.subscribe(syncView);
+  const ResizeObserverClass = document.defaultView?.ResizeObserver;
+  const resizeObserver = ResizeObserverClass ? new ResizeObserverClass(syncView) : undefined;
+  resizeObserver?.observe(surface);
   syncView();
 
+  let composing = false;
+  let completedComposition: string | undefined;
+  let dragStart: FormulaCaretSelection | null = null;
+  let dragPointer: number | null = null;
+
+  input.addEventListener('compositionstart', () => {
+    composing = true;
+    completedComposition = undefined;
+    input.value = '';
+    feedback.textContent = '';
+  }, eventOptions);
+
+  input.addEventListener('compositionend', (event) => {
+    composing = false;
+    completedComposition = event.data;
+    input.value = '';
+    if (!event.data) {
+      return;
+    }
+    commitText(event.data, false);
+  }, eventOptions);
+
   input.addEventListener('beforeinput', (event) => {
+    if (composing || event.isComposing) {
+      return;
+    }
     event.preventDefault();
-    if (event.inputType === 'insertText' && typeof event.data === 'string') {
-      session.insertText(event.data);
+    const completed = completedComposition;
+    completedComposition = undefined;
+    if (event.inputType === 'insertText' && typeof event.data === 'string' && event.data !== completed) {
+      insertInput(event.data);
     }
   }, eventOptions);
 
+  input.addEventListener('input', () => {
+    if (!composing) {
+      input.value = '';
+    }
+  }, eventOptions);
+
+  input.addEventListener('copy', (event) => copyToClipboard(event, false), eventOptions);
+  input.addEventListener('cut', (event) => copyToClipboard(event, true), eventOptions);
+  input.addEventListener('paste', (event) => {
+    if (composing) {
+      return;
+    }
+    event.preventDefault();
+    const result = session.pasteLatex(event.clipboardData?.getData('text/plain') ?? '');
+    if (result.ok) {
+      feedback.textContent = '';
+    } else {
+      const diagnostic = result.diagnostics[0];
+      feedback.textContent = 'Cannot paste formula at character ' + (diagnostic.position + 1) + '. ' + diagnostic.message + '.';
+    }
+  }, eventOptions);
+
+  function copyToClipboard(event: ClipboardEvent, cut: boolean): void {
+    if (composing) {
+      return;
+    }
+    event.preventDefault();
+    const result = session.copySelection();
+    if (!result.ok) {
+      if (result.reason === 'incomplete') {
+        feedback.textContent = 'Fill each required slot before copying or cutting.';
+      }
+      return;
+    }
+    if (!event.clipboardData) {
+      feedback.textContent = 'The clipboard is unavailable.';
+      return;
+    }
+    try {
+      event.clipboardData.setData('text/plain', result.latex);
+    } catch {
+      feedback.textContent = 'The clipboard is unavailable.';
+      return;
+    }
+    feedback.textContent = '';
+    if (cut) {
+      session.deleteBackward();
+    }
+  }
+
+  function insertInput(text: string): void {
+    feedback.textContent = '';
+    if (text === '(' || text === '[') {
+      session.insertStructure({ type: 'delimiters', open: text });
+    } else if (text === ')' || text === ']') {
+      if (!session.closeDelimiter(text)) {
+        feedback.textContent = 'Move to the end of the matching bracket.';
+      }
+    } else if (text === '^' || text === '_') {
+      if (!session.insertStructure({ type: 'scripts', role: text === '^' ? 'sup' : 'sub' })) {
+        feedback.textContent = 'Choose a base that does not already have that script.';
+      }
+    } else {
+      commitText(text, true);
+    }
+  }
+
+  function commitText(text: string, mergeable: boolean): void {
+    if (!session.insertText(Array.from(text, normalizeMathCharacter).join(''), mergeable)) {
+      feedback.textContent = 'This input contains unsupported characters.';
+    }
+  }
+
   input.addEventListener('keydown', (keyEvent) => {
+    if (composing || keyEvent.isComposing) {
+      return;
+    }
+    completedComposition = undefined;
     const mod = keyEvent.ctrlKey || keyEvent.metaKey;
     if (keyEvent.key === 'Tab') {
       const moved = keyEvent.shiftKey
@@ -205,6 +324,11 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
       if (moved) {
         keyEvent.preventDefault();
       }
+      return;
+    }
+    if (mod && keyEvent.key.toLowerCase() === 'a') {
+      keyEvent.preventDefault();
+      session.selectAll();
       return;
     }
     if (mod && (keyEvent.key === 'z' || keyEvent.key === 'Z')) {
@@ -221,43 +345,88 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
       session.redo();
       return;
     }
-    if (keyEvent.key === 'Backspace') {
+    if (keyEvent.key === 'Backspace' || keyEvent.key === 'Delete') {
       keyEvent.preventDefault();
-      session.deleteBackward();
+      if (keyEvent.key === 'Backspace') {
+        session.deleteBackward();
+      } else {
+        session.deleteForward();
+      }
       return;
     }
     if (keyEvent.key === 'ArrowLeft') {
       keyEvent.preventDefault();
-      session.moveCaretLeft();
+      session.moveCaretLeft(keyEvent.shiftKey);
       return;
     }
     if (keyEvent.key === 'ArrowRight') {
       keyEvent.preventDefault();
-      session.moveCaretRight();
+      session.moveCaretRight(keyEvent.shiftKey);
       return;
     }
-    if (keyEvent.key === 'ArrowUp') {
+    if (keyEvent.key === 'ArrowUp' || keyEvent.key === 'ArrowDown') {
+      const up = keyEvent.key === 'ArrowUp';
       keyEvent.preventDefault();
-      session.moveCaretUp();
-      return;
-    }
-    if (keyEvent.key === 'ArrowDown') {
-      keyEvent.preventDefault();
-      session.moveCaretDown();
-      return;
+      const moved = up ? session.moveCaretUp(keyEvent.shiftKey) : session.moveCaretDown(keyEvent.shiftKey);
+      if (!moved) {
+        const hit = view.moveVisualLine(session.getSelection(), up ? -1 : 1);
+        if (hit) {
+          session.setCaret(hit.rowId, hit.offset, keyEvent.shiftKey);
+          syncView();
+        }
+      }
     }
   }, eventOptions);
 
   surface.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) {
+    if (event.button !== 0 || composing) {
+      return;
+    }
+    const hit = view.hitTest(event.clientX, event.clientY);
+    if (!hit && event.target !== surface) {
       return;
     }
     event.preventDefault();
-    const hit = view.hitTest(event.clientX, event.clientY);
     if (hit) {
-      session.setCaret(hit.rowId, hit.offset);
+      const selection = session.getSelection();
+      dragStart = event.shiftKey ? selection.anchor ?? selection : hit;
+      dragPointer = event.pointerId;
+      session.setRange(dragStart, hit);
     }
     focus();
+  }, eventOptions);
+
+  surface.addEventListener('pointermove', (event) => {
+    if (dragStart && dragPointer === event.pointerId && event.buttons === 1 && !composing) {
+      if (!surface.hasPointerCapture?.(event.pointerId)) {
+        surface.setPointerCapture?.(event.pointerId);
+      }
+      const hit = view.hitTest(event.clientX, event.clientY);
+      if (hit) {
+        session.setRange(dragStart, hit);
+      }
+    }
+  }, eventOptions);
+
+  function endDrag(event: PointerEvent): void {
+    if (dragPointer === event.pointerId) {
+      dragPointer = null;
+      dragStart = null;
+    }
+  }
+  surface.addEventListener('pointerup', endDrag, eventOptions);
+  surface.addEventListener('pointercancel', endDrag, eventOptions);
+  surface.addEventListener('lostpointercapture', endDrag, eventOptions);
+  surface.addEventListener('dblclick', (event) => {
+    if (composing) {
+      return;
+    }
+    const hit = view.hitStructure(event.clientX, event.clientY);
+    if (hit) {
+      event.preventDefault();
+      session.setRange(hit.start, hit.end);
+      focus();
+    }
   }, eventOptions);
 
   function loadLatex(source: string): FormulaLoadResult {
@@ -274,10 +443,14 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   }
 
   function insertFraction(): boolean {
-    if (lifecycle.signal.aborted) {
+    return insertStructure({ type: 'frac' });
+  }
+
+  function insertStructure(structure: FormulaStructure): boolean {
+    if (lifecycle.signal.aborted || composing) {
       return false;
     }
-    const applied = session.insertFraction();
+    const applied = session.insertStructure(structure);
     if (applied) {
       focus();
     }
@@ -294,9 +467,8 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     return serializeFormulaDoc(session.getDoc());
   }
 
-  function getSelection(): FormulaCaretSelection | null {
-    const selection = session.getSelection();
-    return { rowId: selection.rowId, offset: selection.offset };
+  function getSelection(): FormulaSelection | null {
+    return session.getSelection();
   }
 
   function canUndo(): boolean {
@@ -312,6 +484,7 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
       return;
     }
     lifecycle.abort();
+    resizeObserver?.disconnect();
     liveEditors.delete(el);
     unsubscribe();
     view.destroy();
@@ -323,6 +496,7 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     loadLatex,
     save,
     insertFraction,
+    insertStructure,
     focus,
     destroy,
     getLatex,
@@ -332,6 +506,15 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   };
   liveEditors.set(el, handle);
   return handle;
+}
+
+function normalizeMathCharacter(char: string): string {
+  switch (char) {
+    case '＋': return '+';
+    case '－': return '-';
+    case '＝': return '=';
+    default: return /^[Ａ-Ｚａ-ｚ０-９]$/.test(char) ? char.normalize('NFKC') : char;
+  }
 }
 
 function validateLayout(layout?: FormulaEditorLayoutOptions): ResolvedLayout {
