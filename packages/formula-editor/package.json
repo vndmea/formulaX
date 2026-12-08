@@ -1,0 +1,44 @@
+{
+  "name": "@formulaxjs/formula-editor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "FormulaX stage-1 formula editor: DOM-free kernel entry plus browser mount entry with toolbar layout and plugin actions.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vndmea/formulaX.git",
+    "directory": "packages/formula-editor"
+  },
+  "keywords": [
+    "formulax",
+    "formula",
+    "math",
+    "latex",
+    "editor"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js",
+      "require": "./dist/browser.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup --config ./tsup.config.mjs",
+    "clean": "Remove-Item -Recurse -Force dist -ErrorAction SilentlyContinue",
+    "test": "vitest run packages/formula-editor/test --root ../..",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

@@ -1,0 +1,47 @@
+import type { FormulaMetrics, FormulaMetricsStyle, FormulaMeasuredText } from '../layout/types';
+
+export interface BrowserFormulaMetrics extends FormulaMetrics {
+  destroy(): void;
+}
+
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+
+export function createBrowserMetrics(container: HTMLElement): BrowserFormulaMetrics {
+  const document = container.ownerDocument;
+  const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('width', '0');
+  svg.setAttribute('height', '0');
+  svg.style.position = 'fixed';
+  svg.style.left = '-9999px';
+  svg.style.top = '0';
+  svg.style.overflow = 'hidden';
+  const text = document.createElementNS(SVG_NAMESPACE, 'text');
+  svg.appendChild(text);
+  container.appendChild(svg);
+
+  const measureText = (value: string, style: FormulaMetricsStyle): FormulaMeasuredText => {
+    try {
+      text.setAttribute('font-size', String(style.fontSize));
+      text.setAttribute('font-family', style.fontFamily ?? 'serif');
+      text.textContent = value;
+      const bbox = text.getBBox();
+      if (bbox && (bbox.width > 0 || bbox.height > 0)) {
+        return { width: bbox.width, height: bbox.height };
+      }
+    } catch {
+      // jsdom and unrendered environments have no getBBox: fall back to a heuristic.
+    }
+    return {
+      width: Math.max(2, value.length * style.fontSize * 0.6),
+      height: style.fontSize,
+    };
+  };
+
+  return {
+    measureText,
+    destroy(): void {
+      svg.remove();
+    },
+  };
+}

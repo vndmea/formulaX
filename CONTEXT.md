@@ -20,3 +20,6 @@ _Avoid_: Icon, thumbnail
 A Toolbar Preview that is visible immediately or very likely to be shown on the first interaction, such as top-level toolbar controls and the current symbol strip.
 _Avoid_: First-screen icon, eager preview
 
+
+**Formula Source**:
+The LaTeX string used to reopen a saved FormulaX formula for display or editing.

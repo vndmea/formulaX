@@ -30,6 +30,7 @@ export default defineConfig({
           name: 'node',
           include: [
             'packages/core/test/**/*.test.ts',
+            'packages/formula-editor/test/**/*.test.ts',
             'packages/runtime-kity/test/**/*.test.ts',
             'packages/renderer/test/**/*.test.ts',
             'packages/renderer/test/image/**/*.test.ts',
@@ -37,6 +38,7 @@ export default defineConfig({
             'packages/tiptap/test/**/*.test.ts',
           ],
           exclude: [
+            'packages/formula-editor/test/**/*.dom.test.ts',
             'packages/runtime/test/**/*.dom.test.ts',
             'packages/renderer/test/standard/**/*.dom.test.ts',
           ],
@@ -50,6 +52,7 @@ export default defineConfig({
           include: [
             'packages/ckeditor5/test/**/*.test.ts',
             'packages/editor/test/**/*.test.ts',
+            'packages/formula-editor/test/**/*.dom.test.ts',
             'packages/runtime/test/**/*.dom.test.ts',
             'packages/renderer/test/standard/**/*.dom.test.ts',
             'packages/tinymce/test/**/*.test.ts',

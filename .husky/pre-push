@@ -1,1 +1,1 @@
-pnpm test && pnpm test:browser
+pnpm test && pnpm test:browser:runtime && pnpm test:browser:formula-editor
