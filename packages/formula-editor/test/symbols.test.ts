@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import {
+  arrowSymbols,
+  BIG_OPERATORS,
+  binarySymbols,
+  FUNCTION_ATOMS,
+  greekLowercaseSymbols,
+  greekUppercaseSymbols,
+  getBigOperator,
+  getFunctionAtom,
+  getSymbol,
+  miscSymbols,
+  relationSymbols,
+  SYMBOLS,
+} from '../src/kernel/symbols';
+
+const mathClasses = new Set(['ord', 'op', 'bin', 'rel', 'open', 'close']);
+
+const symbolGroups = [
+  greekLowercaseSymbols,
+  greekUppercaseSymbols,
+  binarySymbols,
+  relationSymbols,
+  arrowSymbols,
+  miscSymbols,
+];
+
+describe('EDITOR-005 symbol tables', () => {
+  it('keeps the per-group inventory exact', () => {
+    expect(greekLowercaseSymbols.map((entry) => entry.command)).toEqual([
+      'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta',
+      'iota', 'kappa', 'lambda', 'mu', 'nu', 'xi', 'pi', 'rho', 'sigma', 'tau',
+      'upsilon', 'phi', 'chi', 'psi', 'omega',
+    ]);
+    expect(greekUppercaseSymbols.map((entry) => entry.command)).toEqual([
+      'Gamma', 'Delta', 'Theta', 'Lambda', 'Xi', 'Pi', 'Sigma', 'Upsilon',
+      'Phi', 'Psi', 'Omega',
+    ]);
+    expect(binarySymbols.map((entry) => entry.command)).toEqual(['times', 'div', 'cdot', 'pm', 'mp']);
+    expect(relationSymbols.map((entry) => entry.command)).toEqual(['leq', 'geq', 'neq', 'approx', 'equiv', 'll', 'gg']);
+    expect(arrowSymbols.map((entry) => entry.command)).toEqual([
+      'to', 'rightarrow', 'leftarrow', 'Rightarrow', 'Leftarrow', 'leftrightarrow', 'Leftrightarrow',
+    ]);
+    expect(miscSymbols.map((entry) => entry.command)).toEqual(['infty', 'partial', 'cdots', 'ldots']);
+
+    expect(SYMBOLS).toHaveLength(23 + 11 + 5 + 7 + 7 + 4);
+    for (const group of symbolGroups) {
+      for (const entry of group) {
+        expect(SYMBOLS).toContain(entry);
+      }
+    }
+  });
+
+  it('keeps commands unique across the symbol, function, and operator tables', () => {
+    const commands = [
+      ...SYMBOLS.map((entry) => entry.command),
+      ...FUNCTION_ATOMS.map((entry) => entry.name),
+      ...BIG_OPERATORS.map((entry) => entry.command),
+    ];
+    expect(new Set(commands).size).toBe(commands.length);
+  });
+
+  it('maps every symbol to a single-character glyph and a valid math class', () => {
+    for (const entry of SYMBOLS) {
+      expect(entry.glyph).toHaveLength(1);
+      expect(mathClasses.has(entry.mathClass)).toBe(true);
+    }
+  });
+
+  it('lists the eight function atoms with upright text and math class op', () => {
+    expect(FUNCTION_ATOMS.map((entry) => entry.name)).toEqual([
+      'sin', 'cos', 'tan', 'log', 'ln', 'exp', 'max', 'min',
+    ]);
+    for (const entry of FUNCTION_ATOMS) {
+      expect(entry.text).toBe(entry.name);
+      expect(entry.mathClass).toBe('op');
+    }
+  });
+
+  it('registers the big operators with their limits modes and glyph scales', () => {
+    expect(BIG_OPERATORS.map((entry) => [entry.command, entry.glyph, entry.limitsMode, entry.glyphScale])).toEqual([
+      ['int', '∫', 'sub-sup', 1],
+      ['sum', '∑', 'under-over', 1.4],
+      ['prod', '∏', 'under-over', 1.4],
+      ['lim', 'lim', 'under', 1],
+    ]);
+  });
+
+  it('looks up entries by command and keeps tables isolated', () => {
+    expect(getSymbol('alpha')?.glyph).toBe('α');
+    expect(getSymbol('to')?.mathClass).toBe('rel');
+    expect(getSymbol('rightarrow')?.glyph).toBe('→');
+    expect(getFunctionAtom('sin')?.text).toBe('sin');
+    expect(getBigOperator('sum')?.glyphScale).toBe(1.4);
+    expect(getBigOperator('int')?.limitsMode).toBe('sub-sup');
+
+    expect(getSymbol('omicron')).toBeUndefined();
+    expect(getSymbol('limits')).toBeUndefined();
+    expect(getSymbol('nolimits')).toBeUndefined();
+    expect(getSymbol('operatorname')).toBeUndefined();
+    expect(getSymbol('sin')).toBeUndefined();
+    expect(getSymbol('sum')).toBeUndefined();
+    expect(getFunctionAtom('sum')).toBeUndefined();
+    expect(getFunctionAtom('alpha')).toBeUndefined();
+    expect(getBigOperator('sin')).toBeUndefined();
+  });
+
+  it('freezes entries and group arrays', () => {
+    expect(Object.isFrozen(getSymbol('alpha'))).toBe(true);
+    expect(Object.isFrozen(getFunctionAtom('sin'))).toBe(true);
+    expect(Object.isFrozen(getBigOperator('lim'))).toBe(true);
+    for (const group of symbolGroups) {
+      expect(Object.isFrozen(group)).toBe(true);
+    }
+    expect(Object.isFrozen(SYMBOLS)).toBe(true);
+    expect(Object.isFrozen(FUNCTION_ATOMS)).toBe(true);
+    expect(Object.isFrozen(BIG_OPERATORS)).toBe(true);
+  });
+});

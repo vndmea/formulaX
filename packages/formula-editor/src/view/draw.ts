@@ -1,0 +1,116 @@
+import { FORMULA_FONT_FAMILY } from '../layout/layout';
+import type { FormulaLayout, FormulaLayoutBox } from '../layout/types';
+
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+
+export interface DrawnFormula {
+  content: SVGGElement;
+  placeholders: Map<string, SVGRectElement>;
+}
+
+export function applyFormulaSvgSize(svg: SVGSVGElement, layout: FormulaLayout): void {
+  svg.setAttribute('width', String(layout.width));
+  svg.setAttribute('height', String(layout.height));
+  svg.setAttribute('viewBox', '0 0 ' + layout.width + ' ' + layout.height);
+}
+
+export function createFormulaSvgRoot(document: Document, layout: FormulaLayout): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
+  applyFormulaSvgSize(svg, layout);
+  return svg;
+}
+
+export function createSvgLine(
+  document: Document,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  stroke: string,
+  role: string,
+): SVGLineElement {
+  const element = document.createElementNS(SVG_NAMESPACE, 'line');
+  element.setAttribute('x1', String(x1));
+  element.setAttribute('x2', String(x2));
+  element.setAttribute('y1', String(y1));
+  element.setAttribute('y2', String(y2));
+  element.setAttribute('stroke', stroke);
+  element.setAttribute('stroke-width', role === 'caret' ? '1.5' : '1');
+  element.setAttribute('data-fx-role', role);
+  return element;
+}
+
+export function stylePlaceholder(rect: SVGRectElement, active: boolean): void {
+  rect.setAttribute('fill', active ? 'rgba(37, 99, 235, 0.12)' : 'rgba(37, 99, 235, 0.05)');
+  rect.setAttribute('stroke', active ? '#2563eb' : '#9ca3af');
+}
+
+export function drawFormulaContent(
+  document: Document,
+  layout: FormulaLayout,
+  fontSize: number,
+): DrawnFormula {
+  const placeholders = new Map<string, SVGRectElement>();
+  const content = document.createElementNS(SVG_NAMESPACE, 'g');
+  content.appendChild(appendBox(document, fontSize, placeholders, layout.root, 0, 0));
+  return { content, placeholders };
+}
+
+function appendBox(
+  document: Document,
+  fontSize: number,
+  placeholders: Map<string, SVGRectElement>,
+  box: FormulaLayoutBox,
+  parentX: number,
+  parentY: number,
+): SVGElement {
+  const group = document.createElementNS(SVG_NAMESPACE, 'g');
+  group.setAttribute('data-fx-box', box.kind);
+  group.setAttribute('data-fx-node-id', box.nodeId);
+  group.setAttribute('transform', 'translate(' + (box.x - parentX) + ', ' + (box.y - parentY) + ')');
+
+  if (box.kind === 'row' || box.kind === 'placeholder') {
+    group.setAttribute('data-fx-row-id', box.nodeId);
+  }
+  if (box.kind === 'symbol') {
+    const text = document.createElementNS(SVG_NAMESPACE, 'text');
+    text.setAttribute('x', String(box.width / 2));
+    text.setAttribute('y', String(box.height / 2));
+    text.setAttribute('dy', '0.1em');
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('dominant-baseline', 'middle');
+    text.setAttribute('font-size', String(box.fontSize ?? fontSize));
+    text.setAttribute('font-family', FORMULA_FONT_FAMILY);
+    text.setAttribute('fill', '#111827');
+    text.textContent = box.text ?? '';
+    group.appendChild(text);
+    return group;
+  }
+  if (box.kind === 'placeholder') {
+    const rect = document.createElementNS(SVG_NAMESPACE, 'rect');
+    rect.setAttribute('width', String(box.width));
+    rect.setAttribute('height', String(box.height));
+    rect.setAttribute('rx', '3');
+    stylePlaceholder(rect, false);
+    placeholders.set(box.nodeId, rect);
+    rect.setAttribute('stroke-dasharray', '4 3');
+    group.appendChild(rect);
+    return group;
+  }
+  for (const child of box.children ?? []) {
+    group.appendChild(appendBox(document, fontSize, placeholders, child, box.x, box.y));
+  }
+  for (const mark of box.marks ?? []) {
+    const path = document.createElementNS(SVG_NAMESPACE, 'path');
+    path.setAttribute('d', mark.path);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', '#111827');
+    path.setAttribute('stroke-width', '1.25');
+    path.setAttribute('data-fx-role', mark.role);
+    group.appendChild(path);
+  }
+  if (box.ruleY !== undefined) {
+    group.appendChild(createSvgLine(document, 0, box.ruleY - box.y, box.width, box.ruleY - box.y, '#111827', 'frac-rule'));
+  }
+  return group;
+}
