@@ -36,4 +36,10 @@
 
 本地 `pre-commit` 只运行 Lint。`pre-push` 依次运行根 Vitest、Runtime Chromium 和独立编辑器 Chromium。冻结锁文件安装已在 Windows 工作区验证。独立编辑器的 Chromium 定向验证通过了点击、输入、空槽跳转、删空、撤销和嵌套分数命中。正式用例在本机通过根 Vitest 208 条（其中新版 36 条）、Runtime Chromium 13 条和独立编辑器 Chromium 10 条。首次同时启动三套用例时，一个旧版工具栏预览用例超时。随后单独运行根 Vitest，全量通过。独立验收见[第一阶段验收矩阵](reviews/EDITOR-001-PHASE-1.md)。
 
-阶段 GitHub Actions 结果待整阶段验收通过并推送后补录。
+第一阶段随提交 `4bbe81e` 推送后，GitHub Actions 的 Lint、类型检查、Vitest、包构建和 Chromium 五项作业通过。Vitest 共 208 条（新版内核与 DOM 36 条），Chromium 共 23 条（Runtime 13 条、独立编辑器 10 条）。[第一阶段运行](https://github.com/vndmea/formulaX/actions/runs/47994939577)
+
+## 第二阶段本地回归
+
+第二阶段的结构编辑、选区、剪贴板、折行和输入法事件用例进入现有测试入口。本地依次运行根 Vitest、独立编辑器 Chromium 和 Runtime Chromium，分别通过 227、19 和 13 条用例。Vitest 的 19 条新增用例包含 DOM 组合事件模拟。Windows 原生输入法结果单独记录在[第二阶段验收矩阵](reviews/EDITOR-PHASE-2.md)。
+
+补测通过普通浏览器文本事件输入全角 `ｘ２`，编辑器保存为 `x2`，一次撤销恢复 `ab` 和原选区。组合确认和普通文本输入共用全角转换，并由同一条 DOM 回归用例覆盖。

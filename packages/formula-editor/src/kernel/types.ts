@@ -25,20 +25,70 @@ export interface FormulaFractionNode {
   denominator: FormulaRow;
 }
 
-export type FormulaNode = FormulaSymbolNode | FormulaFractionNode;
+export interface FormulaRadicalNode {
+  type: 'radical';
+  id: FormulaNodeId;
+  index?: FormulaRow;
+  body: FormulaRow;
+}
 
-export type FormulaRowRole = 'root' | 'numerator' | 'denominator';
+export type FormulaScriptRole = 'sub' | 'sup';
+export type FormulaDelimiter = '(' | '[';
+
+export interface FormulaScriptsNode {
+  type: 'scripts';
+  id: FormulaNodeId;
+  base: FormulaRow;
+  sub?: FormulaRow;
+  sup?: FormulaRow;
+}
+
+export interface FormulaDelimitersNode {
+  type: 'delimiters';
+  id: FormulaNodeId;
+  open: FormulaDelimiter;
+  stretchy: boolean;
+  body: FormulaRow;
+}
+
+export interface FormulaGroupNode {
+  type: 'group';
+  id: FormulaNodeId;
+  body: FormulaRow;
+}
+
+export type FormulaNode =
+  | FormulaSymbolNode
+  | FormulaFractionNode
+  | FormulaRadicalNode
+  | FormulaScriptsNode
+  | FormulaDelimitersNode
+  | FormulaGroupNode;
+
+export type FormulaRowRole = 'root' | 'numerator' | 'denominator' | 'base' | FormulaScriptRole | 'body' | 'index';
+
+export type FormulaStructure =
+  | { type: 'frac' }
+  | { type: 'radical'; indexed?: boolean }
+  | { type: 'scripts'; role: FormulaScriptRole }
+  | { type: 'delimiters'; open: FormulaDelimiter; stretchy?: boolean };
 
 export interface FormulaCaretSelection {
   rowId: FormulaNodeId;
   offset: number;
 }
 
+export interface FormulaSelection extends FormulaCaretSelection {
+  anchor?: FormulaCaretSelection;
+}
+
 export type FormulaDiagnosticType =
   | 'unclosed-group'
   | 'unexpected-close'
   | 'unsupported-command'
-  | 'invalid-character';
+  | 'invalid-character'
+  | 'missing-base'
+  | 'duplicate-script';
 
 export interface FormulaDiagnostic {
   type: FormulaDiagnosticType;
@@ -59,7 +109,7 @@ export type FormulaHistoryReason = 'insert' | 'structure' | 'delete';
 
 export interface FormulaHistorySnapshot {
   doc: FormulaDoc;
-  selection: FormulaCaretSelection;
+  selection: FormulaSelection;
 }
 
 export interface FormulaHistoryEntry {
@@ -71,6 +121,6 @@ export interface FormulaHistoryEntry {
 
 export interface FormulaCommandResult {
   doc: FormulaDoc;
-  selection: FormulaCaretSelection;
+  selection: FormulaSelection;
   changed: boolean;
 }

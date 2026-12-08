@@ -1,14 +1,17 @@
 import {
+  closeDelimiterAtCaret,
   createEmptyDoc,
   deleteBackwardAtSelection,
-  insertFractionAtSelection,
+  deleteForwardAtSelection,
+  insertStructureAtSelection,
   insertTextAtSelection,
-  moveCaretDown as moveCaretDownCommand,
-  moveCaretLeft as moveCaretLeftCommand,
-  moveCaretRight as moveCaretRightCommand,
-  moveCaretUp as moveCaretUpCommand,
+  moveCaretDown,
+  moveCaretLeft,
+  moveCaretRight,
+  moveCaretUp,
   moveNextPlaceholderTarget,
   movePreviousPlaceholderTarget,
+  replaceSelection,
 } from './commands';
 import { FormulaHistory } from './history';
 import { parseLatex } from './latex/parse';
@@ -17,6 +20,9 @@ import {
   clampSelection,
   collectRequiredEmptyRows,
   getInitialSelection,
+  getSelectionRange,
+  samePoint,
+  sameSelection,
 } from './selection';
 import type {
   FormulaCaretSelection,
@@ -25,6 +31,8 @@ import type {
   FormulaHistoryReason,
   FormulaLoadResult,
   FormulaSaveResult,
+  FormulaSelection,
+  FormulaStructure,
 } from './types';
 
 export interface KernelSessionOptions {
@@ -33,18 +41,25 @@ export interface KernelSessionOptions {
 
 export interface KernelSession {
   getDoc(): FormulaDoc;
-  getSelection(): FormulaCaretSelection;
+  getSelection(): FormulaSelection;
   loadLatex(source: string): FormulaLoadResult;
-  insertText(text: string): boolean;
+  insertText(text: string, mergeable?: boolean): boolean;
   insertFraction(): boolean;
+  insertStructure(structure: FormulaStructure): boolean;
+  closeDelimiter(delimiter: ')' | ']'): boolean;
   deleteBackward(): boolean;
-  moveCaretLeft(): void;
-  moveCaretRight(): void;
-  moveCaretUp(): void;
-  moveCaretDown(): void;
+  deleteForward(): boolean;
+  moveCaretLeft(extend?: boolean): void;
+  moveCaretRight(extend?: boolean): void;
+  moveCaretUp(extend?: boolean): boolean;
+  moveCaretDown(extend?: boolean): boolean;
   moveNextPlaceholder(): boolean;
   movePreviousPlaceholder(): boolean;
-  setCaret(rowId: string, offset: number): void;
+  setCaret(rowId: string, offset: number, extend?: boolean): void;
+  setRange(anchor: FormulaCaretSelection, head: FormulaCaretSelection): void;
+  selectAll(): void;
+  copySelection(): FormulaSaveResult;
+  pasteLatex(source: string): FormulaLoadResult;
   undo(): boolean;
   redo(): boolean;
   canUndo(): boolean;
@@ -54,37 +69,29 @@ export interface KernelSession {
 }
 
 export function createKernelSession(options: KernelSessionOptions = {}): KernelSession {
-  const now = options.now ?? (() => Date.now());
   let doc = createEmptyDoc();
-  let selection = getInitialSelection(doc);
-  const history = new FormulaHistory(now);
+  let selection: FormulaSelection = getInitialSelection(doc);
+  const history = new FormulaHistory(options.now ?? (() => Date.now()));
   let mergeBreaker = false;
   const listeners = new Set<() => void>();
 
-  const notify = (): void => {
+  function notify(): void {
     for (const listener of listeners) {
       listener();
     }
-  };
+  }
 
-  const applyCommand = (
-    result: FormulaCommandResult,
-    reason: FormulaHistoryReason,
-    mergeable: boolean,
-  ): boolean => {
+  function applyCommand(result: FormulaCommandResult, reason: FormulaHistoryReason): boolean {
     if (result.changed) {
       history.push({
         before: { doc, selection },
         after: { doc: result.doc, selection: result.selection },
         reason,
-        mergeable: mergeable && !mergeBreaker,
+        mergeable: reason === 'insert' && !mergeBreaker,
       });
-      if (reason === 'insert') {
-        mergeBreaker = false;
-      }
+      mergeBreaker = reason !== 'insert';
     }
-    const selectionChanged =
-      result.selection.rowId !== selection.rowId || result.selection.offset !== selection.offset;
+    const selectionChanged = !sameSelection(result.selection, selection);
     const docChanged = result.doc !== doc;
     doc = result.doc;
     selection = result.selection;
@@ -92,28 +99,53 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       notify();
     }
     return result.changed;
-  };
+  }
 
-  const moveSelection = (next: FormulaCaretSelection): void => {
+  function moveSelection(head: FormulaCaretSelection, anchor?: FormulaCaretSelection): void {
+    const next = anchor && !samePoint(anchor, head) ? { ...head, anchor } : { ...head };
     mergeBreaker = true;
-    if (next.rowId === selection.rowId && next.offset === selection.offset) {
+    if (!sameSelection(next, selection)) {
+      selection = next;
+      notify();
+    }
+  }
+
+  function moveCaret(head: FormulaCaretSelection, extend: boolean): void {
+    const anchor = extend ? selection.anchor ?? clampSelection(doc, selection) : undefined;
+    moveSelection(head, anchor);
+  }
+
+  function moveHorizontal(direction: 'left' | 'right', extend: boolean): void {
+    const range = extend ? null : getSelectionRange(doc, selection);
+    if (range) {
+      moveCaret({ rowId: range.row.id, offset: direction === 'left' ? range.start : range.end }, false);
       return;
     }
-    selection = next;
-    notify();
-  };
+    const move = direction === 'left' ? moveCaretLeft : moveCaretRight;
+    moveCaret(move(doc, selection), extend);
+  }
+
+  function moveVertical(direction: 'up' | 'down', extend: boolean): boolean {
+    const move = direction === 'up' ? moveCaretUp : moveCaretDown;
+    const target = move(doc, selection);
+    if (samePoint(target, selection)) {
+      return false;
+    }
+    moveCaret(target, extend);
+    return true;
+  }
 
   const session: KernelSession = {
-    getDoc(): FormulaDoc {
+    getDoc() {
       return doc;
     },
-    getSelection(): FormulaCaretSelection {
-      return { ...selection };
+    getSelection() {
+      return selection.anchor ? { ...selection, anchor: { ...selection.anchor } } : { ...selection };
     },
-    loadLatex(source: string): FormulaLoadResult {
+    loadLatex(source) {
       const parsed = parseLatex(source);
       if (!parsed.ok) {
-        return { ok: false, diagnostics: parsed.diagnostics };
+        return parsed;
       }
       doc = parsed.doc;
       selection = getInitialSelection(doc);
@@ -122,28 +154,43 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       notify();
       return { ok: true };
     },
-    insertText(text: string): boolean {
-      return applyCommand(insertTextAtSelection(doc, selection, text), 'insert', true);
+    insertText(text, mergeable = true) {
+      const reason = mergeable && !selection.anchor ? 'insert' : 'structure';
+      return applyCommand(insertTextAtSelection(doc, selection, text), reason);
     },
-    insertFraction(): boolean {
-      return applyCommand(insertFractionAtSelection(doc, selection), 'structure', false);
+    insertFraction() {
+      return session.insertStructure({ type: 'frac' });
     },
-    deleteBackward(): boolean {
-      return applyCommand(deleteBackwardAtSelection(doc, selection), 'delete', false);
+    insertStructure(structure) {
+      return applyCommand(insertStructureAtSelection(doc, selection, structure), 'structure');
     },
-    moveCaretLeft(): void {
-      moveSelection(moveCaretLeftCommand(doc, selection));
+    closeDelimiter(delimiter) {
+      const target = closeDelimiterAtCaret(doc, selection, delimiter);
+      if (!target) {
+        return false;
+      }
+      moveSelection(target);
+      return true;
     },
-    moveCaretRight(): void {
-      moveSelection(moveCaretRightCommand(doc, selection));
+    deleteBackward() {
+      return applyCommand(deleteBackwardAtSelection(doc, selection), 'delete');
     },
-    moveCaretUp(): void {
-      moveSelection(moveCaretUpCommand(doc, selection));
+    deleteForward() {
+      return applyCommand(deleteForwardAtSelection(doc, selection), 'delete');
     },
-    moveCaretDown(): void {
-      moveSelection(moveCaretDownCommand(doc, selection));
+    moveCaretLeft(extend = false) {
+      moveHorizontal('left', extend);
     },
-    moveNextPlaceholder(): boolean {
+    moveCaretRight(extend = false) {
+      moveHorizontal('right', extend);
+    },
+    moveCaretUp(extend = false) {
+      return moveVertical('up', extend);
+    },
+    moveCaretDown(extend = false) {
+      return moveVertical('down', extend);
+    },
+    moveNextPlaceholder() {
       const target = moveNextPlaceholderTarget(doc, selection);
       if (!target) {
         return false;
@@ -151,7 +198,7 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       moveSelection(target);
       return true;
     },
-    movePreviousPlaceholder(): boolean {
+    movePreviousPlaceholder() {
       const target = movePreviousPlaceholderTarget(doc, selection);
       if (!target) {
         return false;
@@ -159,16 +206,35 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       moveSelection(target);
       return true;
     },
-    setCaret(rowId: string, offset: number): void {
-      const next = clampSelection(doc, { rowId, offset });
-      mergeBreaker = true;
-      if (next.rowId === selection.rowId && next.offset === selection.offset) {
-        return;
-      }
-      selection = next;
-      notify();
+    setCaret(rowId, offset, extend = false) {
+      moveCaret(clampSelection(doc, { rowId, offset }), extend);
     },
-    undo(): boolean {
+    setRange(anchor, head) {
+      moveSelection(clampSelection(doc, head), clampSelection(doc, anchor));
+    },
+    selectAll() {
+      session.setRange({ rowId: doc.root.id, offset: 0 }, { rowId: doc.root.id, offset: doc.root.children.length });
+    },
+    copySelection() {
+      const range = getSelectionRange(doc, selection);
+      if (!range) {
+        return { ok: false, reason: 'empty' };
+      }
+      const fragment = { ...doc, root: { ...range.row, children: range.row.children.slice(range.start, range.end) } };
+      return saveDoc(fragment);
+    },
+    pasteLatex(source) {
+      if (!source.trim()) {
+        return { ok: true };
+      }
+      const parsed = parseLatex(source);
+      if (!parsed.ok) {
+        return parsed;
+      }
+      applyCommand(replaceSelection(doc, selection, parsed.doc.root.children), 'structure');
+      return { ok: true };
+    },
+    undo() {
       const entry = history.popUndo();
       if (!entry) {
         return false;
@@ -179,7 +245,7 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       notify();
       return true;
     },
-    redo(): boolean {
+    redo() {
       const entry = history.popRedo();
       if (!entry) {
         return false;
@@ -190,23 +256,16 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       notify();
       return true;
     },
-    canUndo(): boolean {
+    canUndo() {
       return history.canUndo();
     },
-    canRedo(): boolean {
+    canRedo() {
       return history.canRedo();
     },
-    save(): FormulaSaveResult {
-      if (doc.root.children.length === 0) {
-        return { ok: false, reason: 'empty' };
-      }
-      const firstEmptyRequired = collectRequiredEmptyRows(doc)[0];
-      if (firstEmptyRequired) {
-        return { ok: false, reason: 'incomplete', target: { rowId: firstEmptyRequired.id, offset: 0 } };
-      }
-      return { ok: true, latex: serializeFormulaDoc(doc) };
+    save() {
+      return saveDoc(doc);
     },
-    subscribe(listener: () => void): () => void {
+    subscribe(listener) {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
@@ -215,4 +274,15 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
   };
 
   return session;
+}
+
+function saveDoc(doc: FormulaDoc): FormulaSaveResult {
+  if (doc.root.children.length === 0) {
+    return { ok: false, reason: 'empty' };
+  }
+  const firstEmptyRequired = collectRequiredEmptyRows(doc)[0];
+  if (firstEmptyRequired) {
+    return { ok: false, reason: 'incomplete', target: { rowId: firstEmptyRequired.id, offset: 0 } };
+  }
+  return { ok: true, latex: serializeFormulaDoc(doc) };
 }

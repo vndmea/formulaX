@@ -1,3 +1,5 @@
+import type { FormulaNode, FormulaRowRole } from '../kernel/types';
+
 export interface FormulaMetricsStyle {
   fontSize: number;
   fontFamily?: string;
@@ -12,9 +14,19 @@ export interface FormulaMetrics {
   measureText(text: string, style: FormulaMetricsStyle): FormulaMeasuredText;
 }
 
-export type FormulaBoxKind = 'row' | 'symbol' | 'placeholder' | 'frac';
+export type FormulaBoxKind = 'row' | 'placeholder' | FormulaNode['type'];
 
-export type FormulaPlaceholderRole = 'root' | 'numerator' | 'denominator';
+export interface FormulaVisualLine {
+  start: number;
+  end: number;
+  y: number;
+  height: number;
+}
+
+export interface FormulaLayoutMark {
+  role: 'frac-rule' | 'radical-sign' | 'delimiter-open' | 'delimiter-close';
+  path: string;
+}
 
 export interface FormulaLayoutBox {
   kind: FormulaBoxKind;
@@ -24,17 +36,21 @@ export interface FormulaLayoutBox {
   width: number;
   height: number;
   text?: string;
+  fontSize?: number;
   children?: FormulaLayoutBox[];
-  placeholderRole?: FormulaPlaceholderRole;
+  placeholderRole?: FormulaRowRole;
   ruleY?: number;
+  marks?: FormulaLayoutMark[];
 }
 
 export interface FormulaLayout {
   root: FormulaLayoutBox;
   width: number;
   height: number;
+  lines: FormulaVisualLine[];
 }
 
 export interface FormulaLayoutOptions {
   fontSize?: number;
+  maxWidth?: number;
 }
