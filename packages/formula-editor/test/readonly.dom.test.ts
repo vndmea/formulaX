@@ -137,7 +137,9 @@ it('EDITOR-006 AC02 returns positioned diagnostics and produces no view', () => 
     expect(unclosed.diagnostics[0].type).toBe('unclosed-group');
     expect(unclosed.diagnostics[0].position).toBe(10);
   }
-  const unknown = renderFormula('\\sin', { document, metrics });
+  // \varepsilon stays an out-of-batch symbol variant (EDITOR-005 deferred list);
+  // \sin becomes a supported command in stage 3, so it cannot anchor this assertion.
+  const unknown = renderFormula('\\varepsilon', { document, metrics });
   expect(unknown.ok).toBe(false);
   if (!unknown.ok) {
     expect(unknown.diagnostics[0].type).toBe('unsupported-command');
