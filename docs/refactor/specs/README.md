@@ -6,6 +6,8 @@
 
 第二阶段已确认规格包括 [EDITOR-003 根式、上下标和括号](EDITOR-003.md) 以及 [EDITOR-004 选区、剪贴板、换行和输入法](EDITOR-004.md)。
 
+第三阶段草案：[EDITOR-005 大运算符、函数、符号、矩阵与分段](EDITOR-005.md) 与 [EDITOR-006 只读视图与共用布局](EDITOR-006.md)（架构决策见 [ADR-0003](../../adr/0003-readonly-view-shared-layout.md)）。确认后进入实施；阶段交接见[第三阶段工作包记录](../HANDOVER-PHASE-3.md)。
+
 ## 场景的写法
 
 | 场景编号 | 前置条件 | 操作 | 可观察结果 | 用例位置与验证方式 |
