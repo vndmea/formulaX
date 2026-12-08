@@ -17,7 +17,7 @@
 | 3-R1 | 接口与 ADR 复核 | ds-pro | 005/006/ADR-0003 草案 + 探针结果 | 评审意见（`reviews/EDITOR-PHASE-3-DESIGN.md`，产品代码除外） | 书面放行或修改清单 | 第一轮完成（暂不放行：M1–M5 必改 + S1–S6 建议，§8）；M1–M5 与 S1–S6 已全部吸收修订，待第二轮复核 |
 | 3-Q1 | 规格压测与验收矩阵 | ds-flash | 005/006/ADR-0003 草案 | QA 独立用例与矩阵（`reviews/EDITOR-PHASE-3.md`，临时夹具放未跟踪目录或仓库外，沿用阶段二证据归档模式） | 矩阵 + 冲突清单（C3-xx） | 完成（S3-* 已映射 AC 编号；C3-01..20 冲突清单中约 10 项已由规格答复；黑盒基线探针 34 用例 9 过/25 败，失败均为本批未实现命令，属预期；夹具制备中） |
 | 3-U1 | 阶段规格确认 | 用户 | 评审与压测汇总 | — | 用户确认阶段三边界 | 完成（2026-12-08，经 gpt 转达选「按路线图收口」：本批=大运算符默认限位、函数与符号、矩阵与分段、工具栏、共享布局与独立只读视图；显式 `\limits`/`\nolimits`、样式切换、装饰、多行环境留后续批次） |
-| 3-I1 | 共用绘制路径抽取 + 只读入口 | glm | ADR-0003（经 3-R1 复核与 3-U1 确认） | `packages/formula-editor/src/view/**`、只读入口文件、EDITOR-006 用例 | EDITOR-006 AC01–AC02 用例绿，阶段一、二回归绿 | 完成（`src/view/draw.ts` 抽取共用绘制；`src/readonly.ts` 入口 + `exports["./readonly"]`；AC01/AC02 jsdom 用例 6 条绿；全量 240/240 绿；本地提交 `7bc194a`） |
+| 3-I1 | 共用绘制路径抽取 + 只读入口 | glm | ADR-0003（经 3-R1 复核与 3-U1 确认） | `packages/formula-editor/src/view/**`、只读入口文件、EDITOR-006 用例 | EDITOR-006 AC01–AC02 用例绿，阶段一、二回归绿 | 完成（`src/view/draw.ts` 抽取共用绘制；`src/readonly.ts` 入口 + `exports["./readonly"]`；AC01/AC02 jsdom 用例 6 条绿；全量 240/240 绿；Playwright Chromium 19/19 绿；本地提交 `7bc194a`） |
 | 3-I2 | 大运算符、函数、符号 | glm | EDITOR-005 相应章节 | `packages/formula-editor/src/**`（kernel 符号表、latex、layout、browser）、对应用例 | AC01–AC05、AC10 用例绿；交付随候选附节点类型清单、槽位抽象变更点、依赖图（无反向 import）、无 DOM import 用例、bigop/matrix 往返用例、只读共享布局用例（ds-pro §7 放行证据清单） | 进行中（符号表 `kernel/symbols.ts` + 57 符号/8 函数/4 大运算符与 7 条用例已入库并绿，随 `7bc194a` 提交；parse/serialize/layout 集成由 glm 继续） |
 | 3-I3 | 矩阵与分段 | glm | EDITOR-005 相应章节 | 同 3-I2（与 3-I2 不同文件并行，同一文件不并行编辑） | AC06–AC09 用例绿 | 未启动 |
 | 3-I4 | 工具栏模板化与演示页 | glm（可拆子代理） | EDITOR-005 §工具栏 | `packages/formula-editor/test/browser/**`、插件与工具栏相关源码 | AC08 用例绿 | 未启动 |
