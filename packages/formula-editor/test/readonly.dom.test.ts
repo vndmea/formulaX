@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { createFormulaEditor } from '../src/browser';
 import { parseLatex } from '../src/kernel/latex/parse';
 import { renderFormula } from '../src/readonly';
 import type { RenderFormulaOptions, RenderFormulaResult } from '../src/readonly';
@@ -90,6 +91,41 @@ it('EDITOR-006 AC01 maxWidth wraps readonly output through the shared layout rul
   mustSucceed(narrow);
   expect(narrow.element.getAttribute('width')).not.toBe(plain.element.getAttribute('width'));
   expect(Number(narrow.element.getAttribute('height'))).toBeGreaterThan(Number(plain.element.getAttribute('height')));
+});
+
+it('EDITOR-006 AC01 full editor and readonly render identical boxes with injected fixed metrics', () => {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const metrics = fixedMetrics();
+  const editor = createFormulaEditor({ el: host, metrics });
+  const latex = '\\frac{a}{b}+\\sqrt{x}';
+  expect(editor.loadLatex(latex)).toMatchObject({ ok: true });
+
+  const readonly = renderFormula(latex, { document, metrics });
+  mustSucceed(readonly);
+
+  const editorSvg = host.querySelector('.formula-editor__svg') as SVGSVGElement;
+  const editorWrapper = (editorSvg.children[1] as SVGGElement).firstElementChild as SVGGElement;
+  const readonlyWrapper = readonly.element.firstElementChild as SVGGElement;
+  expect(stripNodeIds(readonlyWrapper.innerHTML)).toBe(stripNodeIds(editorWrapper.innerHTML));
+
+  const editorBoxCount = editorSvg.querySelectorAll('[data-fx-box]').length;
+  expect(readonly.element.querySelectorAll('[data-fx-box]').length).toBe(editorBoxCount);
+  expect(editorSvg.querySelector('[data-fx-role="caret"]')).not.toBeNull();
+  expect(readonly.element.querySelector('[data-fx-role="caret"]')).toBeNull();
+
+  editor.destroy();
+  host.remove();
+});
+
+it('createFormulaEditor rejects an invalid injected metrics object', () => {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  try {
+    expect(() => createFormulaEditor({ el: host, metrics: {} as never })).toThrow(TypeError);
+  } finally {
+    host.remove();
+  }
 });
 
 it('EDITOR-006 AC02 returns positioned diagnostics and produces no view', () => {

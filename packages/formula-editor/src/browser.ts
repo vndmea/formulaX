@@ -7,6 +7,7 @@ import type {
   FormulaSelection,
   FormulaStructure,
 } from './kernel/types';
+import type { FormulaMetrics } from './layout/types';
 import { createBrowserMetrics } from './metrics/browser';
 import { createSvgView } from './view/svg';
 
@@ -41,6 +42,7 @@ export interface FormulaEditorOptions {
   el: HTMLElement;
   layout?: FormulaEditorLayoutOptions;
   plugins?: FormulaEditorPlugin[];
+  metrics?: FormulaMetrics;
 }
 
 export interface FormulaEditorHandle extends FormulaEditorPluginCommands {
@@ -72,6 +74,10 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   }
   const resolvedLayout = validateLayout(options.layout);
   const plugins = validatePlugins(options.plugins);
+  if (options.metrics !== undefined
+    && (typeof options.metrics !== 'object' || options.metrics === null || typeof options.metrics.measureText !== 'function')) {
+    throw new TypeError('createFormulaEditor metrics must be an object providing measureText.');
+  }
   if (liveEditors.has(el)) {
     throw new Error('createFormulaEditor: the provided el already hosts a live formula editor instance.');
   }
@@ -186,7 +192,15 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   } else {
     root.appendChild(surface);
   }
-  const metrics = createBrowserMetrics(root);
+  const injectedMetrics = options.metrics;
+  let browserMetrics: ReturnType<typeof createBrowserMetrics> | null = null;
+  let metrics: FormulaMetrics;
+  if (injectedMetrics === undefined) {
+    browserMetrics = createBrowserMetrics(root);
+    metrics = browserMetrics;
+  } else {
+    metrics = injectedMetrics;
+  }
   const view = createSvgView(document, metrics);
   surface.appendChild(view.getElement());
   root.appendChild(feedback);
@@ -488,7 +502,9 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     liveEditors.delete(el);
     unsubscribe();
     view.destroy();
-    metrics.destroy();
+    if (browserMetrics) {
+      browserMetrics.destroy();
+    }
     root.remove();
   }
 

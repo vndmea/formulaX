@@ -36,6 +36,7 @@
 
 - `packages/formula-editor/src/view` 内部需要重构：绘制路径与反馈层分离。不改 `createFormulaEditor` 的公开 API，不改现有验收行为。
 - 浏览器侧度量（`createBrowserMetrics`）会挂载测量容器：只读入口渲染完成后，度量资源的释放由调用方负责，入口自身不持有全局状态、不留全局残留。
+- 为使固定度量一致性用例不依赖真实浏览器文本测量，`createFormulaEditor` 新增可选 `metrics` 注入（增量公开选项；缺省仍为 `createBrowserMetrics`，编辑器只销毁自建的度量，注入度量归调用方）。几何一致性断言据此可在 jsdom 下执行，Chromium 实测（`getBBox`）作为补充。
 - 布局盒子结构如需为只读场景新增字段，走本 ADR 修订，不静默扩展。
 - 阶段四宿主显示、阶段五覆盖路线的只读渲染验收都以此入口为准。
 
