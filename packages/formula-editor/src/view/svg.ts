@@ -1,7 +1,8 @@
 import { getSelectionRange } from '../kernel/selection';
 import type { FormulaCaretSelection, FormulaDoc, FormulaSelection } from '../kernel/types';
-import { DEFAULT_FONT_SIZE, FORMULA_FONT_FAMILY, layoutFormula } from '../layout/layout';
+import { DEFAULT_FONT_SIZE, layoutFormula } from '../layout/layout';
 import type { FormulaLayout, FormulaLayoutBox, FormulaMetrics, FormulaVisualLine } from '../layout/types';
+import { applyFormulaSvgSize, createSvgLine, drawFormulaContent, stylePlaceholder } from './draw';
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
@@ -30,7 +31,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
   highlights.setAttribute('pointer-events', 'none');
   adornments.setAttribute('pointer-events', 'none');
   svg.append(highlights, content, adornments);
-  const placeholders = new Map<string, SVGRectElement>();
+  let placeholders: Map<string, SVGRectElement> = new Map();
   let layout: FormulaLayout | null = null;
   let renderedDoc: FormulaDoc | undefined;
   let renderedWidth: number | undefined;
@@ -42,12 +43,11 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
       layout = layoutFormula(doc, metrics, { fontSize, maxWidth });
       renderedDoc = doc;
       renderedWidth = maxWidth;
-      svg.setAttribute('width', String(layout.width));
-      svg.setAttribute('height', String(layout.height));
-      svg.setAttribute('viewBox', '0 0 ' + layout.width + ' ' + layout.height);
-      placeholders.clear();
+      applyFormulaSvgSize(svg, layout);
+      const drawn = drawFormulaContent(document, layout, fontSize);
+      placeholders = drawn.placeholders;
       activePlaceholder = undefined;
-      content.replaceChildren(appendBox(layout.root, 0, 0));
+      content.replaceChildren(drawn.content);
     }
 
     highlights.replaceChildren();
@@ -80,75 +80,6 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     }
   }
 
-  function stylePlaceholder(rect: SVGRectElement, active: boolean): void {
-    rect.setAttribute('fill', active ? 'rgba(37, 99, 235, 0.12)' : 'rgba(37, 99, 235, 0.05)');
-    rect.setAttribute('stroke', active ? '#2563eb' : '#9ca3af');
-  }
-
-  function appendBox(box: FormulaLayoutBox, parentX: number, parentY: number): SVGElement {
-    const group = document.createElementNS(SVG_NAMESPACE, 'g');
-    group.setAttribute('data-fx-box', box.kind);
-    group.setAttribute('data-fx-node-id', box.nodeId);
-    group.setAttribute('transform', 'translate(' + (box.x - parentX) + ', ' + (box.y - parentY) + ')');
-
-    if (box.kind === 'row' || box.kind === 'placeholder') {
-      group.setAttribute('data-fx-row-id', box.nodeId);
-    }
-    if (box.kind === 'symbol') {
-      const text = document.createElementNS(SVG_NAMESPACE, 'text');
-      text.setAttribute('x', String(box.width / 2));
-      text.setAttribute('y', String(box.height / 2));
-      text.setAttribute('dy', '0.1em');
-      text.setAttribute('text-anchor', 'middle');
-      text.setAttribute('dominant-baseline', 'middle');
-      text.setAttribute('font-size', String(box.fontSize ?? fontSize));
-      text.setAttribute('font-family', FORMULA_FONT_FAMILY);
-      text.setAttribute('fill', '#111827');
-      text.textContent = box.text ?? '';
-      group.appendChild(text);
-      return group;
-    }
-    if (box.kind === 'placeholder') {
-      const rect = document.createElementNS(SVG_NAMESPACE, 'rect');
-      rect.setAttribute('width', String(box.width));
-      rect.setAttribute('height', String(box.height));
-      rect.setAttribute('rx', '3');
-      stylePlaceholder(rect, false);
-      placeholders.set(box.nodeId, rect);
-      rect.setAttribute('stroke-dasharray', '4 3');
-      group.appendChild(rect);
-      return group;
-    }
-    for (const child of box.children ?? []) {
-      group.appendChild(appendBox(child, box.x, box.y));
-    }
-    for (const mark of box.marks ?? []) {
-      const path = document.createElementNS(SVG_NAMESPACE, 'path');
-      path.setAttribute('d', mark.path);
-      path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', '#111827');
-      path.setAttribute('stroke-width', '1.25');
-      path.setAttribute('data-fx-role', mark.role);
-      group.appendChild(path);
-    }
-    if (box.ruleY !== undefined) {
-      group.appendChild(line(0, box.ruleY - box.y, box.width, box.ruleY - box.y, '#111827', 'frac-rule'));
-    }
-    return group;
-  }
-
-  function line(x1: number, y1: number, x2: number, y2: number, stroke: string, role: string): SVGLineElement {
-    const element = document.createElementNS(SVG_NAMESPACE, 'line');
-    element.setAttribute('x1', String(x1));
-    element.setAttribute('x2', String(x2));
-    element.setAttribute('y1', String(y1));
-    element.setAttribute('y2', String(y2));
-    element.setAttribute('stroke', stroke);
-    element.setAttribute('stroke-width', role === 'caret' ? '1.5' : '1');
-    element.setAttribute('data-fx-role', role);
-    return element;
-  }
-
   function buildCaret(current: FormulaLayout, selection: FormulaCaretSelection): SVGElement | null {
     const row = [...rows(current.root)].find((box) => box.nodeId === selection.rowId);
     if (!row) {
@@ -158,7 +89,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     const visualLine = current.lines[lineIndex];
     const x = offsetX(row, selection.offset, visualLine?.start ?? 0);
     const y = visualLine?.y ?? row.y;
-    return line(x, y, x, y + (visualLine?.height ?? row.height), '#2563eb', 'caret');
+    return createSvgLine(document, x, y, x, y + (visualLine?.height ?? row.height), '#2563eb', 'caret');
   }
 
   function coordinates(clientX: number, clientY: number): DOMPoint | null {

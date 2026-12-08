@@ -4,6 +4,7 @@ export default defineConfig({
   entry: {
     index: 'src/index.ts',
     browser: 'src/browser.ts',
+    readonly: 'src/readonly.ts',
   },
   format: ['esm', 'cjs'],
   dts: true,

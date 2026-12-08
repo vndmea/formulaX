@@ -30,6 +30,11 @@
       "types": "./dist/browser.d.ts",
       "import": "./dist/browser.js",
       "require": "./dist/browser.cjs"
+    },
+    "./readonly": {
+      "types": "./dist/readonly.d.ts",
+      "import": "./dist/readonly.js",
+      "require": "./dist/readonly.cjs"
     }
   },
   "files": [
