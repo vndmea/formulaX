@@ -106,6 +106,13 @@ describe('EDITOR-005 symbol tables', () => {
     expect(getSymbol('alpha')?.glyph).toBe('α');
     expect(getSymbol('to')?.mathClass).toBe('rel');
     expect(getSymbol('rightarrow')?.glyph).toBe('→');
+    // Confusable glyphs pinned to KaTeX v0.19.1 codepoints (no visual copy-swap):
+    //   \epsilon=U+03F5  \varepsilon=U+03B5  \phi=U+03D5  \varphi=U+03C6  \cdot=U+22C5
+    expect(getSymbol('epsilon')?.glyph).toBe('\u03F5');
+    expect(getSymbol('varepsilon')?.glyph).toBe('\u03B5');
+    expect(getSymbol('phi')?.glyph).toBe('\u03D5');
+    expect(getSymbol('varphi')?.glyph).toBe('\u03C6');
+    expect(getSymbol('cdot')?.glyph).toBe('\u22C5');
     expect(getFunctionAtom('sin')?.text).toBe('sin');
     expect(getBigOperator('sum')?.glyphScale).toBe(1.4);
     expect(getBigOperator('int')?.limitsMode).toBe('sub-sup');

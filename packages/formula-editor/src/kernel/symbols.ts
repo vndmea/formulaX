@@ -54,7 +54,7 @@ export const greekLowercaseSymbols: readonly FormulaSymbolEntry[] = Object.freez
   symbolEntry('beta', 'β', 'ord'),
   symbolEntry('gamma', 'γ', 'ord'),
   symbolEntry('delta', 'δ', 'ord'),
-  symbolEntry('epsilon', 'ε', 'ord'),
+  symbolEntry('epsilon', '\u03F5', 'ord'), // ϵ U+03F5 lunate，勿与 \varepsilon 的 ε U+03B5 对调
   symbolEntry('zeta', 'ζ', 'ord'),
   symbolEntry('eta', 'η', 'ord'),
   symbolEntry('theta', 'θ', 'ord'),
@@ -69,14 +69,14 @@ export const greekLowercaseSymbols: readonly FormulaSymbolEntry[] = Object.freez
   symbolEntry('sigma', 'σ', 'ord'),
   symbolEntry('tau', 'τ', 'ord'),
   symbolEntry('upsilon', 'υ', 'ord'),
-  symbolEntry('phi', 'φ', 'ord'),
+  symbolEntry('phi', '\u03D5', 'ord'), // ϕ U+03D5，勿与 \varphi 的 φ U+03C6 对调
   symbolEntry('chi', 'χ', 'ord'),
   symbolEntry('psi', 'ψ', 'ord'),
   symbolEntry('omega', 'ω', 'ord'),
   // S5-A 希腊变体（KaTeX 支持表 Letters/Greek，类 ord）：
-  symbolEntry('varepsilon', 'ϵ', 'ord'),
+  symbolEntry('varepsilon', '\u03B5', 'ord'), // ε U+03B5，勿与 \epsilon 的 ϵ U+03F5 对调
   symbolEntry('vartheta', 'ϑ', 'ord'),
-  symbolEntry('varphi', 'ϕ', 'ord'),
+  symbolEntry('varphi', '\u03C6', 'ord'), // φ U+03C6，勿与 \phi 的 ϕ U+03D5 对调
   symbolEntry('varsigma', 'ς', 'ord'),
 ]);
 
@@ -97,7 +97,7 @@ export const greekUppercaseSymbols: readonly FormulaSymbolEntry[] = Object.freez
 export const binarySymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('times', '×', 'bin'),
   symbolEntry('div', '÷', 'bin'),
-  symbolEntry('cdot', '·', 'bin'),
+  symbolEntry('cdot', '\u22C5', 'bin'), // ⋅ U+22C5 DOT OPERATOR，非 · U+00B7 MIDDLE DOT
   symbolEntry('pm', '±', 'bin'),
   symbolEntry('mp', '∓', 'bin'),
   // S5-A 集合/逻辑二元运算（KaTeX 支持表 Operators/Binary，类 bin）：
