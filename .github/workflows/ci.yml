@@ -63,6 +63,13 @@ jobs:
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile
 
+      # Typecheck resolves the adapter package and its kernel subpath imports
+      # (browser/readonly) in release form (dist, gitignored), so dist must
+      # exist on a fresh runner. (Cloud run 48267628222 finding, QA §9,
+      # glm ruling, checkpoint 12.)
+      - name: Build packages for typecheck (dist resolution)
+        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/ckeditor5-next build
+
       - name: Typecheck
         run: corepack pnpm typecheck
 
@@ -87,6 +94,11 @@ jobs:
 
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile
+
+      # Same dist-resolution requirement as typecheck: the adapter's vitest
+      # suites import kernel subpath entries in release form.
+      - name: Build packages for vitest (dist resolution)
+        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/ckeditor5-next build
 
       - name: Vitest
         run: corepack pnpm test
