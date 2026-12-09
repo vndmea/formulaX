@@ -84,8 +84,8 @@ describe('phase 3: parse/serialize — operators, functions, symbols', () => {
     expect(serializeFormulaDoc(mustParse('\\rightarrow'))).toBe('\\rightarrow');
     expect(mustParse('\\to').root.children[0]).toMatchObject({ type: 'symbol', value: '→', command: 'to' });
     expect(serializeFormulaDoc(mustParse('\\alpha_2'))).toBe('\\alpha_{2}');
-    // 解析吃掉源内空白，序列化按紧凑规范输出（a\timesb 再解析语义不变）。
-    expect(serializeFormulaDoc(mustParse('a\\times b'))).toBe('a\\timesb');
+    // \times 是控制字，后接字母会粘成未知命令 \timesb；序列化补分隔空格（d1 修复）。
+    expect(serializeFormulaDoc(mustParse('a\\times b'))).toBe('a\\times b');
   });
 
   it('accepts < and > as relation characters', () => {

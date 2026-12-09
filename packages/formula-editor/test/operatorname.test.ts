@@ -34,7 +34,7 @@ describe('phase 5 prep: \\operatorname parse and serialize (S5-B)', () => {
   it('roundtrips \\operatorname{foo}f without inserting a space', () => {
     // \operatorname{...} 以 } 自界定，后继字母无粘连歧义，保留紧凑输出。
     expect(serializeFormulaDoc(mustParse('\\operatorname{foo}f'))).toBe('\\operatorname{foo}f');
-    // 源内空格按既有紧凑规范丢弃（同 a\timesb → a\timesb 的口径）。
+    // \operatorname{...} 以 } 结尾（非控制字），后继 f 无粘连歧义，源内空格不保留（d1 规则不触发）。
     expect(serializeFormulaDoc(mustParse('\\operatorname{foo} f'))).toBe('\\operatorname{foo}f');
     expect(serializeFormulaDoc(mustParse('\\operatorname{foo}(x)'))).toBe('\\operatorname{foo}(x)');
     expect(serializeFormulaDoc(mustParse('\\operatorname{argmax}'))).toBe('\\operatorname{argmax}');
