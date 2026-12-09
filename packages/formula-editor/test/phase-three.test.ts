@@ -218,6 +218,11 @@ describe('phase 3: insertStructure payloads', () => {
       { type: 'operator', command: 'oiint' } as unknown as FormulaStructure,
       { type: 'operator' } as unknown as FormulaStructure,
       { type: 'bogus' } as unknown as FormulaStructure,
+      // 窄字面量并集的运行时守卫（pro0813 §10.3 观察的对称补齐）：
+      { type: 'delimiters', open: '{' } as unknown as FormulaStructure,
+      { type: 'delimiters', open: undefined } as unknown as FormulaStructure,
+      { type: 'delimiters', open: '(', stretchy: 'yes' } as unknown as FormulaStructure,
+      { type: 'scripts', role: 'middle' } as unknown as FormulaStructure,
     ];
     for (const structure of cases) {
       expect(session.insertStructure(structure)).toBe(false);

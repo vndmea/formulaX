@@ -94,6 +94,15 @@ export function insertStructureAtSelection(
       return replaceItems(doc, row, start, end, [node], { rowId: slot.id, offset: 0 });
     }
     case 'delimiters': {
+      // 窄字面量并集的运行时守卫（pro0813 §10.3 非阻断观察的对称补齐）：
+      // 宿主若以 `as any` 注入非法 open/stretchy，原子拒绝而非产生
+      // `closeDelimiter[非法]=undefined` 之类的坏节点。
+      if (
+        (structure.open !== '(' && structure.open !== '[') ||
+        (structure.stretchy !== undefined && typeof structure.stretchy !== 'boolean')
+      ) {
+        return { doc, selection, changed: false };
+      }
       const body = createRow(chosen);
       const node: FormulaNode = {
         type: 'delimiters',
@@ -105,6 +114,10 @@ export function insertStructureAtSelection(
       return replaceItems(doc, row, start, end, [node], { rowId: body.id, offset: chosen.length });
     }
     case 'scripts': {
+      // 同上：role 仅接受 'sub' | 'sup'，非法值原子拒绝。
+      if (structure.role !== 'sub' && structure.role !== 'sup') {
+        return { doc, selection, changed: false };
+      }
       const baseStart = range ? start : start - 1;
       const baseItems = range ? chosen : row.children.slice(Math.max(0, baseStart), start);
       const item = baseItems.length === 1 ? baseItems[0] : undefined;
