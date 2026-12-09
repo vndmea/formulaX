@@ -24,6 +24,7 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
   switch (node.type) {
     case 'symbol':
     case 'function':
+    case 'spacing':
       return [];
     case 'frac':
       return [
@@ -107,6 +108,9 @@ export function canAttachScript(node: FormulaNode | undefined): node is FormulaN
       return /^[A-Za-z0-9]$/.test(node.value) || node.command !== undefined;
     case 'operator':
       // 运算符的上下限是节点自身字段，不允许再包 scripts。
+      return false;
+    case 'spacing':
+      // 间距原子不是可挂角标的底数。
       return false;
     default:
       return true;
