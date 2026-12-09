@@ -142,6 +142,13 @@ jobs:
         id: install-chromium
         run: corepack pnpm exec playwright install --with-deps chromium
 
+      # Host demo resolves the two workspace packages in release form (dist,
+      # gitignored, no build hooks), so the dist must exist before the host
+      # suite runs on a fresh runner. Build only the two consumed packages.
+      # (pro0813 review finding 40b1e088, glm ruling, checkpoint 10 补充.)
+      - name: Build packages for host-ckeditor5 suite
+        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/ckeditor5-next build
+
       - name: Playwright runtime regression
         id: playwright-runtime
         if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
