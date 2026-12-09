@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createKernelSession, parseLatex, serializeFormulaDoc } from '../src/index';
+import { layoutFormula } from '../src/layout/layout';
 import type { FormulaDoc, FormulaStructure } from '../src/index';
 
 function mustParse(source: string): FormulaDoc {
@@ -296,5 +297,44 @@ describe('phase 3: navigation semantics', () => {
     expect(session.getSelection().rowId).toBe(operator.sup?.id);
     expect(session.moveCaretDown()).toBe(true);
     expect(session.getSelection().rowId).toBe(operator.sub?.id);
+  });
+});
+
+describe('phase 3: atom spacing around delimiter groups (layout)', () => {
+  const metrics = {
+    measureText: (_text: string, style: { fontSize: number }) => ({
+      width: style.fontSize / 2,
+      height: style.fontSize,
+    }),
+  };
+
+  it('keeps `\\sin(` flush (op|open = 0, QA gap defect regression)', () => {
+    const { root } = layoutFormula(mustParse('\\sin(x)'), metrics);
+    const [fn, group] = root.children ?? [];
+    expect(fn?.kind).toBe('function');
+    expect(group?.kind).toBe('delimiters');
+    // QA 复现：1/6 em（5.333px @32）间距缺陷已修——现在紧贴。
+    expect(group.x - (fn.x + fn.width)).toBe(0);
+  });
+
+  it('keeps `\\sin\\left(x\\right)` flush on the same edge rule', () => {
+    const { root } = layoutFormula(mustParse('\\sin\\left(x\\right)'), metrics);
+    const [fn, group] = root.children ?? [];
+    expect(fn?.kind).toBe('function');
+    expect(group?.kind).toBe('delimiters');
+    expect(group.x - (fn.x + fn.width)).toBe(0);
+  });
+
+  it('spaces after the closing edge before a binary (close|bin = 2/9 em)', () => {
+    const { root } = layoutFormula(mustParse('2(x)+1'), metrics);
+    const [left, group, plus, one] = root.children ?? [];
+    expect(left?.kind).toBe('symbol');
+    expect(group?.kind).toBe('delimiters');
+    expect(plus?.kind).toBe('symbol');
+    // 定界符组右缘按闭类：`)` 与 `+` 之间 2/9 em（默认字号 32；浮点累加用容差）。
+    expect(plus.x - (group.x + group.width)).toBeCloseTo((2 / 9) * 32, 9);
+    // 左缘按开类：ord|open = 0（数字紧贴开括号）；bin|ord = 2/9 恢复正常。
+    expect(group.x - (left.x + left.width)).toBe(0);
+    expect(one.x - (plus.x + plus.width)).toBeCloseTo((2 / 9) * 32, 9);
   });
 });

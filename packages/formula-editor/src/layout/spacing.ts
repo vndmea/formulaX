@@ -42,7 +42,10 @@ const GREEK_LOWERCASE_COMMANDS: ReadonlySet<string> = new Set(
   greekLowercaseSymbols.map((entry) => entry.command),
 );
 
-/** 数学间距类：规则见 EDITOR-005。 */
+/** 数学间距类：规则见 EDITOR-005。定界符组（`(...)`、`[...]`）的左右缘
+ * 类别不对称：左缘是开符号、右缘是闭符号；`mathClassOfNode` 的单一返回值
+ * 取其左缘（开），行内相邻间距请改用 `leftMathClassOfNode`/
+ * `rightMathClassOfNode` 这对边缘函数。 */
 export function mathClassOfNode(node: FormulaNode): MathClass {
   switch (node.type) {
     case 'symbol':
@@ -59,9 +62,21 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
     case 'function':
     case 'operator':
       return 'op';
+    case 'delimiters':
+      return 'open';
     default:
       return 'ord';
   }
+}
+
+/** 节点左缘（与前行内容的接缝）的数学类：定界符组左缘是开符号。 */
+export function leftMathClassOfNode(node: FormulaNode): MathClass {
+  return node.type === 'delimiters' ? 'open' : mathClassOfNode(node);
+}
+
+/** 节点右缘（与后继项的接缝）的数学类：定界符组右缘是闭符号。 */
+export function rightMathClassOfNode(node: FormulaNode): MathClass {
+  return node.type === 'delimiters' ? 'close' : mathClassOfNode(node);
 }
 
 /** 相邻原子间距（em 值）：返回 0 表示不加间距。 */

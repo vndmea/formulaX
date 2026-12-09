@@ -69,5 +69,11 @@ function serializeNode(node: FormulaNode): string {
     }
     case 'group':
       return braced(node.body);
+    default: {
+      // 编译期穷举保护：新增节点类型而未加序列化分支时立即报编译错误，
+      // 而不是把节点静默序列化成空串（pro0813 §10 建议）。
+      const unhandled: never = node;
+      throw new Error('unhandled node type in serialize: ' + String((unhandled as FormulaNode).type));
+    }
   }
 }

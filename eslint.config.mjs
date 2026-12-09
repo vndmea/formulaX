@@ -5,7 +5,9 @@ import prettier from 'eslint-config-prettier';
 
 export default [
   {
-    ignores: ['**/dist/**', '**/coverage/**', '**/playwright-report/**', '**/test-results/**', '**/.pages-dist/**', 'apps/upload-demo/**'],
+    // `.qa-dflash/**` 是 QA 的本地快照工作区（自带 .gitignore 忽略自身），
+    // eslint 全仓扫描须跳过，否则其引入的脚本副本阻塞 pre-commit lint。
+    ignores: ['**/dist/**', '**/coverage/**', '**/playwright-report/**', '**/test-results/**', '**/.pages-dist/**', 'apps/upload-demo/**', '.qa-dflash/**'],
   },
   js.configs.recommended,
   {

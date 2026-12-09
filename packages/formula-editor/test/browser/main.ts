@@ -1,5 +1,6 @@
 import { createFormulaEditor } from '../../src/browser';
 import type { FormulaEditorHandle, FormulaEditorOptions } from '../../src/browser';
+import type { FormulaStructure } from '../../src/index';
 
 const container = document.querySelector<HTMLElement>('#formula')!;
 const result = document.querySelector<HTMLOutputElement>('#result')!;
@@ -25,6 +26,45 @@ window.formulaDemo = {
 document.querySelector('#insert')?.addEventListener('click', () => {
   editor.insertFraction();
 });
+
+// Phase-3 toolbar (EDITOR-005): big operators, functions, common symbols and
+// 2x2 matrix environments, inserted through the same editor.insertStructure
+// kernel command that the import path uses.
+interface PhaseThreeTemplate {
+  id: string;
+  label: string;
+  structure: FormulaStructure;
+}
+
+const phaseThreeTemplates: PhaseThreeTemplate[] = [
+  { id: 'insert-int', label: 'Insert \\int', structure: { type: 'operator', command: 'int' } },
+  { id: 'insert-sum', label: 'Insert \\sum', structure: { type: 'operator', command: 'sum' } },
+  { id: 'insert-lim', label: 'Insert \\lim', structure: { type: 'operator', command: 'lim' } },
+  { id: 'insert-sin', label: 'Insert \\sin', structure: { type: 'function', name: 'sin' } },
+  { id: 'insert-log', label: 'Insert \\log', structure: { type: 'function', name: 'log' } },
+  { id: 'insert-times', label: 'Insert \\times', structure: { type: 'symbol', command: 'times' } },
+  { id: 'insert-alpha', label: 'Insert \\alpha', structure: { type: 'symbol', command: 'alpha' } },
+  { id: 'insert-matrix', label: 'Insert matrix 2×2', structure: { type: 'matrix', rows: 2, columns: 2, env: 'matrix' } },
+  { id: 'insert-pmatrix', label: 'Insert pmatrix 2×2', structure: { type: 'matrix', rows: 2, columns: 2, env: 'pmatrix' } },
+  { id: 'insert-bmatrix', label: 'Insert bmatrix 2×2', structure: { type: 'matrix', rows: 2, columns: 2, env: 'bmatrix' } },
+  { id: 'insert-cases', label: 'Insert cases 2×2', structure: { type: 'matrix', rows: 2, columns: 2, env: 'cases' } },
+];
+
+const phaseThreeToolbar = document.createElement('div');
+phaseThreeToolbar.id = 'phase-three-toolbar';
+for (const template of phaseThreeTemplates) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = template.id;
+  button.textContent = template.label;
+  button.addEventListener('click', () => {
+    editor.insertStructure(template.structure);
+  });
+  phaseThreeToolbar.appendChild(button);
+}
+// Placed before #insert so the existing focus order (surface -> #save,
+// #insert -> surface on Shift+Tab) stays intact.
+document.querySelector('#insert')?.before(phaseThreeToolbar);
 
 document.querySelector('#save')?.addEventListener('click', () => {
   const saved = editor.save();

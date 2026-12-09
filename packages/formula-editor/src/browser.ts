@@ -529,6 +529,8 @@ function normalizeMathCharacter(char: string): string {
     case '＋': return '+';
     case '－': return '-';
     case '＝': return '=';
+    case '＜': return '<';
+    case '＞': return '>';
     default: return /^[Ａ-Ｚａ-ｚ０-９]$/.test(char) ? char.normalize('NFKC') : char;
   }
 }
