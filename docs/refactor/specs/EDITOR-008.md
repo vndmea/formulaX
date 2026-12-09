@@ -50,6 +50,11 @@
 | `\uparrow` / `\downarrow` | 已知偏差（注记） | 取 Rel（KaTeX 支持表双列注记）；`\left\uparrow` 界符用法延后登记 |
 | `\operatorname` 名内空格 | 限制登记 | 名内非 ASCII 字母（`arg\,max` 式）现返回 invalid-character；自由文本能力属 KaTeX 扩展行为，登记为后续批次候选项 |
 | 首批其余 98+8 项 | 已验收 | 见台账首段 |
+| 5-P3 批次 11 项（间距 7 + `\dfrac`/`\tfrac`/`\limits`/`\nolimits`） | 已验收 | 5-Q2 两轮收口（b6b0f82，§10–11）；间距值经独立参照核准；d1 序列化分隔缺陷修复同步覆盖既有 `a\times b` 类通用缺口 |
+| 5-P4 批次 19 项（重音 11 + 宽体 2 + 线 2 + 花括号 2 + 注记 2） | 已验收（含下列登记项） | 5-Q3 收口（2ba073c4，§13）；布局草案值经 QA 核准（gap 0.05em/线粗 0.06em/注记 0.68×） |
+| 重音 4 码点（`\bar` `\acute` `\grave` `\vec`） | 已知偏差 | 实现取 U+00AF/U+00B4/U+0060/U+2192，KaTeX 声明 U+02C9/U+02CA/U+02CB/U+20D7（vec 为 SVG 实现）；理由 = 字体栈可得性（Georgia 缺 U+02CA/U+02CB/U+2192；Cambria 全覆盖、Times 补 U+2192）；Cambria 实测 IoU：bar 1.0 / acute 0.769 / grave 0.731；7/11 重音码点与 KaTeX 完全一致，宽体（^/~）与花括号（U+23DE/U+23DF）与 stretchy 声明一致。组合附加符重访随字体度量策略批次评估（证据 glyph-shape.json） |
+| `\overset` 样例字面 `!` | 限制登记 | `!` 非可键入字面（isFormulaCharacter 既有集合未含，与本包无关）；台账样例取 `\overset{a}{=}`；`!` 字面量（含阶乘语义与 `\!` 解析交互）归后续符号/标点覆盖批次评估 |
+| 上花括号 gap 0（下花括号/线 0.05em） | 已知偏差 | 装饰-基座间距不对称观察（5-Q3 F3）；草案未规定花括号 gap；一致化列入下一产品提交清单 |
 
 ## 阶段四移交评审项裁定（glm，2026-12-09）
 
