@@ -159,10 +159,11 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       const source = '\\' + command;
       expect(serializeFormulaDoc(mustParse(source)), command).toBe(source);
     }
-    // 上下文往返：命令自定界，序列化丢弃源空格（与 a\times b → a\timesb 同约定）。
-    expect(serializeFormulaDoc(mustParse('a \\in b'))).toBe('a\\inb');
-    expect(serializeFormulaDoc(mustParse('x \\longrightarrow y'))).toBe('x\\longrightarrowy');
-    expect(serializeFormulaDoc(mustParse('a \\cap b'))).toBe('a\\capb');
+    // 上下文往返：控制字（\in、\longrightarrow、\cap）后接字母会粘连成未知命令，
+    // 序列化在控制字尾 + 字母首之间补一个分隔空格（d1 修复），避免重解析失败。
+    expect(serializeFormulaDoc(mustParse('a \\in b'))).toBe('a\\in b');
+    expect(serializeFormulaDoc(mustParse('x \\longrightarrow y'))).toBe('x\\longrightarrow y');
+    expect(serializeFormulaDoc(mustParse('a \\cap b'))).toBe('a\\cap b');
     // 别名拼写各自保留。
     expect(serializeFormulaDoc(mustParse('\\varnothing'))).toBe('\\varnothing');
     expect(serializeFormulaDoc(mustParse('\\emptyset'))).toBe('\\emptyset');

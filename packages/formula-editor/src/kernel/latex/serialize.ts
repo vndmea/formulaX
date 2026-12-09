@@ -4,23 +4,37 @@ import { getFunctionAtom } from '../symbols';
 
 const LETTER = /^[A-Za-z]$/;
 
+/** 序列化输出尾段是控制字（\ + 连续字母）——后继字母会粘连进该命令。 */
+const CONTROL_WORD_END = /\\[A-Za-z]+$/;
+
+function endsWithControlWord(chunk: string): boolean {
+  return CONTROL_WORD_END.test(chunk);
+}
+
+/** 序列化输出是否以 ASCII 字母开头。 */
+function startsWithAsciiLetter(chunk: string): boolean {
+  return LETTER.test(chunk[0] ?? '');
+}
+
 export function serializeFormulaDoc(doc: FormulaDoc): string {
   return serializeRow(doc.root);
 }
 
 export function serializeRow(row: FormulaRow): string {
+  // 单一分隔规则（替代原函数表特例）：某节点输出的尾段是控制字、且后继节点输出
+  // 的首字符是字母时，补一个空格，避免两者粘连成未知命令（\quadb、\limitsx 等）。
+  // 覆盖 spacing 节点、带命令 symbol、operator 命令、operator 的 \limits/\nolimits
+  // 后缀、后继 scripts 的裸字母基座；后继为数字、反斜杠、{、^、_ 或标点时以字母
+  // 判定天然不加；\operatorname{...} 以 } 自界定不加；行尾不加。
+  const chunks = row.children.map(serializeNode);
   let out = '';
-  for (const [index, node] of row.children.entries()) {
-    out += serializeNode(node);
-    if (node.type === 'function' && getFunctionAtom(node.name)) {
-      // 命令形式函数（\sin）后继字母补空格，避免粘连成未知命令；
-      // \operatorname{...} 形式以 } 自界定，无粘连歧义，保留紧凑输出不加空格。
-      const next = row.children[index + 1];
-      if (next?.type === 'symbol' && LETTER.test(next.value)) {
-        out += ' ';
-      }
+  chunks.forEach((chunk, index) => {
+    out += chunk;
+    const next = chunks[index + 1];
+    if (next !== undefined && endsWithControlWord(chunk) && startsWithAsciiLetter(next)) {
+      out += ' ';
     }
-  }
+  });
   return out;
 }
 

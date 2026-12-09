@@ -69,8 +69,8 @@ describe('5-P3 显式间距原子（spacing node）', () => {
   });
 
   it('roundtrips bare letter spacing commands keeping their own spelling', () => {
-    // 字母命令（\quad 等）按既有「命令自定界、序列化丢弃源空格」约定（与 a\times b 同）：
-    // 裸命令精确往返，上下文空格按 a\times b → a\timesb 惯例丢弃。
+    // 裸字母命令精确往返；上下文内「控制字尾 + 字母首」之间补分隔空格（d1 修复），
+    // 详见 serialize-separation.test.ts 的往返与不变量用例。
     for (const command of ['quad', 'qquad', 'enspace']) {
       expect(serializeFormulaDoc(mustParse('\\' + command)), command).toBe('\\' + command);
     }
