@@ -1,4 +1,4 @@
-import { getChildRows } from './nodes';
+import { getChildRows, slotRequired } from './nodes';
 import type {
   FormulaCaretSelection,
   FormulaDoc,
@@ -43,7 +43,7 @@ export function findRowById(row: FormulaRow, rowId: string): FormulaRow | null {
 export function collectRequiredEmptyRows(doc: FormulaDoc): FormulaRow[] {
   const slots: FormulaRow[] = [];
   for (const { row, role } of visitRows(doc.root)) {
-    if (role !== 'root' && row.children.length === 0) {
+    if (slotRequired(role) && row.children.length === 0) {
       slots.push(row);
     }
   }
@@ -134,6 +134,10 @@ function updateRowWithin(
     return updater(row);
   }
   const children = row.children.map((node) => {
+    if (node.type === 'matrix') {
+      const cells = node.cells.map((cell) => updateRowWithin(cell, rowId, updater));
+      return cells.some((cell, index) => cell !== node.cells[index]) ? { ...node, cells } : node;
+    }
     let updated = node;
     for (const slot of getChildRows(node)) {
       const child = updateRowWithin(slot.row, rowId, updater);

@@ -16,6 +16,15 @@ export interface FormulaSymbolNode {
   type: 'symbol';
   id: FormulaNodeId;
   value: string;
+  /** 命令式符号（\times、\to 等）的原始拼写；序列化时优先于 value 输出以保留别名。 */
+  command?: string;
+}
+
+/** 函数原子（\sin、\log 等）：单个原子，可作为上下标底数。 */
+export interface FormulaFunctionNode {
+  type: 'function';
+  id: FormulaNodeId;
+  name: string;
 }
 
 export interface FormulaFractionNode {
@@ -57,21 +66,58 @@ export interface FormulaGroupNode {
   body: FormulaRow;
 }
 
+export type FormulaOperatorCommand = 'int' | 'sum' | 'prod' | 'lim';
+
+/** 大运算符：上下限是节点的直接子行（\lim 仅有下限位 sub）。 */
+export interface FormulaOperatorNode {
+  type: 'operator';
+  id: FormulaNodeId;
+  command: FormulaOperatorCommand;
+  sub?: FormulaRow;
+  sup?: FormulaRow;
+}
+
+export type FormulaMatrixEnv = 'matrix' | 'pmatrix' | 'bmatrix' | 'cases';
+
+/** 矩阵/分段环境：cells 按行主序扁平存储，行数 = cells.length / columns。 */
+export interface FormulaMatrixNode {
+  type: 'matrix';
+  id: FormulaNodeId;
+  env: FormulaMatrixEnv;
+  columns: number;
+  cells: FormulaRow[];
+}
+
 export type FormulaNode =
   | FormulaSymbolNode
+  | FormulaFunctionNode
   | FormulaFractionNode
   | FormulaRadicalNode
   | FormulaScriptsNode
   | FormulaDelimitersNode
-  | FormulaGroupNode;
+  | FormulaGroupNode
+  | FormulaOperatorNode
+  | FormulaMatrixNode;
 
-export type FormulaRowRole = 'root' | 'numerator' | 'denominator' | 'base' | FormulaScriptRole | 'body' | 'index';
+export type FormulaRowRole =
+  | 'root'
+  | 'numerator'
+  | 'denominator'
+  | 'base'
+  | FormulaScriptRole
+  | 'body'
+  | 'index'
+  | 'cell';
 
 export type FormulaStructure =
   | { type: 'frac' }
   | { type: 'radical'; indexed?: boolean }
   | { type: 'scripts'; role: FormulaScriptRole }
-  | { type: 'delimiters'; open: FormulaDelimiter; stretchy?: boolean };
+  | { type: 'delimiters'; open: FormulaDelimiter; stretchy?: boolean }
+  | { type: 'function'; name: string }
+  | { type: 'symbol'; command: string }
+  | { type: 'operator'; command: FormulaOperatorCommand }
+  | { type: 'matrix'; env: FormulaMatrixEnv; rows: number; columns: number };
 
 export interface FormulaCaretSelection {
   rowId: FormulaNodeId;
@@ -88,7 +134,9 @@ export type FormulaDiagnosticType =
   | 'unsupported-command'
   | 'invalid-character'
   | 'missing-base'
-  | 'duplicate-script';
+  | 'duplicate-script'
+  | 'unclosed-environment'
+  | 'mismatched-environment';
 
 export interface FormulaDiagnostic {
   type: FormulaDiagnosticType;

@@ -1,10 +1,20 @@
 import { createNodeId } from '../ids';
-import { canAttachScript, closeDelimiter, createRow, createSymbol, isFormulaCharacter } from '../nodes';
+import {
+  canAttachScript,
+  closeDelimiter,
+  createCommandSymbol,
+  createRow,
+  createSymbol,
+  isFormulaCharacter,
+} from '../nodes';
+import { getFunctionAtom, getSymbol } from '../symbols';
 import type {
   FormulaDiagnostic,
   FormulaDiagnosticType,
   FormulaDoc,
+  FormulaMatrixEnv,
   FormulaNode,
+  FormulaOperatorNode,
   FormulaRow,
   FormulaScriptRole,
 } from '../types';
@@ -25,6 +35,7 @@ class ParseError extends Error {
 
 const LETTER = /^[A-Za-z]$/;
 const WHITESPACE = /\s/;
+const MATRIX_ENVS: readonly string[] = ['matrix', 'pmatrix', 'bmatrix', 'cases'];
 
 export function parseLatex(source: string): ParseLatexResult {
   const src = source ?? '';
@@ -41,17 +52,34 @@ export function parseLatex(source: string): ParseLatexResult {
       && (!end.startsWith('\\') || !LETTER.test(src[cursor + end.length] ?? ''));
   }
 
-  function parseRow(end?: string): FormulaRow {
+  /**
+   * 解析一行内容。stops 为该层的停止记号（如 '}'、'&'、'\end'）；
+   * consume=false 时不消费停止记号（环境单元格由外层判定记号类型）；
+   * eofReturns=true 时到达输入末尾直接返回（未闭合环境由外层报诊断）。
+   * 行分隔记号 '\\' 特殊：其后跟任意字符（含字母）都属于记号本身，
+   * 不能套用 matches 对 \end 的字母护栏。
+   */
+  function matchStop(token: string): boolean {
+    return token === '\\\\' ? src.startsWith(token, cursor) : matches(token);
+  }
+
+  function parseRow(
+    stops: readonly string[] = [],
+    options: { consume?: boolean; eofReturns?: boolean } = {},
+  ): FormulaRow {
     const children: FormulaNode[] = [];
     for (;;) {
       skipWhitespace();
-      if (end && matches(end)) {
-        cursor += end.length;
+      const stop = stops.find(matchStop);
+      if (stop !== undefined) {
+        if (options.consume ?? true) {
+          cursor += stop.length;
+        }
         return createRow(children);
       }
       if (cursor === src.length) {
-        if (end) {
-          throw new ParseError('unclosed-group', cursor, 'expected ' + end + ' to close the group');
+        if (stops.length > 0 && !options.eofReturns) {
+          throw new ParseError('unclosed-group', cursor, 'expected ' + stops.join(' or ') + ' to close the group');
         }
         return createRow(children);
       }
@@ -88,7 +116,7 @@ export function parseLatex(source: string): ParseLatexResult {
     }
     if (char === '(' || char === '[') {
       cursor += 1;
-      const body = parseRow(closeDelimiter[char]);
+      const body = parseRow([closeDelimiter[char]]);
       return { type: 'delimiters', id: createNodeId('delimiters'), open: char, stretchy: false, body };
     }
     if (char === '}' || char === ')' || char === ']') {
@@ -113,7 +141,7 @@ export function parseLatex(source: string): ParseLatexResult {
           throw new ParseError('invalid-character', cursor, 'expected a supported opening delimiter');
         }
         cursor += 1;
-        const body = parseRow('\\right');
+        const body = parseRow(['\\right']);
         skipWhitespace();
         if (src[cursor] !== closeDelimiter[open]) {
           throw new ParseError('unexpected-close', cursor, 'expected a matching delimiter');
@@ -123,14 +151,118 @@ export function parseLatex(source: string): ParseLatexResult {
       }
       case 'right':
         throw new ParseError('unexpected-close', start, 'unexpected \\right');
-      default:
+      case 'begin':
+        return parseEnvironment(start, readGroupName());
+      case 'end':
+        throw new ParseError('unexpected-close', start, 'unexpected \\end');
+      case 'int':
+      case 'sum':
+      case 'prod':
+      case 'lim': {
+        // 大运算符：紧随其后的 _/^（任意顺序）是节点自身的限位，而非包一层 scripts。
+        const node: FormulaOperatorNode = { type: 'operator', id: createNodeId('op'), command };
+        for (;;) {
+          skipWhitespace();
+          const token = src[cursor];
+          if (token !== '_' && token !== '^') {
+            break;
+          }
+          const position = cursor++;
+          const role: FormulaScriptRole = token === '^' ? 'sup' : 'sub';
+          if (node[role]) {
+            throw new ParseError('duplicate-script', position, 'the operator already has this limit');
+          }
+          if (command === 'lim' && role === 'sup') {
+            throw new ParseError('duplicate-script', position, '\\lim only supports a lower limit');
+          }
+          node[role] = parseArgument();
+        }
+        return node;
+      }
+      default: {
+        if (getFunctionAtom(command)) {
+          return { type: 'function', id: createNodeId('func'), name: command };
+        }
+        const symbol = getSymbol(command);
+        if (symbol) {
+          return createCommandSymbol(symbol.glyph, command);
+        }
         throw new ParseError('unsupported-command', start, 'unsupported LaTeX command \\' + command);
+      }
     }
+  }
+
+  /** 读取 {\name} 形式的组名（环境名）。 */
+  function readGroupName(): string {
+    skipWhitespace();
+    if (src[cursor] !== '{') {
+      throw new ParseError('unclosed-group', cursor, 'expected a braced group');
+    }
+    cursor += 1;
+    const start = cursor;
+    while (cursor < src.length && src[cursor] !== '}') {
+      cursor += 1;
+    }
+    if (cursor === src.length) {
+      throw new ParseError('unclosed-group', cursor, 'expected } to close the group');
+    }
+    cursor += 1;
+    return src.slice(start, cursor - 1);
+  }
+
+  /**
+   * 解析矩阵/分段环境体：& 分列、\\ 分行（分行记号在 readCommandName 中读作 '\'）。
+   * 行参差时补空单元格；空环境退化为 1×1；环境名不识别按 unsupported-command 处理。
+   */
+  function parseEnvironment(beginStart: number, env: string): FormulaNode {
+    if (!MATRIX_ENVS.includes(env)) {
+      throw new ParseError('unsupported-command', beginStart, 'unsupported LaTeX environment ' + env);
+    }
+    const cellStops = ['&', '\\end', '\\\\'];
+    const rows: FormulaRow[][] = [[]];
+    for (;;) {
+      rows[rows.length - 1].push(parseRow(cellStops, { consume: false, eofReturns: true }));
+      skipWhitespace();
+      if (src[cursor] === '&') {
+        cursor += 1;
+        continue;
+      }
+      if (src.startsWith('\\\\', cursor)) {
+        cursor += 2;
+        rows.push([]);
+        continue;
+      }
+      if (matches('\\end')) {
+        const endStart = cursor;
+        cursor += 4;
+        const closeEnv = readGroupName();
+        if (closeEnv !== env) {
+          throw new ParseError('mismatched-environment', endStart, `\\end{${closeEnv}} does not match \\begin{${env}}`);
+        }
+        break;
+      }
+      if (cursor === src.length) {
+        throw new ParseError('unclosed-environment', cursor, `\\begin{${env}} is not closed`);
+      }
+      throw new ParseError('invalid-character', cursor, 'unexpected content in environment');
+    }
+    // 丢弃末尾 \\ 直接产生的空行。
+    if (rows.length > 1 && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0].children.length === 0) {
+      rows.pop();
+    }
+    const columns = Math.max(...rows.map((row) => row.length));
+    const cells: FormulaRow[] = [];
+    for (const row of rows) {
+      for (let index = 0; index < columns; index += 1) {
+        cells.push(row[index] ?? createRow());
+      }
+    }
+    return { type: 'matrix', id: createNodeId('matrix'), env: env as FormulaMatrixEnv, columns, cells };
   }
 
   function parseOptionalIndex(): FormulaRow {
     cursor += 1;
-    return parseRow(']');
+    return parseRow([']']);
   }
 
   function parseArgument(): FormulaRow {
@@ -144,7 +276,7 @@ export function parseLatex(source: string): ParseLatexResult {
       throw new ParseError('unclosed-group', cursor, 'expected a braced group');
     }
     cursor += 1;
-    return parseRow('}');
+    return parseRow(['}']);
   }
 
   function readCommandName(): string {

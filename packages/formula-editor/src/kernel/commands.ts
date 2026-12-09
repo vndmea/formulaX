@@ -1,15 +1,28 @@
 import { createNodeId } from './ids';
-import { canAttachScript, closeDelimiter, createRow, createSymbol, getChildRows, isFormulaCharacter } from './nodes';
+import {
+  canAttachScript,
+  closeDelimiter,
+  createRow,
+  createSymbol,
+  getChildRows,
+  isFormulaCharacter,
+  slotRequired,
+} from './nodes';
+import { getBigOperator, getFunctionAtom, getSymbol } from './symbols';
 import { clampSelection, findRowEntry, getSelectionRange, updateRow } from './selection';
 import type {
   FormulaCaretSelection,
   FormulaCommandResult,
   FormulaDoc,
+  FormulaMatrixNode,
   FormulaNode,
+  FormulaOperatorNode,
   FormulaRow,
   FormulaSelection,
   FormulaStructure,
 } from './types';
+
+const MATRIX_ENVS: readonly string[] = ['matrix', 'pmatrix', 'bmatrix', 'cases'];
 
 export function createEmptyDoc(): FormulaDoc {
   return { type: 'doc', id: createNodeId('doc'), root: createRow() };
@@ -106,6 +119,65 @@ export function insertStructureAtSelection(
         : { type: 'scripts', id: createNodeId('scripts'), base, [structure.role]: script };
       return replaceItems(doc, row, baseStart, end, [node], { rowId: script.id, offset: 0 });
     }
+    case 'function': {
+      // 未知载荷一律返回 false 且原子不变（不抛错、不改动 doc/selection/撤销栈）。
+      if (typeof structure.name !== 'string' || !getFunctionAtom(structure.name)) {
+        return { doc, selection, changed: false };
+      }
+      const node: FormulaNode = { type: 'function', id: createNodeId('func'), name: structure.name };
+      return replaceItems(doc, row, start, end, [node, ...chosen], { rowId: row.id, offset: start + 1 });
+    }
+    case 'symbol': {
+      if (typeof structure.command !== 'string' || !getSymbol(structure.command)) {
+        return { doc, selection, changed: false };
+      }
+      const entry = getSymbol(structure.command)!;
+      const node: FormulaNode = {
+        type: 'symbol',
+        id: createNodeId('sym'),
+        value: entry.glyph,
+        command: structure.command,
+      };
+      return replaceItems(doc, row, start, end, [node, ...chosen], { rowId: row.id, offset: start + 1 });
+    }
+    case 'operator': {
+      if (typeof structure.command !== 'string' || !getBigOperator(structure.command)) {
+        return { doc, selection, changed: false };
+      }
+      const sub = createRow();
+      const sup = structure.command === 'lim' ? undefined : createRow();
+      const node: FormulaOperatorNode = {
+        type: 'operator',
+        id: createNodeId('op'),
+        command: structure.command,
+        sub,
+        sup,
+      };
+      return replaceItems(doc, row, start, end, [node, ...chosen], { rowId: sub.id, offset: 0 });
+    }
+    case 'matrix': {
+      // rows/columns 必须为有限整数且 >= 1（C3-22）；非法载荷原子返回 false。
+      const { rows, columns, env } = structure;
+      if (
+        typeof rows !== 'number' || !Number.isInteger(rows) || rows < 1
+        || typeof columns !== 'number' || !Number.isInteger(columns) || columns < 1
+        || typeof env !== 'string' || !MATRIX_ENVS.includes(env)
+      ) {
+        return { doc, selection, changed: false };
+      }
+      const cells = Array.from({ length: rows * columns }, () => createRow());
+      cells[0] = createRow(chosen);
+      const node: FormulaMatrixNode = {
+        type: 'matrix',
+        id: createNodeId('matrix'),
+        env: structure.env,
+        columns,
+        cells,
+      };
+      return replaceItems(doc, row, start, end, [node], { rowId: cells[0].id, offset: chosen.length });
+    }
+    default:
+      return { doc, selection, changed: false };
   }
 }
 
@@ -215,6 +287,20 @@ function moveVertically(
   }
   const { node } = entry.parent;
   let target: FormulaRow | undefined;
+  if (node.type === 'matrix' && entry.role === 'cell') {
+    // 矩阵内上/下移到同列相邻行的单元；边界处回落到既有视觉行规则。
+    const position = node.cells.findIndex((cell) => cell.id === caret.rowId);
+    const targetIndex = position + (up ? -node.columns : node.columns);
+    const cell = position >= 0 ? node.cells[targetIndex] : undefined;
+    return cell
+      ? { rowId: cell.id, offset: Math.min(caret.offset, cell.children.length) }
+      : caret;
+  }
+  if (node.type === 'operator') {
+    target = up
+      ? (entry.role === 'sub' ? node.sup : undefined)
+      : (entry.role === 'sup' ? node.sub : undefined);
+  }
   if (node.type === 'frac' && entry.role === (up ? 'denominator' : 'numerator')) {
     target = up ? node.numerator : node.denominator;
     return { rowId: target.id, offset: up ? target.children.length : 0 };
@@ -233,6 +319,30 @@ function moveVertically(
 }
 
 export function moveNextPlaceholderTarget(doc: FormulaDoc, selection: FormulaCaretSelection): FormulaCaretSelection | null {
+  const caret = clampSelection(doc, selection);
+  const entry = findRowEntry(doc.root, caret.rowId);
+  const parent = entry?.parent;
+  if (parent) {
+    const { node, row, index } = parent;
+    // 矩阵内 Tab 按行主序移到下一单元，末单元移出矩阵（C3-13 落点）。
+    if (node.type === 'matrix') {
+      const position = node.cells.findIndex((cell) => cell.id === caret.rowId);
+      if (position >= 0) {
+        const next = node.cells[position + 1];
+        if (next) {
+          return { rowId: next.id, offset: 0 };
+        }
+        return { rowId: row.id, offset: index + 1 };
+      }
+    }
+    // 运算符限位：sub → sup；末限位 Tab 落到后继项行内容（无后继项时为运算符后行内位置）。
+    if (node.type === 'operator') {
+      if (entry?.role === 'sub' && node.sup) {
+        return { rowId: node.sup.id, offset: 0 };
+      }
+      return { rowId: row.id, offset: index + 1 };
+    }
+  }
   return findAdjacentPlaceholder(doc, selection, true);
 }
 
@@ -259,7 +369,7 @@ function findAdjacentPlaceholder(
       const child = row.children[offset];
       if (child) {
         for (const slot of getChildRows(child)) {
-          yield* visit(slot.row, true);
+          yield* visit(slot.row, slotRequired(slot.role));
         }
       }
     }

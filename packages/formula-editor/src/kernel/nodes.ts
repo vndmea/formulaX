@@ -16,25 +16,62 @@ export interface FormulaChildRow {
 
 export const closeDelimiter: Record<FormulaDelimiter, ')' | ']'> = { '(': ')', '[': ']' };
 
-const rowRoles: Record<FormulaNode['type'], readonly ChildRowRole[]> = {
-  symbol: [],
-  frac: ['numerator', 'denominator'],
-  radical: ['index', 'body'],
-  scripts: ['base', 'sub', 'sup'],
-  delimiters: ['body'],
-  group: ['body'],
-};
-
+/**
+ * 按遍历顺序返回节点的全部子行（行主序）。矩阵单元格按行列顺序展开，
+ * 运算符限位顺序为 sub 后 sup（与 Tab 前进顺序一致）。
+ */
 export function getChildRows(node: FormulaNode): FormulaChildRow[] {
-  const fields = node as Partial<Record<ChildRowRole, FormulaRow>>;
-  const rows: FormulaChildRow[] = [];
-  for (const role of rowRoles[node.type]) {
-    const row = fields[role];
-    if (row) {
-      rows.push({ role, row });
+  switch (node.type) {
+    case 'symbol':
+    case 'function':
+      return [];
+    case 'frac':
+      return [
+        { role: 'numerator', row: node.numerator },
+        { role: 'denominator', row: node.denominator },
+      ];
+    case 'radical':
+      return node.index
+        ? [
+            { role: 'index', row: node.index },
+            { role: 'body', row: node.body },
+          ]
+        : [{ role: 'body', row: node.body }];
+    case 'scripts': {
+      const rows: FormulaChildRow[] = [{ role: 'base', row: node.base }];
+      if (node.sub) {
+        rows.push({ role: 'sub', row: node.sub });
+      }
+      if (node.sup) {
+        rows.push({ role: 'sup', row: node.sup });
+      }
+      return rows;
     }
+    case 'operator': {
+      const rows: FormulaChildRow[] = [];
+      if (node.sub) {
+        rows.push({ role: 'sub', row: node.sub });
+      }
+      if (node.sup) {
+        rows.push({ role: 'sup', row: node.sup });
+      }
+      return rows;
+    }
+    case 'delimiters':
+      return [{ role: 'body', row: node.body }];
+    case 'group':
+      return [{ role: 'body', row: node.body }];
+    case 'matrix':
+      return node.cells.map((row) => ({ role: 'cell' as const, row }));
   }
-  return rows;
+}
+
+/**
+ * 槽位必填判定：限位（sub/sup）与既有结构行空置时必填；
+ * 矩阵单元格空置合法；root 不算槽。
+ */
+export function slotRequired(role: FormulaRowRole): boolean {
+  return role !== 'root' && role !== 'cell';
 }
 
 export function createRow(children: FormulaNode[] = []): FormulaRow {
@@ -45,10 +82,28 @@ export function createSymbol(value: string): FormulaSymbolNode {
   return { type: 'symbol', id: createNodeId('sym'), value };
 }
 
+/** 命令式符号节点：value 为渲染字形，command 保留原始拼写（\to vs \rightarrow）。 */
+export function createCommandSymbol(value: string, command: string): FormulaSymbolNode {
+  return { type: 'symbol', id: createNodeId('sym'), value, command };
+}
+
+/** 可直接键入的字符：字母数字、四则运算符与关系符（< > 按关系类键入）。 */
 export function isFormulaCharacter(value: string): boolean {
-  return /^[A-Za-z0-9+=-]$/.test(value);
+  return /^[A-Za-z0-9=+\-<>]$/.test(value);
 }
 
 export function canAttachScript(node: FormulaNode | undefined): node is FormulaNode {
-  return node !== undefined && (node.type !== 'symbol' || /^[A-Za-z0-9]$/.test(node.value));
+  if (node === undefined) {
+    return false;
+  }
+  switch (node.type) {
+    case 'symbol':
+      // 表内命令符号（\alpha 等）可作底数；裸字符仅字母数字可。
+      return /^[A-Za-z0-9]$/.test(node.value) || node.command !== undefined;
+    case 'operator':
+      // 运算符的上下限是节点自身字段，不允许再包 scripts。
+      return false;
+    default:
+      return true;
+  }
 }
