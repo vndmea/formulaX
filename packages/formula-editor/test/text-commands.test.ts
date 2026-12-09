@@ -17,7 +17,7 @@ import type { FormulaTextNode } from '../src/kernel/types';
  *  - 嵌套数学命令 → unsupported-command（局限登记）；`{` → invalid-character。
  * 契约要点：内容为单一子行、整体按 Ord；文本字符正体（非数学变量斜体）、
  * 无自动间距（连字符 `-` 不得套 bin 间距）；内容逐字符成盒供光标按字符定位。
- * 字体族 sans/mono 栈为草案拟值、待 QA 核准（本文件锁定草案值，QA 核准后同步改）。
+ * 字体族 sans/mono 栈已由 QA 核准（5-Q4 §16 转正），本文件锁定核准值。
  */
 
 function mustParse(source: string): FormulaDoc {
@@ -135,10 +135,10 @@ describe('5-P5 文本模式命令（text node）', () => {
     expect(it?.fontStyle).toBe('italic');
 
     const [sf] = contentChars('\\textsf{a}');
-    expect(sf?.fontFamily).toBe('Arial, Helvetica, sans-serif'); // 草案拟值，待 QA 核准
+    expect(sf?.fontFamily).toBe('Arial, Helvetica, sans-serif'); // QA 已核准（5-Q4 §16 转正）
 
     const [tt] = contentChars('\\texttt{a}');
-    expect(tt?.fontFamily).toBe('Consolas, Menlo, monospace'); // 草案拟值，待 QA 核准
+    expect(tt?.fontFamily).toBe('Consolas, Menlo, monospace'); // QA 已核准（5-Q4 §16 转正）
   });
 
   it('does not apply math bin spacing to a hyphen in text content', () => {
@@ -201,5 +201,88 @@ describe('5-P5 文本模式命令（text node）', () => {
     expect(session.save()).toEqual({ ok: true, latex: 'xb' });
     expect(session.undo()).toBe(true);
     expect(session.save()).toEqual({ ok: true, latex: 'x\\text{a}b' });
+  });
+});
+
+describe('5-P5 F1 文本模式粘贴（pasteLatex context guard）', () => {
+  it('pastes multi-word text preserving the space symbol', () => {
+    const session = createKernelSession();
+    expect(session.loadLatex('\\text{}')).toEqual({ ok: true });
+    const contentId = (session.getDoc().root.children[0] as FormulaTextNode).content.id;
+    session.setCaret(contentId, 0);
+    expect(session.pasteLatex('hello world')).toEqual({ ok: true });
+    expect(session.save()).toEqual({ ok: true, latex: '\\text{hello world}' });
+    // 空格不丢：内容行 11 个 symbol（hello + 空格 + world）。
+    const textNode = session.getDoc().root.children[0] as FormulaTextNode;
+    expect(textNode.content.children).toHaveLength(11);
+    expect(textNode.content.children[5]).toMatchObject({ type: 'symbol', value: ' ' });
+  });
+
+  it('rejects an out-of-set character paste without changing the document', () => {
+    const session = createKernelSession();
+    expect(session.loadLatex('\\text{a}')).toEqual({ ok: true });
+    const contentId = (session.getDoc().root.children[0] as FormulaTextNode).content.id;
+    session.setCaret(contentId, 1);
+    expect(session.pasteLatex('+')).toEqual({
+      ok: false,
+      diagnostics: [{ type: 'invalid-character', position: 0, message: 'cannot paste this content in text mode' }],
+    });
+    expect(session.save()).toEqual({ ok: true, latex: '\\text{a}' });
+  });
+
+  it('rejects a math command paste without changing the document', () => {
+    const session = createKernelSession();
+    expect(session.loadLatex('\\text{a}')).toEqual({ ok: true });
+    const contentId = (session.getDoc().root.children[0] as FormulaTextNode).content.id;
+    session.setCaret(contentId, 1);
+    expect(session.pasteLatex('\\frac{1}{2}')).toEqual({
+      ok: false,
+      diagnostics: [{ type: 'invalid-character', position: 0, message: 'cannot paste this content in text mode' }],
+    });
+    expect(session.save()).toEqual({ ok: true, latex: '\\text{a}' });
+  });
+
+  it('folds consecutive whitespace to a single space on paste', () => {
+    const session = createKernelSession();
+    expect(session.loadLatex('\\text{}')).toEqual({ ok: true });
+    const contentId = (session.getDoc().root.children[0] as FormulaTextNode).content.id;
+    session.setCaret(contentId, 0);
+    expect(session.pasteLatex('a  b')).toEqual({ ok: true });
+    expect(session.save()).toEqual({ ok: true, latex: '\\text{a b}' });
+  });
+
+  it('keeps math-mode paste behavior unchanged', () => {
+    const session = createKernelSession();
+    expect(session.loadLatex('x')).toEqual({ ok: true });
+    session.setCaret(session.getDoc().root.id, 1);
+    expect(session.pasteLatex('\\frac{1}{2}')).toEqual({ ok: true });
+    expect(session.save()).toEqual({ ok: true, latex: 'x\\frac{1}{2}' });
+  });
+
+  it('leaves no history residue after a rejected paste', () => {
+    const session = createKernelSession();
+    expect(session.loadLatex('\\text{a}')).toEqual({ ok: true });
+    const contentId = (session.getDoc().root.children[0] as FormulaTextNode).content.id;
+    session.setCaret(contentId, 1);
+    expect(session.canUndo()).toBe(false); // loadLatex 已清历史
+    expect(session.pasteLatex('+').ok).toBe(false);
+    // 拒绝不产生撤销项，也不改变文档。
+    expect(session.canUndo()).toBe(false);
+    expect(session.undo()).toBe(false);
+    expect(session.save()).toEqual({ ok: true, latex: '\\text{a}' });
+  });
+
+  it('roundtrips an accepted text-mode paste through save and load', () => {
+    const session = createKernelSession();
+    expect(session.loadLatex('\\text{}')).toEqual({ ok: true });
+    const contentId = (session.getDoc().root.children[0] as FormulaTextNode).content.id;
+    session.setCaret(contentId, 0);
+    expect(session.pasteLatex('if and only if')).toEqual({ ok: true });
+    const saved = session.save();
+    expect(saved).toEqual({ ok: true, latex: '\\text{if and only if}' });
+    if (saved.ok) {
+      expect(session.loadLatex(saved.latex)).toEqual({ ok: true });
+    }
+    expect(session.save()).toEqual({ ok: true, latex: '\\text{if and only if}' });
   });
 });
