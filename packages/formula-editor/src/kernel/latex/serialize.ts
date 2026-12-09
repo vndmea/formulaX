@@ -1,5 +1,6 @@
 import type { FormulaDoc, FormulaNode, FormulaRow } from '../types';
 import { canAttachScript, closeDelimiter } from '../nodes';
+import { getFunctionAtom } from '../symbols';
 
 const LETTER = /^[A-Za-z]$/;
 
@@ -11,8 +12,9 @@ export function serializeRow(row: FormulaRow): string {
   let out = '';
   for (const [index, node] of row.children.entries()) {
     out += serializeNode(node);
-    if (node.type === 'function') {
-      // 函数名后继项以字母开头时补一个空格（\sin x），其余字符不加。
+    if (node.type === 'function' && getFunctionAtom(node.name)) {
+      // 命令形式函数（\sin）后继字母补空格，避免粘连成未知命令；
+      // \operatorname{...} 形式以 } 自界定，无粘连歧义，保留紧凑输出不加空格。
       const next = row.children[index + 1];
       if (next?.type === 'symbol' && LETTER.test(next.value)) {
         out += ' ';
@@ -32,7 +34,10 @@ function serializeNode(node: FormulaNode): string {
       // 命令式符号保留原始拼写（\to 与 \rightarrow 同字形不同命令）。
       return node.command ? '\\' + node.command : node.value;
     case 'function':
-      return '\\' + node.name;
+      // 表内函数保留命令拼写（\sin）；表外名称（如 \operatorname{foo} 导入的
+      // 原子）按 \operatorname{name} 输出——序列化按表成员身份判定，不记录
+      // 导入拼写（\operatorname{sin} 保存为 \sin，语义等价）。
+      return getFunctionAtom(node.name) ? '\\' + node.name : '\\operatorname{' + node.name + '}';
     case 'operator': {
       let out = '\\' + node.command;
       if (node.sub) {

@@ -1,0 +1,108 @@
+.fx-host-shell {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 12px 16px 8px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.fx-host-header {
+  margin-bottom: 12px;
+}
+
+.fx-host-header h1 {
+  margin: 0 0 2px;
+  font-size: 22px;
+}
+
+.fx-host-header p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #666;
+}
+
+.fx-host-field {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.fx-host-field h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: #333;
+}
+
+.fx-host-readonly {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.fx-host-readonly h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: #333;
+}
+
+.fx-host-readonly-spot {
+  min-height: 48px;
+  padding: 8px;
+  margin-bottom: 8px;
+  border: 1px dashed #9ca3af;
+  border-radius: 4px;
+  background: #f9fafb;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+}
+
+.fx-host-readonly-spot:last-child {
+  margin-bottom: 0;
+}
+
+.fx-host-readonly-spot[data-state="empty"]::after {
+  content: "（暂无公式）";
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.fx-host-readonly-spot[data-state="invalid"]::after {
+  content: "（LaTeX 无效，已按诊断容错）";
+  font-size: 12px;
+  color: #b91c1c;
+}
+
+.fx-host-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.fx-host-tools button {
+  padding: 6px 10px;
+  border: 1px solid #9ca3af;
+  border-radius: 4px;
+  background: #f3f4f6;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fx-host-tools button:hover {
+  background: #e5e7eb;
+}
+
+.fx-host-status {
+  margin: 0;
+  font-size: 12px;
+  color: #374151;
+}
