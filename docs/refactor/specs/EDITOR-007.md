@@ -76,7 +76,7 @@ export function openFormulaHostModal(input: FormulaHostModalInput): Promise<stri
 
 - `loadLatex` 失败（诊断）：弹窗内显示诊断信息与原值恢复路径；宿主值不变（原子性沿用既有契约）。
 - `save()` 失败（`empty`/`incomplete`）：不写回、弹窗保持、焦点到首个必填槽、可见失败提示。
-- 弹窗销毁（打开中宿主卸载）：`destroy()` 无未捕获异常、无残留节点/监听（`<dialog>` 随 root 移除）。
+- 弹窗销毁（打开中宿主卸载）：适配器须随宿主 `destroy()` 关闭打开中的弹窗（cancel 语义、不写回、清理监听并移除节点），无未捕获异常、无残留节点/监听。`<dialog>` 挂载于 `document.body`（宿主级弹窗，不随编辑器 root 移除）；整改设计与复测口径见 HANDOVER-PHASE-4 检查点 6。
 - CKEditor 5 peer 范围沿用旧适配器（`>=42 <49`）；演示页锁定单一版本便于验收对照。
 
 ## 实现顺序
