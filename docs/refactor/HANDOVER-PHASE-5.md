@@ -76,15 +76,39 @@ S5 验收口径（首批，flash1017 细化执行）：
 
 **工作包 5-P3（低结构风险先行：显式间距 + 既有结构变体，预登记 11 条）**
 
-- 显式间距（新「间距原子」类型，值为验收契约、以 KaTeX v0.19.1 表为准由 QA 独立参照核准，典型 `\,`=3mu、`\quad`=1em、`\qquad`=2em）：`\,` `\:` `\;` `\!` `\quad` `\qquad` `\enspace`（`\space`/`\nobreakspace` 列候选项）。间距原子不参与六类自动间距表（显式间距优先）；可选中、可删除、可撤销，保存保留命令拼写。
-- 分数变体：`\dfrac`、`\tfrac`——frac 结构 + 强制 display/text 样式标记；导入合法、保存保拼写（与 `\frac` 语义不等价，不折叠）；字号/几何差异为验收断言点。
-- 显式限位：`\limits`、`\nolimits`——运算符后缀，覆盖该运算符默认限位模式；保存保留；非运算符后缀位置或重复使用返回带位置诊断（诊断类型沿用既有家族，实现时定）。
+间距原子不参与六类自动间距表（显式间距优先）；可选中、可删除、可撤销，保存保留命令拼写。逐命令预登记（**契约值为草案拟值，以 KaTeX v0.19.1 官方表为准由 QA 独立参照核准**；诊断类型沿用既有家族，实现时定）：
+
+| 命令 | 类型 | 样例 | 断言点 |
+| --- | --- | --- | --- |
+| `\,` | 间距原子 3mu | `a\,b` | 间距几何 1/6 em（fontSize 32，±0.01px） |
+| `\:` | 间距原子 4mu | `a\:b` | 2/9 em |
+| `\;` | 间距原子 5mu | `a\;b` | 5/18 em |
+| `\!` | 负间距 −3mu | `a\!b` | −1/6 em（收紧） |
+| `\quad` | 间距 1em | `a\quad b` | 1em |
+| `\qquad` | 间距 2em | `a\qquad b` | 2em |
+| `\enspace` | 间距 1/2 em | `a\enspace b` | 1/2 em |
+| `\dfrac` | frac + 强制 display 档 | `\dfrac{a}{b}` | 分子分母 display 档字号；与 `\frac` 语义不等价不折叠；保存保拼写 |
+| `\tfrac` | frac + 强制 text 档 | `\tfrac{a}{b}` | text 档字号；同上不折叠 |
+| `\limits` | 运算符限位后缀 | `\sum\limits_{i}^{n}` | 限位上下居中（覆盖默认）；非运算符后缀位置/重复使用返回带位置诊断 |
+| `\nolimits` | 运算符限位后缀 | `\int\nolimits_{a}^{b}` | 限位右侧（覆盖默认）；同上诊断口径 |
+
+（`\space`/`\nobreakspace` 列候选项，随 QA 参照一并定。）
 
 **工作包 5-P4（装饰与特记法，新结构类型，预登记 19 条）**
 
-- 重音（base 槽结构）：`\hat` `\tilde` `\bar` `\vec` `\dot` `\ddot` `\breve` `\acute` `\grave` `\check` `\mathring`（11）+ 宽体 `\widehat` `\widetilde`（2）。
-- 上下结构（base 槽 + 可选上/下注记槽）：`\overline` `\underline` `\overbrace` `\underbrace`（花括号带可选 `\^{}`/`\_{}` 注记）+ `\overset` `\underset`（2 槽：注记 + base）。
-- 结构规则：新节点类型接入既有统一子行槽位接口（EDITOR-005 实现顺序 1 的抽象），槽位顺序、空值合法性、Tab、结构化删除、复制粘贴与撤销复用 [EDITOR-003](specs/EDITOR-003.md)/[EDITOR-004](specs/EDITOR-004.md) 子行规则；导入/保存往返、嵌套（base 为分数/矩阵等）为验收重点。
+新节点类型接入既有统一子行槽位接口（EDITOR-005 实现顺序 1 的抽象）；槽位顺序、空值合法性、Tab、结构化删除、复制粘贴与撤销复用 [EDITOR-003](specs/EDITOR-003.md)/[EDITOR-004](specs/EDITOR-004.md) 子行规则。装饰整体按 **Ord** 参与六类间距（草案契约）。逐命令预登记（重音字形码点由 QA 独立参照核准）：
+
+| 命令 | 结构 | 样例 | 断言点 |
+| --- | --- | --- | --- |
+| `\hat` `\tilde` `\bar` `\breve` `\acute` `\grave` `\check` `\mathring` | accent（base 槽） | `\hat{x}` | 重音字形码点 + 位于 base 上方；base 空值合法性沿用子行规则；roundtrip 保拼写 |
+| `\dot` `\ddot` | accent（base 槽） | `\dot{x}` | 同上（点重音码点） |
+| `\vec` | accent（base 槽） | `\vec{v}` | 上方右向箭头形重音 |
+| `\widehat` `\widetilde` | 宽体 accent | `\widehat{ab}` | 宽体随 base 宽度伸缩 |
+| `\overline` `\underline` | over/under 线 | `\overline{x+y}` | 线随 base 伸缩；base 可为复合行 |
+| `\overbrace` `\underbrace` | 花括号 + 可选注记槽 | `\overbrace{x}^{n}` | 水平花括号随 base 伸缩；注记槽可选（空合法） |
+| `\overset` `\underset` | 注记槽 + base 槽 | `\overset{!}{=}` | 双槽结构，注记在上/下；roundtrip |
+
+嵌套（base 为分数/矩阵等）与导入/保存往返为验收重点。
 
 **验收口径（两包通用）**：按 [EDITOR-008](specs/EDITOR-008.md) 执行纪律——逐命令台账预登记为「待验」、QA 独立参照、易混码点 `\uXXXX` 锁定、同 SHA 执行、六道回归门（基线 368 允许申报新增后增长）、S5 场景逐项（导入/往返/结构编辑/只读渲染/保存）+ 回归门全绿后 5-R2 双签放行。规格细化（诊断类型、载荷契约、间距几何容差沿用 S5 标准）随派单与实现复核落定。
 
