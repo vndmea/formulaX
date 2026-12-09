@@ -1,4 +1,5 @@
 import { getBigOperator } from '../kernel/symbols';
+import type { OperatorLimitsMode } from '../kernel/symbols';
 import type { FormulaOperatorNode } from '../kernel/types';
 import { FORMULA_FONT_FAMILY } from './layout';
 import type { FormulaMetrics, MeasuredLayoutBox } from './types';
@@ -34,10 +35,15 @@ export function layoutOperatorNode(
     fontStyle: 'normal',
   };
   const box: MeasuredLayoutBox = { kind: 'operator', nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
+  // 显式 \limits/\nolimits 后缀覆盖默认限位模式（EDITOR-008）：
+  // \limits → under-over（上下堆叠）、\nolimits → sub-sup（右侧）。
+  const effectiveMode: OperatorLimitsMode = node.limits === 'nolimits' ? 'sub-sup'
+    : node.limits === 'limits' ? 'under-over'
+    : spec.limitsMode;
   // \lim 仅有下限位：即使调用方传入 supBox 也按缺席处理。
-  const upperBox = spec.limitsMode === 'under' ? undefined : supBox;
+  const upperBox = effectiveMode === 'under' ? undefined : supBox;
 
-  if (spec.limitsMode === 'sub-sup') {
+  if (effectiveMode === 'sub-sup') {
     // 积分类：限位按上下标规则放在字形右侧，字形坐底于基线。
     const gap = fontSize * 0.07;
     glyph.y = 0;

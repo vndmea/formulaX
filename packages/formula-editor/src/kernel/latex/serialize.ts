@@ -40,6 +40,9 @@ function serializeNode(node: FormulaNode): string {
       return getFunctionAtom(node.name) ? '\\' + node.name : '\\operatorname{' + node.name + '}';
     case 'operator': {
       let out = '\\' + node.command;
+      if (node.limits) {
+        out += '\\' + node.limits;
+      }
       if (node.sub) {
         out += '_{' + serializeRow(node.sub) + '}';
       }
@@ -55,8 +58,13 @@ function serializeNode(node: FormulaNode): string {
       }
       return '\\begin{' + node.env + '}' + rows.join('\\\\') + '\\end{' + node.env + '}';
     }
-    case 'frac':
-      return '\\frac' + braced(node.numerator) + braced(node.denominator);
+    case 'spacing':
+      return '\\' + node.command;
+    case 'frac': {
+      // 显式变体按导入拼写保存：\dfrac/\tfrac 不折叠为 \frac（EDITOR-008）。
+      const command = node.style === 'display' ? 'dfrac' : node.style === 'text' ? 'tfrac' : 'frac';
+      return '\\' + command + braced(node.numerator) + braced(node.denominator);
+    }
     case 'radical':
       return '\\sqrt' + (node.index ? '[' + serializeRow(node.index) + ']' : '') + braced(node.body);
     case 'scripts': {

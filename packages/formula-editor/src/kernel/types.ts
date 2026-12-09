@@ -32,6 +32,8 @@ export interface FormulaFractionNode {
   id: FormulaNodeId;
   numerator: FormulaRow;
   denominator: FormulaRow;
+  /** 显式变体档位（\dfrac→display、\tfrac→text）；缺省 \frac 按 display 档（1.0×）。 */
+  style?: 'display' | 'text';
 }
 
 export interface FormulaRadicalNode {
@@ -68,16 +70,31 @@ export interface FormulaGroupNode {
 
 export type FormulaOperatorCommand = 'int' | 'sum' | 'prod' | 'lim';
 
+/** 显式限位后缀：\limits 强制上下堆叠、\nolimits 强制右侧上下标。 */
+export type FormulaLimitsOverride = 'limits' | 'nolimits';
+
 /** 大运算符：上下限是节点的直接子行（\lim 仅有下限位 sub）。 */
 export interface FormulaOperatorNode {
   type: 'operator';
   id: FormulaNodeId;
   command: FormulaOperatorCommand;
+  /** 显式限位后缀覆盖该运算符默认限位模式；缺省按表内 limitsMode。 */
+  limits?: FormulaLimitsOverride;
   sub?: FormulaRow;
   sup?: FormulaRow;
 }
 
 export type FormulaMatrixEnv = 'matrix' | 'pmatrix' | 'bmatrix' | 'cases';
+
+/** 显式间距命令：\, \: \; \! \quad \qquad \enspace（单字符为 ',', ':', ';', '!'）。 */
+export type SpacingCommand = ',' | ':' | ';' | '!' | 'quad' | 'qquad' | 'enspace';
+
+/** 显式间距原子：无字形、宽度为显式间距，占用位置但优先于六类自动间距。 */
+export interface FormulaSpacingNode {
+  type: 'spacing';
+  id: FormulaNodeId;
+  command: SpacingCommand;
+}
 
 /** 矩阵/分段环境：cells 按行主序扁平存储，行数 = cells.length / columns。 */
 export interface FormulaMatrixNode {
@@ -97,7 +114,8 @@ export type FormulaNode =
   | FormulaDelimitersNode
   | FormulaGroupNode
   | FormulaOperatorNode
-  | FormulaMatrixNode;
+  | FormulaMatrixNode
+  | FormulaSpacingNode;
 
 export type FormulaRowRole =
   | 'root'

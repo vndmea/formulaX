@@ -1,4 +1,5 @@
 import { getChildRows } from '../kernel/nodes';
+import { getSpacing } from '../kernel/spacing';
 import type { FormulaDoc, FormulaNode, FormulaRow, FormulaRowRole } from '../kernel/types';
 import { layoutMatrixNode } from './matrix';
 import { layoutOperatorNode } from './operators';
@@ -19,6 +20,9 @@ import type {
 
 export const FORMULA_FONT_FAMILY = 'Cambria, Georgia, "Times New Roman", serif';
 export const DEFAULT_FONT_SIZE = 32;
+
+/** \tfrac 文本档分子分母字号比例（草案拟值待 QA 核准；display 档 1.0×）。 */
+const FRAC_TEXT_SCALE = 0.7;
 
 type MeasuredBox = MeasuredLayoutBox;
 
@@ -82,10 +86,15 @@ function layoutRow(
       // 原子间距（EDITOR-005）：行首不加，换行后的行首同样不加。
       // 间距按「前项右缘类 × 后项左缘类」取值：定界符组左缘是开符号
       // （op|open=0，如 `\sin(x)` 紧贴）、右缘是闭符号（close|bin=2/9）。
-      width += interAtomGapEm(
-        rightMathClassOfNode(row.children[index - 1]),
-        leftMathClassOfNode(row.children[index]),
-      ) * fontSize;
+      // 显式间距原子自带间距：任一侧为 spacing 时禁用自动间距（EDITOR-008）。
+      const previous = row.children[index - 1];
+      const current = row.children[index];
+      if (previous.type !== 'spacing' && current.type !== 'spacing') {
+        width += interAtomGapEm(
+          rightMathClassOfNode(previous),
+          leftMathClassOfNode(current),
+        ) * fontSize;
+      }
     }
     if (index > start && width + item.width > maxWidth) {
       finishLine(index);
@@ -123,9 +132,16 @@ function layoutNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics
     const cellBoxes = node.cells.map((cell) => layoutRow(cell, 'cell', fontSize, metrics).box);
     return layoutMatrixNode(node, cellBoxes, fontSize);
   }
+  if (node.type === 'spacing') {
+    // 显式间距原子：无字形、零高度，宽度 = 显式间距 em × 字号。
+    const em = getSpacing(node.command)?.em ?? 0;
+    return { ...box, width: em * fontSize };
+  }
   const slots = getChildRows(node).map(({ role, row }) => {
     const size = role === 'index' ? fontSize * 0.55
-      : role === 'sub' || role === 'sup' ? fontSize * 0.68 : fontSize;
+      : role === 'sub' || role === 'sup' ? fontSize * 0.68
+      : node.type === 'frac' && node.style === 'text' ? fontSize * FRAC_TEXT_SCALE
+      : fontSize;
     return layoutRow(row, role, size, metrics).box;
   });
   box.children = slots;

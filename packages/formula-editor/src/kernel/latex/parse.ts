@@ -8,6 +8,7 @@ import {
   isFormulaCharacter,
 } from '../nodes';
 import { getFunctionAtom, getSymbol } from '../symbols';
+import { getSpacing } from '../spacing';
 import type {
   FormulaDiagnostic,
   FormulaDiagnosticType,
@@ -129,6 +130,10 @@ export function parseLatex(source: string): ParseLatexResult {
     switch (command) {
       case 'frac':
         return { type: 'frac', id: createNodeId('frac'), numerator: parseBracedRow(), denominator: parseBracedRow() };
+      case 'dfrac':
+        return { type: 'frac', id: createNodeId('frac'), style: 'display', numerator: parseBracedRow(), denominator: parseBracedRow() };
+      case 'tfrac':
+        return { type: 'frac', id: createNodeId('frac'), style: 'text', numerator: parseBracedRow(), denominator: parseBracedRow() };
       case 'sqrt': {
         skipWhitespace();
         const index = src[cursor] === '[' ? parseOptionalIndex() : undefined;
@@ -159,8 +164,17 @@ export function parseLatex(source: string): ParseLatexResult {
       case 'sum':
       case 'prod':
       case 'lim': {
-        // 大运算符：紧随其后的 _/^（任意顺序）是节点自身的限位，而非包一层 scripts。
+        // 大运算符：紧随其后的 _/^（任意顺序）是节点自身的限位，而非包一层 scripts；
+        // 显式 \limits/\nolimits 后缀先于限位，覆盖该运算符默认限位模式。
         const node: FormulaOperatorNode = { type: 'operator', id: createNodeId('op'), command };
+        skipWhitespace();
+        if (matches('\\limits')) {
+          cursor += '\\limits'.length;
+          node.limits = 'limits';
+        } else if (matches('\\nolimits')) {
+          cursor += '\\nolimits'.length;
+          node.limits = 'nolimits';
+        }
         for (;;) {
           skipWhitespace();
           const token = src[cursor];
@@ -196,6 +210,13 @@ export function parseLatex(source: string): ParseLatexResult {
         return { type: 'function', id: createNodeId('func'), name };
       }
       default: {
+        const spacing = getSpacing(command);
+        if (spacing) {
+          return { type: 'spacing', id: createNodeId('spacing'), command: spacing.command };
+        }
+        if (command === 'limits' || command === 'nolimits') {
+          throw new ParseError('missing-base', start, '\\' + command + ' must immediately follow an operator');
+        }
         if (getFunctionAtom(command)) {
           return { type: 'function', id: createNodeId('func'), name: command };
         }
