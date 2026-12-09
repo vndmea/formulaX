@@ -132,4 +132,14 @@ describe('5-P4 over/under 族（overunder node）', () => {
   it('accepts a script on a line command and roundtrips', () => {
     expect(serializeFormulaDoc(mustParse('\\overline{x}^2'))).toBe('\\overline{x}^{2}');
   });
+
+  it('keeps the brace gap consistent at 0.05em above and below the base (F3 一致化)', () => {
+    const over = layoutFormula(mustParse('\\overbrace{ab}'), metrics).root.children?.[0];
+    const [oBrace, oBase] = over?.children ?? [];
+    expect(oBase!.y - (oBrace!.y + oBrace!.height)).toBeCloseTo(0.05 * 32, 9);
+
+    const under = layoutFormula(mustParse('\\underbrace{ab}'), metrics).root.children?.[0];
+    const [uBase, uBrace] = under?.children ?? [];
+    expect(uBrace!.y - (uBase!.y + uBase!.height)).toBeCloseTo(0.05 * 32, 9);
+  });
 });

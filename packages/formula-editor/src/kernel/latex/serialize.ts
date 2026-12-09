@@ -2,6 +2,7 @@ import type { FormulaDoc, FormulaNode, FormulaRow } from '../types';
 import { canAttachScript, closeDelimiter } from '../nodes';
 import { getFunctionAtom } from '../symbols';
 import { getOverUnder } from '../accents';
+import { foldTextWhitespace } from '../text';
 
 const LETTER = /^[A-Za-z]$/;
 
@@ -100,6 +101,12 @@ function serializeNode(node: FormulaNode): string {
     case 'accent':
       // 重音命令 self-delimiting：\hat{x} 输出 \hat{x}（字面保留，不折叠为字形）。
       return '\\' + node.command + braced(node.base);
+    case 'text': {
+      // 文本命令 self-delimiting，以 } 收尾 → 不触发 d1 分隔空格（\text{a}b 无粘连同错误）。
+      // 内容按空格语义折叠后输出，保证保存往返稳定（连续空格折一个、首尾去除）。
+      const content = foldTextWhitespace(serializeRow(node.content));
+      return '\\' + node.command + '{' + content + '}';
+    }
     case 'overunder': {
       const entry = getOverUnder(node.command);
       if (!entry) {

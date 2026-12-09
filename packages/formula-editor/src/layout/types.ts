@@ -4,6 +4,8 @@ export interface FormulaMetricsStyle {
   fontSize: number;
   fontFamily?: string;
   fontStyle?: 'italic' | 'normal';
+  /** 字重（如 \textbf 的 700）。真实度量按此渲染以得到正确字宽。 */
+  fontWeight?: number;
 }
 
 export interface FormulaMeasuredText {
@@ -39,6 +41,10 @@ export interface FormulaLayoutBox {
   text?: string;
   fontSize?: number;
   fontStyle?: 'italic' | 'normal';
+  /** 字体族覆盖（文本模式），缺省时 draw 用公式正文 FORMULA_FONT_FAMILY。 */
+  fontFamily?: string;
+  /** 字重覆盖（\textbf = 700），缺省时继承默认字重。 */
+  fontWeight?: number;
   children?: FormulaLayoutBox[];
   placeholderRole?: FormulaRowRole;
   ruleY?: number;

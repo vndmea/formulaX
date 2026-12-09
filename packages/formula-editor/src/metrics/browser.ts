@@ -25,6 +25,11 @@ export function createBrowserMetrics(container: HTMLElement): BrowserFormulaMetr
       text.setAttribute('font-size', String(style.fontSize));
       text.setAttribute('font-family', style.fontFamily ?? 'serif');
       text.setAttribute('font-style', style.fontStyle ?? 'normal');
+      if (style.fontWeight !== undefined) {
+        text.setAttribute('font-weight', String(style.fontWeight));
+      } else {
+        text.removeAttribute('font-weight');
+      }
       text.textContent = value;
       const bbox = text.getBBox();
       if (bbox && (bbox.width > 0 || bbox.height > 0)) {

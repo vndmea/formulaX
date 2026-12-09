@@ -71,6 +71,8 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
       }
       return rows;
     }
+    case 'text':
+      return [{ role: 'content', row: node.content }];
     case 'matrix':
       return node.cells.map((row) => ({ role: 'cell' as const, row }));
     default: {

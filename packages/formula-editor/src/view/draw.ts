@@ -81,10 +81,14 @@ function appendBox(
     text.setAttribute('text-anchor', 'middle');
     text.setAttribute('dominant-baseline', 'middle');
     text.setAttribute('font-size', String(box.fontSize ?? fontSize));
-    text.setAttribute('font-family', FORMULA_FONT_FAMILY);
+    text.setAttribute('font-family', box.fontFamily ?? FORMULA_FONT_FAMILY);
     if (box.fontStyle) {
       // 变量斜体 / 其余正体：可观察的 font-style 属性（EDITOR-005 AC04）。
       text.setAttribute('font-style', box.fontStyle);
+    }
+    if (box.fontWeight) {
+      // 文本模式粗体（\textbf = 700）：可观察的 font-weight 属性。
+      text.setAttribute('font-weight', String(box.fontWeight));
     }
     text.setAttribute('fill', '#111827');
     text.textContent = box.text ?? '';
