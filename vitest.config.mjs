@@ -51,6 +51,7 @@ export default defineConfig({
           name: 'jsdom',
           include: [
             'packages/ckeditor5/test/**/*.test.ts',
+            'packages/ckeditor5-next/test/**/*.test.ts',
             'packages/editor/test/**/*.test.ts',
             'packages/formula-editor/test/**/*.dom.test.ts',
             'packages/runtime/test/**/*.dom.test.ts',

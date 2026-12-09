@@ -1,0 +1,56 @@
+{
+  "name": "@formulaxjs/ckeditor5-next",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "license": "MIT",
+  "description": "CKEditor 5 host adapter for the FormulaX next editor kernel (reversible local verification host).",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vndmea/formulaX.git",
+    "directory": "packages/ckeditor5-next"
+  },
+  "keywords": [
+    "formulax",
+    "formula",
+    "ckeditor5",
+    "editor",
+    "adapter"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "unpkg": "./dist/index.global.js",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup --config ../../tsup.config.mjs",
+    "clean": "Remove-Item -Recurse -Force dist -ErrorAction SilentlyContinue",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@formulaxjs/formula-editor": "workspace:*"
+  },
+  "peerDependencies": {
+    "ckeditor5": ">=42 <49"
+  },
+  "peerDependenciesMeta": {
+    "ckeditor5": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "ckeditor5": "^46.1.1"
+  }
+}
