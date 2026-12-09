@@ -1,0 +1,344 @@
+import { ClassicEditor, Essentials, Paragraph } from 'ckeditor5';
+import 'ckeditor5/ckeditor5.css';
+import {
+  DEFAULT_BUTTON_NAME,
+  DEFAULT_MODEL_NAME,
+  FormulaNext,
+} from '@formulaxjs/ckeditor5-next';
+import { renderFormula } from '@formulaxjs/formula-editor/readonly';
+import './style.css';
+
+/**
+ * 阶段四宿主演示页（EDITOR-007）：真实 CKEditor 5 + 新适配器
+ * `@formulaxjs/ckeditor5-next`。
+ *
+ * 页面要素与验收场景对应：
+ * - 两个宿主字段（#editor-a / #editor-b）：多字段隔离 AC26/F02；
+ * - 每个字段一个 CKEditor 实例，工具栏只有公式按钮（触发器，焦点返回目标）；
+ * - 只读展示区两处（#readonly-primary / #readonly-secondary）：AC29 多处只读，
+ *   用内核 renderFormula 渲染字段 A 的当前值（宿主文档变更时重渲染）；
+ * - 外部改写按钮：AC27/F03 快照语义（弹窗打开期间宿主值被外部改写）；
+ * - 销毁按钮：AC28/F04 打开中宿主卸载。
+ *
+ * 只读面板的 metrics 用确定性固定度量（字符数 × 字号之半），
+ * 满足 renderFormula 的必填契约；逐盒几何对比归 QA J 层固定度量口径。
+ */
+
+type FieldId = 'a' | 'b';
+
+/** renderFormula 必填 metrics 的结构性类型（measureText 契约）。 */
+interface FixedMetrics {
+  measureText(text: string, style: { fontSize: number }): { width: number; height: number };
+}
+
+interface DemoModelElement {
+  is(type: string, name: string): boolean;
+  getAttribute(name: string): unknown;
+  getChildren?(): Iterable<unknown>;
+}
+
+interface DemoModelWriter {
+  createElement(name: string, attrs: Record<string, unknown>): unknown;
+  remove(node: unknown): void;
+  append(node: unknown, parent: unknown): void;
+}
+
+interface DemoEditorLike {
+  destroy: () => Promise<void>;
+  model: {
+    document: {
+      on: (event: string, callback: () => void) => void;
+      getRoot: () => unknown;
+    };
+    change: (callback: (writer: DemoModelWriter) => void) => void;
+  };
+}
+
+interface ReadonlyState {
+  ok: boolean;
+  latex: string;
+}
+
+declare global {
+  interface Window {
+    __fxHostTestApi: {
+      ready(field: FieldId): boolean;
+      getFormulaLatex(field: FieldId): string | null;
+      externalModify(field: FieldId, latex: string): void;
+      getReadonlyState(): ReadonlyState | null;
+      getReadonlyRenderCount(): number;
+      destroyEditor(field: FieldId): Promise<void>;
+    };
+  }
+}
+
+function queryRequiredElement<T extends Element>(selector: string): T {
+  const element = document.querySelector<T>(selector);
+  if (!element) {
+    throw new Error(`Required element not found: ${selector}`);
+  }
+  return element;
+}
+
+const app = queryRequiredElement<HTMLDivElement>('#app');
+
+app.innerHTML = `
+  <main class="fx-host-shell">
+    <header class="fx-host-header">
+      <h1>FormulaX 宿主演示（CKEditor 5 · next 适配器）</h1>
+      <p>两个宿主字段共用页面；只读展示区跟踪字段 A 的当前公式值；工具与测试钩子供验收场景驱动。</p>
+    </header>
+
+    <section class="fx-host-field" aria-label="宿主字段 A">
+      <h2>字段 A</h2>
+      <div id="editor-a"></div>
+    </section>
+
+    <section class="fx-host-field" aria-label="宿主字段 B">
+      <h2>字段 B</h2>
+      <div id="editor-b"></div>
+    </section>
+
+    <section class="fx-host-readonly" aria-label="只读展示区">
+      <h2>只读展示（字段 A 当前值）</h2>
+      <div id="readonly-primary" class="fx-host-readonly-spot" data-state="empty" aria-label="公式只读展示"></div>
+      <div id="readonly-secondary" class="fx-host-readonly-spot" data-state="empty" aria-label="公式只读展示（副本）"></div>
+    </section>
+
+    <section class="fx-host-tools" aria-label="演示工具">
+      <button id="external-modify" type="button">外部改写字段 A 为 y+9</button>
+      <button id="destroy-a" type="button">销毁编辑器 A</button>
+      <p id="demo-status" class="fx-host-status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+`;
+
+const statusElement = queryRequiredElement<HTMLParagraphElement>('#demo-status');
+const readonlySpots = [
+  queryRequiredElement<HTMLElement>('#readonly-primary'),
+  queryRequiredElement<HTMLElement>('#readonly-secondary'),
+];
+
+function setStatus(message: string): void {
+  statusElement.textContent = message;
+}
+
+/** 演示用确定性固定度量：宽度按字符数近似，高度按字号。 */
+const fixedMetrics: FixedMetrics = {
+  measureText(text: string, style: { fontSize: number }) {
+    return {
+      width: Math.max(1, text.length) * style.fontSize * 0.5,
+      height: style.fontSize,
+    };
+  },
+};
+
+/**
+ * 模型元素约定（对 4-I1 适配器的契约假设）：
+ * 元素名 = DEFAULT_MODEL_NAME 导出值；LaTeX 存于 'latex' 属性
+ * （旧适配器同此约定，EDITOR-007「模型元素（属性存 LaTeX）」）。
+ */
+const LATEX_ATTRIBUTE = 'latex';
+
+interface TrackedEditor {
+  editor: DemoEditorLike;
+  ready: boolean;
+}
+
+const tracked: Record<FieldId, TrackedEditor | null> = { a: null, b: null };
+
+let readonlyRenderCount = 0;
+let readonlyState: ReadonlyState | null = null;
+
+function getRootChildren(editor: DemoEditorLike): unknown[] {
+  const root = editor.model.document.getRoot() as
+    | { getChildren?: () => Iterable<unknown> }
+    | null
+    | undefined;
+  if (!root || typeof root.getChildren !== 'function') {
+    return [];
+  }
+  return Array.from(root.getChildren());
+}
+
+/**
+ * 递归收集模型树中的公式元素（inline object，嵌套在 paragraph 之下，而非根直接子节点）。
+ */
+function collectFormulaElements(nodes: Iterable<unknown>): DemoModelElement[] {
+  const result: DemoModelElement[] = [];
+  const stack = Array.from(nodes) as DemoModelElement[];
+  while (stack.length > 0) {
+    const element = stack.pop();
+    if (!element || typeof element.is !== 'function') {
+      continue;
+    }
+    if (element.is('element', DEFAULT_MODEL_NAME)) {
+      result.push(element);
+      continue;
+    }
+    if (typeof element.getChildren === 'function') {
+      stack.push(...Array.from(element.getChildren()) as DemoModelElement[]);
+    }
+  }
+  return result;
+}
+
+function readFormulaLatexFromModel(editor: DemoEditorLike): string | null {
+  for (const formula of collectFormulaElements(getRootChildren(editor))) {
+    const latex = formula.getAttribute?.(LATEX_ATTRIBUTE);
+    if (typeof latex === 'string' && latex) {
+      return latex;
+    }
+  }
+  return null;
+}
+
+function renderReadonlySpot(spot: HTMLElement, latex: string): 'valid' | 'invalid' {
+  const result = renderFormula(latex, {
+    document,
+    metrics: fixedMetrics as Parameters<typeof renderFormula>[1]['metrics'],
+    fontSize: 32,
+  });
+
+  if (result.ok) {
+    spot.dataset.state = 'valid';
+    spot.appendChild(result.element);
+    return 'valid';
+  }
+  // AC13（S4-C04）无效串容错：显示占位，不抛错，页面继续可用。
+  spot.dataset.state = 'invalid';
+  spot.dataset.invalidLatex = latex;
+  return 'invalid';
+}
+
+function scheduleReadonlyRefresh(): void {
+  // 模型变更后同步重渲染两处只读展示（AC11 写回刷新 / AC29 多处只读）。
+  const source = tracked.a;
+  const latex = source && source.ready ? readFormulaLatexFromModel(source.editor) : null;
+
+  readonlyRenderCount += 1;
+
+  if (latex === null) {
+    readonlyState = null;
+    for (const spot of readonlySpots) {
+      spot.innerHTML = '';
+      spot.removeAttribute('data-invalid-latex');
+      spot.dataset.state = 'empty';
+    }
+    return;
+  }
+
+  let allValid = true;
+  for (const spot of readonlySpots) {
+    spot.innerHTML = '';
+    spot.removeAttribute('data-invalid-latex');
+    if (renderReadonlySpot(spot, latex) === 'invalid') {
+      allValid = false;
+    }
+  }
+  readonlyState = { ok: allValid, latex };
+}
+
+async function createFieldEditor(container: HTMLElement, field: FieldId): Promise<void> {
+  const editor = await ClassicEditor.create(container, {
+    licenseKey: 'GPL',
+    plugins: [Essentials, Paragraph, FormulaNext],
+    toolbar: [DEFAULT_BUTTON_NAME],
+  });
+  const like = editor as unknown as DemoEditorLike;
+  tracked[field] = { editor: like, ready: true };
+  like.model.document.on('change:data', () => {
+    scheduleReadonlyRefresh();
+  });
+  if (field === 'a') {
+    scheduleReadonlyRefresh();
+  }
+}
+
+window.__fxHostTestApi = {
+  ready(field) {
+    return tracked[field]?.ready === true;
+  },
+  getFormulaLatex(field) {
+    const entry = tracked[field];
+    if (!entry || !entry.ready) {
+      return null;
+    }
+    return readFormulaLatexFromModel(entry.editor);
+  },
+  externalModify(field, latex) {
+    // AC27（S4-F03）外部改写：模拟宿主在弹窗打开期间直接改模型值。
+    const entry = tracked[field];
+    if (!entry || !entry.ready) {
+      return;
+    }
+    entry.editor.model.change((writer) => {
+      // 移除所有既有公式元素（inline object，嵌套在 paragraph 内）。
+      for (const formula of collectFormulaElements(getRootChildren(entry.editor))) {
+        writer.remove(formula);
+      }
+      const paragraph = getRootChildren(entry.editor).find(
+        (child) => (child as DemoModelElement).is?.('element', 'paragraph'),
+      );
+      if (paragraph === undefined) {
+        return;
+      }
+      const formula = writer.createElement(DEFAULT_MODEL_NAME, {
+        [LATEX_ATTRIBUTE]: latex,
+      });
+      writer.append(formula, paragraph);
+    });
+    // 模型 change:data 监听已驱动只读区刷新。
+  },
+  getReadonlyState() {
+    return readonlyState;
+  },
+  getReadonlyRenderCount() {
+    return readonlyRenderCount;
+  },
+  async destroyEditor(field) {
+    // AC28（S4-F04）宿主卸载：弹窗可能仍打开；适配器应随宿主销毁清理自身。
+    const entry = tracked[field];
+    tracked[field] = null;
+    if (!entry) {
+      return;
+    }
+    entry.ready = false;
+    await entry.editor.destroy();
+    if (field === 'a') {
+      scheduleReadonlyRefresh();
+    }
+  },
+};
+
+queryRequiredElement<HTMLButtonElement>('#external-modify').addEventListener('click', () => {
+  window.__fxHostTestApi.externalModify('a', 'y+9');
+  setStatus('字段 A 已被外部改写为 y+9（快照语义：已打开的弹窗不受影响）。');
+});
+
+queryRequiredElement<HTMLButtonElement>('#destroy-a').addEventListener('click', () => {
+  void window.__fxHostTestApi.destroyEditor('a').then(() => {
+    setStatus('编辑器 A 已销毁。');
+  });
+});
+
+window.addEventListener('beforeunload', () => {
+  void window.__fxHostTestApi.destroyEditor('a');
+  void window.__fxHostTestApi.destroyEditor('b');
+});
+
+async function init(): Promise<void> {
+  setStatus('正在初始化 CKEditor 5……');
+  try {
+    await createFieldEditor(queryRequiredElement<HTMLDivElement>('#editor-a'), 'a');
+    await createFieldEditor(queryRequiredElement<HTMLDivElement>('#editor-b'), 'b');
+    setStatus('就绪：字段 A / B 均已挂载。');
+  } catch (error) {
+    console.error('[host-ckeditor5-demo] init failed:', error);
+    setStatus(
+      error instanceof Error ? `初始化失败：${error.message}` : '初始化失败。',
+    );
+  }
+}
+
+void init();

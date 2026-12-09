@@ -1,4 +1,5 @@
 import { parseLatex } from './kernel/latex/parse';
+import { withFreshNodeIds } from './kernel/ids';
 import type { FormulaDiagnostic } from './kernel/types';
 import { DEFAULT_FONT_SIZE, layoutFormula } from './layout/layout';
 import type { FormulaMetrics } from './layout/types';
@@ -31,7 +32,7 @@ export function renderFormula(latex: string, options: RenderFormulaOptions): Ren
     throw new TypeError('renderFormula requires options.metrics to provide measureText.');
   }
 
-  const parsed = parseLatex(latex);
+  const parsed = withFreshNodeIds(() => parseLatex(latex));
   if (!parsed.ok) {
     return { ok: false, diagnostics: parsed.diagnostics };
   }

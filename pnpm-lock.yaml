@@ -78,6 +78,18 @@ importers:
         specifier: ^46.1.1
         version: 46.1.1
 
+  apps/host-ckeditor5-demo:
+    dependencies:
+      '@formulaxjs/ckeditor5-next':
+        specifier: workspace:*
+        version: link:../../packages/ckeditor5-next
+      '@formulaxjs/formula-editor':
+        specifier: workspace:*
+        version: link:../../packages/formula-editor
+      ckeditor5:
+        specifier: ^46.1.1
+        version: 46.1.1
+
   apps/playground:
     dependencies:
       '@formulaxjs/runtime-kity':
@@ -4266,8 +4278,6 @@ snapshots:
       '@ckeditor/ckeditor5-utils': 46.1.1
       ckeditor5: 46.1.1
       es-toolkit: 1.39.5
-    transitivePeerDependencies:
-      - supports-color
 
   '@ckeditor/ckeditor5-font@46.1.1':
     dependencies:
@@ -4307,8 +4317,6 @@ snapshots:
       '@ckeditor/ckeditor5-ui': 46.1.1
       '@ckeditor/ckeditor5-utils': 46.1.1
       ckeditor5: 46.1.1
-    transitivePeerDependencies:
-      - supports-color
 
   '@ckeditor/ckeditor5-horizontal-line@46.1.1':
     dependencies:

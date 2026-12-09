@@ -31,19 +31,35 @@ describe('EDITOR-005 symbol tables', () => {
       'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta',
       'iota', 'kappa', 'lambda', 'mu', 'nu', 'xi', 'pi', 'rho', 'sigma', 'tau',
       'upsilon', 'phi', 'chi', 'psi', 'omega',
+      'varepsilon', 'vartheta', 'varphi', 'varsigma',
     ]);
     expect(greekUppercaseSymbols.map((entry) => entry.command)).toEqual([
       'Gamma', 'Delta', 'Theta', 'Lambda', 'Xi', 'Pi', 'Sigma', 'Upsilon',
       'Phi', 'Psi', 'Omega',
     ]);
-    expect(binarySymbols.map((entry) => entry.command)).toEqual(['times', 'div', 'cdot', 'pm', 'mp']);
-    expect(relationSymbols.map((entry) => entry.command)).toEqual(['leq', 'geq', 'neq', 'approx', 'equiv', 'll', 'gg']);
+    expect(binarySymbols.map((entry) => entry.command)).toEqual([
+      'times', 'div', 'cdot', 'pm', 'mp', 'cap', 'cup', 'wedge', 'vee',
+    ]);
+    expect(relationSymbols.map((entry) => entry.command)).toEqual([
+      'leq', 'geq', 'neq', 'approx', 'equiv', 'll', 'gg',
+      'in', 'ni', 'subset', 'subseteq', 'sim', 'cong', 'propto', 'perp',
+      'parallel', 'prec', 'succ',
+    ]);
     expect(arrowSymbols.map((entry) => entry.command)).toEqual([
       'to', 'rightarrow', 'leftarrow', 'Rightarrow', 'Leftarrow', 'leftrightarrow', 'Leftrightarrow',
+      'mapsto', 'uparrow', 'downarrow', 'longrightarrow', 'longleftarrow',
+      'longleftrightarrow', 'Longleftarrow', 'Longrightarrow', 'Longleftrightarrow',
+      'hookrightarrow', 'hookleftarrow',
     ]);
-    expect(miscSymbols.map((entry) => entry.command)).toEqual(['infty', 'partial', 'cdots', 'ldots']);
+    expect(miscSymbols.map((entry) => entry.command)).toEqual([
+      'infty', 'partial', 'cdots', 'ldots',
+      'varnothing', 'emptyset', 'forall', 'exists', 'neg', 'nabla', 'hbar',
+      'ell', 'aleph', 'Re', 'Im',
+    ]);
 
-    expect(SYMBOLS).toHaveLength(23 + 11 + 5 + 7 + 7 + 4);
+    // 阶段三 57 项 + S5-A 41 项（greekLowercase 27、greekUppercase 11、binary 9、
+    // relation 18、arrow 18、misc 15）。
+    expect(SYMBOLS).toHaveLength(27 + 11 + 9 + 18 + 18 + 15);
     for (const group of symbolGroups) {
       for (const entry of group) {
         expect(SYMBOLS).toContain(entry);

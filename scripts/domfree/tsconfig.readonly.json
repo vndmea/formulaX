@@ -7,12 +7,11 @@
     "moduleResolution": "Bundler",
     "baseUrl": ".",
     "paths": {
-      "@formulaxjs/formula-editor/browser": ["../../packages/formula-editor/dist/browser.d.ts"],
       "@formulaxjs/formula-editor/readonly": ["../../packages/formula-editor/dist/readonly.d.ts"]
     },
     "strict": true,
     "noEmit": true,
     "forceConsistentCasingInFileNames": true
   },
-  "files": ["browser.ts", "readonly.ts"]
+  "files": ["readonly.ts"]
 }

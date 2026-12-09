@@ -179,6 +179,22 @@ export function parseLatex(source: string): ParseLatexResult {
         }
         return node;
       }
+      case 'operatorname': {
+        // S5-B（EDITOR-005 §27 预留路径）：\operatorname{arg} → 函数原子，
+        // 与 \sin 复用同一布局（正立 + op 间距）与序列化机制。
+        // 名字只接受非空连续字母：空/含空格或数字等按 invalid-character 拒绝。
+        const name = readGroupName();
+        const contentStart = cursor - 1 - name.length;
+        const invalidIndex = name.search(/[^A-Za-z]/);
+        if (name === '' || invalidIndex !== -1) {
+          throw new ParseError(
+            'invalid-character',
+            contentStart + Math.max(invalidIndex, 0),
+            'expected a non-empty run of letters for \\operatorname',
+          );
+        }
+        return { type: 'function', id: createNodeId('func'), name };
+      }
       default: {
         if (getFunctionAtom(command)) {
           return { type: 'function', id: createNodeId('func'), name: command };

@@ -132,7 +132,10 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     padding: '0',
     margin: '0',
     border: 'none',
-    opacity: '0',
+    // 视觉隐藏：input 是真实的焦点/输入目标（1px + pointerEvents:none），隐藏方式
+    // 不影响焦点与 beforeinput 投递。重开弹窗后 beforeinput 的恢复由 focus() 里的
+    // blur+focus 重置编辑上下文负责（见下 focus()）。
+    clipPath: 'inset(50%)',
     overflow: 'hidden',
     pointerEvents: 'none',
   } satisfies Partial<CSSStyleDeclaration>);
@@ -474,6 +477,15 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   function focus(): void {
     if (!lifecycle.signal.aborted) {
       input.focus();
+      // Chromium 会在弹窗由 contenteditable 内的触发器（CKEditor widget）重开时
+      // 残留陈旧的 editing host：input 已是 activeElement、keydown 照常投递，但
+      // beforeinput 不再触发（裸 focus() 对已聚焦元素是 no-op）。对已聚焦的 input
+      // 再做一次 blur+focus，重置编辑上下文即可恢复 beforeinput 投递。
+      const doc = input.ownerDocument;
+      if (doc && doc.activeElement === input) {
+        input.blur();
+        input.focus();
+      }
     }
   }
 

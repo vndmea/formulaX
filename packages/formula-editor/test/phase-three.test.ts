@@ -96,7 +96,8 @@ describe('phase 3: parse/serialize — operators, functions, symbols', () => {
   });
 
   it('still rejects unsupported commands and stray separators', () => {
-    expect(mustFail('\\varepsilon')).toMatchObject({ type: 'unsupported-command', position: 0 });
+    // \varepsilon 进入 S5-A 覆盖表后不再锚定 unsupported；改用表外需信任命令。
+    expect(mustFail('\\htmlClass{a}{b}')).toMatchObject({ type: 'unsupported-command', position: 0 });
     expect(mustFail('a&b')).toMatchObject({ type: 'invalid-character', position: 1 });
     expect(mustFail('a\\\\b')).toMatchObject({ type: 'unsupported-command', position: 1 });
     expect(mustFail('\\end{matrix}')).toMatchObject({ type: 'unexpected-close', position: 0 });
@@ -213,7 +214,7 @@ describe('phase 3: insertStructure payloads', () => {
       { type: 'matrix', rows: 2, columns: 2 } as unknown as FormulaStructure,
       { type: 'function', name: 'sinn' },
       { type: 'function', name: 7 } as unknown as FormulaStructure,
-      { type: 'symbol', command: 'varepsilon' },
+      { type: 'symbol', command: 'htmlClass' },
       { type: 'symbol', command: 42 } as unknown as FormulaStructure,
       { type: 'operator', command: 'oiint' } as unknown as FormulaStructure,
       { type: 'operator' } as unknown as FormulaStructure,

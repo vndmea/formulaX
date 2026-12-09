@@ -222,7 +222,7 @@ describe('phase-three DOM acceptance', () => {
       { type: 'matrix', rows: 2, columns: 2, env: 'align' } as unknown as FormulaStructure,
       { type: 'operator' } as unknown as FormulaStructure,
       { type: 'function', name: 'sinn' },
-      { type: 'symbol', command: 'varepsilon' },
+      { type: 'symbol', command: 'htmlClass' },
     ];
     for (const structure of invalid) {
       expect(() => editor.insertStructure(structure)).not.toThrow();

@@ -1,5 +1,7 @@
 /**
- * Phase-3 symbol, function, and big-operator tables (EDITOR-005).
+ * Phase-3 symbol, function, and big-operator tables (EDITOR-005), extended in
+ * phase-5 prep with the S5-A symbol families (greek variants, sets, logic,
+ * relations, arrows, misc) per the KaTeX v0.19.1 support table.
  *
  * Pure data module: no imports, no DOM. Parse, serialize, and layout all
  * consume these tables so command spelling, rendered glyph, and math class
@@ -71,6 +73,11 @@ export const greekLowercaseSymbols: readonly FormulaSymbolEntry[] = Object.freez
   symbolEntry('chi', 'χ', 'ord'),
   symbolEntry('psi', 'ψ', 'ord'),
   symbolEntry('omega', 'ω', 'ord'),
+  // S5-A 希腊变体（KaTeX 支持表 Letters/Greek，类 ord）：
+  symbolEntry('varepsilon', 'ϵ', 'ord'),
+  symbolEntry('vartheta', 'ϑ', 'ord'),
+  symbolEntry('varphi', 'ϕ', 'ord'),
+  symbolEntry('varsigma', 'ς', 'ord'),
 ]);
 
 export const greekUppercaseSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
@@ -93,6 +100,11 @@ export const binarySymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('cdot', '·', 'bin'),
   symbolEntry('pm', '±', 'bin'),
   symbolEntry('mp', '∓', 'bin'),
+  // S5-A 集合/逻辑二元运算（KaTeX 支持表 Operators/Binary，类 bin）：
+  symbolEntry('cap', '∩', 'bin'),
+  symbolEntry('cup', '∪', 'bin'),
+  symbolEntry('wedge', '∧', 'bin'),
+  symbolEntry('vee', '∨', 'bin'),
 ]);
 
 export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
@@ -103,6 +115,18 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('equiv', '≡', 'rel'),
   symbolEntry('ll', '≪', 'rel'),
   symbolEntry('gg', '≫', 'rel'),
+  // S5-A 集合关系与关系补全（KaTeX 支持表 Relations + Logic and Set Theory，类 rel）：
+  symbolEntry('in', '∈', 'rel'),
+  symbolEntry('ni', '∋', 'rel'),
+  symbolEntry('subset', '⊂', 'rel'),
+  symbolEntry('subseteq', '⊆', 'rel'),
+  symbolEntry('sim', '∼', 'rel'),
+  symbolEntry('cong', '≅', 'rel'),
+  symbolEntry('propto', '∝', 'rel'),
+  symbolEntry('perp', '⊥', 'rel'),
+  symbolEntry('parallel', '∥', 'rel'),
+  symbolEntry('prec', '≺', 'rel'),
+  symbolEntry('succ', '≻', 'rel'),
 ]);
 
 export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
@@ -113,6 +137,19 @@ export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('Leftarrow', '⇐', 'rel'),
   symbolEntry('leftrightarrow', '↔', 'rel'),
   symbolEntry('Leftrightarrow', '⇔', 'rel'),
+  // S5-A 箭头补全（KaTeX 支持表 Arrows，类 rel；\uparrow/\downarrow 页面双列于
+  // Delimiters，按 TeX class 3 与本表箭头约定取 rel，pro0813 复核点）：
+  symbolEntry('mapsto', '↦', 'rel'),
+  symbolEntry('uparrow', '↑', 'rel'),
+  symbolEntry('downarrow', '↓', 'rel'),
+  symbolEntry('longrightarrow', '⟶', 'rel'),
+  symbolEntry('longleftarrow', '⟵', 'rel'),
+  symbolEntry('longleftrightarrow', '⟷', 'rel'),
+  symbolEntry('Longleftarrow', '⟸', 'rel'),
+  symbolEntry('Longrightarrow', '⟹', 'rel'),
+  symbolEntry('Longleftrightarrow', '⟺', 'rel'),
+  symbolEntry('hookrightarrow', '↪', 'rel'),
+  symbolEntry('hookleftarrow', '↩', 'rel'),
 ]);
 
 export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
@@ -120,6 +157,18 @@ export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('partial', '∂', 'ord'),
   symbolEntry('cdots', '⋯', 'ord'),
   symbolEntry('ldots', '…', 'ord'),
+  // S5-A 空集/逻辑量词/misc（KaTeX 支持表 Logic and Set Theory + Other Letters，类 ord）：
+  symbolEntry('varnothing', '∅', 'ord'),
+  symbolEntry('emptyset', '∅', 'ord'),
+  symbolEntry('forall', '∀', 'ord'),
+  symbolEntry('exists', '∃', 'ord'),
+  symbolEntry('neg', '¬', 'ord'),
+  symbolEntry('nabla', '∇', 'ord'),
+  symbolEntry('hbar', 'ℏ', 'ord'),
+  symbolEntry('ell', 'ℓ', 'ord'),
+  symbolEntry('aleph', 'ℵ', 'ord'),
+  symbolEntry('Re', 'ℜ', 'ord'),
+  symbolEntry('Im', 'ℑ', 'ord'),
 ]);
 
 export const SYMBOLS: readonly FormulaSymbolEntry[] = Object.freeze([

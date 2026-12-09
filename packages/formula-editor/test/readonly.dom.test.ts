@@ -137,9 +137,9 @@ it('EDITOR-006 AC02 returns positioned diagnostics and produces no view', () => 
     expect(unclosed.diagnostics[0].type).toBe('unclosed-group');
     expect(unclosed.diagnostics[0].position).toBe(10);
   }
-  // \varepsilon stays an out-of-batch symbol variant (EDITOR-005 deferred list);
-  // \sin becomes a supported command in stage 3, so it cannot anchor this assertion.
-  const unknown = renderFormula('\\varepsilon', { document, metrics });
+  // \varepsilon 与 \operatorname{foo} 已分别进入 S5-A/S5-B 覆盖，不再锚定
+  // unsupported；改用表外需信任命令 \htmlClass（覆盖路线登记为需信任，不在批次内）。
+  const unknown = renderFormula('\\htmlClass{a}{b}', { document, metrics });
   expect(unknown.ok).toBe(false);
   if (!unknown.ok) {
     expect(unknown.diagnostics[0].type).toBe('unsupported-command');
