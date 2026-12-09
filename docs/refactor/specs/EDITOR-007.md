@@ -70,7 +70,7 @@ export function openFormulaHostModal(input: FormulaHostModalInput): Promise<stri
 | AC14–AC20 | 弹窗键盘与焦点（键盘打开/焦点陷阱/Esc/焦点返回×2/语义可访问/IME 不冲突）= S4-D01–D07 | Chromium 真键鼠 + jsdom 结构层 |
 | AC21–AC24 | 首开记录口径（冷启/热启/测量方法/记录表）= S4-E01–E04 | Chromium（新 profile/禁缓存）；阈值待用户 |
 | AC25–AC29 | 边界与清理（20 次开关/多字段/外部改写/销毁/多处只读）= S4-F01–F05 | jsdom + Chromium |
-| AC30 | 发布入口探针：干净安装 + 三子路径独立消费 + `.d.ts` 宿主 tsc + 内核无 DOM lib（`corepack pnpm test:kernel-domfree`：`scripts/domfree/` 消费件 + `scripts/verify-kernel-domfree.mjs`，正例 `.` 入口 exit 0、判别组 `./browser`/`./readonly` 必须报错） | 本地脚本（ds-pro 设计、glm 落地） |
+| AC30 | 发布入口探针：干净安装 + 三子路径独立消费 + `.d.ts` 宿主 tsc + 内核无 DOM lib（`corepack pnpm test:kernel-domfree`：`scripts/domfree/` 消费件 + `scripts/verify-kernel-domfree.mjs`，正例 `.` 入口 exit 0；判别组 `./browser`/`./readonly` **各自**必须报错且诊断点名 DOM 名并位于对应产物 d.ts——夹具零 DOM 引用，混合输出或诊断源自夹具即失败；整改设计与复测口径见 HANDOVER-PHASE-4 检查点 4） | 本地脚本（ds-pro 设计、glm 起草〔36441d9，判别组缺陷收黄牌整改中〕、pro0813 整改落地） |
 
 ## 边界与异常
 
