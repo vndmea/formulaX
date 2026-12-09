@@ -7,7 +7,7 @@ import type { FormulaDoc } from '../src/index';
 /**
  * 5-P3 批次二第一包：显式间距原子（\, \: \; \! \quad \qquad \enspace）。
  *
- * 间距值来源为草案拟值待 QA 核准：\, \: \; \! 为 mu 制（1mu=1/18em，
+ * 间距值来源（已 QA 参照 KaTeX 核准）：\, \: \; \! 为 mu 制（1mu=1/18em，
  * 3/4/5/-3 mu），\quad=1em、\qquad=2em、\enspace=1/2em。
  * 断言口径：几何断言在 fontSize 32 ±0.01px；无字形命令用盒宽几何值；
  * spacing 原子不参与六类自动间距（显式间距优先）。

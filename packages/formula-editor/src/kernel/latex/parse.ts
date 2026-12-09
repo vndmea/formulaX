@@ -9,6 +9,8 @@ import {
 } from '../nodes';
 import { getFunctionAtom, getSymbol } from '../symbols';
 import { getSpacing } from '../spacing';
+import { getAccent, getOverUnder } from '../accents';
+import type { FormulaOverUnderEntry } from '../accents';
 import type {
   FormulaDiagnostic,
   FormulaDiagnosticType,
@@ -16,6 +18,7 @@ import type {
   FormulaMatrixEnv,
   FormulaNode,
   FormulaOperatorNode,
+  FormulaOverUnderNode,
   FormulaRow,
   FormulaScriptRole,
 } from '../types';
@@ -210,6 +213,14 @@ export function parseLatex(source: string): ParseLatexResult {
         return { type: 'function', id: createNodeId('func'), name };
       }
       default: {
+        const accent = getAccent(command);
+        if (accent) {
+          return { type: 'accent', id: createNodeId('accent'), command: accent.command, base: parseArgument() };
+        }
+        const overUnder = getOverUnder(command);
+        if (overUnder) {
+          return parseOverUnder(overUnder);
+        }
         const spacing = getSpacing(command);
         if (spacing) {
           return { type: 'spacing', id: createNodeId('spacing'), command: spacing.command };
@@ -314,6 +325,38 @@ export function parseLatex(source: string): ParseLatexResult {
     }
     cursor += 1;
     return parseRow(['}']);
+  }
+
+  /**
+   * over/under 族解析（decoration 特记法）：
+   *  - line（overline/underline）：仅 base 槽，self-delimiting。
+   *  - brace（overbrace/underbrace）：base 槽 + 可选注记槽，注记按方向 ^/_ 前缀，
+   *    缺省时合法（注记槽空）。
+   *  - stack（overset/underset）：注记槽前置且必填，随后 base 槽。
+   */
+  function parseOverUnder(entry: FormulaOverUnderEntry): FormulaOverUnderNode {
+    const { command, kind } = entry;
+    if (kind === 'line') {
+      return { type: 'overunder', id: createNodeId('overunder'), command, base: parseArgument() };
+    }
+    if (kind === 'brace') {
+      const base = parseArgument();
+      skipWhitespace();
+      if (src[cursor] === (entry.above ? '^' : '_')) {
+        cursor += 1;
+        return {
+          type: 'overunder',
+          id: createNodeId('overunder'),
+          command,
+          base,
+          note: parseArgument(),
+        };
+      }
+      return { type: 'overunder', id: createNodeId('overunder'), command, base };
+    }
+    const note = parseArgument();
+    const base = parseArgument();
+    return { type: 'overunder', id: createNodeId('overunder'), command, note, base };
   }
 
   function readCommandName(): string {

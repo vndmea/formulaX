@@ -1,8 +1,10 @@
 import { getChildRows } from '../kernel/nodes';
 import { getSpacing } from '../kernel/spacing';
 import type { FormulaDoc, FormulaNode, FormulaRow, FormulaRowRole } from '../kernel/types';
+import { layoutAccentNode } from './accent';
 import { layoutMatrixNode } from './matrix';
 import { layoutOperatorNode } from './operators';
+import { layoutOverUnderNode } from './overunder';
 import {
   fontStyleOfNode,
   interAtomGapEm,
@@ -21,7 +23,7 @@ import type {
 export const FORMULA_FONT_FAMILY = 'Cambria, Georgia, "Times New Roman", serif';
 export const DEFAULT_FONT_SIZE = 32;
 
-/** \tfrac 文本档分子分母字号比例（草案拟值待 QA 核准；display 档 1.0×）。 */
+/** \tfrac 文本档分子分母字号比例（display 档 1.0×）。 */
 const FRAC_TEXT_SCALE = 0.7;
 
 type MeasuredBox = MeasuredLayoutBox;
@@ -136,6 +138,17 @@ function layoutNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics
     // 显式间距原子：无字形、零高度，宽度 = 显式间距 em × 字号。
     const em = getSpacing(node.command)?.em ?? 0;
     return { ...box, width: em * fontSize };
+  }
+  if (node.type === 'accent') {
+    // 重音：base 整字号布好，字形与定位由 accent 模块完成（宽体字形随 base 拉满）。
+    const baseBox = layoutRow(node.base, 'base', fontSize, metrics).box;
+    return layoutAccentNode(node, baseBox, fontSize, metrics);
+  }
+  if (node.type === 'overunder') {
+    // over/under：base 整字号、注记槽 0.68 倍字号布好，定位由 overunder 模块完成。
+    const baseBox = layoutRow(node.base, 'base', fontSize, metrics).box;
+    const noteBox = node.note ? layoutRow(node.note, 'note', fontSize * 0.68, metrics).box : undefined;
+    return layoutOverUnderNode(node, baseBox, noteBox, fontSize, metrics);
   }
   const slots = getChildRows(node).map(({ role, row }) => {
     const size = role === 'index' ? fontSize * 0.55

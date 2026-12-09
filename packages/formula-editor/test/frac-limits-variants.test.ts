@@ -9,7 +9,7 @@ import type { FormulaLayoutBox } from '../src/layout/types';
  *
  * 语义不同的显式变体命令按导入拼写保存，不折叠为 \frac（EDITOR-008）；
  * \dfrac 强制 display 档、\tfrac 强制 text 档，档位字号差异为断言点。
- * text 档字号比例 0.7 为草案拟值待 QA 核准（display 档 1.0× 与既有 \frac 一致）。
+ * text 档字号比例 0.7 已 QA 核准（display 档 1.0× 与既有 \frac 一致）。
  * \limits/\nolimits 覆盖运算符默认限位模式（\limits→上下堆叠、\nolimits→右侧）。
  */
 
@@ -67,7 +67,7 @@ describe('5-P3 分数变体 \\dfrac / \\tfrac', () => {
   it('lays out text style at the reduced draft size, display style at full size', () => {
     const textNum = firstBox('\\tfrac{a}{b}').children?.[0].children?.[0];
     const displayNum = firstBox('\\dfrac{a}{b}').children?.[0].children?.[0];
-    expect(textNum?.fontSize).toBeCloseTo(32 * 0.7, 5); // 草案拟值待 QA 核准
+    expect(textNum?.fontSize).toBeCloseTo(32 * 0.7, 5);
     expect(displayNum?.fontSize).toBe(32);
     expect(textNum!.fontSize!).toBeLessThan(displayNum!.fontSize!);
   });

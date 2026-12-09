@@ -96,6 +96,42 @@ export interface FormulaSpacingNode {
   command: SpacingCommand;
 }
 
+/**
+ * 重音命令（\hat \tilde \bar \breve \acute \grave \check \mathring \dot \ddot \vec）
+ * 与宽体重音（\widehat \widetilde）。base 为单一子行，重音字形位于其上方；
+ * 宽体（\widehat/\widetilde）随 base 宽度伸缩。整体按 Ord 参与六类自动间距。
+ */
+export type AccentCommand =
+  | 'hat' | 'tilde' | 'bar' | 'breve' | 'acute' | 'grave'
+  | 'check' | 'mathring' | 'dot' | 'ddot' | 'vec'
+  | 'widehat' | 'widetilde';
+
+export interface FormulaAccentNode {
+  type: 'accent';
+  id: FormulaNodeId;
+  command: AccentCommand;
+  base: FormulaRow;
+}
+
+/**
+ * over/under 族命令：线（\overline/\underline，无注记）、花括号
+ * （\overbrace/\underbrace，可选注记）、注记（\overset/\underset，
+ * 注记 + base 双槽，注记必填）。base 可为复合行；整体按 Ord 参与六类自动间距。
+ */
+export type OverUnderCommand =
+  | 'overline' | 'underline'
+  | 'overbrace' | 'underbrace'
+  | 'overset' | 'underset';
+
+export interface FormulaOverUnderNode {
+  type: 'overunder';
+  id: FormulaNodeId;
+  command: OverUnderCommand;
+  base: FormulaRow;
+  /** 可选注记槽：overbrace/underbrace 可缺省；overset/underset 必填。 */
+  note?: FormulaRow;
+}
+
 /** 矩阵/分段环境：cells 按行主序扁平存储，行数 = cells.length / columns。 */
 export interface FormulaMatrixNode {
   type: 'matrix';
@@ -115,7 +151,9 @@ export type FormulaNode =
   | FormulaGroupNode
   | FormulaOperatorNode
   | FormulaMatrixNode
-  | FormulaSpacingNode;
+  | FormulaSpacingNode
+  | FormulaAccentNode
+  | FormulaOverUnderNode;
 
 export type FormulaRowRole =
   | 'root'
@@ -125,7 +163,8 @@ export type FormulaRowRole =
   | FormulaScriptRole
   | 'body'
   | 'index'
-  | 'cell';
+  | 'cell'
+  | 'note';
 
 export type FormulaStructure =
   | { type: 'frac' }

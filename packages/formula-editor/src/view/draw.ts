@@ -88,6 +88,11 @@ function appendBox(
     }
     text.setAttribute('fill', '#111827');
     text.textContent = box.text ?? '';
+    if (box.stretch) {
+      // 宽体重音/花括号：按盒宽拉伸字形（spacingAndGlyphs 使单字形也可拉满）。
+      text.setAttribute('textLength', String(box.width));
+      text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+    }
     group.appendChild(text);
     return group;
   }

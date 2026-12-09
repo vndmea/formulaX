@@ -25,7 +25,7 @@ export interface FormulaVisualLine {
 }
 
 export interface FormulaLayoutMark {
-  role: 'frac-rule' | 'radical-sign' | 'delimiter-open' | 'delimiter-close';
+  role: 'frac-rule' | 'radical-sign' | 'delimiter-open' | 'delimiter-close' | 'overline' | 'underline';
   path: string;
 }
 
@@ -43,6 +43,8 @@ export interface FormulaLayoutBox {
   placeholderRole?: FormulaRowRole;
   ruleY?: number;
   marks?: FormulaLayoutMark[];
+  /** 宽体重音/花括号：字形按盒宽伸缩（draw 用 textLength 拉满）。 */
+  stretch?: boolean;
 }
 
 /** 布局内部使用的盒子：在公共盒子之上附加基线高度（ascent）。 */
