@@ -63,6 +63,11 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
       return [{ role: 'body', row: node.body }];
     case 'matrix':
       return node.cells.map((row) => ({ role: 'cell' as const, row }));
+    default: {
+      // 编译期穷举保护：新增节点类型而未加子行分支时立即报编译错误。
+      const unhandled: never = node;
+      throw new Error('unhandled node type in getChildRows: ' + String((unhandled as FormulaNode).type));
+    }
   }
 }
 

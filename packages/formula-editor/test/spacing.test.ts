@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { fontStyleOfNode, interAtomGapEm, mathClassOfNode } from '../src/layout/spacing';
+import {
+  fontStyleOfNode,
+  interAtomGapEm,
+  leftMathClassOfNode,
+  mathClassOfNode,
+  rightMathClassOfNode,
+} from '../src/layout/spacing';
 import type { MathClass } from '../src/kernel/symbols';
+import type { FormulaNode } from '../src/kernel/types';
 
 describe('mathClassOfNode', () => {
   it('classifies typed letters and digits as ord', () => {
@@ -63,6 +70,36 @@ describe('mathClassOfNode', () => {
         ],
       }),
     ).toBe('ord');
+  });
+
+  it('classifies delimiter groups asymmetrically by edge (QA `\sin(x)` gap defect)', () => {
+    const group: FormulaNode = {
+      type: 'delimiters',
+      id: 'n',
+      open: '(',
+      stretchy: false,
+      body: { type: 'row', id: 'r1', children: [] },
+    };
+    // 单一类别取左缘（开），供文档/诊断类调用方使用。
+    expect(mathClassOfNode(group)).toBe('open');
+    // 行内相邻间距取边缘对：op|open = 0（`\sin(` 紧贴），close|bin = 2/9。
+    expect(leftMathClassOfNode(group)).toBe('open');
+    expect(rightMathClassOfNode(group)).toBe('close');
+    expect(interAtomGapEm('op', leftMathClassOfNode(group))).toBe(0);
+    expect(interAtomGapEm(rightMathClassOfNode(group), 'bin')).toBe(2 / 9);
+  });
+
+  it('keeps structure nodes symmetric across both edges', () => {
+    const frac: FormulaNode = {
+      type: 'frac',
+      id: 'n',
+      numerator: { type: 'row', id: 'r1', children: [] },
+      denominator: { type: 'row', id: 'r2', children: [] },
+    };
+    expect(leftMathClassOfNode(frac)).toBe('ord');
+    expect(rightMathClassOfNode(frac)).toBe('ord');
+    expect(leftMathClassOfNode({ type: 'function', id: 'n', name: 'sin' })).toBe('op');
+    expect(rightMathClassOfNode({ type: 'function', id: 'n', name: 'sin' })).toBe('op');
   });
 });
 

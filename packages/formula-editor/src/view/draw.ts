@@ -72,7 +72,8 @@ function appendBox(
   if (box.kind === 'row' || box.kind === 'placeholder') {
     group.setAttribute('data-fx-row-id', box.nodeId);
   }
-  if (box.kind === 'symbol') {
+  if (box.kind === 'symbol' || box.kind === 'function') {
+    // 文字原子：symbol 为单字形，function 为函数名（sin/log 等），均以文本渲染。
     const text = document.createElementNS(SVG_NAMESPACE, 'text');
     text.setAttribute('x', String(box.width / 2));
     text.setAttribute('y', String(box.height / 2));
@@ -81,6 +82,10 @@ function appendBox(
     text.setAttribute('dominant-baseline', 'middle');
     text.setAttribute('font-size', String(box.fontSize ?? fontSize));
     text.setAttribute('font-family', FORMULA_FONT_FAMILY);
+    if (box.fontStyle) {
+      // 变量斜体 / 其余正体：可观察的 font-style 属性（EDITOR-005 AC04）。
+      text.setAttribute('font-style', box.fontStyle);
+    }
     text.setAttribute('fill', '#111827');
     text.textContent = box.text ?? '';
     group.appendChild(text);

@@ -1,20 +1,26 @@
 import { getChildRows } from '../kernel/nodes';
 import type { FormulaDoc, FormulaNode, FormulaRow, FormulaRowRole } from '../kernel/types';
+import { layoutMatrixNode } from './matrix';
+import { layoutOperatorNode } from './operators';
+import {
+  fontStyleOfNode,
+  interAtomGapEm,
+  leftMathClassOfNode,
+  rightMathClassOfNode,
+} from './spacing';
 import type {
   FormulaLayout,
   FormulaLayoutBox,
   FormulaLayoutOptions,
   FormulaMetrics,
   FormulaVisualLine,
+  MeasuredLayoutBox,
 } from './types';
 
 export const FORMULA_FONT_FAMILY = 'Cambria, Georgia, "Times New Roman", serif';
 export const DEFAULT_FONT_SIZE = 32;
 
-interface MeasuredBox extends FormulaLayoutBox {
-  ascent: number;
-  children?: MeasuredBox[];
-}
+type MeasuredBox = MeasuredLayoutBox;
 
 export function layoutFormula(
   doc: FormulaDoc,
@@ -72,6 +78,15 @@ function layoutRow(
   }
 
   for (const [index, item] of items.entries()) {
+    if (index > start) {
+      // 原子间距（EDITOR-005）：行首不加，换行后的行首同样不加。
+      // 间距按「前项右缘类 × 后项左缘类」取值：定界符组左缘是开符号
+      // （op|open=0，如 `\sin(x)` 紧贴）、右缘是闭符号（close|bin=2/9）。
+      width += interAtomGapEm(
+        rightMathClassOfNode(row.children[index - 1]),
+        leftMathClassOfNode(row.children[index]),
+      ) * fontSize;
+    }
     if (index > start && width + item.width > maxWidth) {
       finishLine(index);
     }
@@ -88,8 +103,25 @@ function layoutRow(
 function layoutNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics): MeasuredBox {
   const box: MeasuredBox = { kind: node.type, nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
   if (node.type === 'symbol') {
-    const text = metrics.measureText(node.value, { fontSize, fontFamily: FORMULA_FONT_FAMILY });
-    return { ...box, ...text, ascent: text.height / 2, text: node.value, fontSize };
+    const fontStyle = fontStyleOfNode(node);
+    const text = metrics.measureText(node.value, { fontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle });
+    return { ...box, ...text, ascent: text.height / 2, text: node.value, fontSize, fontStyle };
+  }
+  if (node.type === 'function') {
+    // 函数原子：正体、整字号、以函数名为文本的单文字原子。
+    const text = metrics.measureText(node.name, { fontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' });
+    return { ...box, ...text, ascent: text.height / 2, text: node.name, fontSize, fontStyle: 'normal' };
+  }
+  if (node.type === 'operator') {
+    // 限位按上下标字号规则布好，字形与定位由 operators 模块完成。
+    const subBox = node.sub ? layoutRow(node.sub, 'sub', fontSize * 0.68, metrics).box : undefined;
+    const supBox = node.sup ? layoutRow(node.sup, 'sup', fontSize * 0.68, metrics).box : undefined;
+    return layoutOperatorNode(node, subBox, supBox, fontSize, metrics);
+  }
+  if (node.type === 'matrix') {
+    // 单元格按整字号布好（空单元格走 placeholder 宽度规则），网格与标记由 matrix 模块完成。
+    const cellBoxes = node.cells.map((cell) => layoutRow(cell, 'cell', fontSize, metrics).box);
+    return layoutMatrixNode(node, cellBoxes, fontSize);
   }
   const slots = getChildRows(node).map(({ role, row }) => {
     const size = role === 'index' ? fontSize * 0.55
@@ -172,6 +204,12 @@ function layoutNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics
       box.height = first.height;
       box.ascent = first.ascent;
       break;
+    default: {
+      // 编译期穷举保护：新增节点类型而未加布局分支时，这里立即报编译错误，
+      // 而不是在布局时静默产出零尺寸盒子（pro0813 §10 建议）。
+      const unhandled: never = node;
+      throw new Error('unhandled node type in layout: ' + String((unhandled as FormulaNode).type));
+    }
   }
   return box;
 }

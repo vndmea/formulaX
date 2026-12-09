@@ -137,7 +137,9 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     }
     for (const row of [...rows(layout.root)].reverse()) {
       for (const [index, node] of modelItems(row).entries()) {
-        if (node.kind !== 'symbol' && contains(node, point) && !node.children?.some((child) => contains(child, point))) {
+        // symbol/function 是文字原子（无子行）：不作为结构命中目标；
+        // operator 的字形盒是 symbol kind，但 operator 盒本身带子行，仍可命中。
+        if (node.kind !== 'symbol' && node.kind !== 'function' && contains(node, point) && !node.children?.some((child) => contains(child, point))) {
           return {
             start: { rowId: row.nodeId, offset: index },
             end: { rowId: row.nodeId, offset: index + 1 },
