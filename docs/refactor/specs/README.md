@@ -8,6 +8,8 @@
 
 第三阶段草案：[EDITOR-005 大运算符、函数、符号、矩阵与分段](EDITOR-005.md) 与 [EDITOR-006 只读视图与共用布局](EDITOR-006.md)（架构决策见 [ADR-0003](../../adr/0003-readonly-view-shared-layout.md)）。确认后进入实施；阶段交接见[第三阶段工作包记录](../HANDOVER-PHASE-3.md)。
 
+第四阶段草案：[EDITOR-007 宿主接入与发布准备](EDITOR-007.md)（CKEditor 5 可逆本地验证宿主；验收映射 ds-flash 24 场景清单）。阶段交接见[第四阶段工作包记录](../HANDOVER-PHASE-4.md)。
+
 ## 场景的写法
 
 | 场景编号 | 前置条件 | 操作 | 可观察结果 | 用例位置与验证方式 |
