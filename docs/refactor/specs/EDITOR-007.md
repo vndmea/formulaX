@@ -1,6 +1,6 @@
 # EDITOR-007 宿主接入与发布准备（阶段四）
 
-状态：草案（2026-12-09，glm 起草；对齐 ds-flash `.qa-dflash/STAGE4-QA-SCENARIOS.md` 24 场景与 ds-pro 包契约清单）。宿主选型：**CKEditor 5 作为可逆本地验证宿主**（依据：仓内最成熟适配器、弹窗与确认/取消流程现成可对照、`apps/ckeditor5-demo` 与 13 条既有用例提供行为参照）；正式宿主推广顺序仍是用户决策点（问题已发出，答案不阻塞本地验证与公共交付——适配器语义按宿主无关契约书写）。
+状态：草案（2026-12-09，glm 起草；对齐 ds-flash `.qa-dflash/STAGE4-QA-SCENARIOS.md` 29 场景与 ds-pro 包契约清单；场景计数以 ds-flash 2026-12-09 更正为准：A5+B4+C4+D7+E4+F5=29，AC30 打包探针单列）。宿主选型：**CKEditor 5 作为可逆本地验证宿主**（依据：仓内最成熟适配器、弹窗与确认/取消流程现成可对照、`apps/ckeditor5-demo` 与 13 条既有用例提供行为参照）；正式宿主推广顺序仍是用户决策点（问题已发出，答案不阻塞本地验证与公共交付——适配器语义按宿主无关契约书写）。
 
 ## 目标
 
@@ -60,7 +60,7 @@ export function openFormulaHostModal(input: FormulaHostModalInput): Promise<stri
 
 ## 验收场景
 
-对应 ds-flash 24 场景的映射（判据以场景清单为准，本表只登记编号与验证方式）：
+对应 ds-flash 29 场景的映射（判据以场景清单为准，本表只登记编号与验证方式）：
 
 | 编号 | 场景 | 验证方式 |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ export function openFormulaHostModal(input: FormulaHostModalInput): Promise<stri
 1. `packages/ckeditor5-next`：modal（`<dialog>` + 编辑器生命周期）→ plugin（模型/命令/widget 展示）→ 单元用例（jsdom：modal 状态机、原子性、焦点返回、IME Esc 护栏）。
 2. `apps/host-ckeditor5-demo`：vite + 真实 CKEditor 5 + 新适配器；产品 Playwright 套件（AC01–AC29 黑盒子集 + 焦点/键盘全量）。
 3. 发布入口探针脚本（ds-pro 清单落地为可执行检查）。
-4. 候选提交 → 同 SHA 双签（ds-flash 24 场景 + ds-pro 技术放行）→ 推送 GitHub → Actions。
+4. 候选提交 → 同 SHA 双签（ds-flash 29 场景，执行口径见 `.qa-dflash/STAGE4-QA-EXECUTION.md`：J→C→N→P→S 分层、AC21–AC24 只记录不判过 + ds-pro 技术放行）→ 推送 GitHub → Actions。
 
 ## 开放问题
 

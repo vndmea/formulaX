@@ -10,7 +10,7 @@
 | 4-I1 | 适配器实现 | `packages/ckeditor5-next`（modal/plugin/types + jsdom 用例） | 子代理 → glm 集成 | 进行中 |
 | 4-I2 | 验证演示与端到端 | `apps/host-ckeditor5-demo` + 产品 Playwright 套件 | 子代理 → glm 集成 | 进行中 |
 | 4-I3 | 发布入口探针 | 干净安装链 + 三子路径消费探针脚本 | ds-pro（清单已交） | 待候选前落地 |
-| 4-Q1 | 独立验收 | 24 场景映射（S4-* → AC 编号）+ Chromium/IME 批次 | ds-flash（场景清单已备） | 待候选 |
+| 4-Q1 | 独立验收 | 29 场景映射（S4-* → AC 编号）+ Chromium/IME 批次；执行口径 `.qa-dflash/STAGE4-QA-EXECUTION.md`（J→C→N→P→S） | ds-flash（场景清单与执行清单已备） | 待候选 |
 | 4-R1 | 技术放行 | 同 SHA 书面放行（适配器契约 + 包契约） | ds-pro | 待候选 |
 | 5-P1 | 阶段五并行：符号补全 | symbols.ts 增补（希腊变体/集合/逻辑/关系/箭头/misc）+ 单测 | 子代理 → glm 集成，ds-pro 复核类映射 | 进行中 |
 | 5-P2 | 阶段五并行：\operatorname | parse/serialize 扩展 + 往返用例 | 子代理 → glm 集成 | 进行中 |
@@ -23,4 +23,4 @@
 
 ## 检查点
 
-- 2026-12-09（检查点 1）：4-0 完成——EDITOR-007 草案入库（弹窗形态钉死为原生 `<dialog>` + showModal、快照语义裁定 F03、`fx:host:*` 性能标记口径、失败反馈归宿主弹窗层、AC01–AC30 映射 QA 24 场景 + 发布探针）；HANDOVER-PHASE-4 建立；宿主问题已发用户（CKEditor 5 推荐，答案不阻塞本地验证）。已派 4 个并行子代理：4-I1（适配器）、4-I2（演示+E2E）、5-P1（符号补全）、5-P2（\operatorname）。ds-pro 已交包契约清单与阶段五净额清单（href/信任类留阶段五评审）；ds-flash 24 场景清单已备（待候选映射）。阶段三遗留：守卫修复已定向 QA 28/28（8a95e7c，`8a95e7ca8c3ef051cf1a2ca403a307d7b6094c40`）。远端仍 `309d708`（验证态不动）；本地 HEAD 检查点后为 4-0 提交。下一项与负责人：子代理交付后 glm 集成与全量回归 → 候选 SHA → ds-flash/ds-pro 同 SHA 双签 → 推送。
+- 2026-12-09（检查点 1）：4-0 完成——EDITOR-007 草案入库（弹窗形态钉死为原生 `<dialog>` + showModal、快照语义裁定 F03、`fx:host:*` 性能标记口径、失败反馈归宿主弹窗层、AC01–AC30 映射 QA 29 场景 + 发布探针）；HANDOVER-PHASE-4 建立；宿主问题已发用户（CKEditor 5 推荐，答案不阻塞本地验证）。已派 3 个并行子代理：4-I1（适配器）、5-P1（符号补全）、5-P2（\operatorname）；4-I2（演示+E2E）为接力式——待 4-I1 交付集成后在真适配器上开发与跑端到端，避免对未完成实现做假验证。脚手架提交：`packages/ckeditor5-next` 建包 + 根 vitest jsdom 注册（1f0a653）；内核 dist 采用 ds-flash 10:36 重建的含守卫产物并冻结给 4-I1 消费（发布入口定向验收 8a95e7c 通过零缺陷，`.qa-dflash/install-8a95e7c/`）。ds-pro 已交包契约清单与阶段五净额清单（href/信任类留阶段五评审）；ds-flash 29 场景清单 + 执行口径 `.qa-dflash/STAGE4-QA-EXECUTION.md` 已落（J→C→N→P→S 分层、AC21–AC24 只记录不判过、结论拟写 `docs/refactor/reviews/EDITOR-PHASE-4.md`）。阶段三遗留：守卫修复已定向 QA 28/28（8a95e7c）。远端仍 `309d708`（验证态不动）。下一项与负责人：子代理交付后 glm 集成与全量回归 → 候选 SHA → ds-flash/ds-pro 同 SHA 双签 → 推送。
