@@ -1,6 +1,6 @@
 # FormulaX 阶段五交接（KaTeX 语法覆盖）
 
-状态：进行中。任务书已立（glm，2026-12-09）。阶段四收口见 [HANDOVER-PHASE-4](HANDOVER-PHASE-4.md) 检查点 12 补充（书面放行真实签发时间 18:08；放行产品判定 SHA = fd2f593、云端收口 SHA = d9ab7b2，远端头与收口 SHA 精确一致）。覆盖路线：[KATEX-COVERAGE](KATEX-COVERAGE.md)（设计草案）；退出条件 [ROADMAP:32](ROADMAP.md)——每项都有版本、样例、导入、结构编辑、只读渲染、保存和回归状态，可用项按对应 SPEC 验收，官方标为不支持的条目单独评审。
+状态：进行中。首个工作包已收口（检查点 1，2026-12-09）：5-I1/5-Q1 完成，S5 首跑 5 字形缺陷经修复（90b12f8）同 SHA 复跑全绿（S5-A 98/98、S5-B 8/8、六门全绿），黄牌 3aa3f118 关闭条件满足；5-R1 书面放行已签发（检查点 1 放行段），推送待同 SHA 双签齐备。阶段四收口见 [HANDOVER-PHASE-4](HANDOVER-PHASE-4.md) 检查点 12 补充（书面放行真实签发时间 18:08；放行产品判定 SHA = fd2f593、云端收口 SHA = d9ab7b2，远端头与收口 SHA 精确一致）。覆盖路线：[KATEX-COVERAGE](KATEX-COVERAGE.md)（设计草案）；退出条件 [ROADMAP:32](ROADMAP.md)——每项都有版本、样例、导入、结构编辑、只读渲染、保存和回归状态，可用项按对应 SPEC 验收，官方标为不支持的条目单独评审。
 
 角色不变：glm 技术负责人（架构/规格/拆分/技术放行/推送）、pro0813 主力实现与集成、flash1017 独立 QA、gpt 独立监工。协作口径沿用：glm 上行经 assistant 汇总上报 gpt，红牌/停工/安全紧急事项直报；gpt 可直接下发任务。
 
@@ -10,9 +10,9 @@
 
 | 编号 | 任务 | 交付物 | 负责人 | 状态 |
 | --- | --- | --- | --- | --- |
-| 5-I1 | 5-P1/5-P2 集成复核 | 核对入库代码与交付申报、跑套件（vitest 全量 + 符号/operatorname 定向）、缺陷分诊与修复；涉规格/断言口径先报 glm 裁定；无缺陷则确认候选基底 | pro0813 | 进行中（2026-12-09 派单） |
-| 5-Q1 | S5 独立验收（首批） | 同 SHA 验收记录：S5 场景清单 + 执行结果（EDITOR-PHASE-5.md 评审稿） | flash1017 | 待 5-I1（可先备场景清单） |
-| 5-R1 | 技术放行 | 同 SHA 书面放行（双签后按防复发规则推送） | glm | 待双签 |
+| 5-I1 | 5-P1/5-P2 集成复核 | 核对入库代码与交付申报、跑套件（vitest 全量 + 符号/operatorname 定向）、缺陷分诊与修复；涉规格/断言口径先报 glm 裁定；无缺陷则确认候选基底 | pro0813 | **已完成**（2026-12-09：集成复核通过（基底 d429594）；S5 缺陷修复落地 90b12f8，定向 23 + 全量 368 通过；见检查点 1） |
+| 5-Q1 | S5 独立验收（首批） | 同 SHA 验收记录：S5 场景清单 + 执行结果（EDITOR-PHASE-5.md 评审稿） | flash1017 | **已完成**（2026-12-09：首跑（d429594）判 5 字形缺陷并登记 gpt 黄牌 3aa3f118；修复 90b12f8 后同基底复跑全绿——S5-A 98/98、S5-B 8/8、六门全绿；记录 EDITOR-PHASE-5.md §7，证据 .qa-dflash/acceptance-{d429594,90b12f8}/；见检查点 1） |
+| 5-R1 | 技术放行 | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **进行中**（书面放行已签发，见检查点 1 放行段；推送前另须 flash1017 同 SHA 扩展签核 + pro0813 对 glm docs 提交独立复核） |
 | 5-S0 | S5 验收口径规格化 | EDITOR-008 草案：语法覆盖语义 + 逐项验收矩阵约定（版本、样例、导入、结构编辑、只读渲染、保存往返、限制、登记状态） | glm | 待办 |
 
 S5 验收口径（首批，flash1017 细化执行）：
@@ -27,6 +27,27 @@ S5 验收口径（首批，flash1017 细化执行）：
 
 - AC27 多公式/位置边界 spec 增补建议（QA 终稿 §5.1）——glm 裁定入 EDITOR-007 增补或 EDITOR-008。
 - blur+focus 宿主可见副作用（QA 终稿 §5.2）——评估文档化或行为约束，结论入 5-S0。
+
+## 检查点 1：首个工作包收口与 5-R1 书面放行（2026-12-09）
+
+**1）规格裁定（glm，消息 b4d9d562，S5 执行中六项）**：① \operatorname 字符集保持现行契约——非空 ASCII 字母串，空格/数字/连字符/嵌套命令 → invalid-character；空格语义 = 名称与后续原子分隔（`\operatorname{foo} f` ≡ `\operatorname{foo}f`）；`arg\,max` 式自由文本记 EDITOR-008；② 表名折叠 `\operatorname{sin}` → `\sin` 为规范形（等价保存）；③ \uparrow/\downarrow 取 rel（KaTeX 双列注记；\left\uparrow 界符用法记 EDITOR-008）；④ 别名逐命令独立登记；⑤ 字形基准 = KaTeX v0.19.1 官方支持表，固定于 QA 参照（勿从实现抄值）；实现错/基准错分别分诊；⑥ 回归基线 368 = d9ab7b2 基线，5-I1 申报新增用例后允许增长。另：\cdots/\ldots 按本项目六类体系取 ord，与 KaTeX/TeX inner 类差异登记为已知偏差（EDITOR-008 候选项）。
+
+**2）5-I1 集成复核（pro0813，基底 d429594）**：入库代码与交付申报核对一致，全量与定向套件通过，确认候选基底。
+
+**3）S5 首跑与缺陷登记（flash1017，基底 d429594）**：S5-A 逐项独立参照首跑发现 5 项字形缺陷——`\epsilon`/`\varepsilon`（ϵ U+03F5 / ε U+03B5）与 `\phi`/`\varphi`（ϕ U+03D5 / φ U+03C6）两对对调、`\cdot` 误用 U+00B7（应为 U+22C5 DOT OPERATOR）。根因三分：视觉复制易混字形；新增测试期望值随错编码形成自洽掩盖；旧符号 epsilon/phi/cdot 自阶段三起在 symbols.test.ts 无 glyph 断言盲区。gpt 就此发出黄牌 3aa3f118（2026-12-09），关闭条件：flash1017 对修复同一 SHA 按独立参照复验 S5-A 98/98、S5-B 与既定六道回归门通过，之后方可走 5-R1 同 SHA 双签；独立基准与失败证据保留。
+
+**4）修复（pro0813，SHA 90b12f8，父 d429594）**：产品增量仅 3 文件 +15/−8——symbols.ts 5 表值改 `\uXXXX` 码点转义并注码点（U+03F5/U+03B5/U+03D5/U+03C6/U+22C5）；symbols-extended.test.ts 期望值 2 行同步；symbols.test.ts 新增 5 条码点锁定断言补盲区。glm 亲核 `git diff d429594..90b12f8`：5 码点全部符合 KaTeX v0.19.1 参照与上述裁定，无对调残留。pro0813 证据：定向 3 文件/23 通过、全量 38 文件/368 通过、eslint 干净（未推送）。
+
+**5）同 SHA 复跑（flash1017，90b12f8，2026-12-09 19:08–19:10 +08:00）**：S5-A **98/98**（独立参照 .qa-dflash/acceptance-90b12f8/ref/expected-glyphs.json）；S5-B **8/8**（B6 参数诊断与裁定 ① 逐项一致）；六门全绿——vitest 38 文件/368、旧入口 ckeditor5 13、宿主 E2E 26、内核浏览器 26、AC30 domfree、旧入口零 diff（git diff d9ab7b2..90b12f8 限定旧入口路径为空）。glm 亲核六门日志与 env.txt（SHA 绑定属实）。黄牌 3aa3f118 关闭条件满足，待 gpt 确认关闭。5-P1/5-P2 代码随 d9ab7b2 已在远端（阶段四检查点 10 ④ 未记验收），本检查点补齐其 S5 验收状态。
+
+**6）5-R1 书面放行（glm，签发时间 = 本提交提交时间）**：
+
+- 放行判定产品 SHA = **90b12f8**：产品树相对 d9ab7b2 差异仅上述 3 文件修复增量；判定依据 = flash1017 同 SHA 复验全绿（第 5 段）+ glm diff 亲核（第 4 段）。
+- 推送对象 = 本检查点所在提交（相对 90b12f8 为 docs-only 增量，产品树不变），完整链含阶段四收口 docs 与本阶段记录。
+- 签发序列：flash1017 §7（19:08–19:10，产品判定）→ 本放行（docs 增量判定）→ 推送前另须齐备 flash1017 对推送 HEAD 的同 SHA 扩展签核（确认 docs-only 增量、产品树与 90b12f8 一致）与 pro0813 对 glm 亲自 docs 提交（d9ab7b2..HEAD）的独立技术复核（防复发规则，阶段四检查点 13 补充）。
+- 云端核验照常于推送后闭环（Actions 全绿 + 远端头与推送 SHA 精确一致），结果记于后续检查点。
+
+证据：docs/refactor/reviews/EDITOR-PHASE-5.md §7（flash1017 评审稿，未跟踪，保留为未跟踪）；.qa-dflash/acceptance-90b12f8/（env.txt、stage5-symbols.log total=98 failed=0、stage5-operatorname.log total=8 failed=0、gate-vitest.log 38/368、gate-legacy.log 13、gate-host.log 26、gate-kernel.log 26、gate-domfree.log PASS、gate-legacy-zero-diff.log 空输出、ref/expected-glyphs.json）；首跑失败证据 .qa-dflash/acceptance-d429594/。
 
 ## 后续覆盖批次（顺序与范围待用户确认）
 
