@@ -62,6 +62,15 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
       return [{ role: 'body', row: node.body }];
     case 'group':
       return [{ role: 'body', row: node.body }];
+    case 'accent':
+      return [{ role: 'base', row: node.base }];
+    case 'overunder': {
+      const rows: FormulaChildRow[] = [{ role: 'base', row: node.base }];
+      if (node.note) {
+        rows.push({ role: 'note', row: node.note });
+      }
+      return rows;
+    }
     case 'matrix':
       return node.cells.map((row) => ({ role: 'cell' as const, row }));
     default: {
@@ -112,6 +121,10 @@ export function canAttachScript(node: FormulaNode | undefined): node is FormulaN
     case 'spacing':
       // 间距原子不是可挂角标的底数。
       return false;
+    case 'overunder':
+      // 花括号（overbrace/underbrace）的注记是自身 note 槽，不再包 scripts；
+      // 其余 over/under（线、叠排）可作底数照常挂角标。
+      return node.command !== 'overbrace' && node.command !== 'underbrace';
     default:
       return true;
   }

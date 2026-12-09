@@ -1,6 +1,7 @@
 import type { FormulaDoc, FormulaNode, FormulaRow } from '../types';
 import { canAttachScript, closeDelimiter } from '../nodes';
 import { getFunctionAtom } from '../symbols';
+import { getOverUnder } from '../accents';
 
 const LETTER = /^[A-Za-z]$/;
 
@@ -96,6 +97,25 @@ function serializeNode(node: FormulaNode): string {
     }
     case 'group':
       return braced(node.body);
+    case 'accent':
+      // 重音命令 self-delimiting：\hat{x} 输出 \hat{x}（字面保留，不折叠为字形）。
+      return '\\' + node.command + braced(node.base);
+    case 'overunder': {
+      const entry = getOverUnder(node.command);
+      if (!entry) {
+        throw new Error('unknown over/under command: ' + node.command);
+      }
+      if (entry.kind === 'line') {
+        return '\\' + node.command + braced(node.base);
+      }
+      if (entry.kind === 'brace') {
+        // 花括号注记槽按方向 ^/_ 后缀（缺省时合法，不输出）。
+        const note = node.note ? (entry.above ? '^' : '_') + braced(node.note) : '';
+        return '\\' + node.command + braced(node.base) + note;
+      }
+      // stack：注记槽前置且必填（\overset{note}{base}）。
+      return '\\' + node.command + (node.note ? braced(node.note) : '{}') + braced(node.base);
+    }
     default: {
       // 编译期穷举保护：新增节点类型而未加序列化分支时立即报编译错误，
       // 而不是把节点静默序列化成空串（pro0813 §10 建议）。
