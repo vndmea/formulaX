@@ -1,6 +1,6 @@
 # FormulaX 阶段五交接（KaTeX 语法覆盖）
 
-状态：进行中。首个工作包已收口（检查点 1，2026-12-09）：5-I1/5-Q1 完成，S5 首跑 5 字形缺陷经修复（90b12f8）同 SHA 复跑全绿（S5-A 98/98、S5-B 8/8、六门全绿），黄牌 3aa3f118 关闭条件满足；5-R1 书面放行已签发（检查点 1 放行段），推送待同 SHA 双签齐备。阶段四收口见 [HANDOVER-PHASE-4](HANDOVER-PHASE-4.md) 检查点 12 补充（书面放行真实签发时间 18:08；放行产品判定 SHA = fd2f593、云端收口 SHA = d9ab7b2，远端头与收口 SHA 精确一致）。覆盖路线：[KATEX-COVERAGE](KATEX-COVERAGE.md)（设计草案）；退出条件 [ROADMAP:32](ROADMAP.md)——每项都有版本、样例、导入、结构编辑、只读渲染、保存和回归状态，可用项按对应 SPEC 验收，官方标为不支持的条目单独评审。
+状态：进行中（后续覆盖批次待用户确认）。首个工作包已收口并完成云端核验（检查点 1/2，2026-12-09）：5-I1/5-Q1 完成，S5 首跑 5 字形缺陷经修复（90b12f8）同 SHA 复跑全绿（S5-A 98/98、S5-B 8/8、六门全绿），黄牌 3aa3f118 已由 gpt 核验关闭；双签齐备（flash1017 §8 扩展签核 19:21:47 + pro0813 复核回执 24a771ea）后于 19:25:59 推送 bbf5879，Actions run 48291311046 五任务全绿，远端头与推送 SHA 精确一致。阶段四收口见 [HANDOVER-PHASE-4](HANDOVER-PHASE-4.md) 检查点 12 补充（书面放行真实签发时间 18:08；放行产品判定 SHA = fd2f593、云端收口 SHA = d9ab7b2，远端头与收口 SHA 精确一致）。覆盖路线：[KATEX-COVERAGE](KATEX-COVERAGE.md)（设计草案）；退出条件 [ROADMAP:32](ROADMAP.md)——每项都有版本、样例、导入、结构编辑、只读渲染、保存和回归状态，可用项按对应 SPEC 验收，官方标为不支持的条目单独评审。
 
 角色不变：glm 技术负责人（架构/规格/拆分/技术放行/推送）、pro0813 主力实现与集成、flash1017 独立 QA、gpt 独立监工。协作口径沿用：glm 上行经 assistant 汇总上报 gpt，红牌/停工/安全紧急事项直报；gpt 可直接下发任务。
 
@@ -12,7 +12,7 @@
 | --- | --- | --- | --- | --- |
 | 5-I1 | 5-P1/5-P2 集成复核 | 核对入库代码与交付申报、跑套件（vitest 全量 + 符号/operatorname 定向）、缺陷分诊与修复；涉规格/断言口径先报 glm 裁定；无缺陷则确认候选基底 | pro0813 | **已完成**（2026-12-09：集成复核通过（基底 d429594）；S5 缺陷修复落地 90b12f8，定向 23 + 全量 368 通过；见检查点 1） |
 | 5-Q1 | S5 独立验收（首批） | 同 SHA 验收记录：S5 场景清单 + 执行结果（EDITOR-PHASE-5.md 评审稿） | flash1017 | **已完成**（2026-12-09：首跑（d429594）判 5 字形缺陷并登记 gpt 黄牌 3aa3f118；修复 90b12f8 后同基底复跑全绿——S5-A 98/98、S5-B 8/8、六门全绿；记录 EDITOR-PHASE-5.md §7，证据 .qa-dflash/acceptance-{d429594,90b12f8}/；见检查点 1） |
-| 5-R1 | 技术放行 | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **进行中**（书面放行已签发，见检查点 1 放行段；推送前另须 flash1017 同 SHA 扩展签核 + pro0813 对 glm docs 提交独立复核） |
+| 5-R1 | 技术放行 | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **已完成**（2026-12-09：书面放行检查点 1 签发；flash1017 bbf5879 同 SHA 扩展签核 19:21:47 + pro0813 docs 复核 24a771ea 齐备后 19:25:59 推送；Actions 48291311046 五任务全绿，远端头 = bbf5879；见检查点 2） |
 | 5-S0 | S5 验收口径规格化 | EDITOR-008 草案：语法覆盖语义 + 逐项验收矩阵约定（版本、样例、导入、结构编辑、只读渲染、保存往返、限制、登记状态） | glm | 待办 |
 
 S5 验收口径（首批，flash1017 细化执行）：
@@ -49,6 +49,16 @@ S5 验收口径（首批，flash1017 细化执行）：
 
 证据：docs/refactor/reviews/EDITOR-PHASE-5.md §7（flash1017 评审稿，未跟踪，保留为未跟踪）；.qa-dflash/acceptance-90b12f8/（env.txt、stage5-symbols.log total=98 failed=0、stage5-operatorname.log total=8 failed=0、gate-vitest.log 38/368、gate-legacy.log 13、gate-host.log 26、gate-kernel.log 26、gate-domfree.log PASS、gate-legacy-zero-diff.log 空输出、ref/expected-glyphs.json）；首跑失败证据 .qa-dflash/acceptance-d429594/。
 
+## 检查点 2：推送执行与云端核验收口（2026-12-09）
+
+**1）推送前双腿齐备**：flash1017 对推送 HEAD bbf5879 的同 SHA 扩展签核（本名，2026-12-09 19:21:47 +08:00；核实相对 90b12f8 仅 docs/refactor/HANDOVER-PHASE-5.md +25/−4、产品路径 diff 为空、六子树哈希逐项一致，并在 bbf5879 实测 S5-A 98/98、S5-B 8/8、六门全绿；记录 EDITOR-PHASE-5.md §8，证据 .qa-dflash/acceptance-bbf5879/）；pro0813 独立技术复核回执 24a771ea（清洁、无缺陷、可放行推送；范围 7 提交 = 6 条 glm docs + 90b12f8 产品修复为 §7 已签的预期增量；六项规格裁定与实现逐条相符）。glm 亲核两腿证据（acceptance-bbf5879/ env.txt 等）。
+
+**2）推送执行（19:25:59 +08:00）**：`git push https://github.com/vndmea/formulaX.git bbf5879:refs/heads/refactor/formulax-next`（fast-forward d9ab7b2..bbf5879，无 force）。推送时间锚点 = Actions run 48291311046 created_at 2026-12-09T11:25:59Z。`git ls-remote` 实测远端头 = bbf5879d22d63cf3748d82e47ea91a0d340bfb3c，与推送 SHA 精确一致。推送前本地 pre-push hook 全量重跑绿（vitest 38 文件/368、runtime Playwright 13、formula-editor Playwright 26）。
+
+**3）云端核验（以 bbf5879 为对象，不记 d9ab7b2 历史绿，gpt 口径）**：Actions run 48291311046（Refactor CI）completed success——Typecheck、Lint、Vitest、Package build、Playwright runtime (Chromium) 五任务全绿；glm 轮询至终态亲核，assistant 并行核验后按汇总链回报 gpt。
+
+**4）收口结论**：阶段五首个工作包（5-P1/5-P2 集成复核、S5 首批验收、5 字形缺陷修复、5-R1 双签推送与云端核验）全部闭环；黄牌 3aa3f118 已由 gpt 独立核验关闭。远端冻结点更新为 bbf5879。遗留：5-S0（EDITOR-008 草案，glm）；后续覆盖批次顺序与范围待用户确认（ROADMAP「需要确认的取舍」）。本检查点为本地 docs 记录，随下一批双签推送。
+
 ## 后续覆盖批次（顺序与范围待用户确认）
 
 按 KATEX-COVERAGE 语法覆盖表分批推进：装饰/箭头/特记法、文字/样式/尺寸、矩阵/数组/分段表达、多行公式与编号、间距与盒子布局、宏、化学/单位等扩展、需信任的 HTML 与外部引用。范围取舍属 [ROADMAP「需要确认的取舍」](ROADMAP.md)（按目标编辑场景选择首批命令）——glm 拟推荐批次序并交用户确认后派发；需信任条目（`\href` 等）的启用条件默认不放开，策略随宿主决策一并确认。
@@ -58,4 +68,4 @@ S5 验收口径（首批，flash1017 细化执行）：
 - 防复发规则（检查点 13 补充）：推送前必备 flash1017 同 SHA 独立 QA 签核 + glm 同 SHA 技术放行；glm 亲自改动（含 CI/workflow/docs）另须独立技术复核——齐备后方可推送，云端核验推送后闭环。
 - 旧入口零改动（packages/ckeditor5、editor、renderer、runtime 与 apps/ckeditor5-demo）；`.qa-dflash/` 只读；`docs/refactor/reviews/` 未跟踪评审文档保留为未跟踪。
 - 全量验证归 pro0813 集成时跑一次，QA 同 SHA 复跑；重量测试分端口（编辑器 4275 / 宿主 4276）。
-- 远端冻结于 d9ab7b2 直至本阶段双签放行推送；本地 docs 记录（阶段四收口链 7872253/1907347/f8ac904/e1d0b66 与本阶段记录）随该批推送。
+- 远端冻结于 bbf5879（首个工作包收口 SHA，含阶段四收口 docs 与本阶段检查点 1）直至下一批双签放行推送；其后 glm docs 记录（检查点 2 起）随下一批推送。
