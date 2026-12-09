@@ -22,10 +22,10 @@ import type { FormulaDoc, FormulaNode, FormulaSymbolNode } from '../src/index';
 
 /** 新增命令 → 期望 glyph → 期望 mathClass（KaTeX 支持表来源见 symbols.ts 注释）。 */
 const NEW_SYMBOLS: readonly [command: string, glyph: string, mathClass: string][] = [
-  // 希腊变体（Greek Letters，ord）
-  ['varepsilon', 'ϵ', 'ord'],
+  // 希腊变体（Greek Letters，ord；ε/ϵ、φ/ϕ 易混，期望值用码点转义锁定，与 symbols.ts 表值一致）
+  ['varepsilon', '\u03B5', 'ord'],
   ['vartheta', 'ϑ', 'ord'],
-  ['varphi', 'ϕ', 'ord'],
+  ['varphi', '\u03C6', 'ord'],
   ['varsigma', 'ς', 'ord'],
   // 集合（Binary Operators，bin；Relations，rel）
   ['cap', '∩', 'bin'],
