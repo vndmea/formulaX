@@ -24,7 +24,7 @@
 | 5-Q4 | S5 批次三验收（5-P5 7 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照扩展 expected-text.json）+ 六道回归门（新基线 44 文件/429 + 内核浏览器 30） | flash1017 | **已完成**（2026-12-10：首轮 dcf6554 主体全过 + F1 偏差（§16，约 02:45–03:06）→ glm 判修 → 复跑 ddd2510 **全过、F1 关闭**（§17，粘贴守卫逐项符合 + it.fails 翻转 + 六门 44/436 全绿，约 03:25:37–03:29:27——原记 03:35–03:50 系时间窗笔误，gpt 黄牌 6de51726 后按日志实据更正，见检查点 11 之 6）；sans/mono 字体栈核准转正；证据 `.qa-dflash/acceptance-{dcf6554,ddd2510}/`；见检查点 11） |
 | 5-R4 | 技术放行（5-P5） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **已完成**（2026-12-10：书面放行检查点 11 签发（产品判定 SHA = ddd2510）+ 更正提交 50d6948 并入推送链；双腿齐备（flash1017 §18.4 扩展签核 03:43:14–03:45:57 + pro0813 两份复核回执 03:39:59/03:45:28——均推送前落达，见检查点 12 之 1）后 03:49:31 推送 50d6948（fast-forward c887884..50d6948，无 force）；Actions 48390435170 五任务全绿，远端头 = 50d6948 精确一致；黄牌 6de51726 闭环回执已回传 gpt；见检查点 12） |
 | 5-I5 | 5-P6 实现（批次三第二包：颜色 4 条 + 颜色管道） | 按「批次三派单」5-P6 表实现：color/colorBox 节点 + 颜色值解析（KaTeX 同口径）+ `\color` 序列化规范形 + 渲染管道（前景色上下文/背景与边框矩形）；新增用例申报 | pro0813 | **待启动**（派单随检查点 12 后 docs 提交落盘，2026-12-10） |
-| 5-Q5 | S5 批次三验收（5-P6 4 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照扩展 expected-color.json）+ 六道回归门 | flash1017 | 待派发（台账预登记 4 条先行） |
+| 5-Q5 | S5 批次三验收（5-P6 4 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照扩展 expected-color.json）+ 六道回归门 | flash1017 | **QA 前置完成**（2026-12-10：expected-color.json（sha256 3a6e71b0…）+ SOURCES.md 就绪；三处裁定①③确认、②switch 形透传修订（随 QA 参照同步）；EDITOR-008 预登记行按 L27 口径撤回归派单节；待 5-P6 候选同 SHA 验收） |
 | 5-R5 | 技术放行（5-P6） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | 待派发 |
 
 S5 验收口径（首批，flash1017 细化执行）：
@@ -233,14 +233,16 @@ QA 参照：`expected-text.json`（命令 → 字体族/字重/体式契约 + �
 
 **语义裁定（glm，随派单生效）**：
 
-1. **颜色值语法（KaTeX parseColorGroup 同口径）**：接受 `#rgb`/`#rgba`/`#rrggbb`/`#rrggbbaa`、裸 6 位十六进制（xcolor HTML 模型——存储时规范为 `#rrggbb`，唯一规范化项）、命名色 `[a-z]+`（大小写不敏感）。非法字符串 → invalid-color 诊断（位置 = 颜色参数）。命名色不校验 CSS 词表（KaTeX 同为渲染期 CSS 解析——未知命名色登记为渲染限制，非诊断）。
+1. **颜色值语法（KaTeX parseColorGroup 同口径）**：接受 `#rgb`/`#rgba`/`#rrggbb`/`#rrggbbaa`、裸 6 位十六进制（xcolor HTML 模型——存储时**仅补 `#` 前缀**（`0000FF` → `#0000FF`），为唯一规范化项；`#rrggbb` 等格式串系位数占位符非大小写强制，大小写原样保留）、命名色 `[a-z]+`（大小写不敏感）。非法字符串 → invalid-color 诊断（位置 = 颜色参数首字符——token 级失败指向 token 起点；字符级失败（F1 类 invalid-character）指向违规字符，两类「最小可定位单元」口径并存）。命名色不校验 CSS 词表（KaTeX 同为渲染期 CSS 解析——未知命名色登记为渲染限制，非诊断）。
 2. **保拼写**：颜色串原样保留（大小写、4/8 位带 alpha 形、命名色拼写；裸 6 位规范除外）；`\textcolor` 与 `\color` 语义可区分互不折叠（显式变体保拼写条款），`\colorbox` 与 `\fcolorbox` 同。
 3. **`\color` 隐式体与序列化规范形**：解析体 = 至当前组边界。序列化规范形：color 节点为行末元素时体无花括号（`\color{c} body`）；有后随同级元素时以花括号包色域（`{\color{c} body}`——语义等价规范形，防再解析吞并后随内容）。两种形态再导入结构一致。
 4. **文本模式交互**：`\textcolor{c}{\text{…}}` 合法（色包文本）；文本内容内嵌颜色命令仍按文本字面集拒（5-P5 裁定 2 既有口径）；`\colorbox`/`\fcolorbox` 体 = 文本模式行（KaTeX hbox 同口径：字面集 + 空格折叠语义，嵌套命令拒）。F1 粘贴守卫路径不变（数学模式粘贴产生 color/colorBox 节点合法；文本模式粘贴颜色命令拒为 invalid-character）。
 5. **渲染管道**：color 节点 = 前景色上下文（后代 glyph fill 继承；text 节点无自身色无冲突）；colorBox = 背景矩形先绘（fcolorbox 另加边框矩形，线粗 0.04em），内容按 padding 偏移绘制。几何拟值 fboxsep 0.3em / fboxrule 0.04em（KaTeX fontMetrics 默认，QA 独立参照核准）。
-6. **间距**：color 与 colorBox 节点整体按 Ord 参与六类间距（KaTeX ordargument/hbox 同口径）。
+6. **间距（2026-12-10 修订——flash1017 据 `color.ts` makeFragment 提出、glm 裁定）**：`\textcolor`（argument 形）与 colorBox 节点整体按 Ord 参与六类间距（KaTeX ordargument/hbox 同口径）；`\color`（switch 形）为**间距类透传**——color 节点对外前后边界取体内首/末元素的有效间距类（KaTeX makeFragment 语义；探针用例：`\color{red} 2 + 3` 与 `2 + 3` 渲染间距一致）。透传机制为 5-P7 数学字族（`\mathrm` 系开关式）复用。若透传实现侵入面超出小边界改动，pro0813 先报 glm 裁定（届时可登记 F 类已知偏差），不得擅自绕过。
 
 QA 参照：`expected-color.json`（颜色值语法矩阵（各形 + 非法样例 + 诊断位置）+ 命令契约（参数数/体模式/间距/几何容差）+ 命名色渲染样例）；台账预登记 4 条（登记先于实现）。基线 = 检查点 11 之 5 新基线（vitest 44 文件/436 + 宿主 26 + 内核浏览器 30 + 旧入口 13 + AC30 + 零 diff），新增用例申报后增长。
+
+**派发后收货与裁定补充（2026-12-10，glm——flash1017 5-Q5 前置回执 73efe9cf 后）**：QA 前置就绪——`.qa-dflash/acceptance-5p6/ref/expected-color.json`（合法 12 形 + 非法 11 形 + 7 条 invalid-color 位置（0 基、指向颜色参数首字符）+ 4 命令契约 + 命名色渲染样例 + 文本模式与 F1 约束 + 往返规范形；sha256 3a6e71b0…eb01f2）与 `SOURCES.md`（逐条源证，KaTeX 克隆 8000fbd4：Parser.ts L684-704、color.ts、enclose.ts L221-263、fontMetrics.ts L96-97、support_table.md L268/269/413/1069；sha256 a90c1d13…ef8d26）。QA 提请三处裁定：① 裸 6 位规范仅补 `#`、保大小写（裁定 1 已澄清，参照原口径正确）；② `\color` switch 形间距改透传（裁定 6 修订，参照 `\color` 行的间距断言同步改透传口径，「KaTeX spacing-transparent 差异登记」项随透传实现消化）；③ invalid-color 位置 = 颜色参数首字符（裁定 1 内确认，参照四处样例位置 glm 亲核 0 基一致）。④ 台账位置：QA 在 EDITOR-008 工作区的 13 行预登记表**撤回**——按 EDITOR-008 L27 既有口径，预登记表留在派单规格（本节）+ QA 参照文件，EDITOR-008 维持首批（S5-A/S5-B）状态；后续派单将台账落点写明。
 
 后续包（待 5-P6 收口后按序派发，届时另拟派单节）：**5-P7 数学字族**（`\mathrm`/`\mathcal`/`\mathbb`/`\mathfrak` 等——字体资产可得性届时评估，缺资产项预登记限制）。
 
