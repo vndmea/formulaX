@@ -84,7 +84,7 @@ export function openFormulaHostModal(input: FormulaHostModalInput): Promise<stri
 1. `packages/ckeditor5-next`：modal（`<dialog>` + 编辑器生命周期）→ plugin（模型/命令/widget 展示）→ 单元用例（jsdom：modal 状态机、原子性、焦点返回、IME Esc 护栏）。
 2. `apps/host-ckeditor5-demo`：vite + 真实 CKEditor 5 + 新适配器；产品 Playwright 套件（AC01–AC29 黑盒子集 + 焦点/键盘全量）。
 3. 发布入口探针脚本（ds-pro 清单落地为可执行检查）。
-4. 候选提交 → 同 SHA 双签（ds-flash 29 场景，执行口径见 `.qa-dflash/STAGE4-QA-EXECUTION.md`：J→C→N→P→S 分层、AC21–AC24 只记录不判过 + ds-pro 技术放行）→ 推送 GitHub → Actions。
+4. 候选提交 → 同 SHA 双签（ds-flash 29 场景，执行口径见 `.qa-dflash/STAGE4-QA-EXECUTION.md`：J→C→N→P→S 分层、AC21–AC24 只记录不判过 + glm 技术放行（独立于实现方；glm 亲自实现的改动另需独立技术复核，见 HANDOVER-PHASE-4 检查点 3））→ 推送 GitHub → Actions。
 
 ## 开放问题
 
