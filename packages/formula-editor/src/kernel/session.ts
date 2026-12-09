@@ -16,14 +16,17 @@ import {
 import { FormulaHistory } from './history';
 import { parseLatex } from './latex/parse';
 import { serializeFormulaDoc } from './latex/serialize';
+import { createSymbol } from './nodes';
 import {
   clampSelection,
   collectRequiredEmptyRows,
+  findRowEntry,
   getInitialSelection,
   getSelectionRange,
   samePoint,
   sameSelection,
 } from './selection';
+import { foldTextWhitespace, isTextCharacter } from './text';
 import type {
   FormulaCaretSelection,
   FormulaCommandResult,
@@ -225,6 +228,32 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
     },
     pasteLatex(source) {
       if (!source.trim()) {
+        return { ok: true };
+      }
+      // 文本模式上下文（与 insertTextAtSelection 同法）：光标在 text 节点的 content
+      // 槽内时，粘贴内容按文本字面集校验并折叠空白，而非走数学模式 parse——否则 \frac、
+      // `+` 等越集内容会落进 text 子行破坏保存往返，顶层空格也会被数学解析器当分隔丢弃
+      // （F1 判修：pasteLatex 是唯一未做文本模式上下文检查的内容进入路径）。
+      const caret = clampSelection(doc, selection);
+      const entry = findRowEntry(doc.root, caret.rowId);
+      if (entry !== undefined && entry.parent?.node.type === 'text' && entry.role === 'content') {
+        const folded = foldTextWhitespace(source);
+        const characters = Array.from(folded);
+        const invalidIndex = characters.findIndex((character) => !isTextCharacter(character));
+        if (invalidIndex >= 0) {
+          return {
+            ok: false,
+            diagnostics: [{
+              type: 'invalid-character',
+              position: invalidIndex,
+              message: 'cannot paste this content in text mode',
+            }],
+          };
+        }
+        applyCommand(
+          replaceSelection(doc, selection, characters.map(createSymbol)),
+          selection.anchor ? 'structure' : 'insert',
+        );
         return { ok: true };
       }
       const parsed = parseLatex(source);

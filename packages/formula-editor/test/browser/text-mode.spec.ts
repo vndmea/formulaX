@@ -82,7 +82,7 @@ test('5-P5 text: \\textbf renders weight 700 and \\textit renders italic', async
   expect(styles).toEqual(['italic']);
 });
 
-test('5-P5 text: \\textsf and \\texttt render their draft families', async ({ page }) => {
+test('5-P5 text: \\textsf and \\texttt render their QA-approved families（5-Q4 §16 转正）', async ({ page }) => {
   await openFormula(page, '\\textsf{a}');
   expect(await fontFamilies(page)).toEqual(['Arial, Helvetica, sans-serif']);
 
