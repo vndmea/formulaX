@@ -147,6 +147,7 @@ jobs:
       # suite runs on a fresh runner. Build only the two consumed packages.
       # (pro0813 review finding 40b1e088, glm ruling, checkpoint 10 补充.)
       - name: Build packages for host-ckeditor5 suite
+        if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
         run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/ckeditor5-next build
 
       - name: Playwright runtime regression
