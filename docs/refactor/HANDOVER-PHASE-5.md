@@ -219,6 +219,16 @@ QA 参照：`expected-text.json`（命令 → 字体族/字重/体式契约 + �
 
 后续包（待 5-P5 收口后按序派发，届时另拟派单节）：**5-P6 颜色**（`\textcolor`/`\color`/`\colorbox` 等——颜色管道深度届时裁定）；**5-P7 数学字族**（`\mathrm`/`\mathcal`/`\mathbb`/`\mathfrak` 等——字体资产可得性届时评估，缺资产项预登记限制）。
 
+### 差集盘点收货（glm 验收 flash1017 委托交付，2026-12-10）
+
+flash1017 独立产出全量差集盘点（`.qa-dflash/coverage-diff/`：差集-主表.md、coverage-diff.json、SOURCES.md、build-inventory.mjs + KaTeX v0.19.1 浅克隆；其记录 EDITOR-PHASE-5.md §15）。glm 亲核收货：
+
+- **来源链**：克隆 HEAD = 8000fbd4（tag v0.19.1 精确命中、package.json 0.19.1）；support_table.md（sha256 d1b443af…12a629）/supported.md（d59de7b3…df039e5）与申报一致；glm 另自 raw.githubusercontent.com 独立拉取官方表——与克隆检出件 git blob 哈希一致（58d70794…；两者文件 sha256 差异系 Windows 检出 CRLF 转换，非内容差异）。QA 环境的 TLS 取用缺口由 glm 独立拉取补验闭环。
+- **计数与抽样**：主表 845 = A（新节点）150 / B（既有变体）169 / C（纯符号）519 / D（需信任）7——D 层恰为 `\href`/`\htmlClass`/`\htmlData`/`\htmlId`/`\htmlStyle`/`\includegraphics`/`\url`，与「需信任默认关」口径吻合；E 单列 129（官方不支持 127 + mhchem `\ce`/`\pu` 2；`{subarray}` 上游两文档不一致，以 support_table 为准归 E）；环境行 26（align 系、array、矩阵 `*` 变体、CD、cases 变体、smallmatrix、split 等）；重复 2 条（`\underrightarrow`/`\vcenter`）跳过留痕。抽样 `\textcolor`(B)/`\mathcal`(B)/`\href`(D)/`\text` 系均在表；`\operatorname` 本体正确不在差集（星号变体与 `\operatornamewithlimits` 保留，正确）。
+- **口径裁定（glm）**：flash1017 在委托口径（98 符号 + `\operatorname` + 5-P3 11 + 5-P4 19 = 129 项已覆盖）之外另扣一至四期基础 33 条（frac/sqrt/left/right/begin/end、int/sum/prod/lim、函数名、matrix/pmatrix/bmatrix/cases、字面 11）——**接受**：属派单方（glm）委托中已覆盖集定义不全，QA 修正正确；主表 845 即真差集口径（委托字面口径 878 留 SOURCES.md 差额明细）。
+- **后续用途**：A/B/C 分层与环境行直接供后续批次派单表取材（5-P6 颜色、5-P7 数学字族、矩阵/多行批次、纯符号批量批次）；D 层 7 条维持「需信任默认关」待宿主决策（沿用批次策略确认时的保留项）；E 层 129 条不纳入覆盖承诺。此前「约 700 条」估算据实修正为 845（主表口径）。
+- 本收货记录为本地 docs 提交，随批次三双签推送；盘点产物留在 `.qa-dflash/`（QA 侧只读资产），后续派单按节选抄录进 HANDOVER，不整表入仓。
+
 ## 纪律（承阶段四）
 
 - 防复发规则（检查点 13 补充）：推送前必备 flash1017 同 SHA 独立 QA 签核 + glm 同 SHA 技术放行；glm 亲自改动（含 CI/workflow/docs）另须独立技术复核——齐备后方可推送，云端核验推送后闭环。
