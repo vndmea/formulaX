@@ -24,7 +24,7 @@
 export interface FormulaHostModalInput {
   initialLatex?: string;            // 再编辑时传当前宿主值
   trigger?: HTMLElement;            // 焦点返回目标；缺省取打开时的 document.activeElement
-  editor?: { metrics?: FormulaMetrics; maxWidth?: number };  // 透传 createFormulaEditor 选项
+  editor?: { metrics?: FormulaMetrics };  // 透传 createFormulaEditor 选项（无 maxWidth：编辑器折行宽度由容器 el 的宽度决定，见下）
   modal?: {
     title?: string;                 // 缺省本地化「公式编辑器 / Formula Editor」
     confirmText?: string; cancelText?: string;
@@ -37,7 +37,7 @@ export function openFormulaHostModal(input: FormulaHostModalInput): Promise<stri
 // save() 失败：Promise 保持未决，弹窗显示失败提示、焦点移到首个必填槽（编辑器内），宿主值不变。
 ```
 
-- 弹窗打开：双 `requestAnimationFrame` 后 `createFormulaEditor({ el: host, metrics?, maxWidth? })` + `loadLatex(initialLatex ?? '')`，随后 `focus()`（初始焦点落编辑器可编辑区）。
+- 弹窗打开：双 `requestAnimationFrame` 后 `createFormulaEditor({ el: host, metrics? })` + `loadLatex(initialLatex ?? '')`，随后 `focus()`（初始焦点落编辑器可编辑区）。编辑器折行宽度由容器 `el` 的 `clientWidth` 推导（browser.ts 现行行为），**宿主经弹窗内容器尺寸控制折行宽度**——`createFormulaEditor` 无 `maxWidth` 选项（pro0813 复核更正，2026-12-09）；`maxWidth` 仅存在于 `renderFormula` 只读入口。
 - 焦点返回：关闭时 `trigger.focus()`（确认与取消同规则；页面仅一个焦点）。
 - 焦点陷阱：`<dialog>` 原生 `showModal()`；Tab/Shift+Tab 循环不逃逸。
 - 可访问性：`dialog` 角色、`aria-modal`、`aria-label`（标题）、按钮可访问名称（确认/取消/关闭）；编辑区沿用内核既有语义。
@@ -70,7 +70,7 @@ export function openFormulaHostModal(input: FormulaHostModalInput): Promise<stri
 | AC14–AC20 | 弹窗键盘与焦点（键盘打开/焦点陷阱/Esc/焦点返回×2/语义可访问/IME 不冲突）= S4-D01–D07 | Chromium 真键鼠 + jsdom 结构层 |
 | AC21–AC24 | 首开记录口径（冷启/热启/测量方法/记录表）= S4-E01–E04 | Chromium（新 profile/禁缓存）；阈值待用户 |
 | AC25–AC29 | 边界与清理（20 次开关/多字段/外部改写/销毁/多处只读）= S4-F01–F05 | jsdom + Chromium |
-| AC30 | 发布入口探针：干净安装 + 三子路径独立消费 + `.d.ts` 宿主 tsc + 内核无 DOM lib | 本地脚本（ds-pro 清单） |
+| AC30 | 发布入口探针：干净安装 + 三子路径独立消费 + `.d.ts` 宿主 tsc + 内核无 DOM lib（`corepack pnpm test:kernel-domfree`：`scripts/domfree/` 消费件 + `scripts/verify-kernel-domfree.mjs`，正例 `.` 入口 exit 0、判别组 `./browser`/`./readonly` 必须报错） | 本地脚本（ds-pro 设计、glm 落地） |
 
 ## 边界与异常
 

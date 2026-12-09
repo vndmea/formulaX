@@ -49,6 +49,7 @@
     "release:publish": "corepack pnpm changeset:publish",
     "test": "vitest run",
     "test:assets": "corepack pnpm --filter @formulaxjs/runtime-kity build && node scripts/verify-kity-runtime-dist-assets.mjs",
+    "test:kernel-domfree": "node scripts/verify-kernel-domfree.mjs",
     "test:publish-assets": "corepack pnpm build:packages && node scripts/verify-publish-assets.mjs",
     "test:publish-types": "corepack pnpm build:packages && node scripts/verify-publish-types.mjs",
     "test:publish-unpkg": "corepack pnpm build:packages && node scripts/verify-publish-unpkg.mjs",
