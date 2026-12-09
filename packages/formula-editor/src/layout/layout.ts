@@ -1,10 +1,13 @@
 import { getChildRows } from '../kernel/nodes';
 import { getSpacing } from '../kernel/spacing';
+import { getText } from '../kernel/text';
 import type { FormulaDoc, FormulaNode, FormulaRow, FormulaRowRole } from '../kernel/types';
 import { layoutAccentNode } from './accent';
 import { layoutMatrixNode } from './matrix';
 import { layoutOperatorNode } from './operators';
 import { layoutOverUnderNode } from './overunder';
+import { textStyleOf } from './text';
+import type { TextStyle } from './text';
 import {
   fontStyleOfNode,
   interAtomGapEm,
@@ -46,9 +49,10 @@ function layoutRow(
   fontSize: number,
   metrics: FormulaMetrics,
   maxWidth = Number.POSITIVE_INFINITY,
+  textStyle?: TextStyle,
 ): { box: MeasuredBox; lines: FormulaVisualLine[] } {
   const box: MeasuredBox = { kind: 'row', nodeId: row.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
-  const items = row.children.map((node) => layoutNode(node, fontSize, metrics));
+  const items = row.children.map((node) => layoutNode(node, fontSize, metrics, textStyle));
   if (items.length === 0) {
     box.width = fontSize * (role === 'root' ? 2.5 : 0.875);
     box.height = fontSize * 1.25;
@@ -89,9 +93,11 @@ function layoutRow(
       // 间距按「前项右缘类 × 后项左缘类」取值：定界符组左缘是开符号
       // （op|open=0，如 `\sin(x)` 紧贴）、右缘是闭符号（close|bin=2/9）。
       // 显式间距原子自带间距：任一侧为 spacing 时禁用自动间距（EDITOR-008）。
+      // 文本模式（textStyle 在场）不加任何自动间距——空格为字面空白，
+      // 连字符等标点也不得套用 bin 类间距（\text{a-b} 无间隙）。
       const previous = row.children[index - 1];
       const current = row.children[index];
-      if (previous.type !== 'spacing' && current.type !== 'spacing') {
+      if (!textStyle && previous.type !== 'spacing' && current.type !== 'spacing') {
         width += interAtomGapEm(
           rightMathClassOfNode(previous),
           leftMathClassOfNode(current),
@@ -111,9 +117,28 @@ function layoutRow(
   return { box, lines };
 }
 
-function layoutNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics): MeasuredBox {
+function layoutNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics, textStyle?: TextStyle): MeasuredBox {
   const box: MeasuredBox = { kind: node.type, nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
   if (node.type === 'symbol') {
+    // 文本模式：字符按文本样式（字体族/字重/体式）度量，正体默认（与数学模式
+    // 变量的斜体区分）。每字符一个盒子，供 svg 命中/光标按字符几何定位。
+    if (textStyle) {
+      const text = metrics.measureText(node.value, {
+        fontSize,
+        fontFamily: textStyle.fontFamily,
+        fontStyle: textStyle.fontStyle,
+        fontWeight: textStyle.fontWeight,
+      });
+      return {
+        ...box, ...text,
+        ascent: text.height / 2,
+        text: node.value,
+        fontSize,
+        fontStyle: textStyle.fontStyle,
+        fontFamily: textStyle.fontFamily,
+        fontWeight: textStyle.fontWeight,
+      };
+    }
     const fontStyle = fontStyleOfNode(node);
     const text = metrics.measureText(node.value, { fontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle });
     return { ...box, ...text, ascent: text.height / 2, text: node.value, fontSize, fontStyle };
@@ -149,6 +174,21 @@ function layoutNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics
     const baseBox = layoutRow(node.base, 'base', fontSize, metrics).box;
     const noteBox = node.note ? layoutRow(node.note, 'note', fontSize * 0.68, metrics).box : undefined;
     return layoutOverUnderNode(node, baseBox, noteBox, fontSize, metrics);
+  }
+  if (node.type === 'text') {
+    // 文本模式：内容整字号、逐字符按文本样式布好（无自动间距），
+    // 内容行作为一个 'row' 子盒；整体 'text' 盒整包住内容行。
+    const entry = getText(node.command);
+    if (!entry) {
+      throw new Error('unknown text command: ' + node.command);
+    }
+    const textStyle = textStyleOf(entry);
+    const contentBox = layoutRow(node.content, 'content', fontSize, metrics, Number.POSITIVE_INFINITY, textStyle).box;
+    box.width = contentBox.width;
+    box.height = contentBox.height;
+    box.ascent = contentBox.ascent;
+    box.children = [contentBox];
+    return box;
   }
   const slots = getChildRows(node).map(({ role, row }) => {
     const size = role === 'index' ? fontSize * 0.55

@@ -100,7 +100,8 @@ function layoutBrace(
       top = noteBox.height + gap;
     }
     brace.y = top;
-    baseBox.y = brace.y + brace.height;
+    // 上花括号与 base 之间保留 gap（0.05em），与下花括号/线一致（F3 一致化）。
+    baseBox.y = brace.y + brace.height + gap;
     box.width = width;
     box.height = baseBox.y + baseBox.height;
     box.ascent = baseBox.y + baseBox.ascent;

@@ -132,6 +132,22 @@ export interface FormulaOverUnderNode {
   note?: FormulaRow;
 }
 
+/**
+ * 文本模式命令（\text \textbf \textit \textnormal \textrm \textsf \texttt）。
+ * content 为单一子行，按文本模式语义处理（空格显著、文本字面集独立于数学模式）。
+ */
+export type TextFontCommand =
+  | 'text' | 'textbf' | 'textit' | 'textnormal'
+  | 'textrm' | 'textsf' | 'texttt';
+
+/** 文本模式节点：内容为单一子行，整体按 Ord 参与六类间距。 */
+export interface FormulaTextNode {
+  type: 'text';
+  id: FormulaNodeId;
+  command: TextFontCommand;
+  content: FormulaRow;
+}
+
 /** 矩阵/分段环境：cells 按行主序扁平存储，行数 = cells.length / columns。 */
 export interface FormulaMatrixNode {
   type: 'matrix';
@@ -153,7 +169,8 @@ export type FormulaNode =
   | FormulaMatrixNode
   | FormulaSpacingNode
   | FormulaAccentNode
-  | FormulaOverUnderNode;
+  | FormulaOverUnderNode
+  | FormulaTextNode;
 
 export type FormulaRowRole =
   | 'root'
@@ -164,7 +181,8 @@ export type FormulaRowRole =
   | 'body'
   | 'index'
   | 'cell'
-  | 'note';
+  | 'note'
+  | 'content';
 
 export type FormulaStructure =
   | { type: 'frac' }

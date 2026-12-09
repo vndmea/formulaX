@@ -9,6 +9,7 @@ import {
   slotRequired,
 } from './nodes';
 import { getBigOperator, getFunctionAtom, getSymbol } from './symbols';
+import { isTextCharacter } from './text';
 import { clampSelection, findRowEntry, getSelectionRange, updateRow } from './selection';
 import type {
   FormulaCaretSelection,
@@ -50,7 +51,16 @@ export function insertTextAtSelection(
   text: string,
 ): FormulaCommandResult {
   const characters = Array.from(text);
-  if (characters.length === 0 || !characters.every(isFormulaCharacter)) {
+  if (characters.length === 0) {
+    return { doc, selection, changed: false };
+  }
+  // 文本模式内容行：光标在 text 节点的 content 槽内时，按文本字面集键入
+  // （含空格、! ? , 等数学模式不可键入的字面），而非数学字面集（EDITOR-008 文本条目）。
+  const caret = clampSelection(doc, selection);
+  const entry = findRowEntry(doc.root, caret.rowId);
+  const textMode = entry !== undefined && entry.parent?.node.type === 'text' && entry.role === 'content';
+  const valid = textMode ? characters.every(isTextCharacter) : characters.every(isFormulaCharacter);
+  if (!valid) {
     return { doc, selection, changed: false };
   }
   return replaceSelection(doc, selection, characters.map(createSymbol));
