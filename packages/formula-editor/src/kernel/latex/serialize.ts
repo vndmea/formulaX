@@ -1,12 +1,25 @@
 import type { FormulaDoc, FormulaNode, FormulaRow } from '../types';
 import { canAttachScript, closeDelimiter } from '../nodes';
 
+const LETTER = /^[A-Za-z]$/;
+
 export function serializeFormulaDoc(doc: FormulaDoc): string {
   return serializeRow(doc.root);
 }
 
 export function serializeRow(row: FormulaRow): string {
-  return row.children.map(serializeNode).join('');
+  let out = '';
+  for (const [index, node] of row.children.entries()) {
+    out += serializeNode(node);
+    if (node.type === 'function') {
+      // 函数名后继项以字母开头时补一个空格（\sin x），其余字符不加。
+      const next = row.children[index + 1];
+      if (next?.type === 'symbol' && LETTER.test(next.value)) {
+        out += ' ';
+      }
+    }
+  }
+  return out;
 }
 
 function braced(row: FormulaRow): string {
@@ -16,7 +29,27 @@ function braced(row: FormulaRow): string {
 function serializeNode(node: FormulaNode): string {
   switch (node.type) {
     case 'symbol':
-      return node.value;
+      // 命令式符号保留原始拼写（\to 与 \rightarrow 同字形不同命令）。
+      return node.command ? '\\' + node.command : node.value;
+    case 'function':
+      return '\\' + node.name;
+    case 'operator': {
+      let out = '\\' + node.command;
+      if (node.sub) {
+        out += '_{' + serializeRow(node.sub) + '}';
+      }
+      if (node.sup) {
+        out += '^{' + serializeRow(node.sup) + '}';
+      }
+      return out;
+    }
+    case 'matrix': {
+      const rows: string[] = [];
+      for (let start = 0; start < node.cells.length; start += node.columns) {
+        rows.push(node.cells.slice(start, start + node.columns).map(serializeRow).join('&'));
+      }
+      return '\\begin{' + node.env + '}' + rows.join('\\\\') + '\\end{' + node.env + '}';
+    }
     case 'frac':
       return '\\frac' + braced(node.numerator) + braced(node.denominator);
     case 'radical':

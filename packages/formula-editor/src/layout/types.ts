@@ -3,6 +3,7 @@ import type { FormulaNode, FormulaRowRole } from '../kernel/types';
 export interface FormulaMetricsStyle {
   fontSize: number;
   fontFamily?: string;
+  fontStyle?: 'italic' | 'normal';
 }
 
 export interface FormulaMeasuredText {
@@ -37,10 +38,17 @@ export interface FormulaLayoutBox {
   height: number;
   text?: string;
   fontSize?: number;
+  fontStyle?: 'italic' | 'normal';
   children?: FormulaLayoutBox[];
   placeholderRole?: FormulaRowRole;
   ruleY?: number;
   marks?: FormulaLayoutMark[];
+}
+
+/** 布局内部使用的盒子：在公共盒子之上附加基线高度（ascent）。 */
+export interface MeasuredLayoutBox extends FormulaLayoutBox {
+  ascent: number;
+  children?: MeasuredLayoutBox[];
 }
 
 export interface FormulaLayout {
