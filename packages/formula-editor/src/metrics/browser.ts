@@ -30,7 +30,11 @@ export function createBrowserMetrics(container: HTMLElement): BrowserFormulaMetr
       } else {
         text.removeAttribute('font-weight');
       }
-      text.textContent = value;
+      // SVG collapses a lone U+0020 space (getBBox 0x0), which would fall through to the
+      // 0.6em heuristic. U+00A0 (nbsp) does not collapse and shares the space advance
+      // (7.05px @ 32px serif), so measure with the nbsp proxy and keep the real value for
+      // fallback. draw.ts still renders the plain space character.
+      text.textContent = value.replace(/ /g, ' ');
       const bbox = text.getBBox();
       if (bbox && (bbox.width > 0 || bbox.height > 0)) {
         return { width: bbox.width, height: bbox.height };
