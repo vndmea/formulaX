@@ -152,6 +152,11 @@ jobs:
         if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
         run: corepack pnpm exec playwright test --config packages/formula-editor/test/playwright.config.ts --trace retain-on-failure --reporter list,html
 
+      - name: Playwright host-ckeditor5 suite
+        id: playwright-host-ckeditor5
+        if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
+        run: corepack pnpm exec playwright test --config apps/host-ckeditor5-demo/test/playwright.config.ts --trace retain-on-failure --reporter list,html
+
       - name: Upload Playwright runtime artifacts
         if: ${{ !cancelled() && steps.playwright-runtime.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
@@ -171,5 +176,16 @@ jobs:
           path: |
             packages/formula-editor/test-results
             packages/formula-editor/playwright-report
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Playwright host-ckeditor5 artifacts
+        if: ${{ !cancelled() && steps.playwright-host-ckeditor5.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-host-ckeditor5-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            apps/host-ckeditor5-demo/test-results
+            apps/host-ckeditor5-demo/playwright-report
           if-no-files-found: warn
           retention-days: 14
