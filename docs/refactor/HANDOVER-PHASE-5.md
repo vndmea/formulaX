@@ -606,12 +606,24 @@ QA 参照：`expected-multiline.json`（5 环境契约 + substack 契约 + 顶�
 | `#`（宏上下文） | 参数记号 | `\def\f#1{(#1)} \f x` | `#1`–`#9` 顺序、`##` 折叠、展开替换；顶层 `#` 维持拒绝 |
 | `\arraystretch` | 行距参数（引擎读取） | `\def\arraystretch{1.5}\begin{matrix}a\\b\end{matrix}` | 行距 = 基准 × 1.5（矩阵 0.15em/多行 0.375em）；默认 1.0；非法值 → 诊断；smallmatrix/cases/substack 不受影响 |
 | `\cr`（多行环境体内） | 行分隔 = `\\` 同义（保拼写） | `\begin{aligned}a\cr b\end{aligned}` | 保存回放 `\cr` 保拼写（矩阵同口径）；组外 → 未知命令诊断 |
-| `\bra` / `\ket` / `\braket` | 预定义宏展开（Ord） | `\bra{\psi}` | 展开形 `\langle\psi|`；保存 = 展开形；第二跳不动点 |
-| `\Bra` / `\Ket` | 预定义宏展开（伸缩定界） | `\Bra{\psi}` | 展开形 `\left\langle\psi\right|`（伸缩结构）；保存 = 展开形 |
+| `\R` / `\Z` / `\N` / `\cnums` / `\Complex` | 预定义宏展开（数字集族） | `\R` | 展开形 `\mathbb{R}`；保存 = 展开形；第二跳不动点（**范围修正**——原选 \bra/\ket/\braket/\Bra/\Ket 因展开体需 \langle/\rangle/`|` 未覆盖而延后，见下方裁定补充之 1；本五条展开体已亲核 5-P7 覆盖 ✓） |
 
-（不入本包、登记延后：`\Braket`/`\Set`——需 \middle 伸缩中缀与宏表组内重绑定（macros.ts L925-975），随伸缩中缀支持评审；`\TeX`/`\LaTeX`/`\KaTeX` logo——KaTeX 依赖专有 `\html@mathml`（L624-653），本项目需 Logo 排版专项，随纯符号/文本批次评审；`\noexpand`/`\expandafter`/`\@` 内部宏——TeX 编程原语，编辑场景极罕见，随宏后续包评审；macros.ts 其余预定义别名族（\darr/\R/\dotsb 类）——逐差集行随后续包批量转正，本包交付机制 + 上表 5 条样板。）
+（不入本包、登记延后：`\bra`/`\ket`/`\braket`/`\Bra`/`\Ket`——展开体依赖 `\langle`/`\rangle`/`|` 符号未覆盖（Delimiters 差集组联动，随该批评审——范围修正裁定）；`\Braket`/`\Set`——需 \middle 伸缩中缀与宏表组内重绑定（macros.ts L925-975），随伸缩中缀支持评审；`\TeX`/`\LaTeX`/`\KaTeX` logo——KaTeX 依赖专有 `\html@mathml`（L624-653），本项目需 Logo 排版专项，随纯符号/文本批次评审；`\noexpand`/`\expandafter`/`\@` 内部宏——TeX 编程原语，编辑场景极罕见，随宏后续包评审；macros.ts 其余预定义别名族（\darr/\dotsb 类）——逐差集行随后续包批量转正，本包交付机制 + 上表 5 条样板。）
 
 QA 参照：`expected-macros.json`（展开行为矩阵：定义/引用/作用域/参数替换/`##` 折叠/守卫/诊断位置与类型；\arraystretch 值矩阵 × 环境族；\bra 族展开形与伸缩；\cr 保拼写；roundtrip 两跳不动点用例；等价保存「宏展开规范形」类目登记）；台账预登记 **20 条**（登记先于实现；落点 = 本节 + QA 参照，EDITOR-008 口径不变——5-P6 ④ 裁定沿用）。基线 = 检查点 20 六门基线（vitest 49 文件/558 + 宿主 26 + 内核浏览器 39 + 旧入口 13 + AC30 + 零 diff），新增用例申报后增长。
+
+**QA 前置收货与裁定补充（范围修正 + D1–D8，2026-12-10，glm——flash1017 前置回执 04a00a50（19:5x 落达）后）**：
+
+1. **范围修正（glm 派单错误如实登记）**：原派单预定义宏首批 \bra/\ket/\braket/\Bra/\Ket 的前提「展开体 = 产品已覆盖语法」**不成立**——产品无 `\langle`/`\rangle` 命令（symbols 表与 parse 无此注册）、数学字面集 `[A-Za-z0-9=+\-<>]` 不含 `|`、`\left` 仅接受 `(`/`[`（parse.ts L175-176），\Bra 的伸缩展开形无落地路径。此系派单方（glm）未验证产品覆盖即断言（5-P9 D1 派单措辞同类——**glm 责任登记**）。**修正**：预定义宏首批替换为 **\R/\Z/\N/\cnums/\Complex**（展开体 `\mathbb{X}`——5-P7 已覆盖 ✓ 亲核；KaTeX macros.ts 预定义宏实据；差集 Letters and Unicode 组 5 行——其「纯符号 C 层」分层粒度就此更正登记：KaTeX 实为预定义宏非符号）；\bra/\ket/\braket/\Bra/\Ket 延后登记（依赖 \langle/\rangle/`|`/`\Vert` 符号覆盖——Delimiters 差集组联动，随该批评审）。**台账计数不变（20 条）**；派单命令表该两行由本裁定改写，参照须按修正再生成（预定义宏节 + D8 契约行 + [n] 边界；再生成纪律照 98cbcae 增补——同轮留档旧版或同轮改记，glm 侧留存 19:5x 版快照）。
+2. **D1（## 折叠与字面 #）**：## 折叠仅在 numArgs≥1 宏（KaTeX MacroExpander L294-307 分支口径——QA 源证采纳，派单漏写该范围系粗略）；numArgs=0 宏体 `##` **不折叠**、原样入流（KaTeX 同口径）。折叠出的字面 `#` token 进入结构解析层**维持现行 invalid-character 拒绝**（KaTeX 解析器对裸 `#` 同样报错——「Unexpected character: '#'」；`\#` 保存编码**不采纳**：产品无 `\#` 符号，其引入归 Delimiters/符号批次评审，不为 D1 单独加符号）。净效果：`##` 折叠产物的可用场景 = 折叠后 `#` 落于宏参数替换位（`#1` 语境）而非最终字面；作为字面即诊断——与 KaTeX 行为一致、保存不动量不破坏。
+3. **D2（宏名 = 控制字）QA 对**：产品契约更严——宏名必须控制字（`\` + 字母串）；非控制字（字母/数字 token）→ invalid-macro-definition @ 名 token。KaTeX checkControlSequence 仅拒 `\\ { } $ & # ^ _` 与 EOF（def.ts L20-26 正则含 `}`——派单枚举漏 `}` 系笔误，KaTeX 集合以本裁定为准），字母名宏（`\def a{x}`）KaTeX 放行——**不采纳**（字面字母宏名劫持普通字符输入，编辑器灾难性 UX；产品更严先例 D1/5-P9 同款）。非控制字名亦拒绝（比 KaTeX 的「字面 token 集」更严：只要不是控制字即诊断）。
+4. **D3（\futurelet 契约确认）**：别名目标 = **第三个 token**；第二、三 token 取出后按序推回流（def.ts L196-207：name = 第一个，middle = 第二个，tok = 第三个，letCommand(name, tok) 后 pushToken(tok)、pushToken(middle)——流序 = middle 先 tok 后）。验收 = 别名正确性冒烟 + 保存为后续 token 展开形（定义零残留）。
+5. **D4（\arraystretch 值语法从严 + 位置）QA 对**：值 = **严格十进制数字**（`[0-9]+(\.[0-9]+)?`，允许前导负号？否——负数拒绝；0 拒绝（KaTeX `!arraystretch || < 0` 同拒）；尾随文本（「1.5em」类 parseFloat 宽松）**拒绝**——比 KaTeX 严，登记差异（KaTeX parseFloat 停在首非数字位）；0 值语义 = 无行距不可渲染，拒绝合理）。诊断位置 = **定义体内值 token**；值经多级展开产生（合成）时 = **环境的 `\begin` 处**（QA 提案采纳）。行距公式确认 = 基准 × 值线性缩放（KaTeX arrayskip = arraystretch × baselineskip——array.ts L325-331 亲核 ✓；MathML 侧公式的实现差异由 QA 参照登记，不影响产品 HTML/SVG 口径）。
+6. **D5（守卫与诊断位置 + \edef 计数）**：macro-expansion-limit 位置 = **发起展开的用户可见宏引用**（最外层可见者——用户可修复单元）；`#N` 位置 = **配对的 `#` token**（比 KaTeX 的 digit 更靠前一位——「最小可定位单元」口径 = 参数记号起点；登记与 KaTeX digit 位差异）；\edef/\xdef **定义期展开计数计入守卫**（KaTeX expandTokens 内 countExpansion 同口径——MacroExpander L384）。
+7. **D6（\relax 保存行为）QA 对**：\relax 在 gullet 层**零宽消费、模型不进**（与 KaTeX internal 节点不进渲染树同构）→ 保存天然无 \relax（「保存时删除」由模型不进实现，非序列化特判）。\def 体内 \relax 作分隔/防吸收用途照常生效（展开后消费）。
+8. **D7（\cr 作用域确认）QA 对**：\cr 仅在多行环境体 **cell-stop 级**识别；体内花括号组/宏参数内 `\cr` → unsupported-command @ 反斜杠（组内非 body 级——矩阵口径同）；延后的分隔符形若遇用，诊断 @ 分隔符 token。
+9. **D8（\braket 单参与 [n] 边界）**：\braket 单参数形（macros.ts L922）**契约随范围修正移除**（整族延后，见裁定 1）；[n] 边界 = **0..9**（0 = 无参数，与缺省 `[n]` 语义等价——LaTeX/KaTeX 同口径；QA 提案 1..9 过严：[0] 无害且 LaTeX 合法，**修正 QA 提案**）；>9 → invalid-macro-definition（参数记号 #1–#9 上限自然约束——QA 与派单裁定 5 一致）；非数字/负数 → 诊断。位置 = 数字 token。
+10. **5-Q10 绑定口径**：QA 参照按**本裁定 + 范围修正**再生成后为准（新哈希随再生成记录）；D1–D8 全裁 closed，正式验收回执不再挂 pending；pro0813 已收范围修正通报（实现中，\bra 族工作如有已写部分按修正调整——\R 族展开体实现更简）。
 
 - 防复发规则（检查点 13 补充）：推送前必备 flash1017 同 SHA 独立 QA 签核 + glm 同 SHA 技术放行；glm 亲自改动（含 CI/workflow/docs）另须独立技术复核——齐备后方可推送，云端核验推送后闭环。
 - 旧入口零改动（packages/ckeditor5、editor、renderer、runtime 与 apps/ckeditor5-demo）；`.qa-dflash/` 只读；`docs/refactor/reviews/` 未跟踪评审文档保留为未跟踪。
