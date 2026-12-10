@@ -153,7 +153,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
         const core = '\\' + node.command + sep + body;
         return isLast ? core : '{' + core + '}';
       }
-      // 参数形 + binrel 形：显式体恒 braced（\mathrm{{x}} 已 normalize 折叠为 \mathrm{x}）。
+      // 参数形 + binrel 形：显式体恒 braced（组节点序列化为花括号，\mathrm{{x}} 保持原结构——A3 更正）。
       return '\\' + node.command + braced(node.body);
     }
     case 'pmb':

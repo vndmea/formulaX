@@ -13,7 +13,7 @@ import type { FormulaLayoutBox } from '../src/layout/types';
  * 语义裁定（glm，commit b7f950b + 31fa421 A1–A5 补充）：
  *  - 命令集：参数形 10 + 别名 3（\Bbb/\bold/\frak）+ bold 形 2（\boldsymbol/\bm）
  *    + 开关形 6（\rm/\it/\bf/\sf/\tt/\cal）+ \pmb 1。
- *  - 节点/体：参数形+bold 形 = parseArgument + normalizeArgument（仅解一层）；
+ *  - 节点/体：参数形+bold 形 = parseArgument 行原样（A3 更正，不再叠 normalizeArgument）；
  *    开关形 = 隐式体到组边界（\color 机制）；\pmb 体 = 显式参数。
  *  - 渲染：系统栈族 7（衬线/无衬线/等宽 + fontStyle/fontWeight）与 Unicode 映射族 4
  *    （mathbb/mathcal/mathscr/mathfrak 按 ASCII→Mathematical Alphanumeric Symbols 投影，
@@ -125,14 +125,19 @@ describe('5-P7 数学字族解析（parse）', () => {
     expect(bm).toMatchObject({ command: 'bm', family: 'boldsymbol', form: 'binrel' });
   });
 
-  it('normalizeArgument 仅解一层（A3）', () => {
+  it('参数形体按 parseArgument 原样入存（A3 更正）', () => {
+    // \mathrm{{+}}：一层额外花括号 = group（不再解包为原子）。
     const one = mustParse('\\mathrm{{+}}').root.children[0] as FormulaFontNode;
     expect(one.body.children).toHaveLength(1);
-    expect(one.body.children[0].type).toBe('symbol');
-    // 三层只解一层：剩一层 group。
+    expect(one.body.children[0].type).toBe('group');
+    // \mathrm{{{+}}}：两层 group。
     const three = mustParse('\\mathrm{{{+}}}').root.children[0] as FormulaFontNode;
     expect(three.body.children).toHaveLength(1);
-    expect(three.body.children[0].type).toBe('group');
+    const outer = three.body.children[0] as FormulaGroupNode;
+    expect(outer.body.children[0].type).toBe('group');
+    // \mathrm x 与 \mathrm{x} 结构等价（parseArgument 天然达成，等价性不变）。
+    expect(serializeFormulaDoc(mustParse('\\mathrm x'))).toBe('\\mathrm{x}');
+    expect(serializeFormulaDoc(mustParse('\\mathrm{x}'))).toBe('\\mathrm{x}');
   });
 
   it('开关形解析为隐式体到组边界/EOF（A1 空体合法）', () => {
@@ -164,10 +169,10 @@ describe('5-P7 数学字族解析（parse）', () => {
 });
 
 describe('5-P7 数学字族序列化（serialize）', () => {
-  it('参数形 roundtrip：无括号/单层折叠/多元素/别名保拼写', () => {
+  it('参数形 roundtrip：无括号/结构保持/多元素/别名保拼写', () => {
     const cases: Array<[string, string]> = [
       ['\\mathrm x', '\\mathrm{x}'],
-      ['\\mathrm{{x}}', '\\mathrm{x}'],
+      ['\\mathrm{{x}}', '\\mathrm{{x}}'],
       ['\\mathrm{xy}', '\\mathrm{xy}'],
       ['\\Bbb{R}', '\\Bbb{R}'],
       ['\\bold{R}', '\\bold{R}'],
@@ -211,8 +216,8 @@ describe('5-P7 数学字族间距类（spacing）', () => {
     expect(mathClassOfNode(mustParse('\\mathrm{=}').root.children[0])).toBe('rel');
     expect(mathClassOfNode(mustParse('\\mathrm{ab}').root.children[0])).toBe('ord');
     expect(mathClassOfNode(mustParse('\\mathrm{}').root.children[0])).toBe('ord');
-    // A3：单层解包后 \mathrm{{+}} = bin，同 \mathrm{+}。
-    expect(mathClassOfNode(mustParse('\\mathrm{{+}}').root.children[0])).toBe('bin');
+    // A3 更正：\mathrm{{+}} 体 = 单 group（不再解包），整体 Ord。
+    expect(mathClassOfNode(mustParse('\\mathrm{{+}}').root.children[0])).toBe('ord');
   });
 
   it('开关形整体 Ord（间距被抑制）', () => {
@@ -230,8 +235,11 @@ describe('5-P7 数学字族间距类（spacing）', () => {
     expect(mathClassOfNode(mustParse('\\boldsymbol{+x}').root.children[0])).toBe('bin'); // 首元素取胜
     expect(mathClassOfNode(mustParse('\\boldsymbol{x+}').root.children[0])).toBe('ord');
     expect(mathClassOfNode(mustParse('\\boldsymbol{}').root.children[0])).toBe('ord');
+    // A3 更正：体首元素为 group 时不再解层 → Ord。
+    expect(mathClassOfNode(mustParse('\\boldsymbol{{+}}').root.children[0])).toBe('ord');
     expect(mathClassOfNode(mustParse('\\pmb{+}').root.children[0])).toBe('bin');
     expect(mathClassOfNode(mustParse('\\pmb{ab}').root.children[0])).toBe('ord');
+    expect(mathClassOfNode(mustParse('\\pmb{{+}}').root.children[0])).toBe('ord');
   });
 
   it('参数形透传不改渲染字形的 fallback 类（\mathbb{+} 仍 bin）', () => {
