@@ -190,6 +190,39 @@ function layoutNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics
     box.children = [contentBox];
     return box;
   }
+  if (node.type === 'color') {
+    // 颜色（前景色上下文）：body 按数学模式整字号布好（体内部保留自动间距），
+    // 整体包一层 'color' 盒、fill 记录前景色——后代 glyph/记号 fill 继承此色。
+    // 间距类透传（\color 隐式体对外首/末边缘）由 spacing.ts 边缘函数处理。
+    const bodyBox = layoutRow(node.body, 'body', fontSize, metrics).box;
+    box.width = bodyBox.width;
+    box.height = bodyBox.height;
+    box.ascent = bodyBox.ascent;
+    box.children = [bodyBox];
+    box.fill = node.color;
+    return box;
+  }
+  if (node.type === 'colorBox') {
+    // 色盒：体 = 文本模式（正体衬线、无自动间距，KaTeX hbox 同口径）。
+    // 几何：fboxsep 0.3em、fboxrule 0.04em（fcolorbox）；padding = fboxsep + fboxrule。
+    // 背景/边框矩形先绘、内容按 padding 偏移（draw.ts 负责矩形）。
+    const textStyle: TextStyle = { fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' };
+    const contentBox = layoutRow(node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, textStyle).box;
+    const sep = fontSize * 0.3;
+    const rule = node.border !== undefined ? fontSize * 0.04 : 0;
+    const padding = sep + rule;
+    contentBox.x = padding;
+    contentBox.y = padding;
+    box.width = contentBox.width + padding * 2;
+    box.height = contentBox.height + padding * 2;
+    box.ascent = contentBox.ascent + padding;
+    box.children = [contentBox];
+    box.background = node.background;
+    if (node.border !== undefined) {
+      box.border = { color: node.border, width: rule };
+    }
+    return box;
+  }
   const slots = getChildRows(node).map(({ role, row }) => {
     const size = role === 'index' ? fontSize * 0.55
       : role === 'sub' || role === 'sup' ? fontSize * 0.68

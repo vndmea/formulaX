@@ -3,6 +3,9 @@ import type { FormulaLayout, FormulaLayoutBox } from '../layout/types';
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
+/** 默认墨色（公式正文色）。 */
+const DEFAULT_INK = '#111827';
+
 export interface DrawnFormula {
   content: SVGGElement;
   placeholders: Map<string, SVGRectElement>;
@@ -63,11 +66,15 @@ function appendBox(
   box: FormulaLayoutBox,
   parentX: number,
   parentY: number,
+  inheritedFill: string = DEFAULT_INK,
 ): SVGElement {
   const group = document.createElementNS(SVG_NAMESPACE, 'g');
   group.setAttribute('data-fx-box', box.kind);
   group.setAttribute('data-fx-node-id', box.nodeId);
   group.setAttribute('transform', 'translate(' + (box.x - parentX) + ', ' + (box.y - parentY) + ')');
+
+  // 有效墨色：color 节点把自己的 fill 传给后代 glyph/记号，否则沿用上层继承色。
+  const ink = box.fill ?? inheritedFill;
 
   if (box.kind === 'row' || box.kind === 'placeholder') {
     group.setAttribute('data-fx-row-id', box.nodeId);
@@ -90,7 +97,7 @@ function appendBox(
       // 文本模式粗体（\textbf = 700）：可观察的 font-weight 属性。
       text.setAttribute('font-weight', String(box.fontWeight));
     }
-    text.setAttribute('fill', '#111827');
+    text.setAttribute('fill', ink);
     text.textContent = box.text ?? '';
     if (box.stretch) {
       // 宽体重音/花括号：按盒宽拉伸字形（spacingAndGlyphs 使单字形也可拉满）。
@@ -111,20 +118,48 @@ function appendBox(
     group.appendChild(rect);
     return group;
   }
+  // 色盒背景/边框矩形先绘（内容覆盖其上）：fcolorbox = 边框（外）+ 背景（内缩
+  // fboxrule 后填满），colorbox = 背景满框；border 色/线宽与 background 均取盒自身值。
+  if (box.background !== undefined || box.border !== undefined) {
+    const inset = box.border?.width ?? 0;
+    if (box.border) {
+      const halfRule = box.border.width / 2;
+      const frame = document.createElementNS(SVG_NAMESPACE, 'rect');
+      frame.setAttribute('x', String(halfRule));
+      frame.setAttribute('y', String(halfRule));
+      frame.setAttribute('width', String(box.width - box.border.width));
+      frame.setAttribute('height', String(box.height - box.border.width));
+      frame.setAttribute('fill', 'none');
+      frame.setAttribute('stroke', box.border.color);
+      frame.setAttribute('stroke-width', String(box.border.width));
+      frame.setAttribute('data-fx-role', 'color-box-border');
+      group.appendChild(frame);
+    }
+    if (box.background !== undefined) {
+      const bg = document.createElementNS(SVG_NAMESPACE, 'rect');
+      bg.setAttribute('x', String(inset));
+      bg.setAttribute('y', String(inset));
+      bg.setAttribute('width', String(box.width - inset * 2));
+      bg.setAttribute('height', String(box.height - inset * 2));
+      bg.setAttribute('fill', box.background);
+      bg.setAttribute('data-fx-role', 'color-box-background');
+      group.appendChild(bg);
+    }
+  }
   for (const child of box.children ?? []) {
-    group.appendChild(appendBox(document, fontSize, placeholders, child, box.x, box.y));
+    group.appendChild(appendBox(document, fontSize, placeholders, child, box.x, box.y, ink));
   }
   for (const mark of box.marks ?? []) {
     const path = document.createElementNS(SVG_NAMESPACE, 'path');
     path.setAttribute('d', mark.path);
     path.setAttribute('fill', 'none');
-    path.setAttribute('stroke', '#111827');
+    path.setAttribute('stroke', ink);
     path.setAttribute('stroke-width', '1.25');
     path.setAttribute('data-fx-role', mark.role);
     group.appendChild(path);
   }
   if (box.ruleY !== undefined) {
-    group.appendChild(createSvgLine(document, 0, box.ruleY - box.y, box.width, box.ruleY - box.y, '#111827', 'frac-rule'));
+    group.appendChild(createSvgLine(document, 0, box.ruleY - box.y, box.width, box.ruleY - box.y, ink, 'frac-rule'));
   }
   return group;
 }

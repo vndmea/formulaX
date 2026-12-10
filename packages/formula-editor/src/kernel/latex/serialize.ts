@@ -28,7 +28,7 @@ export function serializeRow(row: FormulaRow): string {
   // 覆盖 spacing 节点、带命令 symbol、operator 命令、operator 的 \limits/\nolimits
   // 后缀、后继 scripts 的裸字母基座；后继为数字、反斜杠、{、^、_ 或标点时以字母
   // 判定天然不加；\operatorname{...} 以 } 自界定不加；行尾不加。
-  const chunks = row.children.map(serializeNode);
+  const chunks = row.children.map((node, index) => serializeNode(node, index === row.children.length - 1));
   let out = '';
   chunks.forEach((chunk, index) => {
     out += chunk;
@@ -44,7 +44,7 @@ function braced(row: FormulaRow): string {
   return '{' + serializeRow(row) + '}';
 }
 
-function serializeNode(node: FormulaNode): string {
+function serializeNode(node: FormulaNode, isLast: boolean): string {
   switch (node.type) {
     case 'symbol':
       // 命令式符号保留原始拼写（\to 与 \rightarrow 同字形不同命令）。
@@ -122,6 +122,26 @@ function serializeNode(node: FormulaNode): string {
       }
       // stack：注记槽前置且必填（\overset{note}{base}）。
       return '\\' + node.command + (node.note ? braced(node.note) : '{}') + braced(node.base);
+    }
+    case 'color': {
+      // 裁定 2（保拼写）＋裁定 3（规范形）：\textcolor 显式体恒 braced。
+      // \color 隐式体在行尾（isLast）裸出 `\color{c} body`，否则花括号包裹
+      // `{\color{c} body}`，阻止再解析把后继项吞进隐式体。
+      if (node.command === 'textcolor') {
+        return '\\textcolor{' + node.color + '}' + braced(node.body);
+      }
+      // `\color{red}x` 紧邻（} 自定界，无需分隔空格，QA 往返口径：\color{red}x）。
+      const body = serializeRow(node.body);
+      const core = '\\color{' + node.color + '}' + body;
+      return isLast ? core : '{' + core + '}';
+    }
+    case 'colorBox': {
+      // 体 = 文本模式（空格折叠后输出，保证往返稳定）；fcolorbox 边框色前置。
+      const body = foldTextWhitespace(serializeRow(node.body));
+      if (node.border !== undefined) {
+        return '\\fcolorbox{' + node.border + '}{' + node.background + '}{' + body + '}';
+      }
+      return '\\colorbox{' + node.background + '}{' + body + '}';
     }
     default: {
       // 编译期穷举保护：新增节点类型而未加序列化分支时立即报编译错误，

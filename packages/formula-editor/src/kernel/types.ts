@@ -148,6 +148,33 @@ export interface FormulaTextNode {
   content: FormulaRow;
 }
 
+/**
+ * 颜色命令（\textcolor 显式体 / \color 隐式体，批次三第二包）。
+ * color 串按 parseColorGroup 同口径规范存储（保拼写，裸 6 位补 `#`）。
+ * body 为数学模式子行；整体按 Ord 参与六类间距。
+ */
+export interface FormulaColorNode {
+  type: 'color';
+  id: FormulaNodeId;
+  /** \textcolor（显式体）与 \color（隐式体到组边界）区分，序列化口径不同。 */
+  command: 'textcolor' | 'color';
+  color: string;
+  body: FormulaRow;
+}
+
+/**
+ * 色盒命令（\colorbox 背景 / \fcolorbox 背景 + 边框，批次三第二包）。
+ * border 缺省 = \colorbox；存在 = \fcolorbox（首颜色参数为边框色）。
+ * body 为文本模式子行（KaTeX hbox 同口径：字面集 + 空格折叠，嵌套命令拒绝）。
+ */
+export interface FormulaColorBoxNode {
+  type: 'colorBox';
+  id: FormulaNodeId;
+  background: string;
+  border?: string;
+  body: FormulaRow;
+}
+
 /** 矩阵/分段环境：cells 按行主序扁平存储，行数 = cells.length / columns。 */
 export interface FormulaMatrixNode {
   type: 'matrix';
@@ -170,7 +197,9 @@ export type FormulaNode =
   | FormulaSpacingNode
   | FormulaAccentNode
   | FormulaOverUnderNode
-  | FormulaTextNode;
+  | FormulaTextNode
+  | FormulaColorNode
+  | FormulaColorBoxNode;
 
 export type FormulaRowRole =
   | 'root'
@@ -211,7 +240,8 @@ export type FormulaDiagnosticType =
   | 'missing-base'
   | 'duplicate-script'
   | 'unclosed-environment'
-  | 'mismatched-environment';
+  | 'mismatched-environment'
+  | 'invalid-color';
 
 export interface FormulaDiagnostic {
   type: FormulaDiagnosticType;

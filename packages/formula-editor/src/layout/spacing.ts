@@ -71,12 +71,29 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
 
 /** 节点左缘（与前行内容的接缝）的数学类：定界符组左缘是开符号。 */
 export function leftMathClassOfNode(node: FormulaNode): MathClass {
-  return node.type === 'delimiters' ? 'open' : mathClassOfNode(node);
+  if (node.type === 'delimiters') {
+    return 'open';
+  }
+  // 裁定 6（修订）：\color 隐式体节点间距类透传（KaTeX makeFragment 语义），
+  // 对外前边界取体内首元素的有效左缘间距类，`\color{red} 2 + 3` 与 `2 + 3`
+  // 间距同行为；\textcolor（显式体）与 colorBox 保持 Ord（落到默认）。
+  if (node.type === 'color' && node.command === 'color') {
+    const first = node.body.children[0];
+    return first === undefined ? 'ord' : leftMathClassOfNode(first);
+  }
+  return mathClassOfNode(node);
 }
 
 /** 节点右缘（与后继项的接缝）的数学类：定界符组右缘是闭符号。 */
 export function rightMathClassOfNode(node: FormulaNode): MathClass {
-  return node.type === 'delimiters' ? 'close' : mathClassOfNode(node);
+  if (node.type === 'delimiters') {
+    return 'close';
+  }
+  if (node.type === 'color' && node.command === 'color') {
+    const last = node.body.children[node.body.children.length - 1];
+    return last === undefined ? 'ord' : rightMathClassOfNode(last);
+  }
+  return mathClassOfNode(node);
 }
 
 /** 相邻原子间距（em 值）：返回 0 表示不加间距。 */
