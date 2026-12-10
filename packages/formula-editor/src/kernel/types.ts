@@ -84,7 +84,22 @@ export interface FormulaOperatorNode {
   sup?: FormulaRow;
 }
 
-export type FormulaMatrixEnv = 'matrix' | 'pmatrix' | 'bmatrix' | 'cases';
+export type FormulaMatrixEnv =
+  | 'matrix' | 'pmatrix' | 'bmatrix' | 'cases'
+  | 'Bmatrix' | 'vmatrix' | 'Vmatrix'
+  | 'matrix*' | 'pmatrix*' | 'bmatrix*' | 'Bmatrix*' | 'vmatrix*' | 'Vmatrix*'
+  | 'dcases' | 'drcases' | 'rcases'
+  | 'smallmatrix'
+  | 'array';
+
+/** 列对齐档位：* 变体可选取参 [l|c|r]、array 列规格逐列。 */
+export type MatrixAlign = 'l' | 'c' | 'r';
+
+/** 行级横线记号种类（\hline 实线 / \hdashline 虚线）。 */
+export type MatrixHline = 'hline' | 'hdashline';
+
+/** 环境内行分隔符拼写（\cr 与 \\ 语义等价，保拼写 roundtrip）。 */
+export type MatrixRowSeparator = 'linebreak' | 'cr';
 
 /** 显式间距命令：\, \: \; \! \quad \qquad \enspace（单字符为 ',', ':', ';', '!'）。 */
 export type SpacingCommand = ',' | ':' | ';' | '!' | 'quad' | 'qquad' | 'enspace';
@@ -217,7 +232,7 @@ export interface FormulaFontNode {
 /**
  * \pmb 伪粗体（批次三第三包）。体为显式参数（parseArgument）。
  * 渲染以 textShadow "0.02em 0.01em 0.04px" 叠影近似粗体，体盒度量不变（影不参与布局）。
- * 间距类 = binrelClass（与一元素组解包后首元素的有效间距类）。
+ * 间距类 = binrelClass（取 body 首元素的有效间距类——参数括号已由 parseArgument 消费，体原样）。
  */
 export interface FormulaPmbNode {
   type: 'pmb';
@@ -225,13 +240,23 @@ export interface FormulaPmbNode {
   body: FormulaRow;
 }
 
-/** 矩阵/分段环境：cells 按行主序扁平存储，行数 = cells.length / columns。 */
+/**
+ * 矩阵/分段环境（批次四第一包扩展）：cells 按行主序扁平存储，行数 = cells.length / columns。
+ * align = * 变体可选取参（显式 [l|c|r] 才存，缺省 c 不序列化 [c]）；
+ * colSpec = array 列规格原始串（保拼写 roundtrip）；hlines = 行级横线记号串
+ * （hlines[i] 为第 i 行上边界、hlines[rows] 为末行下边界）；rowSeparators =
+ * 行分隔符拼写（\cr 语义同 \\，保拼写）。缺省字段均 undefined，序列化回退旧口径。
+ */
 export interface FormulaMatrixNode {
   type: 'matrix';
   id: FormulaNodeId;
   env: FormulaMatrixEnv;
   columns: number;
   cells: FormulaRow[];
+  align?: MatrixAlign;
+  colSpec?: string;
+  hlines?: MatrixHline[][];
+  rowSeparators?: MatrixRowSeparator[];
 }
 
 export type FormulaNode =

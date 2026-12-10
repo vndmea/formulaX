@@ -192,9 +192,11 @@ function layoutNode(
     return layoutOperatorNode(node, subBox, supBox, fontSize, metrics);
   }
   if (node.type === 'matrix') {
-    // 单元格按整字号布好（空单元格走 placeholder 宽度规则），网格与标记由 matrix 模块完成。
-    const cellBoxes = node.cells.map((cell) => layoutRow(cell, 'cell', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box);
-    return layoutMatrixNode(node, cellBoxes, fontSize);
+    // 单元格按整字号布好（空单元格走 placeholder 宽度规则）；smallmatrix 单元格字号
+    // ×0.7（R1）。网格与标记由 matrix 模块完成——列距随单元格字号、行距随外框字号。
+    const cellFontSize = node.env === 'smallmatrix' ? fontSize * 0.7 : fontSize;
+    const cellBoxes = node.cells.map((cell) => layoutRow(cell, 'cell', cellFontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box);
+    return layoutMatrixNode(node, cellBoxes, cellFontSize, fontSize);
   }
   if (node.type === 'spacing') {
     // 显式间距原子：无字形、零高度，宽度 = 显式间距 em × 字号。

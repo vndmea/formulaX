@@ -161,7 +161,12 @@ function appendBox(
     path.setAttribute('d', mark.path);
     path.setAttribute('fill', 'none');
     path.setAttribute('stroke', ink);
-    path.setAttribute('stroke-width', '1.25');
+    // 规则线（hline/vline 等）由 mark 带 0.04em 线宽；定界符等沿用默认 1.25。
+    path.setAttribute('stroke-width', mark.strokeWidth !== undefined ? String(mark.strokeWidth) : '1.25');
+    if (mark.dashed) {
+      // 虚线记号（\hdashline / array `:` 列分隔）：仅样式契约，图案不入境。
+      path.setAttribute('stroke-dasharray', '4 3');
+    }
     path.setAttribute('data-fx-role', mark.role);
     group.appendChild(path);
   }

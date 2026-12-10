@@ -10,6 +10,7 @@ import {
 } from './nodes';
 import { getBigOperator, getFunctionAtom, getSymbol } from './symbols';
 import { isTextCharacter } from './text';
+import { isMatrixEnv } from './matrix-env';
 import { clampSelection, findRowEntry, getSelectionRange, updateRow } from './selection';
 import type {
   FormulaCaretSelection,
@@ -22,8 +23,6 @@ import type {
   FormulaSelection,
   FormulaStructure,
 } from './types';
-
-const MATRIX_ENVS: readonly string[] = ['matrix', 'pmatrix', 'bmatrix', 'cases'];
 
 export function createEmptyDoc(): FormulaDoc {
   return { type: 'doc', id: createNodeId('doc'), root: createRow() };
@@ -184,7 +183,7 @@ export function insertStructureAtSelection(
       if (
         typeof rows !== 'number' || !Number.isInteger(rows) || rows < 1
         || typeof columns !== 'number' || !Number.isInteger(columns) || columns < 1
-        || typeof env !== 'string' || !MATRIX_ENVS.includes(env)
+        || typeof env !== 'string' || !isMatrixEnv(env)
       ) {
         return { doc, selection, changed: false };
       }

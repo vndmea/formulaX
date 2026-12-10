@@ -6,6 +6,7 @@ import type { MeasuredLayoutBox } from '../src/layout/types';
 const FONT_SIZE = 32;
 const COLUMN_GAP = FONT_SIZE * 0.25; // 8
 const ROW_GAP = FONT_SIZE * 0.1; // 3.2
+const CASES_ROW_GAP = FONT_SIZE * 0.12; // 3.84（R2：cases 族 arraystretch 1.2）
 const MARK_WIDTH = FONT_SIZE * 0.3; // 9.6
 
 function makeNode(env: FormulaMatrixEnv, columns: number): FormulaMatrixNode {
@@ -77,7 +78,7 @@ describe('EDITOR-005 matrix/cases grid layout', () => {
     // 左对齐：两格 x 相同（居中会让较窄的第二格右移 (20-14)/2）。
     expect(cells[0].x).toBeCloseTo(MARK_WIDTH);
     expect(cells[1].x).toBeCloseTo(MARK_WIDTH);
-    expect(cells[1].y).toBeCloseTo(10 + ROW_GAP);
+    expect(cells[1].y).toBeCloseTo(10 + CASES_ROW_GAP);
   });
 
   it('pmatrix 1x2: parenthesis marks on both box edges', () => {

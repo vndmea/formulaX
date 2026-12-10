@@ -27,8 +27,24 @@ export interface FormulaVisualLine {
 }
 
 export interface FormulaLayoutMark {
-  role: 'frac-rule' | 'radical-sign' | 'delimiter-open' | 'delimiter-close' | 'overline' | 'underline';
+  role:
+    | 'frac-rule'
+    | 'radical-sign'
+    | 'delimiter-open'
+    | 'delimiter-close'
+    | 'overline'
+    | 'underline'
+    /** 矩阵/array 行级横线（\hline 实线 / \hdashline 虚线，批次四 5-P8）。 */
+    | 'hline'
+    | 'hdashline'
+    /** 矩阵/array 列分隔竖线（`|` 实线 / `:` 虚线，批次四 5-P8）。 */
+    | 'vline'
+    | 'vdashline';
   path: string;
+  /** 线宽（px）。hline/vline 等规则线 = MATRIX_RULE_EM(0.04)×字号；缺省按 draw 默认。 */
+  strokeWidth?: number;
+  /** 虚线记号（hdashline / `:` 列分隔）置 true，draw 侧加 stroke-dasharray。 */
+  dashed?: boolean;
 }
 
 export interface FormulaLayoutBox {
