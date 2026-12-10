@@ -189,12 +189,17 @@ export function insertStructureAtSelection(
       }
       const cells = Array.from({ length: rows * columns }, () => createRow());
       cells[0] = createRow(chosen);
+      // F1 判修（glm 9a56d65）：array 是唯一带必选 {colSpec} 的环境，insert 路径若不合成
+      // 列规格，save() 会得到 \begin{array}&\\&\end{array}（无 {spec}），再导入即
+      // invalid-character@13。全居中 'c'.repeat(columns) 与非 array 环境的默认对齐档 c
+      // 同义；显式列规格仍经导入路径，insert 载荷契约不变。
       const node: FormulaMatrixNode = {
         type: 'matrix',
         id: createNodeId('matrix'),
         env: structure.env,
         columns,
         cells,
+        ...(structure.env === 'array' ? { colSpec: 'c'.repeat(columns) } : {}),
       };
       return replaceItems(doc, row, start, end, [node], { rowId: cells[0].id, offset: chosen.length });
     }
