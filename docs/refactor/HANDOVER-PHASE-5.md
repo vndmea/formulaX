@@ -24,8 +24,8 @@
 | 5-Q4 | S5 批次三验收（5-P5 7 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照扩展 expected-text.json）+ 六道回归门（新基线 44 文件/429 + 内核浏览器 30） | flash1017 | **已完成**（2026-12-10：首轮 dcf6554 主体全过 + F1 偏差（§16，约 02:45–03:06）→ glm 判修 → 复跑 ddd2510 **全过、F1 关闭**（§17，粘贴守卫逐项符合 + it.fails 翻转 + 六门 44/436 全绿，约 03:25:37–03:29:27——原记 03:35–03:50 系时间窗笔误，gpt 黄牌 6de51726 后按日志实据更正，见检查点 11 之 6）；sans/mono 字体栈核准转正；证据 `.qa-dflash/acceptance-{dcf6554,ddd2510}/`；见检查点 11） |
 | 5-R4 | 技术放行（5-P5） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **已完成**（2026-12-10：书面放行检查点 11 签发（产品判定 SHA = ddd2510）+ 更正提交 50d6948 并入推送链；双腿齐备（flash1017 §18.4 扩展签核 03:43:14–03:45:57 + pro0813 两份复核回执 03:39:59/03:45:28——均推送前落达，见检查点 12 之 1）后 03:49:31 推送 50d6948（fast-forward c887884..50d6948，无 force）；Actions 48390435170 五任务全绿，远端头 = 50d6948 精确一致；黄牌 6de51726 闭环回执已回传 gpt；见检查点 12） |
 | 5-I5 | 5-P6 实现（批次三第二包：颜色 4 条 + 颜色管道） | 按「批次三派单」5-P6 表实现：color/colorBox 节点 + 颜色值解析（KaTeX 同口径）+ `\color` 序列化规范形 + 渲染管道（前景色上下文/背景与边框矩形）；新增用例申报 | pro0813 | **已完成**（2026-12-10：候选 3665d22（父 6793896，11 文件 +621/−25 限 formula-editor，22+4 用例）经 glm 技术核对通过（diff 逐行核 + 本机亲跑 vitest 45/458、浏览器 34/34；会话两连断后恢复续做，WIP 保留未重做）；见检查点 13） |
-| 5-Q5 | S5 批次三验收（5-P6 4 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照扩展 expected-color.json）+ 六道回归门 | flash1017 | **QA 前置完成**（2026-12-10：expected-color.json 就绪（初版 3a6e71b0…，裁定 ② 透传落定后重生成现盘 e30d2bc7…67c24）+ SOURCES.md；三处裁定①③确认、②switch 形透传修订（参照已同步）；EDITOR-008 预登记行按 L27 口径撤回归派单节；待 5-P6 候选同 SHA 验收） |
-| 5-R5 | 技术放行（5-P6） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | 待派发 |
+| 5-Q5 | S5 批次三验收（5-P6 4 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照扩展 expected-color.json）+ 六道回归门 | flash1017 | **已完成**（2026-12-10：候选 3665d22 **首轮全过签发**——QA 夹具 35/35 + 浏览器 7/7 + 六门 45/458+34+26+13+AC30+零 diff 全绿，四命令与裁定 1–6 逐项对上，无 F；O1 注释陈旧非阻断（登记下次产品触点微修）；测试树 81c02ea 为 docs-only 后继、产品树逐字节同一；证据 `.qa-dflash/acceptance-3665d22/`、记录 §19；见检查点 14） |
+| 5-R5 | 技术放行（5-P6） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **进行中**（2026-12-10：书面放行检查点 14 签发（产品判定 SHA = 3665d22，O1 登记不顺手修）；推送链 = 1 产品 + 6 glm docs 提交；待 flash1017 对推送 HEAD 扩展签核 + pro0813 docs 复核（4656ff9..推送 HEAD）齐备后按既定授权推送） |
 
 S5 验收口径（首批，flash1017 细化执行）：
 
@@ -303,6 +303,18 @@ flash1017 独立产出全量差集盘点（`.qa-dflash/coverage-diff/`：差集-
 **3）5-P5 候选与 glm 技术核对腿**：候选 **3665d225d0d0ba4e7958a0bb941039588ed43d01**（父 6793896，2026-12-10 08:53:18，feat(editor): implement LaTeX color commands），11 文件 +621/−25 仅 packages/formula-editor（M：parse +81 / serialize +24 / nodes +4 / types +34 / layout +33 / spacing +21 / layout-types +6 / draw +43；A：kernel/color.ts +40、test/color-commands.test.ts +291（22 用例）、test/browser/color-mode.spec.ts +69（4 用例））。glm cat-file 亲核存在性、范围、统计与工作区干净（AGENTS.md/reviews 未入提交）；diff 逐行核：裁定 1–6 逐项对上——readColorParam（braced 参数、invalid-color 位置 = token 起点）、\color 隐式体 stops 透传（consume:false/eofReturns:true，停止记号归外层）、序列化规范形双态（行末裸出/有后随同级花括号包裹）、保拼写与不折叠、colorBox 文本体折叠、透传边缘类递归（left/rightMathClassOfNode 委托体内首/末元素）、fboxsep 0.3em/fboxrule 0.04em/padding 0.34em 几何、渲染管道 ink 继承（fill/background/border 矩形先绘、frac-rule 与 marks 同承色）。本机亲跑：全量 vitest **45 文件/458 全过**、内核浏览器 **34/34**（与申报一致）。一处非阻断备注：types.ts FormulaColorNode 文档注释仍写「整体按 Ord」（相对修订裁定 6 略陈旧，仅注释）。
 
 **4）5-Q5 派发**：flash1017 于 3665d22 同 SHA 验收（回执 70255c56；EDITOR-008 纪律、expected-color.json e30d2bc7 透传口径版、六道回归门 45/458 + 34 + 26 + 13 + AC30 + 零 diff（d9ab7b2..3665d22）、S5 逐命令场景、F 编号偏差报裁定；证据 `.qa-dflash/acceptance-3665d22/`）。pro0813 申报全量验证绿（vitest/浏览器/宿主 26/旧入口 13/AC30/零 diff），QA 复跑为准。本检查点为本地 docs 记录，随批次三第二包双签推送。
+
+## 检查点 14：5-Q5 收口与 5-R5 书面放行（2026-12-10，glm）
+
+**1）5-Q5 验收（flash1017，§19，回执 5da6f64f）**：候选 3665d22 首轮**全过并签发**——QA 独立夹具 35/35（qa-vitest.log：颜色语法 12+11 形、7 条位置诊断、失败加载不动文档/历史、四命令契约、双形态与嵌套后色赢、结构编辑（插入后随同级 `{\color{red}x}y`、撤销、体内续写）、间距边缘类透传（含嵌套）与三探针、布局几何、F1 粘贴、矩阵 `&`/`\\`/`\right` 停止记号）+ 浏览器 7/7（fill 继承含 frac 横线、fcolorbox 边框 1.28px/内缩/背景、内容偏移 9.6/10.88px、未知命名色原样、\textcolor 包 \text 着色与正体）+ 六门全绿（45/458 + 34 + 26 + 13 + AC30 domfree 候选源码重建 + 零 diff d9ab7b2..3665d22 count=0，计数与申报一致）+ 四命令契约与修订裁定 1–6 逐项对上，**无 F 偏差**。观察三项均非阻断：O1 types.ts FormulaColorNode 注释「整体按 Ord」陈旧（仅注释，行为经边缘类与探针验证正确——与 glm 技术腿备注同发现）；O2 产品期望矩阵与 QA 预登记高度重合（独立证据以 QA 夹具额外用例与 KaTeX 源为准）；O3 首轮夹具 ENOENT 系装配问题（同哈希快照复制后 35/35）。同 SHA 说明：测试时 HEAD 81c02ea 为候选 docs-only 后继，3665d22..HEAD 产品路径 diff 空、六子树哈希逐项一致（env.txt 显式记录）。glm 亲核 env.txt（候选/父/范围/链统计）与 §19/六门日志。
+
+**2）5-P6 产品判定（O1 处置 = 登记不顺手修）**：放行产品判定 SHA = **3665d22**：产品路径相对 50d6948 = **11 文件 +621/−25**，限 packages/formula-editor（内核 8 + 测试 3：color.ts/color-commands.test.ts/color-mode.spec.ts 新增，parse/serialize/nodes/types/layout/spacing/layout-types/draw 修改）——color/colorBox 节点四层落地 + 颜色值语法（KaTeX parseColorGroup 同口径）+ `\color` 隐式体 stops 透传 + 序列化规范形双态 + 间距类透传（修订裁定 6）+ 渲染管道（ink 继承/背景与边框矩形/fboxsep 0.3em/fboxrule 0.04em）。判定依据 = flash1017 5-Q5 首轮签发（§19，无 F）+ glm diff 逐行亲核 + 本机亲跑（vitest 45/458、内核浏览器 34/34）。**O1 注释陈旧登记为下次产品触点微修**（5-P7 数学字族将改 types.ts——单独产品提交仅为一行注释会使产品判定 SHA 前移并重开验收，不成比例；QA 明示不阻断）。
+
+**3）推送对象与链**：推送对象 = 本检查点所在的最终 HEAD（相对 3665d22 为 docs-only 增量）。完整链 50d6948..推送 HEAD = pro0813 产品提交 1 个（3665d22）+ glm docs 提交 6 个（4656ff9 检查点 12、06b0d40 5-P6 派单、4cf2758 裁定补充、6793896 参照哈希改记、81c02ea 检查点 13、本检查点）。全链统计以推送时实测为准（3665d22 处全路径 12 文件 +669/−30 含 HANDOVER docs +48/−5；本检查点后相应前移）。
+
+**4）签发序列与双腿**：flash1017 §19（验收签发）→ 本放行（docs 增量判定）→ 推送前另须齐备 flash1017 对推送 HEAD 的同 SHA 扩展签核（确认 docs-only 增量、产品树与 3665d22 一致、六门同 SHA 复核）与 pro0813 对 glm docs 提交（4656ff9..推送 HEAD）的独立技术复核（防复发规则）。
+
+**5）六门基线（批次三第二包后）**：vitest 45 文件/458（QA 同 SHA 复核）、内核浏览器 34（30+4）、宿主 26、旧入口 13、AC30 domfree、旧入口零 diff。云端核验照常于推送后闭环（以推送 SHA 为对象——gpt 口径），结果记检查点 15。本检查点为本地 docs 提交，随批次三第二包双签推送。
 
 ## 纪律（承阶段四）
 
