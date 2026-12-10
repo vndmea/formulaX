@@ -72,7 +72,28 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       for (let start = 0; start < node.cells.length; start += node.columns) {
         rows.push(node.cells.slice(start, start + node.columns).map(serializeRow).join('&'));
       }
-      return '\\begin{' + node.env + '}' + rows.join('\\\\') + '\\end{' + node.env + '}';
+      // * 变体取参 [l|c|r] 与 array 列规格 {spec} 互斥且仅各自环境存在（保拼写）。
+      const arg = node.align !== undefined ? '[' + node.align + ']' : node.colSpec !== undefined ? '{' + node.colSpec + '}' : '';
+      // 令牌序列：行前横线、行内容、行分隔符，末行下边界横线收尾。
+      const tokens: string[] = [];
+      for (let index = 0; index < rows.length; index += 1) {
+        for (const mark of node.hlines?.[index] ?? []) tokens.push('\\' + mark);
+        tokens.push(rows[index]);
+        if (index < rows.length - 1) {
+          tokens.push(node.rowSeparators?.[index] === 'cr' ? '\\cr' : '\\\\');
+        }
+      }
+      for (const mark of node.hlines?.[rows.length] ?? []) tokens.push('\\' + mark);
+      // \hline/\hdashline/\cr 均为控制字（\ + 字母），后继字母会粘连进命令，须按
+      // 与 serializeRow 相同的前缀空格规则补分隔（\hline a → \hlinea 语义被破坏）。
+      let body = '';
+      for (const token of tokens) {
+        if (body !== '' && endsWithControlWord(body) && startsWithAsciiLetter(token)) {
+          body += ' ';
+        }
+        body += token;
+      }
+      return '\\begin{' + node.env + '}' + arg + body + '\\end{' + node.env + '}';
     }
     case 'spacing':
       return '\\' + node.command;

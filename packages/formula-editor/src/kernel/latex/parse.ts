@@ -14,6 +14,7 @@ import { getText, isTextCharacter, foldTextWhitespace } from '../text';
 import { getFontEntry, isPmbCommand } from '../font';
 import type { FormulaFontEntry } from '../font';
 import { parseColorValue } from '../color';
+import { isMatrixEnv, isStarEnv, parseColSpec } from '../matrix-env';
 import type { FormulaOverUnderEntry } from '../accents';
 import type {
   FormulaDiagnostic,
@@ -26,6 +27,9 @@ import type {
   FormulaOverUnderNode,
   FormulaRow,
   FormulaScriptRole,
+  MatrixAlign,
+  MatrixHline,
+  MatrixRowSeparator,
 } from '../types';
 
 export type ParseLatexResult =
@@ -44,7 +48,6 @@ class ParseError extends Error {
 
 const LETTER = /^[A-Za-z]$/;
 const WHITESPACE = /\s/;
-const MATRIX_ENVS: readonly string[] = ['matrix', 'pmatrix', 'bmatrix', 'cases'];
 
 export function parseLatex(source: string): ParseLatexResult {
   const src = source ?? '';
@@ -327,26 +330,104 @@ export function parseLatex(source: string): ParseLatexResult {
   }
 
   /**
-   * 解析矩阵/分段环境体：& 分列、\\ 分行（分行记号在 readCommandName 中读作 '\'）。
-   * 行参差时补空单元格；空环境退化为 1×1；环境名不识别按 unsupported-command 处理。
+   * 解析矩阵/分段环境体：& 分列、\\/\cr 分行；\hline/\hdashline 为行界横线记号。
+   * * 变体可取参 [l|c|r]；array 必选列规格 {lcr|:}；行参差时补空单元格；空环境退化
+   * 为 1×1；环境名不识别按 unsupported-command 处理。
    */
   function parseEnvironment(beginStart: number, env: string): FormulaNode {
-    if (!MATRIX_ENVS.includes(env)) {
+    if (!isMatrixEnv(env)) {
       throw new ParseError('unsupported-command', beginStart, 'unsupported LaTeX environment ' + env);
     }
-    const cellStops = ['&', '\\end', '\\\\'];
-    const rows: FormulaRow[][] = [[]];
+
+    // * 变体可选取参 [l|c|r]（缺省 = c，显式才存——保拼写 roundtrip 不输出默认 [c]）。
+    let align: MatrixAlign | undefined;
+    if (isStarEnv(env)) {
+      skipWhitespace();
+      if (src[cursor] === '[') {
+        cursor += 1;
+        const char = src[cursor];
+        if (char !== 'l' && char !== 'c' && char !== 'r') {
+          throw new ParseError('invalid-character', cursor, 'expected l, c or r as the starred matrix alignment');
+        }
+        cursor += 1;
+        skipWhitespace();
+        if (src[cursor] !== ']') {
+          throw new ParseError('invalid-character', cursor, 'expected ] to close the alignment argument');
+        }
+        cursor += 1;
+        align = char;
+      }
+    }
+
+    // array 必选列规格 {<spec>}：l/c/r 序列 + |/: 竖线；非法字符（含 @）→ invalid-character。
+    let colSpec: string | undefined;
+    let arrayColumns = 0;
+    if (env === 'array') {
+      const spec = readColSpec();
+      const parsed = parseColSpec(spec.raw);
+      if (!parsed.ok) {
+        throw new ParseError('invalid-character', spec.innerStart + parsed.position, 'unsupported array column spec');
+      }
+      if (parsed.result.columns === 0) {
+        throw new ParseError('invalid-character', spec.innerStart, 'array column spec needs at least one column');
+      }
+      colSpec = spec.raw;
+      arrayColumns = parsed.result.columns;
+    }
+
+    const cellStops = ['&', '\\end', '\\\\', '\\cr', '\\hline', '\\hdashline'];
+    const rows: FormulaRow[][] = [];
+    const rowSeparators: MatrixRowSeparator[] = [];
+    const boundaryMarks: Array<{ boundary: number; kind: MatrixHline }> = [];
+
+    // 首行上边界横线（boundary 0）。
+    collectBoundaryHlines(boundaryMarks, rows.length);
+    rows.push([]);
+
     for (;;) {
       rows[rows.length - 1].push(parseRow(cellStops, { consume: false, eofReturns: true }));
       skipWhitespace();
       if (src[cursor] === '&') {
+        // array 列数由规格钉死：本行再分列即越界（QA 参照 invalid-character@`&`）。
+        if (env === 'array' && rows[rows.length - 1].length >= arrayColumns) {
+          throw new ParseError('invalid-character', cursor, 'array row cell count exceeds the declared columns');
+        }
         cursor += 1;
         continue;
       }
       if (src.startsWith('\\\\', cursor)) {
         cursor += 2;
+        rowSeparators.push('linebreak');
+        collectBoundaryHlines(boundaryMarks, rows.length);
         rows.push([]);
         continue;
+      }
+      if (matches('\\cr')) {
+        cursor += 3;
+        rowSeparators.push('cr');
+        collectBoundaryHlines(boundaryMarks, rows.length);
+        rows.push([]);
+        continue;
+      }
+      if (matches('\\hline') || matches('\\hdashline')) {
+        // 行级横线记号：合法仅两个位置——行界（\begin 后 / \\或\cr 后，已由
+        // collectBoundaryHlines 在 parseRow 前消费）与末行下边界（此处，紧接 \end）。
+        // 到达此分支即「行中横线」（cellStops 已让 parseRow 在 \hline 前停住）：
+        // 收集后必须紧接 \end，否则 invalid-character 指向记号反斜杠。
+        const markStart = cursor;
+        collectBoundaryHlines(boundaryMarks, rows.length);
+        skipWhitespace();
+        if (!matches('\\end')) {
+          throw cursor === src.length
+            ? new ParseError('unclosed-environment', cursor, `\\begin{${env}} is not closed`)
+            : new ParseError('invalid-character', markStart, 'line mark is only allowed at a row boundary');
+        }
+        cursor += 4;
+        const closeEnv = readGroupName();
+        if (closeEnv !== env) {
+          throw new ParseError('mismatched-environment', cursor, `\\end{${closeEnv}} does not match \\begin{${env}}`);
+        }
+        break;
       }
       if (matches('\\end')) {
         const endStart = cursor;
@@ -362,18 +443,81 @@ export function parseLatex(source: string): ParseLatexResult {
       }
       throw new ParseError('invalid-character', cursor, 'unexpected content in environment');
     }
-    // 丢弃末尾 \\ 直接产生的空行。
-    if (rows.length > 1 && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0].children.length === 0) {
+
+    // 丢弃末尾 \\/\cr 直接产生的空行（既有口径）；但若其后紧跟行级横线（纯行行，
+    // boundary 恰好指向该空行上界），保留——QA 口径 a\\\hline\end 往返须保拼写。
+    const trailingEmpty =
+      rows.length > 1 && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0].children.length === 0;
+    const lastRowTop = rows.length - 1;
+    const isPureLineRow = trailingEmpty && boundaryMarks.some((mark) => mark.boundary === lastRowTop);
+    if (trailingEmpty && !isPureLineRow) {
       rows.pop();
+      rowSeparators.pop();
     }
-    const columns = Math.max(...rows.map((row) => row.length));
+
+    const rowCount = rows.length;
+    const columns = arrayColumns > 0 ? arrayColumns : Math.max(...rows.map((row) => row.length));
     const cells: FormulaRow[] = [];
     for (const row of rows) {
       for (let index = 0; index < columns; index += 1) {
         cells.push(row[index] ?? createRow());
       }
     }
-    return { type: 'matrix', id: createNodeId('matrix'), env: env as FormulaMatrixEnv, columns, cells };
+
+    // hlines 二维（长度 rowCount+1）：boundary 钳制到 0..rowCount（丢尾空行后合并）。
+    const hlines: MatrixHline[][] = Array.from({ length: rowCount + 1 }, () => []);
+    for (const mark of boundaryMarks) {
+      const boundary = Math.min(mark.boundary, rowCount);
+      hlines[boundary].push(mark.kind);
+    }
+    const hasHline = boundaryMarks.length > 0;
+
+    return {
+      type: 'matrix',
+      id: createNodeId('matrix'),
+      env: env as FormulaMatrixEnv,
+      columns,
+      cells,
+      ...(align !== undefined ? { align } : {}),
+      ...(colSpec !== undefined ? { colSpec } : {}),
+      ...(hasHline ? { hlines } : {}),
+      ...(rowSeparators.some((separator) => separator === 'cr') ? { rowSeparators } : {}),
+    };
+  }
+
+  /** 收集连续 \hline/\hdashline 记号（boundary 由调用方按已完成行数传入）。 */
+  function collectBoundaryHlines(target: Array<{ boundary: number; kind: MatrixHline }>, boundary: number): void {
+    for (;;) {
+      skipWhitespace();
+      if (matches('\\hline')) {
+        target.push({ boundary, kind: 'hline' });
+        cursor += '\\hline'.length;
+      } else if (matches('\\hdashline')) {
+        target.push({ boundary, kind: 'hdashline' });
+        cursor += '\\hdashline'.length;
+      } else {
+        return;
+      }
+    }
+  }
+
+  /** 读取 {<spec>} 形式的 array 列规格，返回原始串与组内起点（供诊断定位）。 */
+  function readColSpec(): { raw: string; innerStart: number } {
+    skipWhitespace();
+    if (src[cursor] !== '{') {
+      throw new ParseError('invalid-character', cursor, 'array requires a braced column spec');
+    }
+    cursor += 1;
+    const innerStart = cursor;
+    while (cursor < src.length && src[cursor] !== '}') {
+      cursor += 1;
+    }
+    if (cursor === src.length) {
+      throw new ParseError('unclosed-group', cursor, 'expected } to close the array column spec');
+    }
+    const raw = src.slice(innerStart, cursor);
+    cursor += 1;
+    return { raw, innerStart };
   }
 
   function parseOptionalIndex(): FormulaRow {
