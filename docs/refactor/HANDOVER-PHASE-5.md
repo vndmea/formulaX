@@ -35,6 +35,9 @@
 | 5-I8 | 5-P9 实现（批次四第二包：多行对齐环境 7 条） | 按本节 5-P9 完整派单表实现：multiline/substack/cr 新节点 + 对齐列管道 + 上下文限制 + 间距裁定；新增用例申报 | pro0813 | **已完成**（2026-12-10：候选 **1fa9873**（父 98f1734，18:47:07，11 文件 +747/−7 = 8 M + 3 A，全部限 formula-editor）交付回执 64772773；glm 技术复核**首轮通过**（见派单节后复核记录）；旧断言清单 1 项（phase-three 顶层 `\\` 断言位移——组内 `{a\\b}`，裁定 6 依据，随候选申报）；alignedat 前导零归一化经裁定采纳（KaTeX Number() 口径）） |
 | 5-Q8 | 批次四验收（5-P9） | 同 SHA 验收记录（随 5-P9 派单细化） | flash1017 | **已完成**（2026-12-10：候选 1fa9873 **首轮全过签发**（回执 639f3076 19:14:40，§26）——QA 夹具 50/50 + 六门全绿（vitest 49 文件/558 + 宿主 26 + 内核浏览器 39 + 旧入口 13 + AC30 + 零 diff；测试 HEAD 76a7a3c 六子树哈希与 1fa9873 逐项一致）；重生成版参照逐项对照过（alignedat `{02}`→`{2}` 实测）；旧断言 1 项独立复核非削弱；D1–D6 全裁 closed；参照冻结于新三哈希、§25.1 改记完备；证据 `.qa-dflash/acceptance-1fa9873/`；见检查点 20） |
 | 5-R8 | 技术放行（5-P9） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **已完成**（2026-12-10：书面放行检查点 20 签发（产品判定 SHA = 1fa9873；推送链 = 产品 1 + glm docs 5：5481a97/98f1734/76a7a3c/98cbcae/f14fd8b）；双腿齐备（flash1017 §27 扩展签核回执 5bd1de2a 19:29:43 + pro0813 docs 链复核回执 dfe50c9e 19:28:14——均推送前落达）后 19:34:18 推送 f14fd8b（fast-forward 79775ee..f14fd8b，无 force；首轮 pre-push hook 环境性 flake 经隔离复跑绿后重试成功）；Actions 48536726311 五任务全绿（19:35:46），远端头 = f14fd8b 精确一致；见检查点 20/21） |
+| 5-I10 | 5-P10 实现（批次五第一包：宏机制 20 条） | 按本节 5-P10 派单表实现：gullet 宏展开层（\def/\gdef/\edef/\xdef/\global/\long/\let/\futurelet/\newcommand/\renewcommand/\providecommand/\relax + `#` 语义 + 展开守卫）+ \arraystretch 行距管道 + 多行环境 \cr（D4 兑现，保拼写）+ 预定义宏首批（\bra/\ket/\braket/\Bra/\Ket）；架构裁定 1–9 逐项落位；新增用例申报 | pro0813 | **已派发**（2026-12-10：批次五派单随检查点 21 落盘同轮派发；QA 前置参照并行（flash1017）） |
+| 5-Q10 | 批次五验收（5-P10 20 条） | 同 SHA 验收记录（随 5-P10 派单细化）：QA 参照 expected-macros.json 独立建表（登记先于实现）+ 逐命令台账 + 六道回归门 | flash1017 | 待派发（QA 前置参照先行——EDITOR-008 纪律） |
+| 5-R10 | 技术放行（5-P10） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | 待派发 |
 
 S5 验收口径（首批，flash1017 细化执行）：
 
@@ -566,6 +569,49 @@ QA 参照：`expected-multiline.json`（5 环境契约 + substack 契约 + 顶�
 **4）批次四第二包与批次四全链收口结论**：5-P9（多行对齐 7 条 = aligned/alignedat/gather/gather*/gathered/split/\substack/顶层 `\\`）全链闭环——派单（98f1734，KaTeX 源实据 + 裁定 7 条）→ QA 前置参照（§25，18:08 预登记，独立建表先于实现）→ 实现 1fa9873（11 文件 +747/−7）→ glm 技术复核首轮通过（76a7a3c，含 alignedat 归一化裁定采纳）→ 参照按裁定重生成（19:03，§25.1 改记 A 案）→ D1–D6 裁定补充（98cbcae）→ 5-Q8 首轮全过（回执 639f3076 19:14:40，无 F 偏差）→ 5-R8 书面放行（检查点 20 = f14fd8b）→ 双腿（§27 + dfe50c9e）→ 推送 f14fd8b → 云端五绿（48536726311）。**批次四全链收口**（5-P8 矩阵 17 条 + 5-P9 多行 7 条 = 24 条；批次推送链 79775ee → f14fd8b）。台账累计 = 186 + 7 = **193**（98 符号基线 + 批次一 8 + 5-P3 11 + 5-P4 19 + 5-P5 7 + 5-P6 4 + 5-P7 22 + 5-P8 17 + 5-P9 7）。过程事件存档：推送首轮 pre-push hook 环境性 flake（ERR_NO_BUFFER_SPACE，检查点 9 同类）经隔离复跑绿 + 重试推送收口；flash1017 对 5-Q8 派单的晚达补充回执（a0dfb99c）与 639f3076 同源无新增（队列时序），未构成重复验收。远端冻结点更新为 f14fd8b。遗留移交（均登记不阻断）：备注 2 条（multiline-env.ts 注释「0.09×(jot=0.3)」表述、multiline.test.ts 用例名措辞——下次产品触点顺手澄清）、D4 \cr 多行环境内（宏批次联动 \arraystretch）、D6 顶层 `\\[size]`（排版批次）、\hline/\hdashline 多行体（列距规格批次）、\arraystretch（派单裁定 5 既定——宏批次）、gather 编号 autoTag（延后）、O1 参照 navigation 措辞（下次参照修订）、d* 变体单一排版模式退化与 dasharray 固定图案（5-P8 观察）。
 
 **5）下一批衔接**：宏/扩展批次（用户确认批次序末批）派单另行落盘——\def/\newcommand 宏机制、\arraystretch 取值管道（D4/\cr 联动项）等自差集 A/B 层取材，KaTeX macros.ts 源实据；批次四全链收口报告（处置记录与最终 SHA）经 assistant 汇总上报 gpt（本检查点提交后同轮执行）。本检查点为推送后本地 docs 记录（检查点 19 同例），随宏/扩展批次首包双签推送。
+
+### 批次五派单（glm 拟，2026-12-10 检查点 21 后；**预授权生效**——宏/扩展为用户确认批次序「高频编辑优先」中的末批；本包 = 宏机制与联动项，单包交付）
+
+范围按本节命令清单生效（glm 拆分职权内细化，重大范围变化再报用户）。已入任务表（5-I10/5-Q10/5-R10），双签推送与云端核验按防复发规则。差集取材：主表 Macros 组 A 层 11 + Environments 组 \def/\arraystretch + Symbols 组 `#` 参数记号 + Special Notation 预定义宏族 5 + D4 联动项 1，共 **20 条**。KaTeX v0.19.1 源实据（浅克隆 tag v0.19.1）：`src/functions/def.ts`（\def/\gdef/\edef/\xdef/\let/\futurelet/\global/\long = parser 级 internal 函数 + 宏表副作用，L8-208：globalMap 前缀矩阵 L8-18、checkControlSequence 宏名限制 L20-26、getRHS 可选 = 与空格 L28-37、letCommand L39-53、参数文本解析（#1–#9 顺序校验、分隔符 delimiters 机制、末位 # + { 特例）L100-134、\edef/\xdef 定义期展开 L141-144、\futurelet 三 token L196-207）；`src/MacroExpander.ts`（token 栈 + expandOnce：宏查找、consumeArgs、#1–#9 替换、## 折叠、unexpandable，L279-315；展开计数守卫 countExpansion/maxExpand L250-256）；`src/Namespace.ts`（builtins + current + undo 栈 beginGroup/endGroup L30-52）；`src/macros.ts`（\newcommand 族 existsOK/nonexistsOK/skipIfExists L144-204、`[n]` 取参 L169-190、预定义宏 \bra/\ket/\braket L920-922、\Bra/\Ket L923-924、\Braket/\Set L971-975（braketHelper 组内 `|` 重绑定 L925-970）、logo \TeX/\LaTeX/\KaTeX L624-653）；`src/environments/array.ts`（\arraystretch 读取与严格校验 L128-138、smallmatrix 固定 0.5 L933、\cr 组内宏定义 L121-126）；`src/Settings.ts`（maxExpand 默认 1000 L277-280）。
+
+**架构裁定（glm，先于命令表——本包决定性设计）**：
+
+1. **展开模型（KaTeX 同口径）**：宏为**解析期 token 流变换**，不进文档模型。产品解析管道在 lexer 与结构解析器之间插入**宏展开层（gullet）**：`\def` 等定义命令在 token 层被消费并登记宏表；宏引用在流过时展开（参数替换）后进入结构解析。结构模型、布局、序列化**零改动**——结构解析器见到的恒为展开后普通 token。
+2. **等价保存（EDITOR-008 增补类目「宏展开规范形」）**：含宏定义的输入保存为**展开形**——`\def\f{a+b} \f` 保存为 `a+b`（定义丢弃、引用替换为展开体；与 `\operatorname{sin}`→`\sin`、\color 裸 6 位补 `#` 同类规范形折叠，TeX 终值语义等价）。不动点口径：load→save **第二跳起稳定**（首跳 = 展开规范形，第二跳 = 已展开形 canonical 保存）。**用户可见行为明示**：宏定义保存即丢弃，编辑器语义与 KaTeX 渲染等价（`\def\f{a+b}\f` ≡ `a+b`）。
+3. **作用域（KaTeX 同口径）**：花括号组与环境体开启宏局部作用域（组退出撤销组内 \def——KaTeX Parser.ts L125-151/L794-836；array.ts L121-180/L260 行组同）；\gdef/\global 前缀与 \xdef 全局（def.ts globalMap）。宏定义生命周期 = 单公式解析内（每次 load 重建宏表，KaTeX 每表达式独立 Namespace 同口径）；**不做编辑会话间持久宏**（超 KaTeX 语义的产品扩展，如需另立批次评审）。
+4. **展开守卫**：展开计数上限 1000（KaTeX maxExpand 默认）→ 超限**新诊断 `macro-expansion-limit`**（位置 = 触发超限的宏引用处）；未定义宏引用 → 既有 unsupported-command（位置 = 引用处，KaTeX「Undefined control sequence」同语义）。
+5. **参数形（产品契约收紧 + 登记）**：本包仅支持**简单参数形** `#1#2…#9`（连续编号、顺序强制——序号乱序/超 9 → **新诊断 `invalid-macro-definition`**，位置 = 违规 `#N` token；KaTeX def.ts L120-126 同校验）；**分隔符参数形**（`\def\a#1;{…}`——KaTeX delimiters 机制 L102-133）→ 诊断拒绝，登记「KaTeX 支持、本项目延后」（编辑场景极罕见 + 侵入面大；与 \arraystretch 前延后先例同口径）。`##` 折叠为字面 `#`（MacroExpander L305-307）；**顶层（宏上下文外）`#` 维持现行拒绝口径**。
+6. **\mathinner 语义**：预定义宏体 `\mathinner{…}` 包装丢弃、内容按 **Ord** 参与六类间距（\cdots/\ldots inner 类差异同口径登记——本项目无 inner 类）。
+7. **\arraystretch（KaTeX 同口径严格校验）**：基础矩阵族（matrix/pmatrix/bmatrix/Bmatrix/vmatrix/Vmatrix/`*` 变体/array）与 AMS 多行族（aligned/alignedat/gather/gather*/gathered/split）**打开时**经 gullet 读取 \arraystretch 展开值：undefined → 1.0；非数字/0/负数 → **诊断**（归 invalid-macro-definition 家族，位置 = 值 token；KaTeX array.ts L128-138 ParseError 同口径）。行距 = 各族基准 × 值（矩阵族 0.1em×、AMS 多行族 0.25em×）；smallmatrix（固定 0.5，KaTeX L933 硬编码）、cases 族（固定 1.2，R2）、\substack（0.05em 固定）**不受影响**。保存 = 展开形（值体现在行距、\def 丢弃）。
+8. **\cr 多行环境（D4 兑现，不经宏机制）**：多行环境体 `\cr` = `\\` 同义分行——**与矩阵 5-P8 裁定 6 完全同构**（parse 层 cellStops 增加 `\cr`、行分隔存储保留 cr 标记、serialize 保拼写回放）。不走宏展开路径（与矩阵 \cr 保拼写口径统一）。组外 \cr 维持未知命令诊断。
+9. **宏名与取参限制**：宏名 = 控制字；`\`/`{`/`$`/`&`/`#`/`^`/`_`/EOF 为名 → 诊断（def.ts L20-26/L96-98 同口径）。\let 取 RHS 可选 `=` 与一个空格（L28-37）；RHS 为未定义名时别名指向该 token 本身不展开（L39-53 noexpand 口径）。\newcommand 族存在性矩阵：newcommand 重定义 → 诊断、renewcommand 未定义 → 诊断、providecommand 幂等跳过（macros.ts L157-167）；`[n]` 取参非正整数 → 诊断（L169-190）。宏名与定义体位置校验、\long 静默前缀（KaTeX L72-75 无 \par 忽略）、\global 前缀组合照 globalMap。
+
+**工作包 5-P10（宏机制 + \arraystretch + 预定义宏首批 + D4 兑现，预登记 20 条）**
+
+逐命令预登记（断言点为初判，QA 参照独立核准）：
+
+| 命令 | 行为 | 样例 | 断言点 |
+|---|---|---|---|
+| `\def` | 宏定义（局部作用域） | `\def\f{a+b} \f` | 展开模型：load 后模型 = `a+b` 结构；保存 = `a+b`（等价保存）；组内定义组外撤销 |
+| `\gdef` | 全局宏定义 | `\gdef\sqr#1{#1^2} \sqr{y}` | 跨组生效；`#1` 参数替换实测 |
+| `\edef` / `\xdef` | 定义期展开体 | `\def\foo{a}\edef\fcopy{\foo}\def\foo{}\fcopy` | \fcopy 展开为 `a`（定义期快照）；\xdef = 全局版 |
+| `\global` | 定义前缀 | `\global\def\add#1#2{#1+#2} \add 2 3` | 前缀组合（globalMap） |
+| `\long` | 静默前缀 | `\long\def\f{x} \f` | 静默接受（KaTeX 无 \par） |
+| `\let` | 宏别名 | `\let\ne=\neq \ne` | 别名共享展开；可选 `=`/空格；未定义 RHS 不展开 |
+| `\futurelet` | 三 token 前瞻赋值 | — | def.ts L196-207 语义；别名正确性冒烟 |
+| `\newcommand` | LaTeX 形定义 | `\newcommand\chk{a} \chk` | 重定义 → 诊断；`[n]` 取参 |
+| `\renewcommand` | 重定义形 | `\renewcommand\foo{b} \foo` | 未定义 → 诊断 |
+| `\providecommand` | 幂等定义 | `\providecommand\g{a} \g` | 已存在静默跳过 |
+| `\relax` | 无操作原语 | `a\relax b` | 零宽、无间距参与；\def 体内可作分隔用途 |
+| `#`（宏上下文） | 参数记号 | `\def\f#1{(#1)} \f x` | `#1`–`#9` 顺序、`##` 折叠、展开替换；顶层 `#` 维持拒绝 |
+| `\arraystretch` | 行距参数（引擎读取） | `\def\arraystretch{1.5}\begin{matrix}a\\b\end{matrix}` | 行距 = 基准 × 1.5（矩阵 0.15em/多行 0.375em）；默认 1.0；非法值 → 诊断；smallmatrix/cases/substack 不受影响 |
+| `\cr`（多行环境体内） | 行分隔 = `\\` 同义（保拼写） | `\begin{aligned}a\cr b\end{aligned}` | 保存回放 `\cr` 保拼写（矩阵同口径）；组外 → 未知命令诊断 |
+| `\bra` / `\ket` / `\braket` | 预定义宏展开（Ord） | `\bra{\psi}` | 展开形 `\langle\psi|`；保存 = 展开形；第二跳不动点 |
+| `\Bra` / `\Ket` | 预定义宏展开（伸缩定界） | `\Bra{\psi}` | 展开形 `\left\langle\psi\right|`（伸缩结构）；保存 = 展开形 |
+
+（不入本包、登记延后：`\Braket`/`\Set`——需 \middle 伸缩中缀与宏表组内重绑定（macros.ts L925-975），随伸缩中缀支持评审；`\TeX`/`\LaTeX`/`\KaTeX` logo——KaTeX 依赖专有 `\html@mathml`（L624-653），本项目需 Logo 排版专项，随纯符号/文本批次评审；`\noexpand`/`\expandafter`/`\@` 内部宏——TeX 编程原语，编辑场景极罕见，随宏后续包评审；macros.ts 其余预定义别名族（\darr/\R/\dotsb 类）——逐差集行随后续包批量转正，本包交付机制 + 上表 5 条样板。）
+
+QA 参照：`expected-macros.json`（展开行为矩阵：定义/引用/作用域/参数替换/`##` 折叠/守卫/诊断位置与类型；\arraystretch 值矩阵 × 环境族；\bra 族展开形与伸缩；\cr 保拼写；roundtrip 两跳不动点用例；等价保存「宏展开规范形」类目登记）；台账预登记 **20 条**（登记先于实现；落点 = 本节 + QA 参照，EDITOR-008 口径不变——5-P6 ④ 裁定沿用）。基线 = 检查点 20 六门基线（vitest 49 文件/558 + 宿主 26 + 内核浏览器 39 + 旧入口 13 + AC30 + 零 diff），新增用例申报后增长。
 
 - 防复发规则（检查点 13 补充）：推送前必备 flash1017 同 SHA 独立 QA 签核 + glm 同 SHA 技术放行；glm 亲自改动（含 CI/workflow/docs）另须独立技术复核——齐备后方可推送，云端核验推送后闭环。
 - 旧入口零改动（packages/ckeditor5、editor、renderer、runtime 与 apps/ckeditor5-demo）；`.qa-dflash/` 只读；`docs/refactor/reviews/` 未跟踪评审文档保留为未跟踪。
