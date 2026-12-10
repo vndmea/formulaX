@@ -28,7 +28,13 @@
 | 5-R5 | 技术放行（5-P6） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **已完成**（2026-12-10：书面放行检查点 14 签发（产品判定 SHA = 3665d22）+ 之 6 勘误更正提交 026b939 并入链（推送链 = 1 产品 + 7 glm docs 提交）；双腿齐备（flash1017 §20.3 扩展签核 09:21:30–09:23:30 / 回执 6655382a + pro0813 复核回执 0e25a00c/ce2df38d——均推送前落达）后 09:47:18 推送 026b939（fast-forward 50d6948..026b939，无 force）；Actions 48451247324 五任务全绿（09:49:08 终态），远端头 = 026b939 精确一致；D2/O1 闭环；见检查点 15） |
 | 5-I6 | 5-P7 实现（批次三第三包：数学字族 22 条） | 按「批次三派单」5-P7 表实现：font 节点（参数形/开关形/boldsymbol 类）+ Unicode 映射族（mathbb/mathcal/mathfrak/mathscr）+ 系统栈族 + 间距类口径 + 字体上下文继承管道 + \pmb 特记 + O1 注释微修顺带；新增用例申报 | pro0813 | **已完成**（2026-12-10：主体 f43be8a（14 文件 +1053/−23 限 formula-editor）经 glm 复核判 d1 缺陷（A3 裁定错误——glm 责任，flash1017 QA 原口径正确，更正 624340e）→ 复修 eb4a43a（父 624340e，+25/−33：删 normalizeArgument、binrelClass 去 group 解包、注释同步、断言翻转）；glm 两轮复验亲跑（47/486 + 39 + typecheck 0 + 零 diff）；O1 注释微修随主体落地；见检查点 16） |
 | 5-Q6 | S5 批次三验收（5-P7 22 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照扩展 expected-font.json——unicode.org 标准数据独立建表）+ 六道回归门 | flash1017 | **已完成**（2026-12-10：eb4a43a 同 SHA 首轮全过签发（回执 31ad41e1 12:32:03）——夹具 33/33 + 浏览器 7/7 + 六门全绿（47/486 + 26 + 39 + 13 + AC30 + 零 diff），无 F；A3 更正独立复核通过；参照按更正再生成（1bb6cb88…/143b1416…/脚本 ba1956d7…，glm 快照 diff 亲核仅 A3 条目变、映射表零漂移）；观察四项非阻断；见检查点 16） |
-| 5-R6 | 技术放行（5-P7） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **进行中**（2026-12-10：书面放行检查点 16 签发（产品判定 SHA = eb4a43a；推送链 = 产品 2 + glm docs 5）；双腿（flash1017 对推送 HEAD 扩展签核 + pro0813 对 glm docs 提交复核——624340e 已有回执 5abfb981）齐备后执行推送，云端核验记检查点 17） |
+| 5-R6 | 技术放行（5-P7） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **已完成**（2026-12-10：书面放行检查点 16 签发（产品判定 SHA = eb4a43a；推送链 = 产品 2 + glm docs 5）；双腿齐备（flash1017 §22 扩展签核 7396bbd4 12:50:43 + pro0813 新腿 4 提交复核 18566244 12:51:05，均推送前落达）后 12:52:57 推送 05dc09c（fast-forward 026b939..05dc09c，无 force）；Actions 48475294939 五任务全绿（12:54:31），远端头 = 05dc09c 精确一致；见检查点 17） |
+| 5-I7 | 5-P8 实现（批次四第一包：矩阵环境扩展 18 条） | 按「批次四派单」5-P8 表实现：Bmatrix/vmatrix/Vmatrix + `*` 变体 6 + cases 变体 3 + smallmatrix + array 列规格 + hline/hdashline + \cr；列对齐管道 + 定界符扩展；新增用例申报 | pro0813 | **进行中**（2026-12-10 派发，检查点 17 后按序启动） |
+| 5-Q7 | 批次四验收（5-P8 18 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照 expected-matrix.json 独立建表）+ 六道回归门 | flash1017 | 待派发（QA 参照可先行） |
+| 5-R7 | 技术放行（5-P8） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | 待派发 |
+| 5-I8 | 5-P9 实现（批次四第二包：多行对齐环境 7 条，预登记） | 完整表随 5-P8 收口后另拟（aligned/alignedat/gather/gathered/split/substack/顶层 `\\`） | pro0813 | 待 5-P8 收口后派发 |
+| 5-Q8 | 批次四验收（5-P9） | 同 SHA 验收记录（随 5-P9 派单细化） | flash1017 | 待派发 |
+| 5-R8 | 技术放行（5-P9） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | 待派发 |
 
 S5 验收口径（首批，flash1017 细化执行）：
 
@@ -403,7 +409,39 @@ flash1017 独立产出全量差集盘点（`.qa-dflash/coverage-diff/`：差集-
 
 **5）下一批衔接**：批次四（矩阵/多行）派单另行落盘（用户确认批次序：宏/扩展殿后）——在既有 matrix 节点与 EDITOR-005 pmatrix 模板/单元导航基线上扩展差集命令；types.ts:220 注释微修随批次四 types.ts 触点一并处理；六门基线随新增用例申报前移（当前 47/486 + 39）。远端冻结点更新为 05dc09c。本检查点为推送后本地 docs 记录（检查点 15 同例），随批次四双签推送。
 
-## 纪律（承阶段四）
+### 批次四派单（glm 拟，2026-12-10 检查点 17 后；**预授权生效**——矩阵/多行为用户确认批次序「高频编辑优先」中的下一批（宏/扩展殿后）；包序：矩阵环境扩展先行，多行对齐殿后）
+
+范围按本节命令清单生效（glm 拆分职权内细化，重大范围变化再报用户）。已入任务表（5-P8：5-I7/5-Q7/5-R7；5-P9：5-I8/5-Q8/5-R8 预登记），双签推送与云端核验按防复发规则。差集取材：主表 Environments 组 A 层 + Layout 组 `\substack`/顶层 `\\` 行；E 层（官方不支持）不入包：`\array`/`\cases`/`\matrix`/`\pmatrix`（非环境形）、`eqnarray`、`multiline`、`subarray`。
+
+**工作包 5-P8（矩阵环境扩展 18 条，2026-12-10 派发——批次四第一包）**
+
+既有基线（一至四期 + EDITOR-005）：matrix/pmatrix/bmatrix/cases 四环境、`&`/`\\` 语法、单元导航、伸缩定界符与 brace 路径、整体 Ord。本包在其上扩展。KaTeX v0.19.1 源实据：`src/environments/array.ts`——matrixMap（matrix=null、pmatrix=`(`/`)`、bmatrix=`[`/`]`、**Bmatrix=`\{`/`\}`、vmatrix=`|`/`|`、Vmatrix=`\Vert`/`\Vert`**）；`*` 变体（mathtools）= 基名去 `*` + 可选取参 `[l|c|r]`（非 lcr → ParseError，`hskipBeforeAndAfter: false`——矩阵族本无前后 hskip，口径一致）；cases 族（amsmath/mathtools）**arraystretch 1.2、l/l 双列（postgap 1em）**，`d*` 前缀 = display 单元样式、`r*` = 右侧花括号；smallmatrix **arraycolsep 0.2778em（amsmath.dtx \thickspace）+ 脚本尺寸乘子**、无定界符；`\cr` = 数组组内宏 `\\\relax`（**组内 = `\\` 别名，无尺寸取参**）；`\hline`/`\hdashline` = 行前缀记号（可重复，行首与 `\\` 后）；array = numArgs 1 列规格。逐命令预登记：
+
+| 命令 | 节点/行为 | 样例 | 备注 |
+|---|---|---|---|
+| `\begin{Bmatrix}` | matrix env=`Bmatrix`（{ } 定界） | `\begin{Bmatrix}a\end{Bmatrix}` | 伸缩 brace 路径复用 |
+| `\begin{vmatrix}` / `\begin{Vmatrix}` | matrix env（\| \| / ‖ ‖ 定界） | `\begin{vmatrix}a\end{vmatrix}` | 竖线伸缩路径 |
+| `\begin{matrix*}` 等 6 变体（pmatrix*/bmatrix*/Bmatrix*/vmatrix*/Vmatrix*） | matrix + 可选取参 `[l\|c\|r]` 单字符（全列统一对齐） | `\begin{pmatrix*}[r]a&b\end{pmatrix*}` | 缺省取参 = c（基名默认）；非 lcr → 诊断；roundtrip 保 `[r]` 原样 |
+| `\begin{dcases}` / `\begin{drcases}` | matrix env=cases 族（d = display 单元样式；drcases 右花括号） | `\begin{dcases}a&b\end{dcases}` | 见裁定 3（样式区分登记） |
+| `\begin{rcases}` | matrix env（右花括号） | `\begin{rcases}a&b\end{rcases}` | 左开右闭镜像 |
+| `\begin{smallmatrix}` | matrix env=smallmatrix（无定界、单元格字号 ×0.7、列距 0.2778em） | `\begin{smallmatrix}a&b\end{smallmatrix}` | 见裁定 4 |
+| `\begin{array}` | matrix env=array + **必选列规格** `{<spec>}`：l/c/r 序列 + `\|` 竖线记号（可重复） | `\begin{array}{c\|c}a&b\end{array}` | 列数 = spec 中 lcr 数；`@{…}` → 不支持诊断（登记限制——KaTeX 支持而本项目延后，随列距规格批次评审）；规格字符串原样入存 roundtrip |
+| `\hline` / `\hdashline` | 行前缀记号（行首或 `\\` 后，可重复）→ 渲染行界横线（hdashline 虚线） | `\begin{matrix}\hline a\\ b\hline\end{matrix}` | 记号存于行级，不进编辑路径 |
+| `\cr` | 环境内行分隔符 = `\\` 别名（无尺寸取参） | `\begin{matrix}a\cr b\end{matrix}` | 组外 → 未知命令诊断（KaTeX 同口径——宏仅数组组内定义） |
+
+**裁定（初判，QA 提请偏差报裁定补充）**：
+1. **列对齐**：基础矩阵族 = c（现状不变）；`*` 形态可选取参 `[l|c|r]` 单字符全列统一；array 按规格逐列。非 lcr 取参 → invalid-character 诊断（KaTeX ParseError 同口径）。
+2. **定界符**：Bmatrix = `{`/`}`、vmatrix = `|`/`|`、Vmatrix = `‖`/`‖`（KaTeX \Vert），伸缩路径复用既有；`*` 变体定界符同基名。
+3. **cases 族样式**：`d*` 前缀的 display 单元样式区分本项目**不引入**（渲染层无 display/text 全局样式管道——登记限制，非偏差：布局与 cases 同、语义取右花括号/d 前缀如实入存与序列化）；arraystretch 1.2 与 l/l 列（postgap 1em）随 cases 族既有口径核对（QA 参照定实测值）。
+4. **smallmatrix**：单元格字号 ×0.7（≈ KaTeX script 乘子）、列间距 0.2778em、无定界符、arraystretch 同基名（KaTeX 未覆写）。
+5. **\arraystretch**：**延后**——取值依赖 `\def` 宏机制（宏/扩展批次主题），本包固定默认 1.0（KaTeX 同默认）；主表该行登记「宏批次联动项」。
+6. **\cr**：仅环境体内合法（组外未知命令诊断）；等价 `\\` 不带尺寸取参（KaTeX `\\\relax` 无可选参口径）。
+7. **hline 记号**：行级前缀（行首与 `\\`/`\cr` 后可重复堆叠），入存为行属性；序列化按行原样回放；空行 + 纯 hline 行合法（横线表）。
+8. **序列化**：环境名/取参/列规格/`\cr` 拼写原样保存（保拼写条款沿用）；`*` 取参与 array 规格为解析属性不入编辑操作；矩阵整体 Ord 不变。
+
+QA 参照：`expected-matrix.json`（环境契约 18 条 + 列对齐矩阵 + 定界符矩阵 + hline 行记号 + 取参与规格 roundtrip + 取参非法诊断 + `\cr` 组内外 + smallmatrix 度量契约 + 编辑导航回归）；台账预登记 18 条（登记先于实现；落点 = 本节 + QA 参照，EDITOR-008 口径不变）。基线 = 检查点 17 六门基线（vitest 47 文件/486 + 宿主 26 + 内核浏览器 39 + 旧入口 13 + AC30 + 零 diff），新增用例申报后增长。
+
+**工作包 5-P9（多行对齐环境 7 条，预登记——完整表随 5-P8 收口后另拟）**：`\begin{aligned}`、`\begin{alignedat}`（对齐列数取参）、`\begin{gather}`、`\begin{gathered}`、`\begin{split}`（equation 内子环境）、`\substack`（算符上下限堆叠，脚本尺寸）、顶层 `\\`（顶层换行节点）。`&` 在对齐环境中为对齐点切换（与矩阵列分隔语义分叉——届时裁定）；结构为行序列新节点而非 matrix 复用，届时按 KaTeX 源逐命令预登记。
 
 - 防复发规则（检查点 13 补充）：推送前必备 flash1017 同 SHA 独立 QA 签核 + glm 同 SHA 技术放行；glm 亲自改动（含 CI/workflow/docs）另须独立技术复核——齐备后方可推送，云端核验推送后闭环。
 - 旧入口零改动（packages/ckeditor5、editor、renderer、runtime 与 apps/ckeditor5-demo）；`.qa-dflash/` 只读；`docs/refactor/reviews/` 未跟踪评审文档保留为未跟踪。
