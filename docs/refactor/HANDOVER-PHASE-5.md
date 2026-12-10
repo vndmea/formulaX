@@ -29,8 +29,8 @@
 | 5-I6 | 5-P7 实现（批次三第三包：数学字族 22 条） | 按「批次三派单」5-P7 表实现：font 节点（参数形/开关形/boldsymbol 类）+ Unicode 映射族（mathbb/mathcal/mathfrak/mathscr）+ 系统栈族 + 间距类口径 + 字体上下文继承管道 + \pmb 特记 + O1 注释微修顺带；新增用例申报 | pro0813 | **已完成**（2026-12-10：主体 f43be8a（14 文件 +1053/−23 限 formula-editor）经 glm 复核判 d1 缺陷（A3 裁定错误——glm 责任，flash1017 QA 原口径正确，更正 624340e）→ 复修 eb4a43a（父 624340e，+25/−33：删 normalizeArgument、binrelClass 去 group 解包、注释同步、断言翻转）；glm 两轮复验亲跑（47/486 + 39 + typecheck 0 + 零 diff）；O1 注释微修随主体落地；见检查点 16） |
 | 5-Q6 | S5 批次三验收（5-P7 22 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照扩展 expected-font.json——unicode.org 标准数据独立建表）+ 六道回归门 | flash1017 | **已完成**（2026-12-10：eb4a43a 同 SHA 首轮全过签发（回执 31ad41e1 12:32:03）——夹具 33/33 + 浏览器 7/7 + 六门全绿（47/486 + 26 + 39 + 13 + AC30 + 零 diff），无 F；A3 更正独立复核通过；参照按更正再生成（1bb6cb88…/143b1416…/脚本 ba1956d7…，glm 快照 diff 亲核仅 A3 条目变、映射表零漂移）；观察四项非阻断；见检查点 16） |
 | 5-R6 | 技术放行（5-P7） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **已完成**（2026-12-10：书面放行检查点 16 签发（产品判定 SHA = eb4a43a；推送链 = 产品 2 + glm docs 5）；双腿齐备（flash1017 §22 扩展签核 7396bbd4 12:50:43 + pro0813 新腿 4 提交复核 18566244 12:51:05，均推送前落达）后 12:52:57 推送 05dc09c（fast-forward 026b939..05dc09c，无 force）；Actions 48475294939 五任务全绿（12:54:31），远端头 = 05dc09c 精确一致；见检查点 17） |
-| 5-I7 | 5-P8 实现（批次四第一包：矩阵环境扩展 18 条） | 按「批次四派单」5-P8 表实现：Bmatrix/vmatrix/Vmatrix + `*` 变体 6 + cases 变体 3 + smallmatrix + array 列规格 + hline/hdashline + \cr；列对齐管道 + 定界符扩展；新增用例申报 | pro0813 | **进行中**（2026-12-10 派发，检查点 17 后按序启动） |
-| 5-Q7 | 批次四验收（5-P8 18 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照 expected-matrix.json 独立建表）+ 六道回归门 | flash1017 | 待派发（QA 参照可先行） |
+| 5-I7 | 5-P8 实现（批次四第一包：矩阵环境扩展 17 条 = 新增环境 14 + 横切语法 3） | 按「批次四派单」5-P8 表实现：Bmatrix/vmatrix/Vmatrix + `*` 变体 6 + cases 变体 3 + smallmatrix + array 列规格 + hline/hdashline + \cr；列对齐管道 + 定界符扩展；R1–R4 裁定（含 cases 族 1em postgap 基线契约变更 + array `:` 分隔符顺带项）；新增用例申报 | pro0813 | **进行中**（2026-12-10 派发，检查点 17 后按序启动；R1–R4 裁定补充回执 a6c491e4 后随更正提交 fa793cf 之补通报） |
+| 5-Q7 | 批次四验收（5-P8 17 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照 expected-matrix.json 独立建表，R1–R4 落定后再生成）+ 六道回归门 | flash1017 | 待派发（QA 参照已前置建表 cbe450a2，R1–R4 裁定后去 provisional 再生成） |
 | 5-R7 | 技术放行（5-P8） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | 待派发 |
 | 5-I8 | 5-P9 实现（批次四第二包：多行对齐环境 7 条，预登记） | 完整表随 5-P8 收口后另拟（aligned/alignedat/gather/gathered/split/substack/顶层 `\\`） | pro0813 | 待 5-P8 收口后派发 |
 | 5-Q8 | 批次四验收（5-P9） | 同 SHA 验收记录（随 5-P9 派单细化） | flash1017 | 待派发 |
@@ -413,7 +413,7 @@ flash1017 独立产出全量差集盘点（`.qa-dflash/coverage-diff/`：差集-
 
 范围按本节命令清单生效（glm 拆分职权内细化，重大范围变化再报用户）。已入任务表（5-P8：5-I7/5-Q7/5-R7；5-P9：5-I8/5-Q8/5-R8 预登记），双签推送与云端核验按防复发规则。差集取材：主表 Environments 组 A 层 + Layout 组 `\substack`/顶层 `\\` 行；E 层（官方不支持）不入包：`\array`/`\cases`/`\matrix`/`\pmatrix`（非环境形）、`eqnarray`、`multiline`、`subarray`。
 
-**工作包 5-P8（矩阵环境扩展 18 条，2026-12-10 派发——批次四第一包）**
+**工作包 5-P8（矩阵环境扩展 17 条——新增环境 14 + 横切语法 3，R3 更正；原派单题「18 条」系算术误记，见派发后收货与裁定补充，2026-12-10 派发——批次四第一包）**
 
 既有基线（一至四期 + EDITOR-005）：matrix/pmatrix/bmatrix/cases 四环境、`&`/`\\` 语法、单元导航、伸缩定界符与 brace 路径、整体 Ord。本包在其上扩展。KaTeX v0.19.1 源实据：`src/environments/array.ts`——matrixMap（matrix=null、pmatrix=`(`/`)`、bmatrix=`[`/`]`、**Bmatrix=`\{`/`\}`、vmatrix=`|`/`|`、Vmatrix=`\Vert`/`\Vert`**）；`*` 变体（mathtools）= 基名去 `*` + 可选取参 `[l|c|r]`（非 lcr → ParseError，`hskipBeforeAndAfter: false`——矩阵族本无前后 hskip，口径一致）；cases 族（amsmath/mathtools）**arraystretch 1.2、l/l 双列（postgap 1em）**，`d*` 前缀 = display 单元样式、`r*` = 右侧花括号；smallmatrix **arraycolsep 0.2778em（amsmath.dtx \thickspace）+ 脚本尺寸乘子**、无定界符；`\cr` = 数组组内宏 `\\\relax`（**组内 = `\\` 别名，无尺寸取参**）；`\hline`/`\hdashline` = 行前缀记号（可重复，行首与 `\\` 后）；array = numArgs 1 列规格。逐命令预登记：
 
@@ -439,7 +439,16 @@ flash1017 独立产出全量差集盘点（`.qa-dflash/coverage-diff/`：差集-
 7. **hline 记号**：行级前缀（行首与 `\\`/`\cr` 后可重复堆叠），入存为行属性；序列化按行原样回放；空行 + 纯 hline 行合法（横线表）。
 8. **序列化**：环境名/取参/列规格/`\cr` 拼写原样保存（保拼写条款沿用）；`*` 取参与 array 规格为解析属性不入编辑操作；矩阵整体 Ord 不变。
 
-QA 参照：`expected-matrix.json`（环境契约 18 条 + 列对齐矩阵 + 定界符矩阵 + hline 行记号 + 取参与规格 roundtrip + 取参非法诊断 + `\cr` 组内外 + smallmatrix 度量契约 + 编辑导航回归）；台账预登记 18 条（登记先于实现；落点 = 本节 + QA 参照，EDITOR-008 口径不变）。基线 = 检查点 17 六门基线（vitest 47 文件/486 + 宿主 26 + 内核浏览器 39 + 旧入口 13 + AC30 + 零 diff），新增用例申报后增长。
+QA 参照：`expected-matrix.json`（环境契约 18 条（4 基线 + 14 新增）+ 列对齐矩阵 + 定界符矩阵 + hline 行记号 + 取参与规格 roundtrip + 取参非法诊断 + `\cr` 组内外 + smallmatrix 度量契约 + 编辑导航回归）；台账预登记 **命令 17 条 = 新增环境 14 + 横切语法 3**（`\hline`/`\hdashline`/`\cr`——登记先于实现；环境契约表 18 条含 4 基线环境，两口径并存以此明记，R3 更正）；落点 = 本节 + QA 参照，EDITOR-008 口径不变。基线 = 检查点 17 六门基线（vitest 47 文件/486 + 宿主 26 + 内核浏览器 39 + 旧入口 13 + AC30 + 零 diff），新增用例申报后增长。
+
+**派发后收货与裁定补充（2026-12-10，glm——flash1017 5-P8 前置回执 a6c491e4（13:2x 落达，参照 sha256 cbe450a2…5c9；generator 0632a3f6…b6107；SOURCES 5437e821…bca8）后）**：QA 前置就绪并提请四处裁定，glm 源码复核逐条如下（KaTeX 行号亲核）：
+
+- **R1（smallmatrix 行距）QA 对**：派单裁定 4「arraystretch 同基名（未覆写）」系 glm 疏漏——KaTeX array.ts **L933 明写 `arraystretch: 0.5`**。更正：**smallmatrix arraystretch = 0.5**，行间距按本项目口径 = 基线 0.1em × 0.5 = **0.05em**（单元格字号 ×0.7、列距 0.2778em 不变，均照 KaTeX）。
+- **R2（cases 族列距——基线契约变更）裁定统一 KaTeX 口径**：cases 族整体（**含既有 cases**）= l/l 列 + **第一列后 postgap 1em**（amsmath \quad 同义）+ arraystretch 1.2（行间距 0.1em × 1.2 = 0.12em）+ 左（或右）花括号。既有 cases 的 EDITOR-005 L14「列间距固定 0.25 em（验收契约）」**随本裁定更新为 1em postgap 口径**（基线契约变更随 5-P8 落档：cases 族扩展批次内统一语义，避免同族新旧环境两套间距——5-P5 d2/5-P6 裁定 6 同例「批次内对齐 KaTeX 正口径」）；EDITOR-005.md 分段行同步修订（本更正提交内）。
+- **R3（计数口径）glm 勘误**：派单「18 条」系**算术误记**（3+6+3+1+1+2+1 = 17）。更正口径：**命令 17 条 = 新增环境 14 + 横切语法 3**；环境契约表 18 = 4 基线 + 14 新增（QA 参照已按此构建，不变）。任务行 5-I7/5-Q7 计数同步更正（本更正提交内）。性质与 D2/检查点 16 之 6 同类（账目事实项，docs-only）。
+- **R4（array 外沿 hskip/线宽）裁定本项目口径**：**array 外沿 hskip = 列距同值（0.25em）**——本项目矩阵族列距 0.25em 为既定紧凑口径（KaTeX arraycolsep 5pt ≈ 0.5em 之**统一登记偏差**，矩阵族整体一并登记，非 array 单独对齐 KaTeX）；**横线/竖线线宽 = 0.04em**（KaTeX L305-309 arrayRuleWidth「From LaTeX \showthe\arrayrulewidth」亲核）。**顺带补全**：array 列规格支持 `:` 虚线列分隔（KaTeX L826-833——与 \hdashline 同语义族，派单漏列，本更正一并入单）。
+
+参照按 R1–R4 落定后去除 provisional 标记再生成（或补记裁定引用），哈希随更新记录。pro0813 已另收裁定补充通报（R1 行距、R2 契约变更、R3 计数、R4 线宽与 `:` 分隔符涉实现）。
 
 **工作包 5-P9（多行对齐环境 7 条，预登记——完整表随 5-P8 收口后另拟）**：`\begin{aligned}`、`\begin{alignedat}`（对齐列数取参）、`\begin{gather}`、`\begin{gathered}`、`\begin{split}`（equation 内子环境）、`\substack`（算符上下限堆叠，脚本尺寸）、顶层 `\\`（顶层换行节点）。`&` 在对齐环境中为对齐点切换（与矩阵列分隔语义分叉——届时裁定）；结构为行序列新节点而非 matrix 复用，届时按 KaTeX 源逐命令预登记。
 
