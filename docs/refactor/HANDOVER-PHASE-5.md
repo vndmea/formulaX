@@ -33,7 +33,7 @@
 | 5-Q7 | 批次四验收（5-P8 17 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照 expected-matrix.json 独立建表，R1–R4 落定后再生成）+ 六道回归门 + **既有 cases AC07 定向复验**（gpt 判定 5033b80b：固定度量 + Chromium，覆盖 1em 首列后列距/0.12em 行距/伸缩花括号/左对齐/编辑行为，结果入验收记录供 5-R7 引用） | flash1017 | **已完成**（2026-12-10：主体 PASS §23（回执 ed43e112）——六门 48/529+26+39+13+AC30+零 diff、QA 夹具 36/36、Chromium AC07 2/2、旧断言清单 1 项复核完整；F1 判定级（insertStructure(array) 保存串不可再导入）判修 9a56d65（方向 B）→ 修复 15941ee → 定向复验 §23.8 全过（回执 c54f4b9d——F1 探针 2/2、vitest 48/531、tsc 0、浏览器 39、测试 HEAD 3e1da79 六子树哈希与 15941ee 逐项一致）；O1 参照措辞观察非阻断（§23.6）；证据 `.qa-dflash/acceptance-b2bc44f/`；见检查点 18） |
 | 5-R7 | 技术放行（5-P8） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **已完成**（2026-12-10：书面放行检查点 18 签发（产品判定 SHA = 15941ee；推送链 = 产品 2 + glm docs 9）；双腿齐备（flash1017 §24 扩展签核回执 fd5d4e65 17:29:55 + pro0813 docs 链复核回执 675aba7f 17:46:17——均推送前落达）后 17:48:46 推送 79775ee（fast-forward 05dc09c..79775ee，无 force）；Actions 48518420005 五任务全绿（17:50:25），远端头 = 79775ee 精确一致；见检查点 18/19） |
 | 5-I8 | 5-P9 实现（批次四第二包：多行对齐环境 7 条） | 按本节 5-P9 完整派单表实现：multiline/substack/cr 新节点 + 对齐列管道 + 上下文限制 + 间距裁定；新增用例申报 | pro0813 | **已完成**（2026-12-10：候选 **1fa9873**（父 98f1734，18:47:07，11 文件 +747/−7 = 8 M + 3 A，全部限 formula-editor）交付回执 64772773；glm 技术复核**首轮通过**（见派单节后复核记录）；旧断言清单 1 项（phase-three 顶层 `\\` 断言位移——组内 `{a\\b}`，裁定 6 依据，随候选申报）；alignedat 前导零归一化经裁定采纳（KaTeX Number() 口径）） |
-| 5-Q8 | 批次四验收（5-P9） | 同 SHA 验收记录（随 5-P9 派单细化） | flash1017 | **已派发**（2026-12-10：同 SHA 1fa9873 验收——六门 + QA 参照 expected-multiline.json（前置 18:08–18:10 已独立建表）+ 逐命令台账 7 条 + 旧断言清单独立复核；QA 前置裁定提请随回执） |
+| 5-Q8 | 批次四验收（5-P9） | 同 SHA 验收记录（随 5-P9 派单细化） | flash1017 | **已派发**（2026-12-10：同 SHA 1fa9873 验收——六门 + QA 参照 expected-multiline.json（**19:0x 按 76a7a3c 裁定重生成版**，新三哈希 79f6a8df…/3436ef22…/7f56779b…，glm 亲核 + D1–D6 裁定补充见派单节 QA 前置收货块）+ 逐命令台账 7 条 + 旧断言清单独立复核） |
 | 5-R8 | 技术放行（5-P9） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | 待派发 |
 
 S5 验收口径（首批，flash1017 细化执行）：
@@ -528,6 +528,18 @@ QA 参照：`expected-multiline.json`（5 环境契约 + substack 契约 + 顶�
 - **备注（非缺陷，下次产品触点顺手澄清）**：multiline-env.ts 注释「0.09×(jot=0.3)」表述含混（KaTeX 0.09 为独立经验常数、非 jot 乘积；数值 0.25 正确）；multiline.test.ts「insert→save→reimport」用例名实为 load→save 不动点（措辞澄清随前条一并）。
 - **流程事件**：无（pro0813 单轮交付 18:47:07，60 分钟计时器监护期内、无中断）；flash1017 QA 前置参照独立建表于候选交付之前（acceptance-5p9/ 18:08–18:10——独立参照纪律合规，未依赖实现侧数据）。
 - **复核结论：通过（无判修）**——5-Q8 随即派发 flash1017（同 SHA 1fa9873 验收），5-R8 待 QA 回执后书面放行。
+
+**QA 前置收货与裁定补充（D1–D6 + 参照重生成口径，2026-12-10，glm——assistant-fx 19:02 巡检证迹核对后）**：
+
+1. **参照重生成口径（A 案采纳）**：QA 参照包 19:0x 按 glm 复核 76a7a3c 的 alignedat 前导零归一化裁定整体重生成（触发正当——5-Q8 派发明示「若与你的参照原口径不同请提请再生成，哈希随更新记录」）。新三哈希 glm 亲核落账：`expected-multiline.json` **79f6a8df…572b**、`build_expected_multiline.py` **3436ef22…4764**、`SOURCES.md` **7f56779b…5c3d**（19:03 磁盘 sha256 实测）。**旧版（§25 预登记 d7731e66…/dfe92990…/9ef481ad…，18:08–18:10）未留档**（覆盖式重生成）——旧→新变更以 `meta.regeneration` 自述为据（4 条：alignedat 归一化契约与往返、gather/gathered `&` 诊断 9→11、roundtrip `{02}`→`{2}`、状态字段改写）；glm 以**现版内容直核**替代新旧 diff：归一化往返在场、gather/gathered `&` invalid-character@& 在场且契约派生（countRule 推导）、诊断 11 条位置亲核（`\begin{gather}` 长 14，`&`@15 精确）、aligned 契约 r/l 交替 + 对间 1em/对内 0em + 行距 0.25em + rowBreaks 仅 `\\`（D4 一致）。**独立性维持**（变更均可溯源派单/裁定非实现抄值；原参照建于候选交付前）。**纪律增补（随本裁定生效）**：参照再生成须同轮留档旧版（`.qa-dflash` 内快照或版本后缀）或同轮回执改记哈希；本事件登记为流程案例（检查点 16 哈希欠账同类——因巡检及时发现，未成欠账）。glm 侧自本裁定起对参照现版留工作区快照存证。
+2. **D1（gather/gather*/split 上下文）QA 对，glm 派单措辞更正**：产品规则「仅公式顶层」为**产品契约**（严于 KaTeX——KaTeX validateAmsEnvironmentContext 仅查 displayMode（array.ts L66-73），嵌套 display 场景亦放行）；派单裁定 4「KaTeX 同口径」系 glm 措辞不严（责任在派单方），更正为「产品契约，参照 KaTeX displayMode 语义收紧至公式顶层」。诊断口径确认：unsupported-command @ 嵌套 `\begin`（与实现一致）。参照源证 attribution 按此改产品契约（KaTeX 行号引用保持）。
+3. **D2 确认**（76a7a3c 复核覆盖）：alignedat 取参非法位置 = 花括号组内首字符（array 列规格同口径）。
+4. **D3 确认**（76a7a3c 复核覆盖）：超列诊断位置 = 越界 `&`（split/array 同口径——本项目「最小可定位单元」口径；KaTeX row[0] 报位不采纳）。
+5. **D4 裁定（延后登记，非缺陷）**：`\cr` 在 6 个多行环境内**本包不支持**（诊断，现状即如此——派单仅列 `\\` 分行、参照未断言、实现照派单）；登记「KaTeX 支持（parseArray L121-126 对全部数组定义 \cr）、本项目本包延后」限制（`[size]`/\arraystretch 同类），多行 `\cr` 支持随宏批次评审（\arraystretch 联动项）。
+6. **D5 确认**（派单裁定 3 既定）：substack 行距 0.05em（R1 口径——本项目 0.1×arraystretch 基准；KaTeX MathML gap 0.1em 系其表格模拟值，登记口径差异不采纳）。
+7. **D6 确认**（76a7a3c 复核覆盖）：顶层 `\\[size]` → invalid-character @ `[`；组内 `\\` → unsupported-command @ 反斜杠；cr.ts 源证行号细位更正采纳（size 解析 L19-20/L31-32，L23-25 为 newLine/strict 块——派单粗引 L13-40 区间正确）。
+8. **范围注记确认**：`\hline`/`\hdashline` 暂不纳入多行体（遇用诊断——延后随列距规格批次）；gather 编号（autoTag）延后登记照旧。
+9. **5-Q8 绑定口径**：验收以**重生成版参照（新三哈希）**为准，QA 回执证据链挂新哈希并同步改记 §25；D1–D6 已随本裁定全裁，回执不再挂 pending 裁定。
 
 - 防复发规则（检查点 13 补充）：推送前必备 flash1017 同 SHA 独立 QA 签核 + glm 同 SHA 技术放行；glm 亲自改动（含 CI/workflow/docs）另须独立技术复核——齐备后方可推送，云端核验推送后闭环。
 - 旧入口零改动（packages/ckeditor5、editor、renderer、runtime 与 apps/ckeditor5-demo）；`.qa-dflash/` 只读；`docs/refactor/reviews/` 未跟踪评审文档保留为未跟踪。
