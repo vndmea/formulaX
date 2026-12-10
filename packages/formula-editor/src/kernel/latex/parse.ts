@@ -11,6 +11,7 @@ import { getFunctionAtom, getSymbol } from '../symbols';
 import { getSpacing } from '../spacing';
 import { getAccent, getOverUnder } from '../accents';
 import { getText, isTextCharacter, foldTextWhitespace } from '../text';
+import { parseColorValue } from '../color';
 import type { FormulaOverUnderEntry } from '../accents';
 import type {
   FormulaDiagnostic,
@@ -99,17 +100,17 @@ export function parseLatex(source: string): ParseLatexResult {
         if (previous.type === 'scripts' && previous[role]) {
           throw new ParseError('duplicate-script', position, 'the base already has this script');
         }
-        const script = parseArgument();
+        const script = parseArgument(stops);
         children[children.length - 1] = previous.type === 'scripts'
           ? { ...previous, [role]: script }
           : { type: 'scripts', id: createNodeId('scripts'), base: previous.type === 'group' ? previous.body : createRow([previous]), [role]: script };
       } else {
-        children.push(parseAtom());
+        children.push(parseAtom(stops));
       }
     }
   }
 
-  function parseAtom(): FormulaNode {
+  function parseAtom(stops: readonly string[]): FormulaNode {
     const start = cursor;
     const char = src[cursor];
     if (isFormulaCharacter(char)) {
@@ -141,7 +142,7 @@ export function parseLatex(source: string): ParseLatexResult {
       case 'sqrt': {
         skipWhitespace();
         const index = src[cursor] === '[' ? parseOptionalIndex() : undefined;
-        return { type: 'radical', id: createNodeId('radical'), index, body: parseArgument() };
+        return { type: 'radical', id: createNodeId('radical'), index, body: parseArgument(stops) };
       }
       case 'left': {
         skipWhitespace();
@@ -193,7 +194,7 @@ export function parseLatex(source: string): ParseLatexResult {
           if (command === 'lim' && role === 'sup') {
             throw new ParseError('duplicate-script', position, '\\lim only supports a lower limit');
           }
-          node[role] = parseArgument();
+          node[role] = parseArgument(stops);
         }
         return node;
       }
@@ -213,14 +214,37 @@ export function parseLatex(source: string): ParseLatexResult {
         }
         return { type: 'function', id: createNodeId('func'), name };
       }
+      case 'textcolor': {
+        // 裁定 2/3：显式体为数学模式行槽（\textcolor{color}{body}）；节点按 Ord。
+        const color = readColorParam();
+        return { type: 'color', id: createNodeId('color'), command: 'textcolor', color, body: parseArgument(stops) };
+      }
+      case 'color': {
+        // 裁定 2/3：隐式体到当前组边界（stops）；节点按间距类透传（见 spacing.ts）。
+        // 体不消费停止记号（consume:false）——`}`/`&`/`\end`/`\\` 归外层解析器所有；
+        // 到达 EOF 时返回（eofReturns:true）由外层判定未闭合组/环境。
+        const color = readColorParam();
+        return { type: 'color', id: createNodeId('color'), command: 'color', color, body: parseRow(stops, { consume: false, eofReturns: true }) };
+      }
+      case 'colorbox': {
+        // 裁定 4：体 = 文本模式行（KaTeX hbox 同口径）。
+        const background = readColorParam();
+        return { type: 'colorBox', id: createNodeId('colorBox'), background, body: parseTextContent() };
+      }
+      case 'fcolorbox': {
+        // 裁定 4/5：首颜色参数为边框色，次为背景色；体 = 文本模式行。
+        const border = readColorParam();
+        const background = readColorParam();
+        return { type: 'colorBox', id: createNodeId('colorBox'), background, border, body: parseTextContent() };
+      }
       default: {
         const accent = getAccent(command);
         if (accent) {
-          return { type: 'accent', id: createNodeId('accent'), command: accent.command, base: parseArgument() };
+          return { type: 'accent', id: createNodeId('accent'), command: accent.command, base: parseArgument(stops) };
         }
         const overUnder = getOverUnder(command);
         if (overUnder) {
-          return parseOverUnder(overUnder);
+          return parseOverUnder(overUnder, stops);
         }
         const text = getText(command);
         if (text) {
@@ -261,6 +285,33 @@ export function parseLatex(source: string): ParseLatexResult {
     }
     cursor += 1;
     return src.slice(start, cursor - 1);
+  }
+
+  /**
+   * 读取 {\colorvalue} 形式的颜色参数并校验（parseColorGroup 同口径）。
+   * 非法颜色串 → invalid-color 诊断，位置 = 颜色参数首字符（0 基 token 起点，
+   * 即组内颜色串的首字符，与 F1 的字符级索引口径并存）。
+   */
+  function readColorParam(): string {
+    skipWhitespace();
+    if (src[cursor] !== '{') {
+      throw new ParseError('unclosed-group', cursor, 'expected a braced color');
+    }
+    cursor += 1;
+    const valueStart = cursor;
+    while (cursor < src.length && src[cursor] !== '}') {
+      cursor += 1;
+    }
+    if (cursor === src.length) {
+      throw new ParseError('unclosed-group', cursor, 'expected } to close the color group');
+    }
+    const raw = src.slice(valueStart, cursor);
+    cursor += 1;
+    const parsed = parseColorValue(raw);
+    if (!parsed.ok) {
+      throw new ParseError('invalid-color', valueStart, 'invalid color value');
+    }
+    return parsed.color;
   }
 
   /**
@@ -318,9 +369,9 @@ export function parseLatex(source: string): ParseLatexResult {
     return parseRow([']']);
   }
 
-  function parseArgument(): FormulaRow {
+  function parseArgument(stops: readonly string[]): FormulaRow {
     skipWhitespace();
-    return src[cursor] === '{' ? parseBracedRow() : createRow([parseAtom()]);
+    return src[cursor] === '{' ? parseBracedRow() : createRow([parseAtom(stops)]);
   }
 
   function parseBracedRow(): FormulaRow {
@@ -379,13 +430,13 @@ export function parseLatex(source: string): ParseLatexResult {
    *    缺省时合法（注记槽空）。
    *  - stack（overset/underset）：注记槽前置且必填，随后 base 槽。
    */
-  function parseOverUnder(entry: FormulaOverUnderEntry): FormulaOverUnderNode {
+  function parseOverUnder(entry: FormulaOverUnderEntry, stops: readonly string[]): FormulaOverUnderNode {
     const { command, kind } = entry;
     if (kind === 'line') {
-      return { type: 'overunder', id: createNodeId('overunder'), command, base: parseArgument() };
+      return { type: 'overunder', id: createNodeId('overunder'), command, base: parseArgument(stops) };
     }
     if (kind === 'brace') {
-      const base = parseArgument();
+      const base = parseArgument(stops);
       skipWhitespace();
       if (src[cursor] === (entry.above ? '^' : '_')) {
         cursor += 1;
@@ -394,13 +445,13 @@ export function parseLatex(source: string): ParseLatexResult {
           id: createNodeId('overunder'),
           command,
           base,
-          note: parseArgument(),
+          note: parseArgument(stops),
         };
       }
       return { type: 'overunder', id: createNodeId('overunder'), command, base };
     }
-    const note = parseArgument();
-    const base = parseArgument();
+    const note = parseArgument(stops);
+    const base = parseArgument(stops);
     return { type: 'overunder', id: createNodeId('overunder'), command, note, base };
   }
 

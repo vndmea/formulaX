@@ -51,6 +51,12 @@ export interface FormulaLayoutBox {
   marks?: FormulaLayoutMark[];
   /** 宽体重音/花括号：字形按盒宽伸缩（draw 用 textLength 拉满）。 */
   stretch?: boolean;
+  /** 前景色（color 节点）：后代 glyph/记号 fill 继承此色。 */
+  fill?: string;
+  /** 背景色（colorBox 节点）：绘制背景矩形填充色。 */
+  background?: string;
+  /** 边框（fcolorbox 节点）：边框色 + 线宽（px）。存在即表 fcolorbox。 */
+  border?: { color: string; width: number };
 }
 
 /** 布局内部使用的盒子：在公共盒子之上附加基线高度（ascent）。 */
