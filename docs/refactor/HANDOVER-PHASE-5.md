@@ -26,6 +26,9 @@
 | 5-I5 | 5-P6 实现（批次三第二包：颜色 4 条 + 颜色管道） | 按「批次三派单」5-P6 表实现：color/colorBox 节点 + 颜色值解析（KaTeX 同口径）+ `\color` 序列化规范形 + 渲染管道（前景色上下文/背景与边框矩形）；新增用例申报 | pro0813 | **已完成**（2026-12-10：候选 3665d22（父 6793896，11 文件 +621/−25 限 formula-editor，22+4 用例）经 glm 技术核对通过（diff 逐行核 + 本机亲跑 vitest 45/458、浏览器 34/34；会话两连断后恢复续做，WIP 保留未重做）；见检查点 13） |
 | 5-Q5 | S5 批次三验收（5-P6 4 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照扩展 expected-color.json）+ 六道回归门 | flash1017 | **已完成**（2026-12-10：候选 3665d22 **首轮全过签发**——QA 夹具 35/35 + 浏览器 7/7 + 六门 45/458+34+26+13+AC30+零 diff 全绿，四命令与裁定 1–6 逐项对上，无 F；O1 注释陈旧非阻断（登记下次产品触点微修）；测试树 81c02ea 为 docs-only 后继、产品树逐字节同一；证据 `.qa-dflash/acceptance-3665d22/`、记录 §19；见检查点 14） |
 | 5-R5 | 技术放行（5-P6） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **已完成**（2026-12-10：书面放行检查点 14 签发（产品判定 SHA = 3665d22）+ 之 6 勘误更正提交 026b939 并入链（推送链 = 1 产品 + 7 glm docs 提交）；双腿齐备（flash1017 §20.3 扩展签核 09:21:30–09:23:30 / 回执 6655382a + pro0813 复核回执 0e25a00c/ce2df38d——均推送前落达）后 09:47:18 推送 026b939（fast-forward 50d6948..026b939，无 force）；Actions 48451247324 五任务全绿（09:49:08 终态），远端头 = 026b939 精确一致；D2/O1 闭环；见检查点 15） |
+| 5-I6 | 5-P7 实现（批次三第三包：数学字族 22 条） | 按「批次三派单」5-P7 表实现：font 节点（参数形/开关形/boldsymbol 类）+ Unicode 映射族（mathbb/mathcal/mathfrak/mathscr）+ 系统栈族 + 间距类口径 + 字体上下文继承管道 + \pmb 特记 + O1 注释微修顺带；新增用例申报 | pro0813 | **进行中**（2026-12-10 派发，检查点 15 后即时启动） |
+| 5-Q6 | S5 批次三验收（5-P7 22 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照扩展 expected-font.json——unicode.org 标准数据独立建表）+ 六道回归门 | flash1017 | 待派发（QA 参照可先行） |
+| 5-R6 | 技术放行（5-P7） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | 待派发 |
 
 S5 验收口径（首批，flash1017 细化执行）：
 
@@ -195,7 +198,7 @@ S5 验收口径（首批，flash1017 细化执行）：
 
 ### 批次三派单（glm 拟，2026-12-10；**预授权生效**——文字样式为用户确认策略「高频编辑优先」中的下一批；包序：文本模式先行，颜色居中，数学字族殿后）
 
-范围按本节命令清单生效（属 glm 拆分职权内细化，重大范围变化再报用户）。已入任务表（5-P5：5-I4/5-Q4/5-R4 已全链收口（检查点 12）；5-P6：5-I5/5-Q5/5-R5 随本派单入表），双签推送与云端核验按防复发规则。
+范围按本节命令清单生效（属 glm 拆分职权内细化，重大范围变化再报用户）。已入任务表（5-P5：5-I4/5-Q4/5-R4 已全链收口（检查点 12）；5-P6：5-I5/5-Q5/5-R5 已全链收口（检查点 15）；5-P7：5-I6/5-Q6/5-R6 随本派单入表），双签推送与云端核验按防复发规则。
 
 **工作包 5-P5（文本模式 7 条 + F3 一致化顺带项）**
 
@@ -244,7 +247,39 @@ QA 参照：`expected-color.json`（颜色值语法矩阵（各形 + 非法样�
 
 **派发后收货与裁定补充（2026-12-10，glm——flash1017 5-Q5 前置回执 73efe9cf 后；哈希 08:xx 更新）**：QA 前置就绪——`.qa-dflash/acceptance-5p6/ref/expected-color.json`（合法 12 形 + 非法 11 形 + 7 条 invalid-color 位置（0 基、指向颜色参数首字符）+ 4 命令契约 + 命名色渲染样例 + 文本模式与 F1 约束 + 往返规范形；初版 sha256 3a6e71b0…eb01f2，裁定 ② 落定后 QA 已按透传口径重生成，现盘 sha256 **e30d2bc7…67c24**——透传断言与间距探针已入，以此版为准）与 `SOURCES.md`（逐条源证，KaTeX 克隆 8000fbd4：Parser.ts L684-704、color.ts、enclose.ts L221-263、fontMetrics.ts L96-97、support_table.md L268/269/413/1069；sha256 a90c1d13…ef8d26）。QA 提请三处裁定：① 裸 6 位规范仅补 `#`、保大小写（裁定 1 已澄清，参照原口径正确）；② `\color` switch 形间距改透传（裁定 6 修订，参照 `\color` 行的间距断言同步改透传口径，「KaTeX spacing-transparent 差异登记」项随透传实现消化）；③ invalid-color 位置 = 颜色参数首字符（裁定 1 内确认，参照四处样例位置 glm 亲核 0 基一致）。④ 台账位置：QA 在 EDITOR-008 工作区的 13 行预登记表**撤回**——按 EDITOR-008 L27 既有口径，预登记表留在派单规格（本节）+ QA 参照文件，EDITOR-008 维持首批（S5-A/S5-B）状态；后续派单将台账落点写明。
 
-后续包（待 5-P6 收口后按序派发，届时另拟派单节）：**5-P7 数学字族**（`\mathrm`/`\mathcal`/`\mathbb`/`\mathfrak` 等——字体资产可得性届时评估，缺资产项预登记限制）。
+**工作包 5-P7（数学字族 22 条 + 字体上下文管道，2026-12-10 派发——5-P6 收口（检查点 15）后按序启动，批次三末包）**
+
+差集取材：主表 Style/Color/Size/Font 组「字体变体」B 层 22 行全量 = 参数形 10（\mathrm/\mathit/\mathbf/\mathnormal/\mathbb/\mathcal/\mathfrak/\mathscr/\mathsf/\mathtt）+ 别名 3（\Bbb/\bold/\frak）+ bold 形 2（\boldsymbol/\bm）+ 开关形 6（\rm/\it/\bf/\sf/\tt/\cal）+ \pmb 1。不入包：\mathsfit（参考实现 font.ts 已定义、官方支持表未列——随「支持表补充」差集评审项登记）、\textmd/\textup（文本模式样式变体，归后续文本样式补包）、字号/样式档位与数学类覆盖（\mathbin 系，各自另包）、\Bbbk（C 层纯符号，归符号批次）。KaTeX v0.19.1 源实据：`src/functions/font.ts`（命令清单/别名表 \Bbb→\mathbb、\bold→\mathbf、\frak→\mathfrak；参数形 normalizeArgument 体；开关形 numArgs 0 + parseExpression 至组边界 + ordgroup 包裹；\boldsymbol/\bm 走 mclass+binrelClass）、`src/functions/mclass.ts`（binrelClass 口径）、`src/functions/pmb.ts`（mclass = binrelClass；CSS text-shadow 模拟粗体）、`src/defineFunction.ts`（normalizeArgument 单元素组解包）。QA 以其独立克隆参照核准。逐命令预登记：
+
+| 组 | 命令 | 结构 | 渲染策略 | 断言点 |
+| --- | --- | --- | --- | --- |
+| 参数形 | `\mathrm` | font 节点（显式体 = 数学模式行槽位；单元素花括号组解包为原子——normalizeArgument 口径） | 衬线栈正体 | 体间距类透传（`\mathrm{+}` = bin）；roundtrip 保拼写 |
+| 参数形 | `\mathit` | 同上 | 衬线栈斜体（全字符斜体，数字同） | 斜体；保拼写 |
+| 参数形 | `\mathbf` | 同上 | 衬线栈粗体正体 | 字重 700；数字/符号同粗 |
+| 参数形 | `\mathnormal` | 同上 | 默认体（字母斜体、数字正体——与未包裹同） | 渲染同默认、命令不同 → 保拼写 |
+| 参数形 | `\mathsf` | 同上 | 无衬线栈正体（5-P5 核准栈） | sans 族 |
+| 参数形 | `\mathtt` | 同上 | 等宽栈正体（5-P5 核准栈） | mono 族 |
+| 参数形 | `\mathbb` | 同上 | **Unicode 映射**（双线体块） | 码点契约 + 渲染冒烟；无映射字符回退正体衬线 |
+| 参数形 | `\mathcal` | 同上 | **Unicode 映射**（Script 块） | 同上；与 `\mathscr` 映射同块（登记限制，见裁定 3） |
+| 参数形 | `\mathfrak` | 同上 | **Unicode 映射**（Fraktur 块） | 同上 |
+| 参数形 | `\mathscr` | 同上 | **Unicode 映射**（Script 块） | 同上 |
+| 别名 | `\Bbb`/`\bold`/`\frak` | font 节点（族解析至 mathbb/mathbf/mathfrak，保存原拼写） | 同解析目标族 | 保拼写不折叠（`\Bbb{x}` 保存为 `\Bbb{x}`） |
+| bold 形 | `\boldsymbol`/`\bm` | font 节点（族 boldsymbol）+ **binrelClass 间距**（单 atom bin/rel → 该类；ordgroup 解包一层取首元素；否则 Ord） | 衬线栈粗体（字母自然斜体） | 间距探针（`\boldsymbol{+}` bin、`\boldsymbol{ab}` Ord）；两命令互不折叠 |
+| 开关形 | `\rm`/`\it`/`\bf`/`\sf`/`\tt`/`\cal` | font 节点（隐式体至组边界——`\color` 裁定 3 机制复用；KaTeX 以 ordgroup 包裹体） | 族解析 mathrm/mathit/mathbf/mathsf/mathtt/mathcal | 整体 **Ord** 间距；序列化规范形双态（行末裸 `\rm body` / 后随同级 `{\rm body}`——`\color` 同构）；保拼写 |
+| 特记 | `\pmb` | pmb 节点（体 = 显式参数；间距 = binrelClass——pmb.ts 口径） | KaTeX 用 CSS text-shadow `0.02em 0.01em 0.04px` 模拟粗体；SVG 侧取等价机制（style text-shadow 或等价偏移绘制），体盒度量不变（shadow 不参与布局） | 三重描边可见冒烟；宽度 = 体宽；binrelClass 探针 |
+
+**语义裁定（glm，随派单生效）**：
+
+1. **命令集与别名**：22 条 = 主表字体变体 B 层全量；别名在解析层解析族（\Bbb→mathbb、\bold→\mathbf、\frak→\mathfrak、\bm→boldsymbol），保存按原命令拼写（显式变体保拼写条款——22 命令互不折叠）。
+2. **节点与体语义**：font 节点四层落地（types/nodes/parse/serialize + layout/draw，color 节点先例同构）。参数形体 = parseArgument（`\textcolor` 先例；KaTeX normalizeArgument：单元素花括号组解包为原子存体）。开关形体 = 隐式体至组边界（`parseRow(stops, {consume: false, eofReturns: true})`——`\color` 机制复用）。`\boldsymbol`/`\bm` 以 font 节点 + binrelClass 间距实现（KaTeX mclass 包装为等价语义）；`\pmb` 节点体 = 显式参数。
+3. **渲染策略（本包核心——字体资产可得性裁定）**：两族策略。**系统栈族**（7 族：mathrm/mathit/mathbf/mathnormal/mathsf/mathtt/boldsymbol）：沿用 5-P5 核准栈（衬线 Cambria, Georgia, "Times New Roman", serif / 无衬线 Arial, Helvetica, sans-serif / 等宽 Consolas, Menlo, monospace）+ fontStyle/fontWeight 组合（复用既有 TextStyle 管道）；**字体上下文**按 5-P6 ink 同构逐后代传播（族/字重/体式/映射族，内层 font 节点覆盖外层——KaTeX options.withFont 同语义；体含结构节点时透传至结构内字符）。**Unicode 映射族**（4 族：mathbb/mathcal/mathfrak/mathscr）：本项目不引入 KaTeX web 字体资产（轻量交付约束），渲染 = 内核确定性字符映射至 Unicode Mathematical Alphanumeric Symbols 块（Letterlike Symbols 补洞）；映射作用于族内后代 text glyph；无映射字符（script/fraktur 数字、标点、非字母）回退正体衬线（KaTeX 字体缺字回退 Main-Regular 同口径）。**登记限制（预登记，非阻断）**：①字形保真宿主字体依赖（浏览器字体回退链渲染，非 KaTeX web 字体同形）——QA 验收口径 = 码点契约 + 渲染冒烟（非 tofu），**不做字形 IoU**；②`\mathcal` 与 `\mathscr` Unicode 投影同块同形（KaTeX Caligraphic/Script 两字体在 Unicode 无双形；语义区分保留于模型与保存拼写）；③各映射族小写/数字的有无按 Unicode 指派逐项入表。KaTeX web 字体资产引入（字形保真升级）显式延后——若用户或 QA 提出保真要求，另立「字体资产批次」单独评估体积/加载。
+4. **Unicode 映射表口径**（QA 以 unicode.org 标准数据独立建表，不从实现抄值）：mathbb = A–Z 自 U+1D538 连续（洞 C ℂ/H ℍ/N ℕ/P ℙ/Q ℚ/R ℝ/Z ℤ 取 Letterlike）、a–z 自 U+1D552 全量、0–9 自 U+1D7D8 全量；mathcal 与 mathscr = A–Z 自 U+1D49C（洞 B/E/F/H/I/L/M/R 取 Letterlike）、a–z 自 U+1D4B6（洞 e/g/o）、无数字；mathfrak = A–Z 自 U+1D504（洞 C/H/I/R/Z）、a–z 自 U+1D51E 全量、无数字。`\pmb` 偏移几何 = pmb.ts 源值（QA 参照核准）。
+5. **间距类**：参数形 = 体有效类透传（解包后单原子 → 其类（`\mathrm{+}` = bin）；多元素组 = Ord）；开关形 = 整体 Ord（KaTeX ordgroup 包裹）；`\boldsymbol`/`\bm` 与 `\pmb` = binrelClass（mclass.ts 口径）。探针用例：`a \mathrm{+} b`（bin 间距）≠ `a {\rm +} b`（Ord）、`\boldsymbol{+}`（bin）≠ `\boldsymbol{ab}`（Ord）、`\color{red}\rm ab`（色域内字族嵌套）。若体间距类透传的实现侵入面超出小边界改动，pro0813 先报 glm（5-P6 裁定 6 升级条款同构），不得擅自绕过。
+6. **文本模式交互**：参数形在 `\text` 体内 → unsupported-command（KaTeX 本禁于文本，同口径）；开关形与 `\pmb` 在 `\text` 体内（KaTeX allowedInText 官方支持）→ 按 5-P5 裁定 2 口径拒（unsupported-command），登记为「官方支持、本项目延后——文本内嵌套语法批次」限制。`\text` 族既有口径不变。F1 粘贴守卫路径不变（数学模式粘贴产生 font/pmb 节点合法；文本模式粘贴字族命令拒为 invalid-character）。
+7. **嵌套与组合**：font 嵌套 = 内层族覆盖（KaTeX withFont 同语义）；font + color 组合 = 映射字符以继承 ink 绘制（5-P6 管道组合）；空体 `\mathrm{}` = 合法空（KaTeX 同口径）；EOF 缺体 = incomplete（既有口径）。
+8. **O1 顺带项**：types.ts FormulaColorNode 陈旧注释（5-Q5 O1）随本包 types.ts 触点微修（行级注释改动，随本包候选整体计，不单独成产品提交）。
+
+QA 参照：`expected-font.json`（22 命令契约（参数/体模式/族/间距/保拼写）+ Unicode 映射表（unicode.org 标准数据独立生成，含 Letterlike 洞）+ fallback 与冒烟口径 + 间距探针 + 嵌套/组合/文本拒绝 + roundtrip 规范形用例）；台账预登记 22 条（登记先于实现；落点 = 本节 + QA 参照，EDITOR-008 口径不变——沿用 5-P6 ④ 裁定）。基线 = 检查点 14 之 5 基线（vitest 45 文件/458 + 宿主 26 + 内核浏览器 34 + 旧入口 13 + AC30 + 零 diff），新增用例申报后增长。
 
 ### 差集盘点收货（glm 验收 flash1017 委托交付，2026-12-10）
 
