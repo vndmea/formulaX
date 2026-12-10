@@ -291,6 +291,8 @@ QA 参照：`expected-font.json`（22 命令契约（参数/体模式/族/间距
 
 参照哈希记录就此落定；若后续因裁定再生成，哈希随更新记录。pro0813 已另收裁定补充通报（A1 收窄与 A3 折叠口径涉实现）。
 
+**A3 更正（2026-12-10，glm——候选 f43be8a 技术复核中发现，判修 d1）**：上款 A3 裁定系 glm 推导错误（flash1017 QA 前置提请的 A3 口径——「`\mathrm{{+}}` 一层解包为 Ord、`\mathrm{{x}}` 保存形未断言」——才是对的，当时被误判覆盖）。根因：KaTeX 的 normalizeArgument（defineFunction.ts L212-214）与 binrelClass（mclass.ts L81-90）各自「解一层」对应的是**消费参数括号**——KaTeX `args[0]` 恒带实参花括号的 ordgroup 包装，解层后 `\mathrm{+}` 体 = `+` 原子（透传 bin 正确）；font.ts L14-18 实据：参数形 htmlBuilder = `html.buildGroup(group.body)` **无包裹 span**，间距随体走——`\mathrm{{+}}` 体解层后仍是 ordgroup → mord → **Ord**。本项目 `parseArgument` 已消费参数括号，候选再叠 normalizeArgument（parse.ts）与 binrelClass 的 group 解包（spacing.ts）= 各多剥一层。**更正后裁定**：① 参数形体 = `parseArgument` 行**原样**入存（删除 normalizeArgument；`\mathrm x` ≡ `\mathrm{x}` 等价性由 parseArgument 天然达成）；② `\mathrm{{+}}`/`\boldsymbol{{+}}`/`\pmb{{+}}` = **Ord**；③ `\mathrm{{x}}` 保存形**保持原结构** `\mathrm{{x}}`（组节点序列化为花括号，结构保守——撤销原「折叠为 `\mathrm{x}`」条款）；④ binrelClass = 体首元素类（bin/rel 取该类，否则 Ord），不再解 group。序列化与边缘函数零改动（group 走默认 Ord 分支）。候选 f43be8a 忠实实现了原（误）裁定——责任在裁定方，实现方无责。判修 d1 落点：parse.ts 删 normalizeArgument、spacing.ts binrelClass 删 group 解包、font-commands.test.ts 三处断言翻转（解层结构/roundtrip 折叠/间距 bin→ord）+ binrel 块内补 `\boldsymbol{{+}}`/`\pmb{{+}}` = Ord。QA 参照须按更正再生成（classTable `{{+}}` 行与 probes `a\mathrm{{+}}b` 的 mbin → mord、roundtrip `\mathrm{{x}}` 折叠 → 保持原结构、建议补 `\boldsymbol{{+}}`/`\pmb{{+}}` 探针），哈希随更新记录。
+
 ### 差集盘点收货（glm 验收 flash1017 委托交付，2026-12-10）
 
 flash1017 独立产出全量差集盘点（`.qa-dflash/coverage-diff/`：差集-主表.md、coverage-diff.json、SOURCES.md、build-inventory.mjs + KaTeX v0.19.1 浅克隆；其记录 EDITOR-PHASE-5.md §15）。glm 亲核收货：
