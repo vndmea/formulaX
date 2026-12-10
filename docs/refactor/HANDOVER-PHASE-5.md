@@ -281,6 +281,16 @@ QA 参照：`expected-color.json`（颜色值语法矩阵（各形 + 非法样�
 
 QA 参照：`expected-font.json`（22 命令契约（参数/体模式/族/间距/保拼写）+ Unicode 映射表（unicode.org 标准数据独立生成，含 Letterlike 洞）+ fallback 与冒烟口径 + 间距探针 + 嵌套/组合/文本拒绝 + roundtrip 规范形用例）；台账预登记 22 条（登记先于实现；落点 = 本节 + QA 参照，EDITOR-008 口径不变——沿用 5-P6 ④ 裁定）。基线 = 检查点 14 之 5 基线（vitest 45 文件/458 + 宿主 26 + 内核浏览器 34 + 旧入口 13 + AC30 + 零 diff），新增用例申报后增长。
 
+**派发后收货与裁定补充（2026-12-10，glm——flash1017 5-Q6 前置回执 a6d07ed4（10:19:54 落达）后）**：QA 前置就绪——`.qa-dflash/acceptance-5p7/ref/expected-font.json`（sha256 **101154bc…14c2**；22 命令契约 + 四族 Unicode 映射表 + fallback/冒烟 + 间距探针 + 文本拒绝 + 嵌套/组合 + roundtrip 规范形）与 `SOURCES.md`（sha256 **496f95a5…5bb5**）。映射表独立取自 unicode.org `UnicodeData.txt`（UCD 18.0.0，sha256 0736451d…08950，按 name 字段生成，非抄实现/KaTeX）；glm 亲核盘上两文件哈希一致，并按 Unicode 标准抽测 40 个关键码点（各族首末字符、全部洞位 Letterlike 映射、mathbb 数字块）逐项命中。KaTeX 源证行号（font.ts L26-31/L34-41/L46/L49/L66-79/L94-103、mclass.ts L81-90、pmb.ts L17-29/L38-40、defineFunction.ts L212-214）与 glm 派单研读逐条相符。QA 提请五处裁定，逐条如下：
+
+- **A1（裸开关 EOF）采纳**：开关形在行末/组界后无体 = **合法空体**（KaTeX parseExpression(true) 于 EOF 返回空表；5-P6 `\color` 先例同构——`eofReturns: true`）。裁定 7「EOF 缺体 = incomplete」**收窄为仅参数形缺实参**（`\mathrm` 于 EOF 无参 = incomplete 不变）。参照不须断言裸 `\rm`（其语义即空体，合法——正式验收实现用例可覆盖）。
+- **A2（fallback 措辞）采纳**：无映射字符 **原样保留并按「无字体上下文」口径渲染**（断言 = 与未包裹同渲染：拉丁/数字/标点 → 正体衬线 400；希腊等符号命令字形 → 其既有默认——KaTeX withFont 不改符号命令字体路径同口径）；非替换、非 U+FFFD。映射集口径 = A–Z、a–z（mathbb 另含 0–9）。
+- **A3（一层解包与保存形）确认**：normalizeArgument 仅解一层（`\mathrm{{+}}` 体 = `+` 原子，间距 = bin，同 `\mathrm{+}`）；**`\mathrm{{x}}` 保存规范形折叠为 `\mathrm{x}`**（语义等价——EDITOR-008 等价保存条款；保拼写限命令拼写，不含括号结构折叠）。正式 5-Q6 验收须含该折叠断言（入验收记录或参照再生成，哈希随更新记录）。
+- **A4（支持表窄于裁定 4）确认按裁定 4**：官方表注记（`\mathbb`/`\Bbb`「A-Z(+k)」、`\mathscr`「A-Z」）窄于 Unicode 指派；本项目按 Unicode 标准全量支持（mathbb 小写 + 数字、script 小写、fraktur 小写），**登记为「超集支持」**（宽于 KaTeX 字体覆盖的确定性扩展，非偏差——EDITOR-008 登记状态）。参照按裁定 4 全量表执行正确。
+- **A5（\pmb 判据分介质）采纳**：KaTeX 参照（HTML）查字面 `text-shadow: 0.02em 0.01em 0.04px`；本项目（SVG）查等价墨迹证据（偏移副本或 shadow 效果可观察）+ 体盒宽度不变断言（shadow 不参与度量，两侧同口径）。
+
+参照哈希记录就此落定；若后续因裁定再生成，哈希随更新记录。pro0813 已另收裁定补充通报（A1 收窄与 A3 折叠口径涉实现）。
+
 ### 差集盘点收货（glm 验收 flash1017 委托交付，2026-12-10）
 
 flash1017 独立产出全量差集盘点（`.qa-dflash/coverage-diff/`：差集-主表.md、coverage-diff.json、SOURCES.md、build-inventory.mjs + KaTeX v0.19.1 浅克隆；其记录 EDITOR-PHASE-5.md §15）。glm 亲核收货：
