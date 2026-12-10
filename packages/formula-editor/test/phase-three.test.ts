@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createKernelSession, parseLatex, serializeFormulaDoc } from '../src/index';
 import { layoutFormula } from '../src/layout/layout';
-import type { FormulaDoc, FormulaStructure } from '../src/index';
+import type { FormulaDoc, FormulaMatrixEnv, FormulaStructure } from '../src/index';
 
 function mustParse(source: string): FormulaDoc {
   const result = parseLatex(source);
@@ -187,6 +187,53 @@ describe('phase 3: insertStructure payloads', () => {
     expect(session.getSelection().rowId).toBe(node.cells[0].id);
     expect(session.insertText('a')).toBe(true);
     expect(serializeFormulaDoc(session.getDoc())).toBe('\\begin{matrix}a&&\\\\&&\\end{matrix}');
+  });
+
+  it('inserts an array template and synthesizes a centered column spec (5-P8 F1)', () => {
+    const session = createKernelSession();
+    expect(session.insertStructure({ type: 'matrix', rows: 2, columns: 2, env: 'array' })).toBe(true);
+    const node = matrixOf(session.getDoc());
+    // F1 修复：array 是唯一带必选 {colSpec} 的环境，insert 合成 'c'.repeat(columns)。
+    expect(node.colSpec).toBe('cc');
+    expect(session.save()).toEqual({ ok: true, latex: '\\begin{array}{cc}&\\\\&\\end{array}' });
+    // 此前 insert(array) 得 \begin{array}（无 {spec}），再导入即 invalid-character@13。
+    const reparsed = createKernelSession();
+    expect(reparsed.loadLatex('\\begin{array}{cc}&\\\\&\\end{array}')).toEqual({ ok: true });
+    const reparsedNode = matrixOf(reparsed.getDoc());
+    expect(reparsedNode.env).toBe('array');
+    expect(reparsedNode.colSpec).toBe('cc');
+    expect(reparsedNode.columns).toBe(2);
+    expect(reparsedNode.cells).toHaveLength(4);
+    expect(reparsed.save()).toEqual({ ok: true, latex: '\\begin{array}{cc}&\\\\&\\end{array}' });
+    // 列规格随列数铺开：3 列 → 'ccc'。
+    const wide = createKernelSession();
+    expect(wide.insertStructure({ type: 'matrix', rows: 1, columns: 3, env: 'array' })).toBe(true);
+    expect(matrixOf(wide.getDoc()).colSpec).toBe('ccc');
+  });
+
+  it('insert→save→reimport is stable across every matrix environment (5-P8 F1 self-check)', () => {
+    const envs: FormulaMatrixEnv[] = [
+      'matrix', 'pmatrix', 'bmatrix', 'cases',
+      'Bmatrix', 'vmatrix', 'Vmatrix',
+      'matrix*', 'pmatrix*', 'bmatrix*', 'Bmatrix*', 'vmatrix*', 'Vmatrix*',
+      'dcases', 'drcases', 'rcases', 'smallmatrix', 'array',
+    ];
+    for (const env of envs) {
+      const session = createKernelSession();
+      expect(session.insertStructure({ type: 'matrix', rows: 2, columns: 2, env })).toBe(true);
+      const saved = session.save();
+      if (!saved.ok) {
+        throw new Error(`expected insert(${env}) to save: ${JSON.stringify(saved)}`);
+      }
+      // 负对照（非 array 环境）：save 后再导入成功、env/结构一致、再次保存稳定。
+      const reparsed = createKernelSession();
+      expect(reparsed.loadLatex(saved.latex)).toEqual({ ok: true });
+      const node = matrixOf(reparsed.getDoc());
+      expect(node.env).toBe(env);
+      expect(node.columns).toBe(2);
+      expect(node.cells).toHaveLength(4);
+      expect(reparsed.save()).toEqual(saved);
+    }
   });
 
   it('rejects invalid payloads atomically (no throw, doc/selection/history unchanged)', () => {
