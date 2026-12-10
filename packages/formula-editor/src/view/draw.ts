@@ -67,6 +67,7 @@ function appendBox(
   parentX: number,
   parentY: number,
   inheritedFill: string = DEFAULT_INK,
+  inheritedShadow?: string,
 ): SVGElement {
   const group = document.createElementNS(SVG_NAMESPACE, 'g');
   group.setAttribute('data-fx-box', box.kind);
@@ -75,6 +76,8 @@ function appendBox(
 
   // 有效墨色：color 节点把自己的 fill 传给后代 glyph/记号，否则沿用上层继承色。
   const ink = box.fill ?? inheritedFill;
+  // 有效叠影：pmb 节点把自己的 textShadow 传给后代 glyph，否则沿用上层继承影。
+  const shadow = box.textShadow ?? inheritedShadow;
 
   if (box.kind === 'row' || box.kind === 'placeholder') {
     group.setAttribute('data-fx-row-id', box.nodeId);
@@ -96,6 +99,10 @@ function appendBox(
     if (box.fontWeight) {
       // 文本模式粗体（\textbf = 700）：可观察的 font-weight 属性。
       text.setAttribute('font-weight', String(box.fontWeight));
+    }
+    if (shadow !== undefined) {
+      // \pmb 伪粗体叠影（0.02em 0.01em 0.04px，currentColor，无颜色分量）。
+      text.setAttribute('style', 'text-shadow: ' + shadow);
     }
     text.setAttribute('fill', ink);
     text.textContent = box.text ?? '';
@@ -147,7 +154,7 @@ function appendBox(
     }
   }
   for (const child of box.children ?? []) {
-    group.appendChild(appendBox(document, fontSize, placeholders, child, box.x, box.y, ink));
+    group.appendChild(appendBox(document, fontSize, placeholders, child, box.x, box.y, ink, shadow));
   }
   for (const mark of box.marks ?? []) {
     const path = document.createElementNS(SVG_NAMESPACE, 'path');

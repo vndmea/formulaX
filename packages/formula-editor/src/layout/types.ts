@@ -57,6 +57,8 @@ export interface FormulaLayoutBox {
   background?: string;
   /** 边框（fcolorbox 节点）：边框色 + 线宽（px）。存在即表 fcolorbox。 */
   border?: { color: string; width: number };
+  /** 文本投影（pmb 节点）：后代字形 text 元素叠加 text-shadow 近似粗体；不参与布局度量。 */
+  textShadow?: string;
 }
 
 /** 布局内部使用的盒子：在公共盒子之上附加基线高度（ascent）。 */

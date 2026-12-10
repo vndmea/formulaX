@@ -77,6 +77,10 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
       return [{ role: 'body', row: node.body }];
     case 'colorBox':
       return [{ role: 'body', row: node.body }];
+    case 'font':
+      return [{ role: 'body', row: node.body }];
+    case 'pmb':
+      return [{ role: 'body', row: node.body }];
     case 'matrix':
       return node.cells.map((row) => ({ role: 'cell' as const, row }));
     default: {

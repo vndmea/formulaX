@@ -5,7 +5,7 @@
  * 保证度量与绘制使用的间距与 font-style 一致。
  */
 
-import type { FormulaNode } from '../kernel/types';
+import type { FormulaNode, FormulaRow } from '../kernel/types';
 import { getSymbol, greekLowercaseSymbols } from '../kernel/symbols';
 import type { MathClass } from '../kernel/symbols';
 
@@ -64,6 +64,22 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
       return 'op';
     case 'delimiters':
       return 'open';
+    case 'font':
+      if (node.form === 'switch') {
+        // 开关形：整体 Ord（KaTeX ordgroup 包裹）。
+        return 'ord';
+      }
+      if (node.form === 'binrel') {
+        // \boldsymbol/\bm：binrelClass 间距（单 atom bin/rel → 该类，否则 Ord）。
+        return binrelClass(node.body);
+      }
+      // 参数形：体有效类透传——解包后单原子 → 其类（\mathrm{+}=bin），多元素/空 = Ord。
+      return node.body.children.length === 1
+        ? mathClassOfNode(node.body.children[0])
+        : 'ord';
+    case 'pmb':
+      // \pmb：binrelClass 间距（pmb.ts 口径）。
+      return binrelClass(node.body);
     default:
       return 'ord';
   }
@@ -73,6 +89,13 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
 export function leftMathClassOfNode(node: FormulaNode): MathClass {
   if (node.type === 'delimiters') {
     return 'open';
+  }
+  // 参数形 font 单原子透传：左缘取体内单元素的左缘类（含定界符组的开符号）。
+  // 多元素组 = Ord（落到 mathClassOfNode 的 font argument 分支）。
+  if (node.type === 'font' && node.form === 'argument') {
+    return node.body.children.length === 1
+      ? leftMathClassOfNode(node.body.children[0])
+      : 'ord';
   }
   // 裁定 6（修订）：\color 隐式体节点间距类透传（KaTeX makeFragment 语义），
   // 对外前边界取体内首元素的有效左缘间距类，`\color{red} 2 + 3` 与 `2 + 3`
@@ -89,11 +112,30 @@ export function rightMathClassOfNode(node: FormulaNode): MathClass {
   if (node.type === 'delimiters') {
     return 'close';
   }
+  if (node.type === 'font' && node.form === 'argument') {
+    const last = node.body.children[node.body.children.length - 1];
+    return node.body.children.length === 1 && last !== undefined
+      ? rightMathClassOfNode(last)
+      : 'ord';
+  }
   if (node.type === 'color' && node.command === 'color') {
     const last = node.body.children[node.body.children.length - 1];
     return last === undefined ? 'ord' : rightMathClassOfNode(last);
   }
   return mathClassOfNode(node);
+}
+
+/** binrelClass（mclass.ts 口径）：体首元素解一层 group → bin/rel 取该类，否则 Ord。 */
+function binrelClass(body: FormulaRow): MathClass {
+  let node: FormulaNode | undefined = body.children[0];
+  if (node?.type === 'group' && node.body.children.length > 0) {
+    node = node.body.children[0];
+  }
+  if (node === undefined) {
+    return 'ord';
+  }
+  const cls = mathClassOfNode(node);
+  return cls === 'bin' || cls === 'rel' ? cls : 'ord';
 }
 
 /** 相邻原子间距（em 值）：返回 0 表示不加间距。 */
