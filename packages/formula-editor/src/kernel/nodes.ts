@@ -83,6 +83,13 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
       return [{ role: 'body', row: node.body }];
     case 'matrix':
       return node.cells.map((row) => ({ role: 'cell' as const, row }));
+    case 'multiline':
+      // 行主序展平（rows[r][c] 顺序），与矩阵 cells 同口径：Tab 顺行序移动。
+      return node.rows.flat().map((row) => ({ role: 'cell' as const, row }));
+    case 'substack':
+      return node.rows.map((row) => ({ role: 'cell' as const, row }));
+    case 'cr':
+      return [];
     default: {
       // 编译期穷举保护：新增节点类型而未加子行分支时立即报编译错误。
       const unhandled: never = node;
@@ -130,6 +137,9 @@ export function canAttachScript(node: FormulaNode | undefined): node is FormulaN
       return false;
     case 'spacing':
       // 间距原子不是可挂角标的底数。
+      return false;
+    case 'cr':
+      // 顶层换行节点是行流 break，不是可挂角标的底数。
       return false;
     case 'overunder':
       // 花括号（overbrace/underbrace）的注记是自身 note 槽，不再包 scripts；

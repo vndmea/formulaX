@@ -323,6 +323,26 @@ function moveVertically(
       ? { rowId: cell.id, offset: Math.min(caret.offset, cell.children.length) }
       : caret;
   }
+  if (node.type === 'multiline' && entry.role === 'cell') {
+    // 多行对齐内上/下移到相邻行的同列单元（行参差，目标行无该列则回落）。
+    for (let row = 0; row < node.rows.length; row += 1) {
+      const column = node.rows[row].findIndex((cell) => cell.id === caret.rowId);
+      if (column >= 0) {
+        const target = node.rows[row + (up ? -1 : 1)]?.[column];
+        return target
+          ? { rowId: target.id, offset: Math.min(caret.offset, target.children.length) }
+          : caret;
+      }
+    }
+  }
+  if (node.type === 'substack' && entry.role === 'cell') {
+    // \substack 内上/下移到相邻行（单列）。
+    const position = node.rows.findIndex((cell) => cell.id === caret.rowId);
+    const target = node.rows[position + (up ? -1 : 1)];
+    return target
+      ? { rowId: target.id, offset: Math.min(caret.offset, target.children.length) }
+      : caret;
+  }
   if (node.type === 'operator') {
     target = up
       ? (entry.role === 'sub' ? node.sup : undefined)
@@ -356,6 +376,28 @@ export function moveNextPlaceholderTarget(doc: FormulaDoc, selection: FormulaCar
       const position = node.cells.findIndex((cell) => cell.id === caret.rowId);
       if (position >= 0) {
         const next = node.cells[position + 1];
+        if (next) {
+          return { rowId: next.id, offset: 0 };
+        }
+        return { rowId: row.id, offset: index + 1 };
+      }
+    }
+    // 多行对齐/子栈内 Tab 按行主序移到下一单元格，末单元格移出（matrix 同口径）。
+    if (node.type === 'multiline') {
+      const flat = node.rows.flat();
+      const position = flat.findIndex((cell) => cell.id === caret.rowId);
+      if (position >= 0) {
+        const next = flat[position + 1];
+        if (next) {
+          return { rowId: next.id, offset: 0 };
+        }
+        return { rowId: row.id, offset: index + 1 };
+      }
+    }
+    if (node.type === 'substack') {
+      const position = node.rows.findIndex((cell) => cell.id === caret.rowId);
+      if (position >= 0) {
+        const next = node.rows[position + 1];
         if (next) {
           return { rowId: next.id, offset: 0 };
         }

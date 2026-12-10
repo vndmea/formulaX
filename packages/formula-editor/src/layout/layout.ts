@@ -5,6 +5,8 @@ import type { FormulaDoc, FormulaNode, FormulaRow, FormulaRowRole, MathFontFamil
 import { layoutAccentNode } from './accent';
 import { resolveFunctionFont, resolveSymbolGlyph } from './font';
 import { layoutMatrixNode } from './matrix';
+import { layoutMultilineNode, layoutSubstackNode } from './multiline';
+import { SUBSTACK_FONT_SCALE, isCenteredEnv } from '../kernel/multiline-env';
 import { layoutOperatorNode } from './operators';
 import { layoutOverUnderNode } from './overunder';
 import { textStyleOf } from './text';
@@ -51,6 +53,7 @@ function layoutRow(
   maxWidth = Number.POSITIVE_INFINITY,
   textStyle?: TextStyle,
   mathFamily?: MathFontFamily,
+  leadingBinrel = false,
 ): { box: MeasuredBox; lines: FormulaVisualLine[] } {
   const box: MeasuredBox = { kind: 'row', nodeId: row.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
   const items = row.children.map((node) => layoutNode(node, fontSize, metrics, textStyle, mathFamily));
@@ -64,7 +67,16 @@ function layoutRow(
 
   const lines: FormulaVisualLine[] = [];
   let start = 0;
+  // 对齐单元格空组前缀技巧（5-P9 裁定 5）：行首 =/+ 等关系/二元符按二元口径参与
+  // 左边间距（KaTeX 在每个 & 单元首 bin/rel 前置空 Ord 组同义）——探针 `a&=b`
+  // 的 `=` 两侧间距与行内 `a=b` 同值。仅多行对齐单元启用（matrix 网格单元不受影响）。
   let width = 0;
+  if (leadingBinrel && row.children.length > 0) {
+    const firstClass = leftMathClassOfNode(row.children[0]);
+    if (firstClass === 'bin' || firstClass === 'rel') {
+      width += interAtomGapEm('ord', firstClass) * fontSize;
+    }
+  }
   let ascent = 0;
   let descent = 0;
   let y = 0;
@@ -89,6 +101,18 @@ function layoutRow(
   }
 
   for (const [index, item] of items.entries()) {
+    // 顶层 `\\` 换行节点（5-P9）：结束当前行；cr 占位零宽落当前行尾，
+    // 下一行自 index+1 起、行首不加自动间距（与软换行同口径）。
+    const isCr = row.children[index].type === 'cr';
+    if (isCr) {
+      item.x = width;
+      item.y = y + ascent;
+      item.width = 0;
+      item.height = 0;
+      finishLine(index);
+      start = index + 1;
+      continue;
+    }
     if (index > start) {
       // 原子间距（EDITOR-005）：行首不加，换行后的行首同样不加。
       // 间距按「前项右缘类 × 后项左缘类」取值：定界符组左缘是开符号
@@ -197,6 +221,28 @@ function layoutNode(
     const cellFontSize = node.env === 'smallmatrix' ? fontSize * 0.7 : fontSize;
     const cellBoxes = node.cells.map((cell) => layoutRow(cell, 'cell', cellFontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box);
     return layoutMatrixNode(node, cellBoxes, cellFontSize, fontSize);
+  }
+  if (node.type === 'multiline') {
+    // 多行对齐：单元格整字号布好，行参差（rows[r][c]），对齐列管道由 multiline 模块完成。
+    // 对齐模式（非 gather 系）单元格首 bin/rel 启用空组前缀左边间距（裁定 5）。
+    const leadingBinrel = !isCenteredEnv(node.env);
+    const rowBoxes = node.rows.map((rowCells) =>
+      rowCells.map((cell) =>
+        layoutRow(cell, 'cell', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, leadingBinrel).box,
+      ),
+    );
+    return layoutMultilineNode(node, rowBoxes, fontSize);
+  }
+  if (node.type === 'substack') {
+    // \substack：脚本尺寸（×0.7）单元格，单列居中、行距 0.05em。
+    const cellBoxes = node.rows.map((row) =>
+      layoutRow(row, 'cell', fontSize * SUBSTACK_FONT_SCALE, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box,
+    );
+    return layoutSubstackNode(node, cellBoxes, fontSize);
+  }
+  if (node.type === 'cr') {
+    // 顶层换行：零尺寸占位，layoutRow 内按行流折行接入（不在此产生几何）。
+    return box;
   }
   if (node.type === 'spacing') {
     // 显式间距原子：无字形、零高度，宽度 = 显式间距 em × 字号。

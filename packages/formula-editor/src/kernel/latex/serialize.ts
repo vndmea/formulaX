@@ -95,6 +95,19 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       }
       return '\\begin{' + node.env + '}' + arg + body + '\\end{' + node.env + '}';
     }
+    case 'multiline': {
+      // 行序列：行内 `&` 连接对齐单元格、行间 `\\` 分隔。alignedat 取参 {n} 回写
+      // 数值（导入按正整数校验，规范形无前导零）。`&` 与 `\\` 均非字母控制字，
+      // 无需 serializeRow 的前缀空格分隔。
+      const arg = node.pairs !== undefined ? '{' + node.pairs + '}' : '';
+      const body = node.rows.map((rowCells) => rowCells.map(serializeRow).join('&')).join('\\\\');
+      return '\\begin{' + node.env + '}' + arg + body + '\\end{' + node.env + '}';
+    }
+    case 'substack':
+      // 单列行序列按 `\\` 连接（`\\` 非字母控制字，无粘连）；
+      return '\\substack{' + node.rows.map(serializeRow).join('\\\\') + '}';
+    case 'cr':
+      return '\\\\';
     case 'spacing':
       return '\\' + node.command;
     case 'frac': {
