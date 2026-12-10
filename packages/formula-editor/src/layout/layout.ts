@@ -1,15 +1,15 @@
 import { getChildRows } from '../kernel/nodes';
 import { getSpacing } from '../kernel/spacing';
 import { getText } from '../kernel/text';
-import type { FormulaDoc, FormulaNode, FormulaRow, FormulaRowRole } from '../kernel/types';
+import type { FormulaDoc, FormulaNode, FormulaRow, FormulaRowRole, MathFontFamily } from '../kernel/types';
 import { layoutAccentNode } from './accent';
+import { resolveFunctionFont, resolveSymbolGlyph } from './font';
 import { layoutMatrixNode } from './matrix';
 import { layoutOperatorNode } from './operators';
 import { layoutOverUnderNode } from './overunder';
 import { textStyleOf } from './text';
 import type { TextStyle } from './text';
 import {
-  fontStyleOfNode,
   interAtomGapEm,
   leftMathClassOfNode,
   rightMathClassOfNode,
@@ -50,9 +50,10 @@ function layoutRow(
   metrics: FormulaMetrics,
   maxWidth = Number.POSITIVE_INFINITY,
   textStyle?: TextStyle,
+  mathFamily?: MathFontFamily,
 ): { box: MeasuredBox; lines: FormulaVisualLine[] } {
   const box: MeasuredBox = { kind: 'row', nodeId: row.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
-  const items = row.children.map((node) => layoutNode(node, fontSize, metrics, textStyle));
+  const items = row.children.map((node) => layoutNode(node, fontSize, metrics, textStyle, mathFamily));
   if (items.length === 0) {
     box.width = fontSize * (role === 'root' ? 2.5 : 0.875);
     box.height = fontSize * 1.25;
@@ -117,7 +118,13 @@ function layoutRow(
   return { box, lines };
 }
 
-function layoutNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics, textStyle?: TextStyle): MeasuredBox {
+function layoutNode(
+  node: FormulaNode,
+  fontSize: number,
+  metrics: FormulaMetrics,
+  textStyle?: TextStyle,
+  mathFamily?: MathFontFamily,
+): MeasuredBox {
   const box: MeasuredBox = { kind: node.type, nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
   if (node.type === 'symbol') {
     // 文本模式：字符按文本样式（字体族/字重/体式）度量，正体默认（与数学模式
@@ -139,24 +146,54 @@ function layoutNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics
         fontWeight: textStyle.fontWeight,
       };
     }
-    const fontStyle = fontStyleOfNode(node);
-    const text = metrics.measureText(node.value, { fontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle });
-    return { ...box, ...text, ascent: text.height / 2, text: node.value, fontSize, fontStyle };
+    // 数学模式：数学字族语境（mathFamily）逐后代传播，符号字形在此解析
+    // （Unicode 映射 / 系统栈覆盖 / 自然体式）后按解析结果度量与绘制。
+    const resolved = resolveSymbolGlyph(node, mathFamily);
+    const text = metrics.measureText(resolved.glyph, {
+      fontSize,
+      fontFamily: resolved.fontFamily ?? FORMULA_FONT_FAMILY,
+      fontStyle: resolved.fontStyle,
+      fontWeight: resolved.fontWeight,
+    });
+    return {
+      ...box, ...text,
+      ascent: text.height / 2,
+      text: resolved.glyph,
+      fontSize,
+      fontStyle: resolved.fontStyle,
+      ...(resolved.fontFamily !== undefined ? { fontFamily: resolved.fontFamily } : {}),
+      ...(resolved.fontWeight !== undefined ? { fontWeight: resolved.fontWeight } : {}),
+    };
   }
   if (node.type === 'function') {
     // 函数原子：正体、整字号、以函数名为文本的单文字原子。
-    const text = metrics.measureText(node.name, { fontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' });
-    return { ...box, ...text, ascent: text.height / 2, text: node.name, fontSize, fontStyle: 'normal' };
+    // 数学字族语境覆盖字体族/字重（函数名恒正体，不随 \mathit 斜体）。
+    const resolved = resolveFunctionFont(mathFamily);
+    const text = metrics.measureText(node.name, {
+      fontSize,
+      fontFamily: resolved.fontFamily ?? FORMULA_FONT_FAMILY,
+      fontStyle: 'normal',
+      fontWeight: resolved.fontWeight,
+    });
+    return {
+      ...box, ...text,
+      ascent: text.height / 2,
+      text: node.name,
+      fontSize,
+      fontStyle: 'normal',
+      ...(resolved.fontFamily !== undefined ? { fontFamily: resolved.fontFamily } : {}),
+      ...(resolved.fontWeight !== undefined ? { fontWeight: resolved.fontWeight } : {}),
+    };
   }
   if (node.type === 'operator') {
     // 限位按上下标字号规则布好，字形与定位由 operators 模块完成。
-    const subBox = node.sub ? layoutRow(node.sub, 'sub', fontSize * 0.68, metrics).box : undefined;
-    const supBox = node.sup ? layoutRow(node.sup, 'sup', fontSize * 0.68, metrics).box : undefined;
+    const subBox = node.sub ? layoutRow(node.sub, 'sub', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box : undefined;
+    const supBox = node.sup ? layoutRow(node.sup, 'sup', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box : undefined;
     return layoutOperatorNode(node, subBox, supBox, fontSize, metrics);
   }
   if (node.type === 'matrix') {
     // 单元格按整字号布好（空单元格走 placeholder 宽度规则），网格与标记由 matrix 模块完成。
-    const cellBoxes = node.cells.map((cell) => layoutRow(cell, 'cell', fontSize, metrics).box);
+    const cellBoxes = node.cells.map((cell) => layoutRow(cell, 'cell', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box);
     return layoutMatrixNode(node, cellBoxes, fontSize);
   }
   if (node.type === 'spacing') {
@@ -166,13 +203,15 @@ function layoutNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics
   }
   if (node.type === 'accent') {
     // 重音：base 整字号布好，字形与定位由 accent 模块完成（宽体字形随 base 拉满）。
-    const baseBox = layoutRow(node.base, 'base', fontSize, metrics).box;
+    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box;
     return layoutAccentNode(node, baseBox, fontSize, metrics);
   }
   if (node.type === 'overunder') {
     // over/under：base 整字号、注记槽 0.68 倍字号布好，定位由 overunder 模块完成。
-    const baseBox = layoutRow(node.base, 'base', fontSize, metrics).box;
-    const noteBox = node.note ? layoutRow(node.note, 'note', fontSize * 0.68, metrics).box : undefined;
+    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box;
+    const noteBox = node.note
+      ? layoutRow(node.note, 'note', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box
+      : undefined;
     return layoutOverUnderNode(node, baseBox, noteBox, fontSize, metrics);
   }
   if (node.type === 'text') {
@@ -194,7 +233,8 @@ function layoutNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics
     // 颜色（前景色上下文）：body 按数学模式整字号布好（体内部保留自动间距），
     // 整体包一层 'color' 盒、fill 记录前景色——后代 glyph/记号 fill 继承此色。
     // 间距类透传（\color 隐式体对外首/末边缘）由 spacing.ts 边缘函数处理。
-    const bodyBox = layoutRow(node.body, 'body', fontSize, metrics).box;
+    // 数学字族语境穿过 color 节点继续向体传播（ink 与字体两管道彼此独立）。
+    const bodyBox = layoutRow(node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box;
     box.width = bodyBox.width;
     box.height = bodyBox.height;
     box.ascent = bodyBox.ascent;
@@ -223,12 +263,39 @@ function layoutNode(node: FormulaNode, fontSize: number, metrics: FormulaMetrics
     }
     return box;
   }
+  if (node.type === 'font') {
+    // 数学字族语境：族按后代传播，内层 font 覆盖外层（options.withFont 语义）。
+    // body 数学模式整字号布好（体内部保留自动间距），整体包一层 'font' 盒。
+    // 字形解析在 symbol/function 叶处按 mathFamily 完成（体现族/字重/体式/映射）。
+    const bodyBox = layoutRow(
+      node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, node.family,
+    ).box;
+    box.width = bodyBox.width;
+    box.height = bodyBox.height;
+    box.ascent = bodyBox.ascent;
+    box.children = [bodyBox];
+    return box;
+  }
+  if (node.type === 'pmb') {
+    // \pmb 伪粗体：body 数学模式整字号布好（体内部保留自动间距），
+    // 整体包一层 'pmb' 盒、textShadow 记录叠影参数——后代 glyph 继承此叠影；
+    // 体盒度量不变（shadow 不参与布局）。字体语境穿过 pmb 继续向体传播。
+    const bodyBox = layoutRow(
+      node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily,
+    ).box;
+    box.width = bodyBox.width;
+    box.height = bodyBox.height;
+    box.ascent = bodyBox.ascent;
+    box.children = [bodyBox];
+    box.textShadow = '0.02em 0.01em 0.04px';
+    return box;
+  }
   const slots = getChildRows(node).map(({ role, row }) => {
     const size = role === 'index' ? fontSize * 0.55
       : role === 'sub' || role === 'sup' ? fontSize * 0.68
       : node.type === 'frac' && node.style === 'text' ? fontSize * FRAC_TEXT_SCALE
       : fontSize;
-    return layoutRow(row, role, size, metrics).box;
+    return layoutRow(row, role, size, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box;
   });
   box.children = slots;
   const first = slots[0];

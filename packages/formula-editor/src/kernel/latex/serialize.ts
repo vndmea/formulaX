@@ -143,6 +143,21 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       }
       return '\\colorbox{' + node.background + '}{' + body + '}';
     }
+    case 'font': {
+      if (node.form === 'switch') {
+        // 开关形（\rm 系）：隐式体吸到组界/EOF，恒为所在行末元素（isLast）。
+        // 裸出 `\rm body`（body 以字母开头补空格防粘连为 \rmx）；非行末兜底
+        // 花括号包裹（\color 同构，防御性——正常解析下开关形恒为行末）。
+        const body = serializeRow(node.body);
+        const sep = body !== '' && startsWithAsciiLetter(body) ? ' ' : '';
+        const core = '\\' + node.command + sep + body;
+        return isLast ? core : '{' + core + '}';
+      }
+      // 参数形 + binrel 形：显式体恒 braced（\mathrm{{x}} 已 normalize 折叠为 \mathrm{x}）。
+      return '\\' + node.command + braced(node.body);
+    }
+    case 'pmb':
+      return '\\pmb' + braced(node.body);
     default: {
       // 编译期穷举保护：新增节点类型而未加序列化分支时立即报编译错误，
       // 而不是把节点静默序列化成空串（pro0813 §10 建议）。

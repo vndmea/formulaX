@@ -11,12 +11,15 @@ import { getFunctionAtom, getSymbol } from '../symbols';
 import { getSpacing } from '../spacing';
 import { getAccent, getOverUnder } from '../accents';
 import { getText, isTextCharacter, foldTextWhitespace } from '../text';
+import { getFontEntry, isPmbCommand } from '../font';
+import type { FormulaFontEntry } from '../font';
 import { parseColorValue } from '../color';
 import type { FormulaOverUnderEntry } from '../accents';
 import type {
   FormulaDiagnostic,
   FormulaDiagnosticType,
   FormulaDoc,
+  FormulaFontNode,
   FormulaMatrixEnv,
   FormulaNode,
   FormulaOperatorNode,
@@ -238,6 +241,15 @@ export function parseLatex(source: string): ParseLatexResult {
         return { type: 'colorBox', id: createNodeId('colorBox'), background, border, body: parseTextContent() };
       }
       default: {
+        const fontEntry = getFontEntry(command);
+        if (fontEntry) {
+          return parseFont(fontEntry, stops);
+        }
+        if (isPmbCommand(command)) {
+          // \pmb 伪粗体：体 = 显式参数（不 normalize；间距 binrelClass 在 spacing.ts
+          // 内自行解一层组边界取首元素）。
+          return { type: 'pmb', id: createNodeId('pmb'), body: parseArgument(stops) };
+        }
         const accent = getAccent(command);
         if (accent) {
           return { type: 'accent', id: createNodeId('accent'), command: accent.command, base: parseArgument(stops) };
@@ -372,6 +384,35 @@ export function parseLatex(source: string): ParseLatexResult {
   function parseArgument(stops: readonly string[]): FormulaRow {
     skipWhitespace();
     return src[cursor] === '{' ? parseBracedRow() : createRow([parseAtom(stops)]);
+  }
+
+  /**
+   * KaTeX normalizeArgument / A3 口径：仅解一层——单元素花括号组解包为原子存体。
+   * `\mathrm{{+}}` 体 = `+` 原子（间距 bin，同 `\mathrm{+}`）；`\mathrm{{{+}}}` 仅解
+   * 一层（剩一层组）。保存规范形随解包折叠（`\mathrm{{x}}` → `\mathrm{x}`）。
+   */
+  function normalizeArgument(body: FormulaRow): FormulaRow {
+    if (body.children.length === 1 && body.children[0].type === 'group') {
+      return body.children[0].body;
+    }
+    return body;
+  }
+
+  /** 数学字族命令（font 节点）解析：开关形隐式体 / 参数形与 binrel 形显式体。 */
+  function parseFont(entry: FormulaFontEntry, stops: readonly string[]): FormulaFontNode {
+    const body = entry.form === 'switch'
+      // 开关形（\rm 系）：隐式体到组边界——\color 机制复用（不消费停止记号、EOF 返回）。
+      ? parseRow(stops, { consume: false, eofReturns: true })
+      // 参数形 + binrel 形：显式体（parseArgument）+ normalizeArgument（仅解一层）。
+      : normalizeArgument(parseArgument(stops));
+    return {
+      type: 'font',
+      id: createNodeId('font'),
+      command: entry.command,
+      family: entry.family,
+      form: entry.form,
+      body,
+    };
   }
 
   function parseBracedRow(): FormulaRow {
