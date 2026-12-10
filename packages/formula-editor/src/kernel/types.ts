@@ -230,6 +230,49 @@ export interface FormulaFontNode {
 }
 
 /**
+ * 多行对齐环境（批次四第二包 5-P9）：aligned/alignedat/gather/gather*、gathered/split。
+ * alignedat 带必选取参 {n}（正整数列对数）；gather/gather*、split 仅公式顶层合法。
+ */
+export type MultilineEnv =
+  | 'aligned'
+  | 'alignedat'
+  | 'gather'
+  | 'gather*'
+  | 'gathered'
+  | 'split';
+
+/**
+ * 多行对齐节点（5-P9）：rows 为行序列，行 = 对齐单元格序列（`&` 切换对齐单元，
+ * 与矩阵列分隔语义分叉，故不复用 matrix 节点）。对齐模式列 0=r、1=l 交替，
+ * 对间列距 1em、对内 0em（alignedat 全 0em）；gather 系单列居中。行距 0.25em
+ * （AMS 多行族）。整体按 Ord 参与六类自动间距。空体合法（单空行结构）。
+ */
+export interface FormulaMultilineNode {
+  type: 'multiline';
+  id: FormulaNodeId;
+  env: MultilineEnv;
+  rows: FormulaRow[][];
+  /** alignedat 取参 {n}（正整数列对数）；仅 alignedat 环境存在该字段。 */
+  pairs?: number;
+}
+
+/**
+ * \substack 节点（5-P9）：脚本尺寸（字号 ×0.7）、单列居中、行距 0.05em，
+ * 体为行序列按 `\\` 分行。整体按 Ord（算符上下限典型位，脚本档不改变间距类）。
+ */
+export interface FormulaSubstackNode {
+  type: 'substack';
+  id: FormulaNodeId;
+  rows: FormulaRow[];
+}
+
+/** 顶层 `\\` 换行节点（5-P9）：行流内联、无子槽、无间距类（break 节点），布局折行无附加间距。 */
+export interface FormulaCrNode {
+  type: 'cr';
+  id: FormulaNodeId;
+}
+
+/**
  * \pmb 伪粗体（批次三第三包）。体为显式参数（parseArgument）。
  * 渲染以 textShadow "0.02em 0.01em 0.04px" 叠影近似粗体，体盒度量不变（影不参与布局）。
  * 间距类 = binrelClass（取 body 首元素的有效间距类——参数括号已由 parseArgument 消费，体原样）。
@@ -276,7 +319,10 @@ export type FormulaNode =
   | FormulaColorNode
   | FormulaColorBoxNode
   | FormulaFontNode
-  | FormulaPmbNode;
+  | FormulaPmbNode
+  | FormulaMultilineNode
+  | FormulaSubstackNode
+  | FormulaCrNode;
 
 export type FormulaRowRole =
   | 'root'

@@ -138,6 +138,17 @@ function updateRowWithin(
       const cells = node.cells.map((cell) => updateRowWithin(cell, rowId, updater));
       return cells.some((cell, index) => cell !== node.cells[index]) ? { ...node, cells } : node;
     }
+    if (node.type === 'multiline') {
+      const rows = node.rows.map((rowCells) => {
+        const cells = rowCells.map((cell) => updateRowWithin(cell, rowId, updater));
+        return cells.some((cell, index) => cell !== rowCells[index]) ? cells : rowCells;
+      });
+      return rows.some((rowCells, index) => rowCells !== node.rows[index]) ? { ...node, rows } : node;
+    }
+    if (node.type === 'substack') {
+      const rows = node.rows.map((cell) => updateRowWithin(cell, rowId, updater));
+      return rows.some((cell, index) => cell !== node.rows[index]) ? { ...node, rows } : node;
+    }
     let updated = node;
     for (const slot of getChildRows(node)) {
       const child = updateRowWithin(slot.row, rowId, updater);

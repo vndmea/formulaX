@@ -15,6 +15,12 @@ import { getFontEntry, isPmbCommand } from '../font';
 import type { FormulaFontEntry } from '../font';
 import { parseColorValue } from '../color';
 import { isMatrixEnv, isStarEnv, parseColSpec } from '../matrix-env';
+import {
+  isCenteredEnv,
+  isMultilineEnv,
+  isPairsArgEnv,
+  isTopLevelOnlyEnv,
+} from '../multiline-env';
 import type { FormulaOverUnderEntry } from '../accents';
 import type {
   FormulaDiagnostic,
@@ -22,6 +28,7 @@ import type {
   FormulaDoc,
   FormulaFontNode,
   FormulaMatrixEnv,
+  FormulaMultilineNode,
   FormulaNode,
   FormulaOperatorNode,
   FormulaOverUnderNode,
@@ -30,6 +37,7 @@ import type {
   MatrixAlign,
   MatrixHline,
   MatrixRowSeparator,
+  MultilineEnv,
 } from '../types';
 
 export type ParseLatexResult =
@@ -48,6 +56,7 @@ class ParseError extends Error {
 
 const LETTER = /^[A-Za-z]$/;
 const WHITESPACE = /\s/;
+const DIGIT = /^[0-9]$/;
 
 export function parseLatex(source: string): ParseLatexResult {
   const src = source ?? '';
@@ -78,6 +87,7 @@ export function parseLatex(source: string): ParseLatexResult {
   function parseRow(
     stops: readonly string[] = [],
     options: { consume?: boolean; eofReturns?: boolean } = {},
+    topLevel = false,
   ): FormulaRow {
     const children: FormulaNode[] = [];
     for (;;) {
@@ -111,12 +121,12 @@ export function parseLatex(source: string): ParseLatexResult {
           ? { ...previous, [role]: script }
           : { type: 'scripts', id: createNodeId('scripts'), base: previous.type === 'group' ? previous.body : createRow([previous]), [role]: script };
       } else {
-        children.push(parseAtom(stops));
+        children.push(parseAtom(stops, topLevel));
       }
     }
   }
 
-  function parseAtom(stops: readonly string[]): FormulaNode {
+  function parseAtom(stops: readonly string[], topLevel = false): FormulaNode {
     const start = cursor;
     const char = src[cursor];
     if (isFormulaCharacter(char)) {
@@ -136,6 +146,16 @@ export function parseLatex(source: string): ParseLatexResult {
     }
     if (char !== '\\') {
       throw new ParseError('invalid-character', start, 'expected a supported formula item');
+    }
+    // 顶层 \\ 换行（5-P9）：仅公式顶层合法（组内/环境内沿旧不支持口径——那里 \\ 是行
+    // 分隔符或不被识别）。`[size]` 可选取参不支持（裁定 6，登记延后）→ invalid-character。
+    if (topLevel && src.startsWith('\\\\', cursor)) {
+      cursor += 2;
+      skipWhitespace();
+      if (src[cursor] === '[') {
+        throw new ParseError('invalid-character', cursor, 'the optional [size] argument of \\\\ is not supported yet');
+      }
+      return { type: 'cr', id: createNodeId('cr') };
     }
     const command = readCommandName();
     switch (command) {
@@ -167,8 +187,18 @@ export function parseLatex(source: string): ParseLatexResult {
       }
       case 'right':
         throw new ParseError('unexpected-close', start, 'unexpected \\right');
-      case 'begin':
-        return parseEnvironment(start, readGroupName());
+      case 'begin': {
+        const envName = readGroupName();
+        if (isMatrixEnv(envName)) {
+          return parseEnvironment(start, envName);
+        }
+        if (isMultilineEnv(envName)) {
+          return parseMultilineEnvironment(start, envName, topLevel);
+        }
+        throw new ParseError('unsupported-command', start, 'unsupported LaTeX environment ' + envName);
+      }
+      case 'substack':
+        return parseSubstack();
       case 'end':
         throw new ParseError('unexpected-close', start, 'unexpected \\end');
       case 'int':
@@ -485,6 +515,131 @@ export function parseLatex(source: string): ParseLatexResult {
     };
   }
 
+  /**
+   * 解析多行对齐环境体（5-P9）：`&` 切换对齐单元格、`\\` 分行。alignedat 必选取参
+   * {n}（正整数列对数，裁定 2）；gather 系与 split 仅公式顶层合法（topLevel 口径，
+   * 裁定 4）；gather 系单列居中（`&` 非法）；split 最多一对（2 列，越界诊断）。
+   * 末尾 `\\` 直接产生的空行按矩阵既有口径丢弃；空环境退化为单空行结构（emptySingleRow）。
+   */
+  function parseMultilineEnvironment(beginStart: number, env: MultilineEnv, topLevel: boolean): FormulaMultilineNode {
+    if (isTopLevelOnlyEnv(env) && !topLevel) {
+      throw new ParseError('unsupported-command', beginStart, `\\begin{${env}} can be used only at the top level`);
+    }
+
+    let pairs: number | undefined;
+    if (isPairsArgEnv(env)) {
+      pairs = readPositiveIntegerArg(env);
+    }
+
+    const cellStops = ['&', '\\end', '\\\\'];
+    const rows: FormulaRow[][] = [];
+    rows.push([]);
+
+    for (;;) {
+      rows[rows.length - 1].push(parseRow(cellStops, { consume: false, eofReturns: true }));
+      skipWhitespace();
+      if (src[cursor] === '&') {
+        if (isCenteredEnv(env)) {
+          throw new ParseError('invalid-character', cursor, `no alignment tabs are allowed in ${env}`);
+        }
+        // alignedat 列数钉死为 2×n；split 上限 1 对（2 列）。其余对齐环境列数由行内单元数最大值推导。
+        const maxCells = pairs !== undefined ? pairs * 2 : env === 'split' ? 2 : Number.POSITIVE_INFINITY;
+        if (rows[rows.length - 1].length >= maxCells) {
+          throw new ParseError('invalid-character', cursor, 'too many alignment tabs in this row');
+        }
+        cursor += 1;
+        continue;
+      }
+      if (src.startsWith('\\\\', cursor)) {
+        cursor += 2;
+        rows.push([]);
+        continue;
+      }
+      if (matches('\\end')) {
+        const endStart = cursor;
+        cursor += 4;
+        const closeEnv = readGroupName();
+        if (closeEnv !== env) {
+          throw new ParseError('mismatched-environment', endStart, `\\end{${closeEnv}} does not match \\begin{${env}}`);
+        }
+        break;
+      }
+      if (cursor === src.length) {
+        throw new ParseError('unclosed-environment', cursor, `\\begin{${env}} is not closed`);
+      }
+      throw new ParseError('invalid-character', cursor, 'unexpected content in environment');
+    }
+
+    // 丢弃末尾 `\\` 直接产生的空行（矩阵既有口径）。
+    const trailingEmpty =
+      rows.length > 1 && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0].children.length === 0;
+    if (trailingEmpty) {
+      rows.pop();
+    }
+
+    return {
+      type: 'multiline',
+      id: createNodeId('multiline'),
+      env,
+      rows,
+      ...(pairs !== undefined ? { pairs } : {}),
+    };
+  }
+
+  /** 读取 alignedat 的 {n} 列对数取参并校验正整数（位置 = 取参组首，裁定 2）。 */
+  function readPositiveIntegerArg(env: MultilineEnv): number {
+    skipWhitespace();
+    if (src[cursor] !== '{') {
+      throw new ParseError('invalid-character', cursor, `\\begin{${env}} requires a braced positive-integer argument`);
+    }
+    cursor += 1;
+    const argStart = cursor;
+    while (cursor < src.length && DIGIT.test(src[cursor])) {
+      cursor += 1;
+    }
+    if (cursor === src.length || src[cursor] !== '}') {
+      throw new ParseError('invalid-character', argStart, `\\begin{${env}} requires a positive-integer argument`);
+    }
+    const raw = src.slice(argStart, cursor);
+    cursor += 1;
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 1) {
+      throw new ParseError('invalid-character', argStart, `\\begin{${env}} requires a positive-integer argument`);
+    }
+    return n;
+  }
+
+  /** 解析 \substack 体（5-P9）：单列居中行序列，`\\` 分行；末尾空行丢弃。 */
+  function parseSubstack(): FormulaNode {
+    skipWhitespace();
+    if (src[cursor] !== '{') {
+      throw new ParseError('unclosed-group', cursor, 'expected a braced group for \\substack');
+    }
+    cursor += 1;
+    const rows: FormulaRow[] = [];
+    for (;;) {
+      rows.push(parseRow(['\\\\', '}'], { consume: false, eofReturns: true }));
+      skipWhitespace();
+      if (src.startsWith('\\\\', cursor)) {
+        cursor += 2;
+        continue;
+      }
+      if (src[cursor] === '}') {
+        cursor += 1;
+        break;
+      }
+      if (cursor === src.length) {
+        throw new ParseError('unclosed-group', cursor, 'expected } to close \\substack');
+      }
+      throw new ParseError('invalid-character', cursor, 'expected \\\\ or } inside \\substack');
+    }
+    const trailingEmpty = rows.length > 1 && rows[rows.length - 1].children.length === 0;
+    if (trailingEmpty) {
+      rows.pop();
+    }
+    return { type: 'substack', id: createNodeId('substack'), rows };
+  }
+
   /** 收集连续 \hline/\hdashline 记号（boundary 由调用方按已完成行数传入）。 */
   function collectBoundaryHlines(target: Array<{ boundary: number; kind: MatrixHline }>, boundary: number): void {
     for (;;) {
@@ -643,7 +798,7 @@ export function parseLatex(source: string): ParseLatexResult {
   }
 
   try {
-    return { ok: true, doc: { type: 'doc', id: createNodeId('doc'), root: parseRow() } };
+    return { ok: true, doc: { type: 'doc', id: createNodeId('doc'), root: parseRow([], {}, true) } };
   } catch (error) {
     if (error instanceof ParseError) {
       return { ok: false, diagnostics: [{ type: error.type, position: error.position, message: error.message }] };
