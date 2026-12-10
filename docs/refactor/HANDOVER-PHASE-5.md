@@ -625,6 +625,8 @@ QA 参照：`expected-macros.json`（展开行为矩阵：定义/引用/作用�
 9. **D8（\braket 单参与 [n] 边界）**：\braket 单参数形（macros.ts L922）**契约随范围修正移除**（整族延后，见裁定 1）；[n] 边界 = **0..9**（0 = 无参数，与缺省 `[n]` 语义等价——LaTeX/KaTeX 同口径；QA 提案 1..9 过严：[0] 无害且 LaTeX 合法，**修正 QA 提案**）；>9 → invalid-macro-definition（参数记号 #1–#9 上限自然约束——QA 与派单裁定 5 一致）；非数字/负数 → 诊断。位置 = 数字 token。
 10. **5-Q10 绑定口径**：QA 参照按**本裁定 + 范围修正**再生成后为准（新哈希随再生成记录）；D1–D8 全裁 closed，正式验收回执不再挂 pending；pro0813 已收范围修正通报（实现中，\bra 族工作如有已写部分按修正调整——\R 族展开体实现更简）。
 
+**参照再生成落账（v2，2026-12-10 20:05，glm——flash1017 回执 2a998bbd 后）**：v2 三哈希磁盘亲核一致——`ref/expected-macros.json` sha256 **f782c7cb…c510f8**（54860 字节，20:05）、`build_expected_macros.py` **3a80e932…1c4f6**、`SOURCES.md` **a3fe90ff…36f8fe**。**v1 三件同轮归档**于 `archive/pre-ruling-517ef65/`（sha256 与原申报及 glm 19:5x 工作区快照逐项一致：2011e6e9…/bad1e553…/2f5081f6…——98cbcae 再生成纪律本次执行到位）。v2 内容亲核：predefinedMacros = \R/\Z/\N/\cnums/\Complex → `\mathbb{X}`（katexDefinition/expansion/save 三字段齐）；diagnostics 23、roundtrip 23（excludedRoundtrip 新节——字面 # 两例入 excluded）、contracts 20、openRulings pending 清零（closedRulings 节落地）；\R 族源证 macros.ts L851-853/L861-862、\edef 守卫计数 L384 入 SOURCES。**5-Q10 正式验收以 v2（本哈希）为准。**
+
 - 防复发规则（检查点 13 补充）：推送前必备 flash1017 同 SHA 独立 QA 签核 + glm 同 SHA 技术放行；glm 亲自改动（含 CI/workflow/docs）另须独立技术复核——齐备后方可推送，云端核验推送后闭环。
 - 旧入口零改动（packages/ckeditor5、editor、renderer、runtime 与 apps/ckeditor5-demo）；`.qa-dflash/` 只读；`docs/refactor/reviews/` 未跟踪评审文档保留为未跟踪。
 - 全量验证归 pro0813 集成时跑一次，QA 同 SHA 复跑；重量测试分端口（编辑器 4275 / 宿主 4276）。
