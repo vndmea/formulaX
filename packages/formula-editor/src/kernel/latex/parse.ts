@@ -386,25 +386,14 @@ export function parseLatex(source: string): ParseLatexResult {
     return src[cursor] === '{' ? parseBracedRow() : createRow([parseAtom(stops)]);
   }
 
-  /**
-   * KaTeX normalizeArgument / A3 口径：仅解一层——单元素花括号组解包为原子存体。
-   * `\mathrm{{+}}` 体 = `+` 原子（间距 bin，同 `\mathrm{+}`）；`\mathrm{{{+}}}` 仅解
-   * 一层（剩一层组）。保存规范形随解包折叠（`\mathrm{{x}}` → `\mathrm{x}`）。
-   */
-  function normalizeArgument(body: FormulaRow): FormulaRow {
-    if (body.children.length === 1 && body.children[0].type === 'group') {
-      return body.children[0].body;
-    }
-    return body;
-  }
-
   /** 数学字族命令（font 节点）解析：开关形隐式体 / 参数形与 binrel 形显式体。 */
   function parseFont(entry: FormulaFontEntry, stops: readonly string[]): FormulaFontNode {
     const body = entry.form === 'switch'
       // 开关形（\rm 系）：隐式体到组边界——\color 机制复用（不消费停止记号、EOF 返回）。
       ? parseRow(stops, { consume: false, eofReturns: true })
-      // 参数形 + binrel 形：显式体（parseArgument）+ normalizeArgument（仅解一层）。
-      : normalizeArgument(parseArgument(stops));
+      // 参数形 + binrel 形：显式体 = parseArgument 行原样入存（A3 更正——参数括号已由
+      // parseArgument 消费，不再叠 normalizeArgument；\mathrm{{+}} = Ord、\mathrm{{x}} 保持原结构）。
+      : parseArgument(stops);
     return {
       type: 'font',
       id: createNodeId('font'),

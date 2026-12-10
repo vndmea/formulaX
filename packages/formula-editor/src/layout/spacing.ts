@@ -125,16 +125,11 @@ export function rightMathClassOfNode(node: FormulaNode): MathClass {
   return mathClassOfNode(node);
 }
 
-/** binrelClass（mclass.ts 口径）：体首元素解一层 group → bin/rel 取该类，否则 Ord。 */
+/** binrelClass（mclass.ts 口径）：体首元素类——bin/rel 取该类，否则 Ord。
+ * 参数括号已由 parseArgument 消费，无需再解 group 层（A3 更正：\boldsymbol{{+}} = Ord）。 */
 function binrelClass(body: FormulaRow): MathClass {
-  let node: FormulaNode | undefined = body.children[0];
-  if (node?.type === 'group' && node.body.children.length > 0) {
-    node = node.body.children[0];
-  }
-  if (node === undefined) {
-    return 'ord';
-  }
-  const cls = mathClassOfNode(node);
+  const node = body.children[0];
+  const cls = node === undefined ? 'ord' : mathClassOfNode(node);
   return cls === 'bin' || cls === 'rel' ? cls : 'ord';
 }
 
