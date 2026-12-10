@@ -32,7 +32,7 @@
 | 5-I7 | 5-P8 实现（批次四第一包：矩阵环境扩展 17 条 = 新增环境 14 + 横切语法 3） | 按「批次四派单」5-P8 表实现：Bmatrix/vmatrix/Vmatrix + `*` 变体 6 + cases 变体 3 + smallmatrix + array 列规格 + hline/hdashline + \cr；列对齐管道 + 定界符扩展；R1–R4 裁定（含 cases 族 1em postgap 基线契约变更 + array `:` 分隔符顺带项）；新增用例申报 | pro0813 | **已完成**（2026-12-10：候选 **b2bc44f**（父 85522cb，15:29:43，11 文件 +851/−77 = 9 M + 2 A，name-status 实测，全部限 formula-editor）交付回执 2ba4b5e2；R1–R4 采纳回执 dae24c2e；glm 技术复核**首轮通过**（diff 逐文件 + 六门亲跑 vitest 48 文件/529 全过 + tsc exit 0 + 内核浏览器 39 全过；旧断言清单 1 项 = matrix.test.ts cases 行距 3.2→3.84（R2 契约变更，随候选申报））；见派发后收货与裁定补充节复核记录） |
 | 5-Q7 | 批次四验收（5-P8 17 条） | 同 SHA 验收记录：逐命令按 EDITOR-008 台账（QA 参照 expected-matrix.json 独立建表，R1–R4 落定后再生成）+ 六道回归门 + **既有 cases AC07 定向复验**（gpt 判定 5033b80b：固定度量 + Chromium，覆盖 1em 首列后列距/0.12em 行距/伸缩花括号/左对齐/编辑行为，结果入验收记录供 5-R7 引用） | flash1017 | **已完成**（2026-12-10：主体 PASS §23（回执 ed43e112）——六门 48/529+26+39+13+AC30+零 diff、QA 夹具 36/36、Chromium AC07 2/2、旧断言清单 1 项复核完整；F1 判定级（insertStructure(array) 保存串不可再导入）判修 9a56d65（方向 B）→ 修复 15941ee → 定向复验 §23.8 全过（回执 c54f4b9d——F1 探针 2/2、vitest 48/531、tsc 0、浏览器 39、测试 HEAD 3e1da79 六子树哈希与 15941ee 逐项一致）；O1 参照措辞观察非阻断（§23.6）；证据 `.qa-dflash/acceptance-b2bc44f/`；见检查点 18） |
 | 5-R7 | 技术放行（5-P8） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **已完成**（2026-12-10：书面放行检查点 18 签发（产品判定 SHA = 15941ee；推送链 = 产品 2 + glm docs 9）；双腿齐备（flash1017 §24 扩展签核回执 fd5d4e65 17:29:55 + pro0813 docs 链复核回执 675aba7f 17:46:17——均推送前落达）后 17:48:46 推送 79775ee（fast-forward 05dc09c..79775ee，无 force）；Actions 48518420005 五任务全绿（17:50:25），远端头 = 79775ee 精确一致；见检查点 18/19） |
-| 5-I8 | 5-P9 实现（批次四第二包：多行对齐环境 7 条，预登记） | 完整表随 5-P8 收口后另拟（aligned/alignedat/gather/gathered/split/substack/顶层 `\\`） | pro0813 | 待 5-P8 收口后派发 |
+| 5-I8 | 5-P9 实现（批次四第二包：多行对齐环境 7 条） | 按本节 5-P9 完整派单表实现：multiline/substack/cr 新节点 + 对齐列管道 + 上下文限制 + 间距裁定；新增用例申报 | pro0813 | **已派发**（2026-12-10：完整派单随检查点 19 同轮落盘（KaTeX array.ts/cr.ts/macros.ts 源实据，克隆 v0.19.1）；QA 前置参照先行照旧（expected-multiline.json 预登记）） |
 | 5-Q8 | 批次四验收（5-P9） | 同 SHA 验收记录（随 5-P9 派单细化） | flash1017 | 待派发 |
 | 5-R8 | 技术放行（5-P9） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | 待派发 |
 
@@ -491,7 +491,31 @@ QA 参照：`expected-matrix.json`（环境契约 18 条（4 基线 + 14 新增�
 **5）下一包衔接**：5-P9（批次四第二包：多行对齐环境 7 条——aligned/alignedat/gather/gathered/split/substack/顶层 `\\`）完整派单随本检查点同轮落盘（预授权，任务表 5-I8/5-Q8/5-R8 已预登记），派发 pro0813。批次四第一包收口报告（处置记录与最终 SHA）经 assistant 汇总上报 gpt（本检查点提交后同轮执行）。本检查点为推送后本地 docs 记录（检查点 15/17 同例），随 5-P9 双签推送。
 
 
-**工作包 5-P9（多行对齐环境 7 条，预登记——完整表随 5-P8 收口后另拟）**：`\begin{aligned}`、`\begin{alignedat}`（对齐列数取参）、`\begin{gather}`、`\begin{gathered}`、`\begin{split}`（equation 内子环境）、`\substack`（算符上下限堆叠，脚本尺寸）、顶层 `\\`（顶层换行节点）。`&` 在对齐环境中为对齐点切换（与矩阵列分隔语义分叉——届时裁定）；结构为行序列新节点而非 matrix 复用，届时按 KaTeX 源逐命令预登记。
+**工作包 5-P9（多行对齐环境 7 条——aligned/alignedat/gather/gathered/split/substack/顶层 `\\`，2026-12-10 派发——批次四第二包，完整表随 5-P8 收口（检查点 19）落盘）**
+
+KaTeX v0.19.1 源实据（.qa-dflash/coverage-diff/katex-repo 浅克隆，tag v0.19.1）：`src/environments/array.ts`——L43（ColSeparationType: align/alignat/gather/small）、L66-73（validateAmsEnvironmentContext：displayMode 限制）、L328-330（jot = 3pt）、L386-391（\jot 行深口径）、L604-610（行距 gap 公式 0.16 + arraystretch−1 + 0.09(jot)，「empirically」注记）、L660-683（列间距：align 模式对间 1em/对内 0em、alignat 与 gather 0em）、L712-799（alignedHandler：列数推导、空组前缀技巧、取参校验、超列诊断、split maxNumCols 2）、L944-980（subarray：单列 l/c、arraystretch 0.5、script 档）、L1032-1093（环境注册：align 系 L1041 numArgs 0、gathered 系 L1055、alignat 系 L1085 numArgs 1）；`src/macros.ts` L369-370（\substack 宏 → `\begin{subarray}{c}#1\end{subarray}`）；`src/functions/cr.ts` L13-40（顶层 `\\`：cr 节点、newLine、可选 [size]）；`src/fontMetrics.ts` L85（ptPerEm 10 → jot = 0.3em）。逐命令预登记：
+
+| 命令 | 结构 | 样例 | 断言点 |
+|---|---|---|---|
+| `\begin{aligned}` | multiline 节点（行序列；行内 `&` 切换对齐单元） | `\begin{aligned}a&=b\\c&=d\end{aligned}` | 列对 r/l 交替（列 0 = r、1 = l、2 = r…）；对间列距 1em、对内 0em；行距 0.25em（裁定 3）；任意上下文合法；roundtrip 保拼写 |
+| `\begin{alignedat}` | 同 aligned + 必选取参 `{n}`（正整数列对数） | `\begin{alignedat}{2}a&=b&c&=d\end{alignedat}` | 对间 0em（alignat 口径）；行超列诊断（KaTeX「Too many math in a row」同口径）；取参非正整数 → 诊断（位置 = 取参组首） |
+| `\begin{gather}` / `\begin{gather*}` | multiline 节点（单列 c 居中行序列） | `\begin{gather}a\\b\end{gather}` | 单列居中；行距 0.25em；**仅公式顶层合法**（display 口径，嵌套 → 诊断）；编号渲染登记延后（本项目无公式编号管道）；两命令保存保拼写区分 |
+| `\begin{gathered}` | 同 gather（上下文不限） | `\begin{gathered}a\\b\end{gathered}` | 单列居中；行距 0.25em；任意上下文合法（KaTeX「ed」后缀口径） |
+| `\begin{split}` | multiline 节点（列对上限 1 对 = 2 列） | `\begin{split}a &= b\\ &= d\end{split}` | 仅 2 列（r/l 各一）；**仅公式顶层合法**（KaTeX 同口径）；列口径同 aligned（对间 1em）；超 2 列 → 诊断 |
+| `\substack` | substack 节点（体 = 行序列，`\\` 分行） | `\sum_{i} \substack{i \in A\\ i > 0}` | 字号 ×0.7、行距 0.05em、单列 c 居中（subarray arraystretch 0.5——R1 smallmatrix 口径同款）；无定界符；任意上下文合法（算符上下限典型位） |
+| 顶层 `\\` | cr 换行节点（行流内联节点、无子槽——KaTeX cr.ts 口径） | `a + b \\ c + d`（公式顶层） | 布局折行（行分隔无附加间距）；roundtrip 保 `\\`；`[size]` 可选取参 → 诊断 + 登记 KaTeX 支持延后（裁定 6）；组内（环境外非顶层）沿用现行不支持口径 |
+
+**裁定（初判，QA 提请偏差报裁定补充）**：
+
+1. **节点模型**：三新形态——multiline 节点（env ∈ {aligned, alignedat, gather, gather*, gathered, split}；rows: 行序列，行 = 对齐单元序列，`&` 为对齐点切换语义与矩阵列分隔分叉——预注册既定）、substack 节点（脚本尺寸行序列）、cr 换行节点（顶层行流内联、无子槽；文档根形态不变）。matrix 节点不复用（对齐/列语义分叉）。
+2. **列与对齐**：对齐模式（aligned/split）列 0=r、1=l、2=r…（KaTeX L775-787）；列距对间（l→下一 r）1em、对内（r→l）0em（L666-673——注释记 \qquad 但 columnspacing 实测 1em，契约取 1em）；alignat 模式（alignedat）对间 0em（L676-677）；gathered 单列 c。aligned 列数 = 行内单元数最大值（KaTeX Case 2）；alignedat 列数 = 2×n，行超列 → 诊断（「Too many math in a row」同口径）；取参非正整数（含非数字/0/负） → invalid 诊断（KaTeX「Number of columns should be a positive integer」同口径，位置 = 取参组首）。
+3. **行距与字号**：AMS 多行环境行距 = **0.25em**（KaTeX L604-610 gap 公式 0.16 + 1 − 1 + 0.09 实测口径；jot = 3pt/ptPerEm 10 = 0.3em——L328-330/L85；**口径差异登记**：本组矩阵基准 0.1em 紧凑口径不适用于 AMS 多行族——多行可读性需要 \jot，LaTeX amsmath 语义为 \openup\jot，本裁定折中采纳 KaTeX MathML 实测值 0.25em）；substack 行距 0.05em + 字号 ×0.7（subarray arraystretch 0.5，R1 同款）；display 档单元样式不区分（单一排版模式——5-P8 裁定 3 同口径）；空体合法（KaTeX emptySingleRow true——L722/1057：`\begin{aligned}\end{aligned}` = 单空行结构）。
+4. **上下文限制**：gather/gather*/split 仅公式顶层合法（KaTeX validateAmsEnvironmentContext displayMode 口径——嵌套使用 → 诊断）；aligned/alignedat/gathered/substack/顶层 `\\` 任意处合法。gather/gather* 编号（autoTag）不渲染——登记延后（无公式编号管道；两命令本项目语义相同、保存保拼写区分）。
+5. **对齐单元首 token 间距语义**：对齐单元行首的 `=`/`+` 等关系/二元符按**二元口径**参与间距（KaTeX L736-745 空组前缀技巧同义——`&` 切换后的 `=` 需正常 mrel 间距）。探针：`a&=b` 对齐环境内 `=` 两侧间距 = `a=b` 行内同值。若实现侵入面超出小边界改动，pro0813 先报 glm 裁定（不擅自绕过）。
+6. **顶层 `\\`**：cr 换行节点布局折行、无附加间距；可选中可删除（结构化删除走行流删除）；跨行导航复用视觉行移动（EDITOR-004 AC05 先例）；`[size]` 可选取参不支持（诊断 + 登记 KaTeX cr.ts L23-25 支持延后——排版批次评审）；`\newline` 不入本包（KaTeX 同节点异入口——文本模式补包评审）。
+7. **保拼写与整体间距**：环境名/取参数字/`\substack`/`\\` 拼写原样保存；multiline 整体 Ord 参与六类间距；substack 整体 Ord（算符上下限位典型——脚本档不改变间距类）；cr 节点无间距类（break 节点）。诊断类型沿用既有家族，实现时定位置口径。
+
+QA 参照：`expected-multiline.json`（5 环境契约 + substack 契约 + 顶层 \\ 契约 + 列对齐/列距矩阵 + 行距实测值 + 上下文诊断矩阵（gather/split 嵌套、alignedat 取参非法、超列、[size] 取参）+ 间距探针（a&=b）+ roundtrip 规范形 + 空体与编辑导航用例）；台账预登记 **7 条**（登记先于实现；落点 = 本节 + QA 参照，EDITOR-008 口径不变——5-P6 ④ 裁定沿用）。基线 = 检查点 18 六门基线（vitest 48 文件/531 + 宿主 26 + 内核浏览器 39 + 旧入口 13 + AC30 + 零 diff），新增用例申报后增长。
 
 - 防复发规则（检查点 13 补充）：推送前必备 flash1017 同 SHA 独立 QA 签核 + glm 同 SHA 技术放行；glm 亲自改动（含 CI/workflow/docs）另须独立技术复核——齐备后方可推送，云端核验推送后闭环。
 - 旧入口零改动（packages/ckeditor5、editor、renderer、runtime 与 apps/ckeditor5-demo）；`.qa-dflash/` 只读；`docs/refactor/reviews/` 未跟踪评审文档保留为未跟踪。
