@@ -889,4 +889,6 @@ QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sh
 
 **流程偏差登记**：本包派单与台账落盘**滞后于实现**（候选 505f7e9 先出），违反「登记先于实现」；QA 参照须自 KaTeX 源独立提取，不得采信实现或本表数字。
 
+**限制补充（5-Q12 F4/F5，登记非阻断）**：F4 带参宏缺参（如 `\bra` 末尾无实参）按空参续走，与既有 `expandWithArgs` 策略一致（KaTeX 报错）；F5 用户自定义宏体内 `\langle#1|` 文本重分词吞并，属 P12 前既有行为（本轮不修）。
+
 **QA 参照建议**：新建 `ref/expected-braket.json`（5 条展开体 + `|` 码点/类别/可伸缩 + 带参宏边界），取自 KaTeX v0.19.1 源，与实现解耦。

@@ -56,7 +56,7 @@
 | `\overset` 样例字面 `!` | 限制登记 | `!` 非可键入字面（isFormulaCharacter 既有集合未含，与本包无关）；台账样例取 `\overset{a}{=}`；`!` 字面量（含阶乘语义与 `\!` 解析交互）归后续符号/标点覆盖批次评估 |
 | 上花括号 gap 0（下花括号/线 0.05em） | 已知偏差 | 装饰-基座间距不对称观察（5-Q3 F3）；草案未规定花括号 gap；一致化列入下一产品提交清单 |
 | 5-P11 批次 56 项（定界符 40 + 尺寸档 16） | 已验收 | 5-I11 交付（HANDOVER-PHASE-5「批次六派单」+「P11 收口记录」）；5-Q11 flash-fx 独立 PASS（六门实跑 d9b4386，产品树 = d19c1ae；19/19 夹具，非 sizeable 拒绝 144 例）；用例 `test/delimiters-p11.test.ts`（17）+ `test/delimiters-p11.dom.test.ts`（4）；限制：4 条宏括号取 MathML 单码点、伸缩按字号同比放大（无 size 变体）、8 条宏界符非 sizeable；F1（推送链计数）docs-only 已关闭 |
-| 5-P12 批次 7 项（bra/ket 5 + 地基 2） | 待验 | 5-I12 候选 505f7e9（HANDOVER「批次六第二包派单」）；`\bra` `\ket` `\braket` `\Bra` `\Ket` + 字面 `|`（U+2223、ord、sizeable）+ 带参预定义宏；限制：`\mathinner` 丢弃（内容按 Ord）、宏展开有损（保存展开形）、`\Braket`/`\Set` 待 `\middle`；**派单滞后于实现（流程偏差已登记）**，QA 参照须独立自 KaTeX 源提取 |
+| 5-P12 批次 7 项（bra/ket 5 + 地基 2） | 待验 | 5-I12 候选 505f7e9（HANDOVER「批次六第二包派单」）；`\bra` `\ket` `\braket` `\Bra` `\Ket` + 字面 `|`（U+2223、ord、sizeable）+ 带参预定义宏；限制：`\mathinner` 丢弃（内容按 Ord）、宏展开有损（保存展开形）、`\Braket`/`\Set` 待 `\middle`、缺参按空参续走（F4）、用户宏体文本重分词吞并为既有行为（F5）；**派单滞后于实现（流程偏差已登记）**，QA 参照须独立自 KaTeX 源提取 |
 
 ## 阶段四移交评审项裁定（glm，2026-12-09）
 
