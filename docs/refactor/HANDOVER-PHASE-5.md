@@ -768,6 +768,8 @@ QA 参照：`expected-macros.json`（展开行为矩阵：定义/引用/作用�
 | `\biggm` | 3 | rel | 2.4em | `\biggm\langle x \biggm\rangle` | 待验 |
 | `\Biggm` | 4 | rel | 3.0em | `\Biggm\langle x \Biggm\rangle` | 待验 |
 
-QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sha256 `9393802c7b09861eed6bb26411f6949ea933cec102d72d3412deead2252f8974`，40 + 16 行，由脚本自 KaTeX 源码提取，含 `sizeableDelimiter` 与 kind provenance）；generator `c0a6c402…fe710`、SOURCES `c7faa2f1…653979`；QA 记录 EDITOR-PHASE-5.md §34。落点 = 本节 + 参照，EDITOR-008 口径不变。
+QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sha256 `9393802c7b09861eed6bb26411f6949ea933cec102d72d3412deead2252f8974`，40 + 16 行，由脚本自 KaTeX 源码提取，含 `sizeableDelimiter` 与 kind provenance）；generator `c0a6c402…fe710`（`acceptance-5p11/build_expected_delimiters.py`）、SOURCES `7e986b05…2ee0`（`acceptance-5p11/SOURCES.md`；旧值 `c7faa2f1…653979` 系注册时追加 §7–§8 前的残留，按 `SHA256SUMS.txt` 更正）；QA 记录 EDITOR-PHASE-5.md §34。落点 = 本节 + 参照，EDITOR-008 口径不变。
 
 基线 = 检查点 24 六门基线（vitest 50 文件/637、tsc 0、内核浏览器 39、宿主 26、旧入口 13、AC30 PASS、零 diff、lint 0）。本包新增用例 `test/delimiters-p11.test.ts`（17）+ `test/delimiters-p11.dom.test.ts`（4）= 21，其余门计数不变。
+
+**推送链（勘误）**：远端 `refactor/formulax-next` 冻结头 = **ac3b87e**（`git ls-remote` 实测）；本地在其后领先 **3** 个提交 = 216f98c（检查点 24 docs）→ 7adde85（P11 功能）→ d19c1ae（编号勘误）；后续推送须整链覆盖 ac3b87e..HEAD，不是「216f98c 之后的增量」。此前口述「远端头仍 216f98c」有误（216f98c 仅本地检查点），以本节为准。
