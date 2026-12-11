@@ -773,3 +773,11 @@ QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sh
 基线 = 检查点 24 六门基线（vitest 50 文件/637、tsc 0、内核浏览器 39、宿主 26、旧入口 13、AC30 PASS、零 diff、lint 0）。本包新增用例 `test/delimiters-p11.test.ts`（17）+ `test/delimiters-p11.dom.test.ts`（4）= 21，其余门计数不变。
 
 **推送链（勘误 2，5-Q11 F1 后定稿）**：推送目标 = `https://github.com/vndmea/formulaX.git`，其 `refs/heads/refactor/formulax-next` = **ac3b87e**（`git ls-remote --heads https://github.com/vndmea/formulaX.git` 实测）。**注意本地 `origin` 指向 `https://git.comacsw.cc/fanwenzhong/formulax.git`（仅 main），不是推送目标**——`git ls-remote origin` 看不到该分支，5-Q11 判修即由此歧义产生，记录口径须写明 URL。**不在文档里写死领先条数**（此前「3」「4」两次计数都因后续又加 docs 提交而失真）：推送前以 `git rev-list --count ac3b87e..HEAD` 实测为准，链为 216f98c → 7adde85 → d19c1ae → 后续 docs 勘误提交；推送须整链覆盖 ac3b87e..HEAD。此前口述「远端头仍 216f98c」有误，以本节为准。
+
+**索引补登（gpt-fx 口径，5-Q11 同轮补记；按指示不单独提交/推送/重跑/重签，随本次 docs 更新一并落地）**：
+
+- **5-R7 证据索引**：`.qa-dflash/acceptance-b2bc44f/env.txt:126–150`——5-R7 pre-push 扩展签核全文（链 15941ee→3e1da79→79775ee；六子树哈希三 SHA 逐项同一；79775ee vs 15941ee 产品路径 diff 0、仅 HANDOVER +18/−2；六门在 79775ee 同 SHA 复跑全绿；SIGN-OFF: PASS）；同目录 `signoff-*.log` 八件（vitest / 宿主 E2E / 内核浏览器 / 旧入口 ckeditor5 / AC30 build+domfree / 零 diff / tsc，均 17:22–17:25 落盘，env.txt 内附各日志 sha256 前缀）。
+- **docs 链复核索引（pro0813 三条；原消息未能调取，以下以 HANDOVER 行内记录为准）**：
+  - HANDOVER:405（检查点 17 之 1，推送前双腿）——新腿 4 提交 d1d5dbe/b7f950b/31fa421/05dc09c 独立复核，回执 **18566244**（12:51:05 落达）。
+  - HANDOVER:486（检查点 19 之 1，推送前双腿）——九提交 98edbaf…79775ee 独立复核，回执 **675aba7f**（17:46:17 落达）。
+  - HANDOVER:563（检查点 21 之 1，推送前双腿）——五提交 5481a97/98f1734/76a7a3c/98cbcae/f14fd8b 独立复核，回执 **dfe50c9e**（19:28:14 落达）。
