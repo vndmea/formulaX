@@ -901,3 +901,17 @@ QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sh
 4. **基线与影响面**：本包新增测试 22 条，P12 前既有测试改动 0；**产品源码 diff** 8 文件：`kernel/types.ts`（`symbol.literal`）、`kernel/delimiters.ts`（字面 `|` 项）、`kernel/nodes.ts`（`createTypedSymbol`、可挂角标、字符集）、`kernel/latex/{parse,serialize}.ts`、`kernel/latex/gullet.ts`（带参内建宏）、`layout/spacing.ts`（literal 间距类）、`kernel/commands.ts`（键入路径）；另加测试 `test/p12-braket.test.ts`，本包整包 9 文件。
 5. **限制（已登记、非阻断）**：`\mathinner` 包装丢弃、内容按 Ord（5-P10 裁定 6）；宏展开有损，序列化保存展开后形式；F4 带参宏缺参按空参续走；F5 用户宏体重分词吞并属 P12 前既有行为。
 6. **状态**：台账 7 行 `已验收`；`AGENTS.md` 仍为用户自有未提交改动，未入任何提交；技术放行与 Go/No-Go 归 qa-fx + gpt-fx，我不自签；推送另走三签。
+
+## 检查点 26：5-R12 推送执行与云端核验、P12 全链收口（2026-12-11，coder-fx）
+
+**1）授权与前序**：用户 2026-12-11 16:47:21 +0800 于聊天选定「P12 + 两项地基（推荐）」，范围 = 5 条 bra/ket + 数学字面 `|` + 带参内置宏；实现首提交 `505f7e9` 16:54:58、派单/台账 `ccf17c3` 16:55:42（批准在先，派单滞后已登记为流程偏差，非产品缺陷）。
+
+**2）推送前三签与核对**：① 5-Q12 两轮——首轮判 F3 阻断 → `08fe451` 修复 → 第二轮绑定 `160758f` PASS（六门 + 37/37 夹具，产品树 `87829205…`）；② 5-R12 技术放行 PASS 先绑 `eae3796`，F6/F7 文字订正（`d2ae1c3`）后按预设程序重绑，签核 `.qa-dflash/release-eae3796/SIGNOFF-5R12.md` 与 `logs/rebind-d2ae1c3.log`；③ gpt-fx 授权审计通过 + 独立审计 **GO**，准推 `d2ae1c3`。推前实测：本地 HEAD `d2ae1c3…`、`e09b195..HEAD` = 7、远端 `refs/heads/refactor/formulax-next` = `e09b195…`、`HEAD:packages` = `87829205…`、`packages` 工作树干净、`AGENTS.md` 用户改动 M-only 未入任何提交。
+
+**3）推送执行（17:37:04 +08:00）**：`git push https://github.com/vndmea/formulaX.git refactor/formulax-next`，输出 `e09b195..d2ae1c3`（fast-forward，7 提交，无 force）。pre-push 钩子全量复跑绿（vitest 53 文件/680 用例、runtime 浏览器 13、内核浏览器 39）。推送后 `git ls-remote` 实测远端头 = `d2ae1c30eb78bb2cec2d18ee7ebde1c6c2e879b0`，与推送 SHA 精确一致。
+
+**4）云端核验（head = d2ae1c3）**：Actions run 48755767629（Refactor CI）completed success，终态 2026-12-11T09:38:51Z（17:38:51 +08:00）——Typecheck（17:37:38）、Package build（17:37:46）、Lint（17:37:25）、Vitest（17:37:44）、Playwright runtime (Chromium)（17:38:50）五任务全绿（`gh run view` 逐任务亲核）。
+
+**5）P12 全链收口**：派单 `ccf17c3` → 实现 `505f7e9`（8 文件 +275/−16）→ F3 修复 `08fe451`（4 文件 +45/−5）→ F4/F5 登记 `160758f` → 收口 `eae3796`（docs +19/−10）→ F6/F7 订正 `d2ae1c3`（docs +2/−2）→ 推送 `d2ae1c3` → 云端五绿。**推送链 7 提交 = 产品 2（`505f7e9` 功能 + `08fe451` 修复）+ docs 5**；本包新增测试 22 条、既有测试改动 0。台账 = 269 + 7 = **276**。远端冻结点更新为 `d2ae1c3`。
+
+**6）边界与移交**：P13（零参别名 63）/ P14 / P15 未动，等用户逐包报批，且今后先派单后实现；`\Braket`/`\Set`（待 `\middle`）、`\left.`、字面 `<` `>` `/` `.` 仍未实现；`\mathinner` 丢弃（内容按 Ord）、宏展开有损、F4/F5 为已登记限制。`AGENTS.md` 仍为用户自有未提交改动，未入推送。本检查点为推送后本地 docs 记录（检查点 17/19/21/25 同例），不单独推送。
