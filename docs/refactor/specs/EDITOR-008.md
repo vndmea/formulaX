@@ -55,7 +55,7 @@
 | 重音 4 码点（`\bar` `\acute` `\grave` `\vec`） | 已知偏差 | 实现取 U+00AF/U+00B4/U+0060/U+2192，KaTeX 声明 U+02C9/U+02CA/U+02CB/U+20D7（vec 为 SVG 实现）；理由 = 字体栈可得性（Georgia 缺 U+02CA/U+02CB/U+2192；Cambria 全覆盖、Times 补 U+2192）；Cambria 实测 IoU：bar 1.0 / acute 0.769 / grave 0.731；7/11 重音码点与 KaTeX 完全一致，宽体（^/~）与花括号（U+23DE/U+23DF）与 stretchy 声明一致。组合附加符重访随字体度量策略批次评估（证据 glyph-shape.json） |
 | `\overset` 样例字面 `!` | 限制登记 | `!` 非可键入字面（isFormulaCharacter 既有集合未含，与本包无关）；台账样例取 `\overset{a}{=}`；`!` 字面量（含阶乘语义与 `\!` 解析交互）归后续符号/标点覆盖批次评估 |
 | 上花括号 gap 0（下花括号/线 0.05em） | 已知偏差 | 装饰-基座间距不对称观察（5-Q3 F3）；草案未规定花括号 gap；一致化列入下一产品提交清单 |
-| 5-P11 批次 56 项（定界符 40 + 尺寸档 16） | 待验 | 5-I11 预登记（HANDOVER-PHASE-5「批次六派单」）；限制：4 条宏括号取 MathML 单码点、伸缩按字号同比放大（无 size 变体）、8 条宏界符非 sizeable；实现候选就绪，待同 SHA 六门 + 独立验收后替换状态 |
+| 5-P11 批次 56 项（定界符 40 + 尺寸档 16） | 已验收 | 5-I11 交付（HANDOVER-PHASE-5「批次六派单」+「P11 收口记录」）；5-Q11 flash-fx 独立 PASS（同 SHA 六门 + 19/19 夹具，非 sizeable 拒绝 144 例）；用例 `test/delimiters-p11.test.ts`（17）+ `test/delimiters-p11.dom.test.ts`（4）；限制：4 条宏括号取 MathML 单码点、伸缩按字号同比放大（无 size 变体）、8 条宏界符非 sizeable；F1（推送链计数）docs-only 已关闭 |
 
 ## 阶段四移交评审项裁定（glm，2026-12-09）
 
