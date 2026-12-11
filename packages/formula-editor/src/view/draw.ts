@@ -158,7 +158,7 @@ function appendBox(
   }
   for (const mark of box.marks ?? []) {
     if (mark.glyph !== undefined) {
-      // 字形记号（5-I9 定界符）：以 text 绘制，中心点对齐（与文本原子同口径）。
+      // 字形记号（5-I11 定界符）：以 text 绘制，中心点对齐（与文本原子同口径）。
       const text = document.createElementNS(SVG_NAMESPACE, 'text');
       text.setAttribute('x', String(mark.glyphX ?? 0));
       text.setAttribute('y', String(mark.glyphY ?? 0));

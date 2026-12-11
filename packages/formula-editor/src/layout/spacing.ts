@@ -51,7 +51,7 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
   switch (node.type) {
     case 'symbol':
       if (node.command !== undefined) {
-        // 5-I9：定界符命令（\langle/\lVert 等）不在 symbols 表，类别读定界符表。
+        // 5-I11：定界符命令（\langle/\lVert 等）不在 symbols 表，类别读定界符表。
         const delimiter = getDelimiter('\\' + node.command);
         if (delimiter) {
           return delimiter.mathClass;

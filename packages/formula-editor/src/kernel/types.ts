@@ -60,7 +60,7 @@ export interface FormulaScriptsNode {
 export interface FormulaDelimitersNode {
   type: 'delimiters';
   id: FormulaNodeId;
-  /** 左定界符拼写：字面 `(`/`[` 或命令式 `\langle` 等（5-I9）。 */
+  /** 左定界符拼写：字面 `(`/`[` 或命令式 `\langle` 等（5-I11）。 */
   open: FormulaDelimiter;
   /** 右定界符拼写：与 open 独立（`\left( … \right]` 合法，KaTeX 同口径）。 */
   close: FormulaDelimiter;

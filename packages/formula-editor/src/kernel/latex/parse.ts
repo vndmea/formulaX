@@ -188,7 +188,7 @@ export function parseLatex(source: string): ParseLatexResult {
         return { type: 'radical', id: createNodeId('radical'), index, body: parseArgument(stops) };
       }
       case 'left': {
-        // 5-I9：左右定界符独立读取（KaTeX checkDelimiter 同口径），允许
+        // 5-I11：左右定界符独立读取（KaTeX checkDelimiter 同口径），允许
         // `\left( … \right]` 这类不配对组合；节点显式存 close。
         const open = readDelimiterToken('\\left', true);
         const body = parseRow(['\\right']);
@@ -316,14 +316,14 @@ export function parseLatex(source: string): ParseLatexResult {
         if (getFunctionAtom(command)) {
           return { type: 'function', id: createNodeId('func'), name: command };
         }
-        // 5-I9 尺寸定界符（\bigl( 等 16 条）：实参只接受 sizeable 定界符，
+        // 5-I11 尺寸定界符（\bigl( 等 16 条）：实参只接受 sizeable 定界符，
         // 非 sizeable 的 8 条宏定界符按 invalid-character 拒绝（KaTeX 同口径）。
         const sizeCommand = getSizeCommand(command);
         if (sizeCommand) {
           const delimiter = readDelimiterToken('\\' + command, true);
           return { type: 'delimiterSize', id: createNodeId('delimiterSize'), command: sizeCommand.command, level: sizeCommand.level, delimiter };
         }
-        // 5-I9 定界符命令（\langle 等 40 条）：独立原子，字形与类别取自定界符表
+        // 5-I11 定界符命令（\langle 等 40 条）：独立原子，字形与类别取自定界符表
         // （不入 symbols 表：类别查询由 spacing.ts 直接读定界符表）。
         const delimiterEntry = getDelimiter('\\' + command);
         if (delimiterEntry) {
