@@ -949,72 +949,81 @@ QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sh
 
 | 条目 | 展开体（KaTeX v0.19.1） | 类别 | 状态 |
 |---|---|---|---|
-| `\Alpha` | `\mathrm{A}` | 零参别名 | 待验 |
-| `\Bbbk` | `\Bbb{k}` | 零参别名 | 待验 |
-| `\Beta` | `\mathrm{B}` | 零参别名 | 待验 |
-| `\Chi` | `\mathrm{X}` | 零参别名 | 待验 |
-| `\Epsilon` | `\mathrm{E}` | 零参别名 | 待验 |
-| `\Eta` | `\mathrm{H}` | 零参别名 | 待验 |
-| `\Harr` | `\Leftrightarrow` | 零参别名 | 待验 |
-| `\Iota` | `\mathrm{I}` | 零参别名 | 待验 |
-| `\Kappa` | `\mathrm{K}` | 零参别名 | 待验 |
-| `\Larr` | `\Leftarrow` | 零参别名 | 待验 |
-| `\Lrarr` | `\Leftrightarrow` | 零参别名 | 待验 |
-| `\Mu` | `\mathrm{M}` | 零参别名 | 待验 |
-| `\Nu` | `\mathrm{N}` | 零参别名 | 待验 |
-| `\Omicron` | `\mathrm{O}` | 零参别名 | 待验 |
-| `\Rarr` | `\Rightarrow` | 零参别名 | 待验 |
-| `\Reals` | `\mathbb{R}` | 零参别名 | 待验 |
-| `\Rho` | `\mathrm{P}` | 零参别名 | 待验 |
-| `\Tau` | `\mathrm{T}` | 零参别名 | 待验 |
-| `\Zeta` | `\mathrm{Z}` | 零参别名 | 待验 |
-| `\alef` | `\aleph` | 零参别名 | 待验 |
-| `\alefsym` | `\aleph` | 零参别名 | 待验 |
-| `\darr` | `\downarrow` | 零参别名 | 待验 |
-| `\dotsb` | `\cdots` | 零参别名 | 待验 |
-| `\dotsi` | `\!\cdots` | 零参别名 | 待验 |
-| `\dotsm` | `\cdots` | 零参别名 | 待验 |
-| `\empty` | `\emptyset` | 零参别名 | 待验 |
-| `\exist` | `\exists` | 零参别名 | 待验 |
-| `\hArr` | `\Leftrightarrow` | 零参别名 | 待验 |
-| `\harr` | `\leftrightarrow` | 零参别名 | 待验 |
-| `\image` | `\Im` | 零参别名 | 待验 |
-| `\infin` | `\infty` | 零参别名 | 待验 |
-| `\isin` | `\in` | 零参别名 | 待验 |
-| `\lArr` | `\Leftarrow` | 零参别名 | 待验 |
-| `\larr` | `\leftarrow` | 零参别名 | 待验 |
-| `\lrArr` | `\Leftrightarrow` | 零参别名 | 待验 |
-| `\lrarr` | `\leftrightarrow` | 零参别名 | 待验 |
-| `\medspace` | `\:` | 零参别名 | 待验 |
-| `\natnums` | `\mathbb{N}` | 零参别名 | 待验 |
-| `\ne` | `\neq` | 零参别名 | 待验 |
-| `\negthinspace` | `\!` | 零参别名 | 待验 |
-| `\plusmn` | `\pm` | 零参别名 | 待验 |
-| `\rArr` | `\Rightarrow` | 零参别名 | 待验 |
-| `\rarr` | `\rightarrow` | 零参别名 | 待验 |
-| `\real` | `\Re` | 零参别名 | 待验 |
-| `\reals` | `\mathbb{R}` | 零参别名 | 待验 |
-| `\sdot` | `\cdot` | 零参别名 | 待验 |
-| `\sub` | `\subset` | 零参别名 | 待验 |
-| `\sube` | `\subseteq` | 零参别名 | 待验 |
-| `\thetasym` | `\vartheta` | 零参别名 | 待验 |
-| `\thickspace` | `\;` | 零参别名 | 待验 |
-| `\thinspace` | `\,` | 零参别名 | 待验 |
-| `\uarr` | `\uparrow` | 零参别名 | 待验 |
-| `\varDelta` | `\mathit{\Delta}` | 零参别名 | 待验 |
-| `\varGamma` | `\mathit{\Gamma}` | 零参别名 | 待验 |
-| `\varLambda` | `\mathit{\Lambda}` | 零参别名 | 待验 |
-| `\varOmega` | `\mathit{\Omega}` | 零参别名 | 待验 |
-| `\varPhi` | `\mathit{\Phi}` | 零参别名 | 待验 |
-| `\varPi` | `\mathit{\Pi}` | 零参别名 | 待验 |
-| `\varPsi` | `\mathit{\Psi}` | 零参别名 | 待验 |
-| `\varSigma` | `\mathit{\Sigma}` | 零参别名 | 待验 |
-| `\varTheta` | `\mathit{\Theta}` | 零参别名 | 待验 |
-| `\varUpsilon` | `\mathit{\Upsilon}` | 零参别名 | 待验 |
-| `\varXi` | `\mathit{\Xi}` | 零参别名 | 待验 |
+| `\Alpha` | `\mathrm{A}` | 零参别名 | 已验收 |
+| `\Bbbk` | `\Bbb{k}` | 零参别名 | 已验收 |
+| `\Beta` | `\mathrm{B}` | 零参别名 | 已验收 |
+| `\Chi` | `\mathrm{X}` | 零参别名 | 已验收 |
+| `\Epsilon` | `\mathrm{E}` | 零参别名 | 已验收 |
+| `\Eta` | `\mathrm{H}` | 零参别名 | 已验收 |
+| `\Harr` | `\Leftrightarrow` | 零参别名 | 已验收 |
+| `\Iota` | `\mathrm{I}` | 零参别名 | 已验收 |
+| `\Kappa` | `\mathrm{K}` | 零参别名 | 已验收 |
+| `\Larr` | `\Leftarrow` | 零参别名 | 已验收 |
+| `\Lrarr` | `\Leftrightarrow` | 零参别名 | 已验收 |
+| `\Mu` | `\mathrm{M}` | 零参别名 | 已验收 |
+| `\Nu` | `\mathrm{N}` | 零参别名 | 已验收 |
+| `\Omicron` | `\mathrm{O}` | 零参别名 | 已验收 |
+| `\Rarr` | `\Rightarrow` | 零参别名 | 已验收 |
+| `\Reals` | `\mathbb{R}` | 零参别名 | 已验收 |
+| `\Rho` | `\mathrm{P}` | 零参别名 | 已验收 |
+| `\Tau` | `\mathrm{T}` | 零参别名 | 已验收 |
+| `\Zeta` | `\mathrm{Z}` | 零参别名 | 已验收 |
+| `\alef` | `\aleph` | 零参别名 | 已验收 |
+| `\alefsym` | `\aleph` | 零参别名 | 已验收 |
+| `\darr` | `\downarrow` | 零参别名 | 已验收 |
+| `\dotsb` | `\cdots` | 零参别名 | 已验收 |
+| `\dotsi` | `\!\cdots` | 零参别名 | 已验收 |
+| `\dotsm` | `\cdots` | 零参别名 | 已验收 |
+| `\empty` | `\emptyset` | 零参别名 | 已验收 |
+| `\exist` | `\exists` | 零参别名 | 已验收 |
+| `\hArr` | `\Leftrightarrow` | 零参别名 | 已验收 |
+| `\harr` | `\leftrightarrow` | 零参别名 | 已验收 |
+| `\image` | `\Im` | 零参别名 | 已验收 |
+| `\infin` | `\infty` | 零参别名 | 已验收 |
+| `\isin` | `\in` | 零参别名 | 已验收 |
+| `\lArr` | `\Leftarrow` | 零参别名 | 已验收 |
+| `\larr` | `\leftarrow` | 零参别名 | 已验收 |
+| `\lrArr` | `\Leftrightarrow` | 零参别名 | 已验收 |
+| `\lrarr` | `\leftrightarrow` | 零参别名 | 已验收 |
+| `\medspace` | `\:` | 零参别名 | 已验收 |
+| `\natnums` | `\mathbb{N}` | 零参别名 | 已验收 |
+| `\ne` | `\neq` | 零参别名 | 已验收 |
+| `\negthinspace` | `\!` | 零参别名 | 已验收 |
+| `\plusmn` | `\pm` | 零参别名 | 已验收 |
+| `\rArr` | `\Rightarrow` | 零参别名 | 已验收 |
+| `\rarr` | `\rightarrow` | 零参别名 | 已验收 |
+| `\real` | `\Re` | 零参别名 | 已验收 |
+| `\reals` | `\mathbb{R}` | 零参别名 | 已验收 |
+| `\sdot` | `\cdot` | 零参别名 | 已验收 |
+| `\sub` | `\subset` | 零参别名 | 已验收 |
+| `\sube` | `\subseteq` | 零参别名 | 已验收 |
+| `\thetasym` | `\vartheta` | 零参别名 | 已验收 |
+| `\thickspace` | `\;` | 零参别名 | 已验收 |
+| `\thinspace` | `\,` | 零参别名 | 已验收 |
+| `\uarr` | `\uparrow` | 零参别名 | 已验收 |
+| `\varDelta` | `\mathit{\Delta}` | 零参别名 | 已验收 |
+| `\varGamma` | `\mathit{\Gamma}` | 零参别名 | 已验收 |
+| `\varLambda` | `\mathit{\Lambda}` | 零参别名 | 已验收 |
+| `\varOmega` | `\mathit{\Omega}` | 零参别名 | 已验收 |
+| `\varPhi` | `\mathit{\Phi}` | 零参别名 | 已验收 |
+| `\varPi` | `\mathit{\Pi}` | 零参别名 | 已验收 |
+| `\varPsi` | `\mathit{\Psi}` | 零参别名 | 已验收 |
+| `\varSigma` | `\mathit{\Sigma}` | 零参别名 | 已验收 |
+| `\varTheta` | `\mathit{\Theta}` | 零参别名 | 已验收 |
+| `\varUpsilon` | `\mathit{\Upsilon}` | 零参别名 | 已验收 |
+| `\varXi` | `\mathit{\Xi}` | 零参别名 | 已验收 |
 
 **前置核验（派单时已完成）**：63 条展开体的每个控制序列均在现内核已支持集内（`symbolEntry`/`fontEntry`/`spacingEntry` 三类注册表逐条比对，未知命令 0）；`\mathbb`/`\mathit`/`\Bbb` 与 `\,` `\:` `\;` `\!` 均已注册。
 
 **QA 参照建议**：新建 `ref/expected-macros-aliases.json`（63 条 name → 展开体与渲染结果），取自 KaTeX v0.19.1 源，与实现解耦；QA 另需断言别名与被展开目标命令的树等价（`\larr` 与 `\leftarrow` stripIds 后深度相等）。
 
 **与 P12 的流程口径差异**：本包按 gpt-fx 要求**先派单后实现**（派单提交早于任何产品提交）。
+
+**收口记录（5-I13 / 5-Q13）**：
+
+1. **提交链**：派单 `6e96ef8`（docs，63 行台账 `待验` + EDITOR-008 行）→ 实现 `32fd317`（2 文件 +278/−0：`kernel/latex/gullet.ts` 宏表 +71 行、`test/p13-aliases.test.ts` +207 行）。派单为父提交，**先派单后实现成立**（qa-fx 复核 18:03:35 < 18:09:02）。
+2. **5-Q13 独立验收 PASS**（qa-fx，绑定 `32fd317`）：自 KaTeX v0.19.1 `src/macros.ts`（commit 8000fbd4…，sha256 a5979d76…）独立提取 63 条 body，六类计数 13/11/14/3/17/5 全对；派单 63 行与参照 0 缺 0 多 0 不符；产品宏表静态比对 63 行无重复。独立夹具 288/288（验收 263 + 观察 25）：63 条 save=body、树等价、幂等；箭头 8 与关系 14 目标字形码点、正体/变体希腊与数集字族、间距 command、参数/角标/矩阵/组作用域覆盖。
+3. **六门（同树）**：vitest 54 文件/755 用例、tsc 根 0 + 包 0、内核浏览器 39、宿主 26、旧入口 ckeditor5 13、AC30 build+domfree PASS、旧入口七路径对三基线零 diff、lint 0；产品 P13 测试 75/75。
+4. **影响面**：仅宏表加行（`numArgs: 0`），解析器、节点模型、序列化与既有测试零改动；序列化保存展开后形式（与 `\R` 同口径）。
+5. **F1 限制（既有、非阻断，qa-fx 发现并已由我复现）**：**用户宏体内零参内建宏不展开**——`\def\x{\larr}\x` 与 `\def\x{\R}\x` 均报 `unsupported-command`（位置 = 展开体首字符）；`\def\x{\leftarrow}\x` 正常。属 5-I10 起既有行为（P12 前 `\R` 已如此），本包仅加宏表行，非本包回归。
+6. **状态**：台账 63 行 `已验收`；技术放行与 Go/No-Go 归 qa-fx + gpt-fx，我不自签；推送另走三签。

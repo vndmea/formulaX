@@ -54,10 +54,11 @@
 | 5-P4 批次 19 项（重音 11 + 宽体 2 + 线 2 + 花括号 2 + 注记 2） | 已验收（含下列登记项） | 5-Q3 收口（2ba073c4，§13）；布局草案值经 QA 核准（gap 0.05em/线粗 0.06em/注记 0.68×） |
 | 重音 4 码点（`\bar` `\acute` `\grave` `\vec`） | 已知偏差 | 实现取 U+00AF/U+00B4/U+0060/U+2192，KaTeX 声明 U+02C9/U+02CA/U+02CB/U+20D7（vec 为 SVG 实现）；理由 = 字体栈可得性（Georgia 缺 U+02CA/U+02CB/U+2192；Cambria 全覆盖、Times 补 U+2192）；Cambria 实测 IoU：bar 1.0 / acute 0.769 / grave 0.731；7/11 重音码点与 KaTeX 完全一致，宽体（^/~）与花括号（U+23DE/U+23DF）与 stretchy 声明一致。组合附加符重访随字体度量策略批次评估（证据 glyph-shape.json） |
 | `\overset` 样例字面 `!` | 限制登记 | `!` 非可键入字面（isFormulaCharacter 既有集合未含，与本包无关）；台账样例取 `\overset{a}{=}`；`!` 字面量（含阶乘语义与 `\!` 解析交互）归后续符号/标点覆盖批次评估 |
+| 用户宏体内零参内建宏 | 限制登记 | 5-Q13 F1（既有，非 P13 回归）：`\def\x{\larr}\x`、`\def\x{\R}\x` 报 `unsupported-command`；`\def\x{\leftarrow}\x` 正常。属 5-I10 起既有行为，本轮只登记不修 |
 | 上花括号 gap 0（下花括号/线 0.05em） | 已知偏差 | 装饰-基座间距不对称观察（5-Q3 F3）；草案未规定花括号 gap；一致化列入下一产品提交清单 |
 | 5-P11 批次 56 项（定界符 40 + 尺寸档 16） | 已验收 | 5-I11 交付（HANDOVER-PHASE-5「批次六派单」+「P11 收口记录」）；5-Q11 flash-fx 独立 PASS（六门实跑 d9b4386，产品树 = d19c1ae；19/19 夹具，非 sizeable 拒绝 144 例）；用例 `test/delimiters-p11.test.ts`（17）+ `test/delimiters-p11.dom.test.ts`（4）；限制：4 条宏括号取 MathML 单码点、伸缩按字号同比放大（无 size 变体）、8 条宏界符非 sizeable；F1（推送链计数）docs-only 已关闭 |
 | 5-P12 批次 7 项（bra/ket 5 + 地基 2） | 已验收 | 5-I12 候选 505f7e9 → **验收对象 160758f**（F3 修复 08fe451、限制登记 160758f；HANDOVER「批次六第二包派单」收口记录）；5-Q12 两轮：首轮判 F3 阻断（键入 `|` 得 U+007C 无 literal、不可挂角标、保存漂移），修复后第二轮同 SHA PASS（产品树 87829205…）；`\bra` `\ket` `\braket` `\Bra` `\Ket` + 字面 `|`（U+2223、ord、sizeable）+ 带参预定义宏；限制：`\mathinner` 丢弃（内容按 Ord）、宏展开有损（保存展开形）、`\Braket`/`\Set` 待 `\middle`、缺参按空参续走（F4）、用户宏体文本重分词吞并为既有行为（F5）；派单滞后于实现（流程偏差已登记），QA 参照独立自 KaTeX 源提取 |
-| 5-P13 批次 63 项（零参纯别名） | 待验 | 5-I13 派单（HANDOVER「批次六第三包派单」，用户 2026-12-11 批准 P13 单项）；63 条 name → 展开体逐条取自 KaTeX v0.19.1 `src/macros.ts`，宏表加行 `numArgs: 0`、不改解析器；剔除 `\lq`（反引号）与 `\rq`（prime 语义）；序列化保存展开后形式；P14 52 条 / P15 5 条 / 带参 9 条 / `\middle` 不在本包；QA 参照建议 `ref/expected-macros-aliases.json` |
+| 5-P13 批次 63 项（零参纯别名） | 已验收 | 5-I13 派单 6e96ef8（先派单后实现成立，派单为父提交）→ 实现 `32fd317`（2 文件 +278：宏表 +71、测试 +207）；**5-Q13 PASS**（qa-fx 绑定 32fd317，自 KaTeX v0.19.1 src/macros.ts 独立提取，六类计数 13/11/14/3/17/5 全对，夹具 288/288，产品测试 75/75）；63 条逐条取自 KaTeX 源、宏表加行 `numArgs: 0`、不改解析器；剔除 `\lq`（反引号）与 `\rq`（prime 语义）；序列化保存展开后形式；P14 52 条 / P15 5 条 / 带参 9 条 / `\middle` 不在本包；**F1 限制（既有非阻断）**：用户宏体内零参内建宏不展开（`\def\x{\larr}\x`、`\def\x{\R}\x` 报 `unsupported-command`），属 5-I10 起既有行为 |
 
 ## 阶段四移交评审项裁定（glm，2026-12-09）
 
