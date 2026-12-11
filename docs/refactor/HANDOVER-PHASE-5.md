@@ -627,6 +627,13 @@ QA 参照：`expected-macros.json`（展开行为矩阵：定义/引用/作用�
 
 **参照再生成落账（v2，2026-12-10 20:05，glm——flash1017 回执 2a998bbd 后）**：v2 三哈希磁盘亲核一致——`ref/expected-macros.json` sha256 **f782c7cb…c510f8**（54860 字节，20:05）、`build_expected_macros.py` **3a80e932…1c4f6**、`SOURCES.md` **a3fe90ff…36f8fe**。**v1 三件同轮归档**于 `archive/pre-ruling-517ef65/`（sha256 与原申报及 glm 19:5x 工作区快照逐项一致：2011e6e9…/bad1e553…/2f5081f6…——98cbcae 再生成纪律本次执行到位）。v2 内容亲核：predefinedMacros = \R/\Z/\N/\cnums/\Complex → `\mathbb{X}`（katexDefinition/expansion/save 三字段齐）；diagnostics 23、roundtrip 23（excludedRoundtrip 新节——字面 # 两例入 excluded）、contracts 20、openRulings pending 清零（closedRulings 节落地）；\R 族源证 macros.ts L851-853/L861-862、\edef 守卫计数 L384 入 SOURCES。**5-Q10 正式验收以 v2（本哈希）为准。**
 
+**保存形口径裁定（D9–D10，2026-12-11 11:5x，glm——pro0813 步骤 6 测试期提出 2 处参照/序列化器差异后）**：实现期发现 v2 参照 roundtrip 的 firstHop/secondHop 记录的是**理想化展开文本**，未预知产品序列化器的精确规范形；两处差异按既有口径裁定：
+
+1. **D9（单字符脚本花括号）**：`\gdef\sqr#1{#1^2} \sqr{y}` 展开为 `y^2`，产品序列化器按既有单字符脚本花括号约定保存为 **`y^{2}`**（两跳不动点 ✓、语义等价）——**产品序列化规范形为准**。改序列化器去括号以从参照文本 = 越批次改既有约定（架构裁定 1 序列化零改动原则 + 558 基线所锚定），**不采纳**。
+2. **D10（空组保留）**：`{\xdef\g{a}}\g` 参照记 `a`（理想化：组展开即丢弃空组壳），产品序列化器按既有空组保留约定保存为 **`{}a`**（两跳不动点 ✓；空组语义中性）——**产品序列化规范形为准**，为宏输入特设丢组特判**不采纳**（与普通输入 `{}` 处理不一致）。
+3. **参照处置**：flash1017 按 D9/D10 再生成参照 **v3**（上述两条的 firstHop/secondHop 改为 `y^{2}`/`{}a`；再生成时全量自查其余 21 条 roundtrip 与序列化规范形一致性，防 QA 轮再爆差异）；v2 三件**同轮归档**（98cbcae 纪律）；新三哈希落账、**5-Q10 正式验收改绑定 v3**。pro 测试断言（按序列化规范形）口径正确维持。
+4. **裁定依据（EDITOR-008 等价保存原则重申）**：保存形绑定的判据 = **模型等价 + 两跳不动点**，非理想化字符串；序列化器规范形（花括号/空组约定）为 5-P5/P6 以来既有基线所锚定的口径，宏展开结果走同一条序列化管线，不绕开、不特判。
+
 - 防复发规则（检查点 13 补充）：推送前必备 flash1017 同 SHA 独立 QA 签核 + glm 同 SHA 技术放行；glm 亲自改动（含 CI/workflow/docs）另须独立技术复核——齐备后方可推送，云端核验推送后闭环。
 - 旧入口零改动（packages/ckeditor5、editor、renderer、runtime 与 apps/ckeditor5-demo）；`.qa-dflash/` 只读；`docs/refactor/reviews/` 未跟踪评审文档保留为未跟踪。
 - 全量验证归 pro0813 集成时跑一次，QA 同 SHA 复跑；重量测试分端口（编辑器 4275 / 宿主 4276）。
