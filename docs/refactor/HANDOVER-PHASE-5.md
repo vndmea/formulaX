@@ -895,9 +895,9 @@ QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sh
 
 **收口记录（5-I12 / 5-Q12）**：
 
-1. **提交链**：候选 `505f7e9`（实现，8 文件 +275/−16）→ 派单/台账 `ccf17c3` → F3 修复 `08fe451`（4 文件 +45/−5，仅 `kernel/{nodes,commands}.ts`、`kernel/latex/parse.ts`、`test/p12-braket.test.ts`）→ 限制登记 `160758f`（docs +3/−1）。本记录提交后的 HEAD 为推送候选，产品树恒为 `87829205…`（与 `160758f` 同）。
+1. **提交链**：候选 `505f7e9`（实现，8 文件 +275/−16）→ 派单/台账 `ccf17c3` → F3 修复 `08fe451`（4 文件 +45/−5，仅 `kernel/{nodes,commands}.ts`、`kernel/latex/parse.ts`、`test/p12-braket.test.ts`）→ 限制登记 `160758f`（docs +3/−1）。本记录提交后的 HEAD 为推送候选；产品树自 `08fe451` 起恒为 `87829205…`（`505f7e9` 为 `0d379cc2…`，与 `160758f` 同）。
 2. **F3 缺陷与修复**：首轮 5-Q12 判 F3 阻断——键盘键入 `|` 走 `createSymbol` 得 ASCII `U+007C`、无 `literal`、不可挂角标，且保存再载入漂移为 `U+2223`。修复新增 `createTypedSymbol`（`|` → `{value: U+2223, literal:'|'}`），键入路径（`commands.ts` `insertTextAtSelection`）与解析路径（`parse.ts` 字面分支）共用同一构造，单一出口；补 2 条键入/往返用例（本包 22 条）。
 3. **F3 复验（5-Q12 第二轮）**：qa-fx 绑定 `160758f` 独立实跑六门全绿（vitest 53/680、tsc 0/0、内核浏览器 39、宿主 26、旧入口 13、AC30 PASS、旧入口七路径对 d9ab7b2/216f98c/e09b195 三基线全 0、lint 0）；夹具 37/37，含键入 `|` 得 U+2223/`literal='|'`/ord/可挂角标/序列化 `|`、与 `parseLatex('|')` 树 stripIds 后深度相等、`insertStructureAtSelection` 挂上标 `changed=true`、保存→重载不漂移、键入 `|` 与 `\|`（U+2225）互不吞、`|^2`/`\|^2` 基底分别为 U+2223(literal)/U+2225(command)。
-4. **基线与影响面**：本包新增测试 22 条，P12 前既有测试改动 0；产品 diff 仅 `kernel/types.ts`（`symbol.literal`）、`kernel/delimiters.ts`（字面 `|` 项）、`kernel/nodes.ts`（`createTypedSymbol`、可挂角标、字符集）、`kernel/latex/{parse,serialize}.ts`、`kernel/latex/gullet.ts`（带参内建宏）、`layout/spacing.ts`（literal 间距类）、`kernel/commands.ts`（键入路径）。
+4. **基线与影响面**：本包新增测试 22 条，P12 前既有测试改动 0；**产品源码 diff** 8 文件：`kernel/types.ts`（`symbol.literal`）、`kernel/delimiters.ts`（字面 `|` 项）、`kernel/nodes.ts`（`createTypedSymbol`、可挂角标、字符集）、`kernel/latex/{parse,serialize}.ts`、`kernel/latex/gullet.ts`（带参内建宏）、`layout/spacing.ts`（literal 间距类）、`kernel/commands.ts`（键入路径）；另加测试 `test/p12-braket.test.ts`，本包整包 9 文件。
 5. **限制（已登记、非阻断）**：`\mathinner` 包装丢弃、内容按 Ord（5-P10 裁定 6）；宏展开有损，序列化保存展开后形式；F4 带参宏缺参按空参续走；F5 用户宏体重分词吞并属 P12 前既有行为。
 6. **状态**：台账 7 行 `已验收`；`AGENTS.md` 仍为用户自有未提交改动，未入任何提交；技术放行与 Go/No-Go 归 qa-fx + gpt-fx，我不自签；推送另走三签。
