@@ -1,5 +1,5 @@
 import { createNodeId } from './ids';
-import { legacyCloseDelimiter } from './delimiters';
+import { getDelimiter, legacyCloseDelimiter } from './delimiters';
 import type {
   FormulaDelimiter,
   FormulaNode,
@@ -122,6 +122,17 @@ export function createSymbol(value: string): FormulaSymbolNode {
 /** 命令式符号节点：value 为渲染字形，command 保留原始拼写（\to vs \rightarrow）。 */
 export function createCommandSymbol(value: string, command: string): FormulaSymbolNode {
   return { type: 'symbol', id: createNodeId('sym'), value, command };
+}
+
+/**
+ * 键入式符号节点（5-I12）：字面 `|` 与解析路径同构——value 取定界符表字形
+ * （U+2223），literal 保留源拼写，保证键入/载入/保存三路一致且可挂角标。
+ */
+export function createTypedSymbol(value: string): FormulaSymbolNode {
+  if (value === '|') {
+    return { type: 'symbol', id: createNodeId('sym'), value: getDelimiter('|')!.glyph, literal: '|' };
+  }
+  return createSymbol(value);
 }
 
 /** 可直接键入的字符：字母数字、四则运算符、关系符与竖线（| 按 Ord 键入）。 */

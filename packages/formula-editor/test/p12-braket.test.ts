@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { parseLatex, serializeFormulaDoc } from '../src/index';
+import { parseLatex, serializeFormulaDoc, insertTextAtSelection } from '../src/index';
 import { renderFormula } from '../src/readonly';
 import { getDelimiter } from '../src/kernel/delimiters';
 import { canAttachScript, isFormulaCharacter } from '../src/kernel/nodes';
@@ -105,6 +105,30 @@ describe('P12 foundation: typed bar |', () => {
 
   it('reports the literal bar as an ord delimiter entry', () => {
     expect(getDelimiter('|')).toMatchObject({ glyph: cp(0x2223), mathClass: 'ord', sizeable: true });
+  });
+
+  it('types | through insertTextAtSelection with the same node shape as parsing', () => {
+    const doc = mustParse('').doc;
+    const result = insertTextAtSelection(doc, { rowId: doc.root.id, offset: 0 }, '|');
+    expect(result.changed).toBe(true);
+    const [typed] = result.doc.root.children;
+    expect(typed.type).toBe('symbol');
+    const symbol = typed as Extract<FormulaNode, { type: 'symbol' }>;
+    expect(symbol.value).toBe(cp(0x2223));
+    expect(symbol.literal).toBe('|');
+    expect(canAttachScript(typed)).toBe(true);
+    expect(serializeFormulaDoc(result.doc)).toBe('|');
+  });
+
+  it('keeps typed | stable across save and reload (no U+007C drift)', () => {
+    const doc = mustParse('').doc;
+    const typed = insertTextAtSelection(doc, { rowId: doc.root.id, offset: 0 }, '|').doc;
+    const saved = serializeFormulaDoc(typed);
+    const reloaded = mustParse(saved).doc;
+    const [node] = reloaded.root.children;
+    expect((node as { value: string }).value).toBe(cp(0x2223));
+    expect((node as { literal?: string }).literal).toBe('|');
+    expect(serializeFormulaDoc(reloaded)).toBe(saved);
   });
 });
 
