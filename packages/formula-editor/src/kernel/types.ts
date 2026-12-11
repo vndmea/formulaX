@@ -254,6 +254,10 @@ export interface FormulaMultilineNode {
   rows: FormulaRow[][];
   /** alignedat 取参 {n}（正整数列对数）；仅 alignedat 环境存在该字段。 */
   pairs?: number;
+  /** 行分隔符拼写（\cr 语义同 \\，保拼写——宏批 D7；矩阵同构口径）。仅含 \cr 时存储。 */
+  rowSeparators?: MatrixRowSeparator[];
+  /** 行距缩放（\arraystretch 值 × 族基准 0.25em）；缺省 = 1（布局 ?? 1）。 */
+  arraystretch?: number;
 }
 
 /**
@@ -300,6 +304,8 @@ export interface FormulaMatrixNode {
   colSpec?: string;
   hlines?: MatrixHline[][];
   rowSeparators?: MatrixRowSeparator[];
+  /** 行距缩放（\arraystretch 值 × 族基准 0.1em）；缺省 = 1（布局 ?? 1）。 */
+  arraystretch?: number;
 }
 
 export type FormulaNode =
@@ -364,7 +370,9 @@ export type FormulaDiagnosticType =
   | 'duplicate-script'
   | 'unclosed-environment'
   | 'mismatched-environment'
-  | 'invalid-color';
+  | 'invalid-color'
+  | 'invalid-macro-definition'
+  | 'macro-expansion-limit';
 
 export interface FormulaDiagnostic {
   type: FormulaDiagnosticType;

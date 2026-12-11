@@ -21,6 +21,7 @@ import {
   isPairsArgEnv,
   isTopLevelOnlyEnv,
 } from '../multiline-env';
+import { expandLatex } from './gullet';
 import type { FormulaOverUnderEntry } from '../accents';
 import type {
   FormulaDiagnostic,
@@ -59,8 +60,21 @@ const WHITESPACE = /\s/;
 const DIGIT = /^[0-9]$/;
 
 export function parseLatex(source: string): ParseLatexResult {
-  const src = source ?? '';
+  const expansion = expandLatex(source ?? '');
+  if (!expansion.ok) {
+    return { ok: false, diagnostics: expansion.diagnostics };
+  }
+  const src = expansion.text;
+  const posMap = expansion.posMap;
+  const stretchMap = expansion.stretchMap;
+  const sourceEnd = (source ?? '').length;
   let cursor = 0;
+
+  /** 查 \begin（展开后 text 坐标）对应的 \arraystretch：经 posMap 回源坐标查 stretchMap。 */
+  function readArraystretch(beginStart: number): number | undefined {
+    const sourcePos = posMap[beginStart];
+    return sourcePos !== undefined ? stretchMap.get(sourcePos) : undefined;
+  }
 
   function skipWhitespace(): void {
     while (cursor < src.length && WHITESPACE.test(src[cursor])) {
@@ -501,6 +515,7 @@ export function parseLatex(source: string): ParseLatexResult {
       hlines[boundary].push(mark.kind);
     }
     const hasHline = boundaryMarks.length > 0;
+    const arraystretch = readArraystretch(beginStart);
 
     return {
       type: 'matrix',
@@ -512,6 +527,7 @@ export function parseLatex(source: string): ParseLatexResult {
       ...(colSpec !== undefined ? { colSpec } : {}),
       ...(hasHline ? { hlines } : {}),
       ...(rowSeparators.some((separator) => separator === 'cr') ? { rowSeparators } : {}),
+      ...(arraystretch !== undefined ? { arraystretch } : {}),
     };
   }
 
@@ -531,8 +547,9 @@ export function parseLatex(source: string): ParseLatexResult {
       pairs = readPositiveIntegerArg(env);
     }
 
-    const cellStops = ['&', '\\end', '\\\\'];
+    const cellStops = ['&', '\\end', '\\\\', '\\cr'];
     const rows: FormulaRow[][] = [];
+    const rowSeparators: MatrixRowSeparator[] = [];
     rows.push([]);
 
     for (;;) {
@@ -552,6 +569,13 @@ export function parseLatex(source: string): ParseLatexResult {
       }
       if (src.startsWith('\\\\', cursor)) {
         cursor += 2;
+        rowSeparators.push('linebreak');
+        rows.push([]);
+        continue;
+      }
+      if (matches('\\cr')) {
+        cursor += 3;
+        rowSeparators.push('cr');
         rows.push([]);
         continue;
       }
@@ -570,12 +594,15 @@ export function parseLatex(source: string): ParseLatexResult {
       throw new ParseError('invalid-character', cursor, 'unexpected content in environment');
     }
 
-    // 丢弃末尾 `\\` 直接产生的空行（矩阵既有口径）。
+    // 丢弃末尾 `\\`/`\cr` 直接产生的空行（矩阵既有口径）。
     const trailingEmpty =
       rows.length > 1 && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0].children.length === 0;
     if (trailingEmpty) {
       rows.pop();
+      rowSeparators.pop();
     }
+
+    const arraystretch = readArraystretch(beginStart);
 
     return {
       type: 'multiline',
@@ -583,6 +610,8 @@ export function parseLatex(source: string): ParseLatexResult {
       env,
       rows,
       ...(pairs !== undefined ? { pairs } : {}),
+      ...(rowSeparators.some((separator) => separator === 'cr') ? { rowSeparators } : {}),
+      ...(arraystretch !== undefined ? { arraystretch } : {}),
     };
   }
 
@@ -801,7 +830,9 @@ export function parseLatex(source: string): ParseLatexResult {
     return { ok: true, doc: { type: 'doc', id: createNodeId('doc'), root: parseRow([], {}, true) } };
   } catch (error) {
     if (error instanceof ParseError) {
-      return { ok: false, diagnostics: [{ type: error.type, position: error.position, message: error.message }] };
+      // 诊断位置在展开后 text 坐标系：经 posMap 重映射回源（EOF 越界回退源末）。
+      const position = error.position < src.length ? posMap[error.position] : sourceEnd;
+      return { ok: false, diagnostics: [{ type: error.type, position, message: error.message }] };
     }
     throw error;
   }

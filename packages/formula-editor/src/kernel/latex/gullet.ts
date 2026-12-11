@@ -1,0 +1,800 @@
+/**
+ * gullet.ts — 宏展开层（expand-then-parse）。
+ * 架构裁定 1：宏 = 解析期 token 流变换，插入 lexer 与结构 parser 之间。
+ * posMap 把诊断位置重映射回源：展开体 token → 定义处、实参 → 调用处、直通 → 自身。
+ */
+
+import type { FormulaDiagnostic, FormulaDiagnosticType } from '../types';
+import { isMatrixEnv, isCasesFamily } from '../matrix-env';
+import { isMultilineEnv } from '../multiline-env';
+
+export type GulletTokenKind =
+  | 'command'     // \ + 字母串（控制字）或 \ + 单个非字母（控制符号，含 \\）
+  | 'groupStart'  // {
+  | 'groupEnd'    // }
+  | 'arg'         // #1..#9（# 后跟连续数字）
+  | 'hash'        // 单个 #（后不跟数字）—— 字面 #，D1 拒绝
+  | 'char';       // 其余单字符
+
+export interface GulletToken {
+  readonly kind: GulletTokenKind;
+  /** 源内连续切片；字符 j 的源位置 = pos + j。 */
+  readonly raw: string;
+  readonly pos: number;
+}
+
+export interface ExpandedLatex {
+  text: string;
+  /** posMap[i] = text 第 i 字符的源位置；直通恒等 posMap[i]===i。 */
+  posMap: number[];
+  /** 展开后 \begin{...} 起始位置 → \arraystretch 值。 */
+  stretchMap: Map<number, number>;
+}
+
+const LETTER = /^[A-Za-z]$/;
+const DIGIT = /^[0-9]$/;
+
+/** 切分源为 gullet token 流。控制字/控制符号与 parse.ts readCommandName 同口径。 */
+export function tokenizeLatex(source: string): GulletToken[] {
+  const tokens: GulletToken[] = [];
+  const len = source.length;
+  let i = 0;
+
+  while (i < len) {
+    const char = source[i];
+
+    if (char === '\\') {
+      const pos = i;
+      if (i + 1 < len && LETTER.test(source[i + 1])) {
+        // 控制字：\ + 连续字母串（如 \def、\mathbb、\cr、\R）。
+        let j = i + 1;
+        while (j < len && LETTER.test(source[j])) {
+          j += 1;
+        }
+        tokens.push({ kind: 'command', raw: source.slice(i, j), pos });
+        i = j;
+      } else {
+        // 控制符号：\ + 单个非字母（含孤立结尾 \）。
+        tokens.push({ kind: 'command', raw: source.slice(i, i + 2), pos });
+        i += 2;
+      }
+      continue;
+    }
+
+    if (char === '#') {
+      const pos = i;
+      let j = i + 1;
+      while (j < len && DIGIT.test(source[j])) {
+        j += 1;
+      }
+      if (j === i + 1) {
+        // 单个 #（后不跟数字）：字面 #。D1 无 \# 编码 → 由 parse 层 invalid-character 拒绝。
+        tokens.push({ kind: 'hash', raw: '#', pos });
+        i += 1;
+      } else {
+        tokens.push({ kind: 'arg', raw: source.slice(i, j), pos });
+        i = j;
+      }
+      continue;
+    }
+
+    if (char === '{') {
+      tokens.push({ kind: 'groupStart', raw: '{', pos: i });
+      i += 1;
+      continue;
+    }
+    if (char === '}') {
+      tokens.push({ kind: 'groupEnd', raw: '}', pos: i });
+      i += 1;
+      continue;
+    }
+
+    tokens.push({ kind: 'char', raw: char, pos: i });
+    i += 1;
+  }
+
+  return tokens;
+}
+
+/** 一个宏定义：定义体 token 流 + 参数个数（0..9）。 */
+export interface MacroDef {
+  readonly tokens: GulletToken[];
+  readonly numArgs: number;
+  /** 预定义宏标记（\R 等）：展开时 body 重定位到调用处，而非定义处。 */
+  readonly builtin?: boolean;
+  /** 引擎参数标记（\arraystretch）：\begin 时读值，不参与普通宏展开语义。 */
+  readonly engineParam?: boolean;
+}
+
+/**
+ * 宏作用域栈（架构裁定 3）：下标 0 为全局层，之上为花括号组/环境体的本地层。
+ * \gdef/\global/\xdef 写全局层；其余写当前顶层；lookup 自顶向下，先本地后全局。
+ */
+export class Namespace {
+  private readonly scopes: Array<Map<string, MacroDef>> = [new Map()];
+
+  has(name: string): boolean {
+    return this.get(name) !== undefined;
+  }
+
+  get(name: string): MacroDef | undefined {
+    for (let i = this.scopes.length - 1; i >= 0; i -= 1) {
+      const def = this.scopes[i].get(name);
+      if (def !== undefined) {
+        return def;
+      }
+    }
+    return undefined;
+  }
+
+  set(name: string, def: MacroDef, global: boolean): void {
+    const scope = global ? this.scopes[0] : this.scopes[this.scopes.length - 1];
+    scope.set(name, def);
+  }
+
+  beginGroup(): void {
+    this.scopes.push(new Map());
+  }
+
+  endGroup(): void {
+    if (this.scopes.length > 1) {
+      this.scopes.pop();
+    }
+  }
+}
+
+/**
+ * 预定义宏首批（范围修正 517ef65）：\R/\Z/\N/\cnums/\Complex → \mathbb{X}。
+ * numArgs = 0；tokens 为展开目标的 token 化（pos 相对字面量，展开时重定位到调用处）。
+ */
+const PREDEFINED_MACROS: ReadonlyArray<readonly [string, string]> = [
+  ['R', '\\mathbb{R}'],
+  ['Z', '\\mathbb{Z}'],
+  ['N', '\\mathbb{N}'],
+  ['cnums', '\\mathbb{C}'],
+  ['Complex', '\\mathbb{C}'],
+];
+
+/** 把预定义宏注入 namespace 全局层。 */
+export function installBuiltinMacros(ns: Namespace): void {
+  for (const [name, literal] of PREDEFINED_MACROS) {
+    ns.set(name, { tokens: tokenizeLatex(literal), numArgs: 0, builtin: true }, true);
+  }
+}
+
+/** 展开结果：成功给出展开后文本 + 位置映射 + arraystretch 表；失败给出诊断。 */
+export type ExpandResult =
+  | { ok: true; text: string; posMap: number[]; stretchMap: Map<number, number> }
+  | { ok: false; diagnostics: FormulaDiagnostic[] };
+
+/** 展开阶段的诊断（位置已在源坐标系，无需 posMap 重映射）。 */
+class ExpandError extends Error {
+  constructor(
+    readonly type: FormulaDiagnosticType,
+    readonly position: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** 展开循环的共享状态。 */
+interface ExpandContext {
+  ns: Namespace;
+  /** 展开后文本（逐字符）。 */
+  chunks: string[];
+  /** 与 chunks 对齐的源位置。 */
+  positions: number[];
+  stretchMap: Map<number, number>;
+  /** 展开计数（守卫 macro-expansion-limit）。 */
+  expansions: number;
+  /** 最外层用户可见引用位置（守卫诊断定位）。 */
+  rootPos: number | null;
+  /** 源长度（EOF 诊断定位）。 */
+  end: number;
+}
+
+/** 把一个 token 的 raw（源内连续切片）逐字符送入输出流，记录源位置 pos + j。 */
+function emit(raw: string, pos: number, ctx: ExpandContext): void {
+  for (let j = 0; j < raw.length; j += 1) {
+    ctx.chunks.push(raw[j]);
+    ctx.positions.push(pos + j);
+  }
+}
+
+/** 宏展开入口：tokenize → 展开 → 产出文本 + 位置映射 + arraystretch 表。 */
+export function expandLatex(source: string): ExpandResult {
+  const tokens = tokenizeLatex(source);
+  const ns = new Namespace();
+  installBuiltinMacros(ns);
+
+  const ctx: ExpandContext = {
+    ns,
+    chunks: [],
+    positions: [],
+    stretchMap: new Map(),
+    expansions: 0,
+    rootPos: null,
+    end: source.length,
+  };
+
+  try {
+    run(tokens, ctx);
+  } catch (error) {
+    if (error instanceof ExpandError) {
+      return {
+        ok: false,
+        diagnostics: [{ type: error.type, position: error.position, message: error.message }],
+      };
+    }
+    throw error;
+  }
+
+  return {
+    ok: true,
+    text: ctx.chunks.join(''),
+    posMap: ctx.positions,
+    stretchMap: ctx.stretchMap,
+  };
+}
+
+/**
+ * 展开主循环（迭代扫 token 流）。花括号组开/关本地作用域并原样输出；
+ * \relax 零宽消费（D6）；预定义宏（numArgs=0）就地展开到调用处；
+ * 其余一律直通。命令定义（\def 族等）与用户宏引用展开在后续段补。
+ */
+function run(tokens: GulletToken[], ctx: ExpandContext): void {
+  let i = 0;
+  while (i < tokens.length) {
+    const tok = tokens[i];
+
+    if (tok.kind === 'groupStart') {
+      ctx.ns.beginGroup();
+      emit(tok.raw, tok.pos, ctx);
+      i += 1;
+      continue;
+    }
+    if (tok.kind === 'groupEnd') {
+      ctx.ns.endGroup();
+      emit(tok.raw, tok.pos, ctx);
+      i += 1;
+      continue;
+    }
+
+    if (tok.kind === 'command') {
+      const name = tok.raw.slice(1);
+      if (name === 'begin') {
+        recordMatrixStretch(tokens, i, ctx);
+        // 架构裁定 3：环境体开本地宏作用域，\end 对应关闭（scopeMatrix 1）。
+        ctx.ns.beginGroup();
+      }
+      if (name === 'end') {
+        ctx.ns.endGroup();
+      }
+      if (name === 'relax') {
+        i += 1;
+        continue;
+      }
+      if (name === 'long' || name === 'global' || isDefCommandName(name)) {
+        i = handleMacroDefinition(tokens, i, ctx);
+        continue;
+      }
+      if (name === 'let') {
+        i = handleLet(tokens, i, ctx);
+        continue;
+      }
+      if (name === 'futurelet') {
+        i = handleFuturelet(tokens, i, ctx);
+        continue;
+      }
+      if (isNewCommandName(name)) {
+        i = handleNewCommand(tokens, i, ctx, name);
+        continue;
+      }
+      const builtin = ctx.ns.get(name);
+      if (builtin && builtin.builtin) {
+        for (const b of builtin.tokens) {
+          emit(b.raw, tok.pos + b.pos, ctx);
+        }
+        i += 1;
+        continue;
+      }
+      if (builtin && !builtin.builtin) {
+        if (builtin.numArgs === 0) {
+          expandZeroArg(tok, builtin, tok.pos, ctx);
+          i += 1;
+          continue;
+        }
+        i = expandWithArgs(tok, builtin, tok.pos, ctx, tokens, i);
+        continue;
+      }
+      emit(tok.raw, tok.pos, ctx);
+      i += 1;
+      continue;
+    }
+
+    emit(tok.raw, tok.pos, ctx);
+    i += 1;
+  }
+}
+
+/** 空白字符 token（gullet 把空格当作普通 char token 切分）。 */
+function isSpaceTok(tok: GulletToken | undefined): boolean {
+  return tok !== undefined && tok.kind === 'char' && /\s/.test(tok.raw);
+}
+
+/** 控制字（\ + 字母串）；区别于控制符号（\ + 单个非字母）与孤立结尾 \。 */
+function isControlWord(tok: GulletToken | undefined): boolean {
+  return tok !== undefined && tok.kind === 'command' && tok.raw.length >= 2 && LETTER.test(tok.raw[1]);
+}
+
+/** 控制序列名（去反斜杠）。 */
+function commandName(tok: GulletToken): string {
+  return tok.raw.slice(1);
+}
+
+/** \def 家族定义命令。 */
+function isDefCommandName(name: string): boolean {
+  return name === 'def' || name === 'gdef' || name === 'edef' || name === 'xdef';
+}
+
+/**
+ * 处理前缀链 + \def 家族定义（架构裁定 3：\gdef/\xdef/\global 全局，其余本地）。
+ * 前缀（\global/\long）跳过空白后必须跟另一个前缀或定义命令，否则 invalid-macro-definition
+ * @ 该 token（def.ts L78 同口径）。\global/\long 对称：按 OR 合并 global 标志。
+ * edef/xdef 定义期展开计入守卫（D5）；\arraystretch 走 D4 严格校验（storeArraystretch）。
+ */
+function handleMacroDefinition(tokens: GulletToken[], i: number, ctx: ExpandContext): number {
+  let global = false;
+  for (;;) {
+    while (i < tokens.length && isSpaceTok(tokens[i])) {
+      i += 1;
+    }
+    const t = tokens[i];
+    if (t === undefined) {
+      throw new ExpandError('invalid-macro-definition', ctx.end, 'macro prefix must be followed by a definition');
+    }
+    const name = t.kind === 'command' ? commandName(t) : '';
+    if (name === 'global') {
+      global = true;
+      i += 1;
+      continue;
+    }
+    if (name === 'long') {
+      i += 1;
+      continue;
+    }
+    if (isDefCommandName(name)) {
+      if (name === 'gdef' || name === 'xdef') {
+        global = true;
+      }
+      const head = readDefHead(tokens, i + 1, ctx);
+      const body = readDefBody(tokens, head.i, head.numArgs, ctx);
+      let bodyToks = body.body;
+      if (name === 'edef' || name === 'xdef') {
+        bodyToks = expandBodyTokens(bodyToks, t.pos, ctx);
+      }
+      if (head.name === 'arraystretch') {
+        storeArraystretch(bodyToks, ctx, global);
+      } else {
+        ctx.ns.set(head.name, { tokens: bodyToks, numArgs: head.numArgs }, global);
+      }
+      return body.index;
+    }
+    throw new ExpandError('invalid-macro-definition', t.pos, 'macro prefix must be followed by a definition');
+  }
+}
+
+/** 读定义头：控制字名（D2）+ 参数文本（D5 连续 #1..#N）。返回体 { 前的位置。 */
+function readDefHead(
+  tokens: GulletToken[],
+  i: number,
+  ctx: ExpandContext,
+): { i: number; name: string; numArgs: number } {
+  while (i < tokens.length && isSpaceTok(tokens[i])) {
+    i += 1;
+  }
+  const nameTok = tokens[i];
+  if (!isControlWord(nameTok)) {
+    const pos = nameTok !== undefined ? nameTok.pos : ctx.end;
+    throw new ExpandError('invalid-macro-definition', pos, 'expected a control-word macro name');
+  }
+  const name = commandName(nameTok);
+  i += 1;
+  while (i < tokens.length && isSpaceTok(tokens[i])) {
+    i += 1;
+  }
+
+  let numArgs = 0;
+  while (i < tokens.length && tokens[i].kind !== 'groupStart') {
+    const t = tokens[i];
+    if (t.kind !== 'arg') {
+      throw new ExpandError('invalid-macro-definition', t.pos, 'delimited parameters are not supported');
+    }
+    numArgs += 1;
+    const n = Number(t.raw.slice(1));
+    if (n !== numArgs || n > 9) {
+      throw new ExpandError('invalid-macro-definition', t.pos, 'parameters must be numbered #1..#9 in order');
+    }
+    i += 1;
+  }
+  if (i >= tokens.length) {
+    throw new ExpandError('invalid-macro-definition', ctx.end, 'expected { to start the macro body');
+  }
+  return { i, name, numArgs };
+}
+
+/** 读定义体（配对花括号内）：#N 引用保留、## 折叠（D1）、孤立 # 报 incomplete placeholder。 */
+function readDefBody(
+  tokens: GulletToken[],
+  i: number,
+  numArgs: number,
+  ctx: ExpandContext,
+): { index: number; body: GulletToken[] } {
+  i += 1; // 跳过 {
+  const body: GulletToken[] = [];
+  let depth = 1;
+  while (i < tokens.length && depth > 0) {
+    const t = tokens[i];
+    if (t.kind === 'groupStart') {
+      depth += 1;
+      body.push(t);
+      i += 1;
+      continue;
+    }
+    if (t.kind === 'groupEnd') {
+      depth -= 1;
+      if (depth === 0) {
+        i += 1;
+        break;
+      }
+      body.push(t);
+      i += 1;
+      continue;
+    }
+    if (t.kind === 'hash') {
+      const next = tokens[i + 1];
+      if (next !== undefined && next.kind === 'hash') {
+        if (numArgs >= 1) {
+          body.push({ kind: 'char', raw: '#', pos: next.pos });
+        } else {
+          body.push(t, next);
+        }
+        i += 2;
+        continue;
+      }
+      throw new ExpandError('invalid-macro-definition', t.pos, 'incomplete placeholder in macro definition');
+    }
+    body.push(t);
+    i += 1;
+  }
+  if (depth > 0) {
+    throw new ExpandError('invalid-macro-definition', ctx.end, 'expected } to close the macro body');
+  }
+  return { index: i, body };
+}
+
+/** 展开计数上限（守卫 macro-expansion-limit，KaTeX maxExpand 默认 1000）。 */
+const MACRO_EXPANSION_LIMIT = 1000;
+
+/** \let/\futurelet 别名目标：RHS 是已定义宏则复制其定义，否则按该 token 自身 0 参别名。 */
+function resolveAliasDef(tok: GulletToken, ctx: ExpandContext): MacroDef {
+  if (tok.kind === 'command') {
+    const rdef = ctx.ns.get(commandName(tok));
+    if (rdef) {
+      return rdef;
+    }
+  }
+  return { tokens: [tok], numArgs: 0 };
+}
+
+/** 读控制字目标名（\let/\futurelet 共用），跳前导空白；非控制字报 invalid-macro-definition @ 该 token。 */
+function readTargetName(tokens: GulletToken[], i: number, ctx: ExpandContext): { name: string; index: number } {
+  while (i < tokens.length && isSpaceTok(tokens[i])) {
+    i += 1;
+  }
+  const t = tokens[i];
+  if (!isControlWord(t)) {
+    const pos = t !== undefined ? t.pos : ctx.end;
+    throw new ExpandError('invalid-macro-definition', pos, 'expected a control-word macro name');
+  }
+  return { name: commandName(t), index: i + 1 };
+}
+
+/** 0 参宏展开：守卫 + 逐 token 输出；body 里的用户宏引用递归展开（架构裁定 4 守卫）。 */
+function expandZeroArg(refTok: GulletToken, def: MacroDef, guardPos: number, ctx: ExpandContext): void {
+  guardExpansion(guardPos, ctx);
+  for (const b of def.tokens) {
+    emitExpandedToken(b, guardPos, ctx);
+  }
+}
+
+/** \let\cs=token：吞可选 = 与一个空白；\cs 别名 RHS（复制定义或按 token 自身）。本地作用域。 */
+function handleLet(tokens: GulletToken[], i: number, ctx: ExpandContext): number {
+  const target = readTargetName(tokens, i + 1, ctx);
+  i = target.index;
+  while (i < tokens.length && isSpaceTok(tokens[i])) {
+    i += 1;
+  }
+  if (i < tokens.length && tokens[i].kind === 'char' && tokens[i].raw === '=') {
+    i += 1;
+    while (i < tokens.length && isSpaceTok(tokens[i])) {
+      i += 1;
+    }
+  }
+  const rhs = tokens[i];
+  if (rhs === undefined) {
+    throw new ExpandError('invalid-macro-definition', ctx.end, 'expected an alias token after \\let');
+  }
+  ctx.ns.set(target.name, resolveAliasDef(rhs, ctx), false);
+  return i + 1;
+}
+
+/** \futurelet\cs t1 t2：\cs 别名 t2（第三 token），t1、t2 按序回推（D3）。 */
+function handleFuturelet(tokens: GulletToken[], i: number, ctx: ExpandContext): number {
+  const target = readTargetName(tokens, i + 1, ctx);
+  let j = target.index;
+  while (j < tokens.length && isSpaceTok(tokens[j])) {
+    j += 1;
+  }
+  const middle = tokens[j];
+  if (middle === undefined) {
+    throw new ExpandError('invalid-macro-definition', ctx.end, 'expected two tokens after \\futurelet');
+  }
+  const middleIdx = j;
+  j += 1;
+  while (j < tokens.length && isSpaceTok(tokens[j])) {
+    j += 1;
+  }
+  const third = tokens[j];
+  if (third === undefined) {
+    throw new ExpandError('invalid-macro-definition', ctx.end, 'expected two tokens after \\futurelet');
+  }
+  ctx.ns.set(target.name, resolveAliasDef(third, ctx), false);
+  return middleIdx;
+}
+
+/** \newcommand 族检测。 */
+function isNewCommandName(name: string): boolean {
+  return name === 'newcommand' || name === 'renewcommand' || name === 'providecommand';
+}
+
+/** 读 \newcommand 族名字：控制字或花括号包裹 { \cs }（braced 形式）。返回 name、位置与索引。 */
+function readNewCommandName(tokens: GulletToken[], i: number, ctx: ExpandContext): { name: string; index: number; namePos: number } {
+  while (i < tokens.length && isSpaceTok(tokens[i])) {
+    i += 1;
+  }
+  if (i < tokens.length && tokens[i].kind === 'groupStart') {
+    i += 1;
+    while (i < tokens.length && isSpaceTok(tokens[i])) {
+      i += 1;
+    }
+    const cs = tokens[i];
+    if (!isControlWord(cs)) {
+      const pos = cs !== undefined ? cs.pos : ctx.end;
+      throw new ExpandError('invalid-macro-definition', pos, 'expected a control-word macro name');
+    }
+    const name = commandName(cs);
+    const namePos = cs !== undefined ? cs.pos : ctx.end;
+    i += 1;
+    while (i < tokens.length && isSpaceTok(tokens[i])) {
+      i += 1;
+    }
+    if (i >= tokens.length || tokens[i].kind !== 'groupEnd') {
+      throw new ExpandError('invalid-macro-definition', ctx.end, 'expected } after braced macro name');
+    }
+    return { name, index: i + 1, namePos };
+  }
+  const t = tokens[i];
+  if (!isControlWord(t)) {
+    const pos = t !== undefined ? t.pos : ctx.end;
+    throw new ExpandError('invalid-macro-definition', pos, 'expected a control-word macro name');
+  }
+  return { name: commandName(t), index: i + 1, namePos: t !== undefined ? t.pos : ctx.end };
+}
+
+/** 读可选 [n]（D8：0..9 单数字，其余 invalid-macro-definition @ 括号内首个 token）。 */
+function readOptionalArgCount(tokens: GulletToken[], i: number, ctx: ExpandContext): { numArgs: number; index: number } {
+  while (i < tokens.length && isSpaceTok(tokens[i])) {
+    i += 1;
+  }
+  if (i >= tokens.length || !(tokens[i].kind === 'char' && tokens[i].raw === '[')) {
+    return { numArgs: 0, index: i };
+  }
+  i += 1; // 跳过 [
+  let numStr = '';
+  let numPos = ctx.end;
+  while (i < tokens.length && !(tokens[i].kind === 'char' && tokens[i].raw === ']')) {
+    if (numStr.length === 0) {
+      numPos = tokens[i].pos;
+    }
+    numStr += tokens[i].raw;
+    i += 1;
+  }
+  if (i >= tokens.length) {
+    throw new ExpandError('invalid-macro-definition', numPos, 'expected ] after argument count');
+  }
+  i += 1; // 跳过 ]
+  if (!/^[0-9]$/.test(numStr)) {
+    throw new ExpandError('invalid-macro-definition', numPos, 'argument count must be 0..9');
+  }
+  return { numArgs: Number(numStr), index: i };
+}
+
+/** \newcommand/\renewcommand/\providecommand：读名（braced/控制字）+ existsOK/skipIfExists + 可选 [n]（D8）+ 体。 */
+function handleNewCommand(tokens: GulletToken[], i: number, ctx: ExpandContext, kind: string): number {
+  const head = readNewCommandName(tokens, i + 1, ctx);
+  const exists = ctx.ns.has(head.name);
+  if (kind === 'newcommand' && exists) {
+    throw new ExpandError('invalid-macro-definition', head.namePos, '\\newcommand redefinition is not allowed');
+  }
+  if (kind === 'renewcommand' && !exists) {
+    throw new ExpandError('invalid-macro-definition', head.namePos, '\\renewcommand requires an existing macro');
+  }
+  const argSpec = readOptionalArgCount(tokens, head.index, ctx);
+  let j = argSpec.index;
+  while (j < tokens.length && isSpaceTok(tokens[j])) {
+    j += 1;
+  }
+  if (j >= tokens.length || tokens[j].kind !== 'groupStart') {
+    throw new ExpandError('invalid-macro-definition', ctx.end, 'expected { to start the macro body');
+  }
+  const body = readDefBody(tokens, j, argSpec.numArgs, ctx);
+  if (!(kind === 'providecommand' && exists)) {
+    ctx.ns.set(head.name, { tokens: body.body, numArgs: argSpec.numArgs }, false);
+  }
+  return body.index;
+}
+
+/** 展开守卫：计数 + 触发 macro-expansion-limit（架构裁定 4，上限 1000）。 */
+function guardExpansion(guardPos: number, ctx: ExpandContext): void {
+  ctx.expansions += 1;
+  if (ctx.expansions > MACRO_EXPANSION_LIMIT) {
+    throw new ExpandError('macro-expansion-limit', guardPos, 'macro expansion limit exceeded');
+  }
+}
+
+/** 输出单个 token；body/实参里的 0 参用户宏递归展开。 */
+function emitExpandedToken(t: GulletToken, guardPos: number, ctx: ExpandContext): void {
+  if (t.kind === 'command') {
+    const nested = ctx.ns.get(commandName(t));
+    if (nested && !nested.builtin && nested.numArgs === 0) {
+      expandZeroArg(t, nested, guardPos, ctx);
+      return;
+    }
+  }
+  emit(t.raw, t.pos, ctx);
+}
+
+/** 读一个实参：单 token 或配对花括号组（解包）；跳前导空白；缺参返回空。 */
+function readArg(tokens: GulletToken[], i: number): { arg: GulletToken[]; index: number } {
+  while (i < tokens.length && isSpaceTok(tokens[i])) {
+    i += 1;
+  }
+  if (i >= tokens.length) {
+    return { arg: [], index: i };
+  }
+  const t = tokens[i];
+  if (t.kind === 'groupStart') {
+    const inner: GulletToken[] = [];
+    let depth = 1;
+    i += 1;
+    while (i < tokens.length && depth > 0) {
+      const u = tokens[i];
+      if (u.kind === 'groupStart') {
+        depth += 1;
+        inner.push(u);
+      } else if (u.kind === 'groupEnd') {
+        depth -= 1;
+        if (depth > 0) {
+          inner.push(u);
+        }
+      } else {
+        inner.push(u);
+      }
+      i += 1;
+    }
+    return { arg: inner, index: i };
+  }
+  return { arg: [t], index: i + 1 };
+}
+
+/** 带参宏展开：#N 替换实参（实参 token 位置=调用处）、缺参空参续走；返回消费后索引。 */
+function expandWithArgs(
+  refTok: GulletToken,
+  def: MacroDef,
+  guardPos: number,
+  ctx: ExpandContext,
+  tokens: GulletToken[],
+  i: number,
+): number {
+  guardExpansion(guardPos, ctx);
+  const args: GulletToken[][] = [];
+  let j = i + 1;
+  for (let a = 0; a < def.numArgs; a++) {
+    const r = readArg(tokens, j);
+    args.push(r.arg);
+    j = r.index;
+  }
+  for (const b of def.tokens) {
+    if (b.kind === 'arg') {
+      const n = Number(b.raw.slice(1));
+      const argToks = n >= 1 && n <= args.length ? args[n - 1] : [];
+      for (const at of argToks) {
+        emitExpandedToken(at, guardPos, ctx);
+      }
+      continue;
+    }
+    emitExpandedToken(b, guardPos, ctx);
+  }
+  return j;
+}
+
+/** 定义期展开（\edef/\xdef）：0 参宏引用就地展开为 token 列表，#N/字面 token 保留。计入守卫（D5）。 */
+function expandBodyTokens(tokens: GulletToken[], guardPos: number, ctx: ExpandContext): GulletToken[] {
+  const out: GulletToken[] = [];
+  for (const t of tokens) {
+    if (t.kind === 'command') {
+      const d = ctx.ns.get(commandName(t));
+      if (d && !d.builtin && d.numArgs === 0) {
+        guardExpansion(guardPos, ctx);
+        for (const e of expandBodyTokens(d.tokens, guardPos, ctx)) {
+          out.push(e);
+        }
+        continue;
+      }
+    }
+    out.push(t);
+  }
+  return out;
+}
+
+/** D4：\def\arraystretch{V} —— 严格十进制 [0-9]+(\.[0-9]+)?（trim 后），拒 0/负/尾随文本；诊断 @ 值 token。 */
+function storeArraystretch(bodyToks: GulletToken[], ctx: ExpandContext, global: boolean): void {
+  const first = bodyToks[0];
+  const pos = first !== undefined ? first.pos : ctx.end;
+  const raw = bodyToks.map((tk) => tk.raw).join('').trim();
+  const value = parseFloat(raw);
+  if (!/^[0-9]+(\.[0-9]+)?$/.test(raw) || !(value > 0)) {
+    throw new ExpandError('invalid-macro-definition', pos, '\\arraystretch must be a positive decimal');
+  }
+  ctx.ns.set('arraystretch', { tokens: bodyToks, numArgs: 0, engineParam: true }, global);
+}
+
+/**
+ * 遇 matrix/multiline 环境的 \begin，把当前 \arraystretch 值写到 stretchMap，key 为 \begin 源位置。
+ * smallmatrix / cases 族 / substack 不入 stretchMap（行距固定）。
+ */
+function recordMatrixStretch(tokens: GulletToken[], i: number, ctx: ExpandContext): void {
+  const def = ctx.ns.get('arraystretch');
+  if (def === undefined || !def.engineParam) {
+    return;
+  }
+  let j = i + 1;
+  while (j < tokens.length && isSpaceTok(tokens[j])) {
+    j += 1;
+  }
+  if (j >= tokens.length || tokens[j].kind !== 'groupStart') {
+    return;
+  }
+  j += 1;
+  let envName = '';
+  while (j < tokens.length && tokens[j].kind !== 'groupEnd') {
+    if (tokens[j].kind === 'char') {
+      envName += tokens[j].raw;
+    }
+    j += 1;
+  }
+  const name = envName;
+  const stretchable = isMatrixEnv(name)
+    ? !isCasesFamily(name) && name !== 'smallmatrix'
+    : isMultilineEnv(name);
+  if (!stretchable) {
+    return;
+  }
+  const raw = def.tokens.map((tk) => tk.raw).join('').trim();
+  const value = parseFloat(raw);
+  if (value > 0) {
+    ctx.stretchMap.set(tokens[i].pos, value);
+  }
+}

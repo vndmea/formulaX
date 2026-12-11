@@ -96,11 +96,24 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       return '\\begin{' + node.env + '}' + arg + body + '\\end{' + node.env + '}';
     }
     case 'multiline': {
-      // 行序列：行内 `&` 连接对齐单元格、行间 `\\` 分隔。alignedat 取参 {n} 回写
-      // 数值（导入按正整数校验，规范形无前导零）。`&` 与 `\\` 均非字母控制字，
-      // 无需 serializeRow 的前缀空格分隔。
+      // 行序列：行内 `&` 连接对齐单元格、行间按 rowSeparators 回写（\cr 保拼写，缺省 \\）。
+      // alignedat 取参 {n} 回写数值。\cr 为控制字（\ + 字母），后继字母会粘连成未知命令，
+      // 须与矩阵相同的前缀空格规则补分隔（\cr b → \crb 语义被破坏）。
       const arg = node.pairs !== undefined ? '{' + node.pairs + '}' : '';
-      const body = node.rows.map((rowCells) => rowCells.map(serializeRow).join('&')).join('\\\\');
+      const tokens: string[] = [];
+      for (let index = 0; index < node.rows.length; index += 1) {
+        tokens.push(node.rows[index].map(serializeRow).join('&'));
+        if (index < node.rows.length - 1) {
+          tokens.push(node.rowSeparators?.[index] === 'cr' ? '\\cr' : '\\\\');
+        }
+      }
+      let body = '';
+      for (const token of tokens) {
+        if (body !== '' && endsWithControlWord(body) && startsWithAsciiLetter(token)) {
+          body += ' ';
+        }
+        body += token;
+      }
       return '\\begin{' + node.env + '}' + arg + body + '\\end{' + node.env + '}';
     }
     case 'substack':
