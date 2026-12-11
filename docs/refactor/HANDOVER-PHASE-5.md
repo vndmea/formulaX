@@ -38,6 +38,9 @@
 | 5-I10 | 5-P10 实现（批次五第一包：宏机制 20 条） | 按本节 5-P10 派单表实现：gullet 宏展开层（\def/\gdef/\edef/\xdef/\global/\long/\let/\futurelet/\newcommand/\renewcommand/\providecommand/\relax + `#` 语义 + 展开守卫）+ \arraystretch 行距管道 + 多行环境 \cr（D4 兑现，保拼写）+ 预定义宏首批（**\R/\Z/\N/\cnums/\Complex**——范围修正 517ef65，原派单 \bra 族系 glm 派单错误已更正）；架构裁定 1–9 逐项落位；新增用例申报 | pro0813 | **已完成**（2026-12-11：候选 **81d15d3**（父 7fc86b7，7 文件 +1147/−15 限 formula-editor）——磁盘锚点小步协议 8 段推进；提交期事故（glm a122e1f 误并预暂存 7 文件）经 reset --soft 拆分退回、零损失重落；glm 逐文件技术复核通过（架构裁定 1–9 + D1–D10 逐项、gullet 8 段字节级核验 + 三高风险点抽查、D9/D10 按 3f64ca3 规范形断言）+ 六门亲跑全绿（vitest 新基线 50/637、浏览器 39、宿主 26、旧入口 13、AC30、零 diff、tsc×2）；79 用例新增、旧断言零修改；见检查点 22） |
 | 5-Q10 | 批次五验收（5-P10 20 条） | 同 SHA 验收记录（随 5-P10 派单细化）：QA 参照 expected-macros.json 独立建表（登记先于实现）+ 逐命令台账 + 六道回归门 | flash1017 | **已完成**（2026-12-11：同 SHA 81d15d3 **PASS** 两轮——首轮 §30（L862）：六门独立串行复跑全绿（50/637 + 39 + 26 + 13 + AC30 + 零 diff + lint 0）+ 独立夹具 84/84、无产品缺陷、无 F 编号；验收中发现 v3 scopeMatrix 三行 D10 类参照缺陷 → glm 裁定 → v4 改绑复确认 §31（L888）：夹具 84/84 重跑 PASS、D1–D10 全 closed、计数 20/23/23 不变；**绑定参照 v4**（b88825f4…e15308，见 v4 落账）；证据 .qa-dflash/acceptance-81d15d3/（ref/ v4 + ref-v3/ 留档）；见检查点 22 与 v4 落账） |
 | 5-R10 | 技术放行（5-P10） | 同 SHA 书面放行（双签后按防复发规则推送） | glm | **已完成**（2026-12-11 检查点 23：放行依据三柱 = 81d15d3 技术复核通过（检查点 22）+ 5-Q10 PASS（v4 绑定）+ d644430 注释级增量复核（79/79 亲跑）；产品判定 SHA = 81d15d3；放行结论 = 放行推送，待双腿（flash 推送 HEAD 扩展签核 + pro docs 链复核）齐备后按防复发规则执行；推送与云端核验收口 = 检查点 24，台账 193+20=213） |
+| 5-I11 | 5-P11 实现（定界符 40 + 尺寸档 16） | 按「批次六派单」56 行预登记实现：delimiters.ts 数据表、FormulaDelimiter 拼写并集、delimiters.close 显式、delimiterSize 节点、glyph 度量与绘制、`\left`/`\right` 不配对放行；新增用例 21 | worker-fx | **已完成**（2026-12-11：功能 7adde85（15 文件 +839/−38 限 formula-editor）+ 编号勘误 d19c1ae（注释/台账级）；六门 52/658 + 39 + 26 + 13 + AC30 + 零 diff + lint 0；限制登记 4 宏括号单码点、伸缩按字号缩放、8 条非 sizeable；见「P11 收口记录」与检查点 25） |
+| 5-Q11 | 批次五第二包 P11 验收（56 项） | 同 SHA 验收记录：逐命令台账（QA 参照 expected-delimiters.json，独立自 KaTeX 源提取）+ 六道回归门（基线 50/637，允许新增 21） | flash-fx | **已完成**（2026-12-11：六门实跑 HEAD d9b4386（产品树 = d19c1ae）全绿 52/658；独立夹具 19/19；非 sizeable 拒绝 144 例全 invalid-character；F1（推送链过期计数）docs-only 判修 → 11d8c1f/0bd8d51 整改后定向复核关闭；证据 `.qa-dflash/acceptance-5p11/` + `acceptance-d19c1ae/`；记录 EDITOR-PHASE-5 §34–§35） |
+| 5-R11 | 技术放行（5-P11） | 同 SHA 书面放行（三签后按防复发规则推送） | flash-fx（对本人产物出具，worker-fx 不自签） | **已完成**（2026-12-11：产品树放行 PASS，GO 绑定推送对象 e09b195（原 0a0ad92，因 docs 精确化重绑，扩展签核 §5）；F2（对照表 3 处旧诊断名应为 unsupported-command）docs-only 判修 → 0a0ad92 后复核关闭；gpt-fx 审计 GO（a9e97e91，准推范围仅 P11）；16:23:09 推送 e09b195（fast-forward ac3b87e..e09b195，10 提交，无 force）；Actions 48744355519 五任务全绿 16:25:05；见检查点 25） |
 
 S5 验收口径（首批，flash1017 细化执行）：
 
@@ -833,3 +836,15 @@ QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sh
 (e) 风险结论：legacy `(`/`[` 行为等价（配对、字面、路径几何），命令界符走新分支；不配对放行只作用于 `\left`/`\right`，用户裁定四项约束（不配对允许 / 配对零回归 / 保拼写 / 变更对照表）全部满足。
 
 **4）验收状态**：5-Q11 flash-fx 独立验收 **PASS**（六门实跑于 d9b4386，产品树 = d19c1ae，见 EDITOR-PHASE-5 §35；19/19 独立夹具；非 sizeable 拒绝 144 例全 `invalid-character`；两条限制按限制接受）。F1（推送链过期计数）docs-only，已整改为不写死计数（0bd8d51）并补索引（d6393dd）。**5-R11 flash-fx 复核：产品树放行 PASS，Go 暂缓于 F2**——F2 为 docs-only 诊断名判修（`\big*` 与独立定界符命令旧名应为 `unsupported-command`；`\middle` 独立与作实参拆开），已按基线 216f98c 源码实跑更正（对照表三行改/拆为 14 行），产品树自 d19c1ae 零变化。待 flash-fx 核 diff 给最终 Go。台账 56 行已由 `待验` 翻为 `已验收`，EDITOR-008 行同步。5-R11 最终放行与 Go/No-Go 不由本人自签；推送须三签齐备并整链覆盖 ac3b87e..HEAD。
+
+## 检查点 25：5-R11 推送执行与云端核验、P11 全链收口（2026-12-11，worker-fx）
+
+**1）推送前三签与核对**：① 5-Q11 PASS（flash-fx，六门实跑 `d9b4386`，产品树 = `d19c1ae`）；② 5-R11 放行 PASS 并两次绑定（`0a0ad92` → `e09b195`，扩展签核 §5；其 `SIGNOFF-5R11.md` 旧值已统一）；③ gpt-fx 独立审计 GO（消息 `a9e97e91`，准推范围仅 P11，要求推前核对远端仍 `ac3b87e`）。推前实测：本地 HEAD `e09b195…`、`ac3b87e..HEAD` = 10、远端 `refs/heads/refactor/formulax-next` = `ac3b87e`、`HEAD:packages` = `644b4f43…`、`diff d19c1ae..HEAD -- packages` 0 行、`packages` 工作树干净、`AGENTS.md` 用户改动 M-only 未入任何提交。
+
+**2）推送执行（16:23:09 +08:00）**：`git push https://github.com/vndmea/formulaX.git e09b195b47810b545b9d726b6dcea51cd77fb535:refs/heads/refactor/formulax-next`，输出 `ac3b87e..e09b195`（fast-forward，10 提交，无 force）。pre-push 钩子全量复跑绿（vitest 52/658、runtime 浏览器 13、内核浏览器 39）。推送后 `git ls-remote` 实测远端头 = `e09b195b47810b545b9d726b6dcea51cd77fb535`，与推送 SHA 精确一致。
+
+**3）云端核验（以 e09b195 为对象——gpt 口径）**：Actions run 48744355519（Refactor CI）completed success，终态 2026-12-11T08:25:05Z（16:25:05 +08:00）——Typecheck、Lint、Vitest、Package build、Playwright runtime (Chromium) 五任务全绿（`gh run view` 逐任务亲核）。
+
+**4）P11 全链收口**：5-P11（定界符 40 + 尺寸档 16 = 56 条）全链闭环——派单（「批次六派单」，用户 2026-12-11 只批 P11）→ 实现 7adde85 + 编号勘误 d19c1ae → 5-Q11 PASS（d9b4386 六门 + 19/19 夹具）→ F1 docs 判修（11d8c1f/0bd8d51）→ 收口记录 9ff5934（新语法分组清单 + old-vs-new 14 行 + `closeDelimiter` 影响面 + 台账 56 行翻已验收）→ F2 docs 判修（0a0ad92）→ 措辞精确化 e09b195 → 5-R11 GO → gpt-fx 审计 GO → 推送 e09b195 → 云端五绿。**推送链 10 提交 = 产品 2（7adde85 功能 + d19c1ae 注释/台账级编号勘误）+ docs 8**（216f98c → 7adde85 → d19c1ae → d9b4386 → 11d8c1f → 0bd8d51 → d6393dd → 9ff5934 → 0a0ad92 → e09b195）。台账 = 213 + 56 = **269**。远端冻结点更新为 e09b195。
+
+**5）边界与移交**：P12–P15 押后，按用户决定逐包报批；数学字面 `|`、参数化内建宏、`\middle`、`\left.` 空界符仍未实现（登记限制）；4 条宏括号单码点、伸缩按字号同比缩放、8 条宏界符非 sizeable 为已登记限制。`AGENTS.md` 仍为用户自有未提交改动，未入推送。本检查点为推送后本地 docs 记录（检查点 17/19/21 同例），不单独推送。
