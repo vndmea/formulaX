@@ -14,7 +14,7 @@ import type { FormulaDoc } from '../src/index';
 import type { FormulaLayoutBox } from '../src/layout/types';
 
 /**
- * P11（5-I9）：40 条定界符 + 16 条尺寸档。断言值独立取自 KaTeX v0.19.1
+ * P11（5-I11）：40 条定界符 + 16 条尺寸档。断言值独立取自 KaTeX v0.19.1
  * （symbols.ts `delimiters` / delimiter.ts `sizeToMaxHeight`），以码点锁定易混对。
  */
 

@@ -410,7 +410,7 @@ function layoutNode(
       }
       const height = node.stretchy ? body.height + fontSize * 0.2 : fontSize;
       if (isLegacyParenDelimiter(node.open) && isLegacyParenDelimiter(node.close)) {
-        // 存量路径（`(`/`[` 组，含 \left/\right 伸缩）：SVG 路径绘制，几何与 5-I9 前逐位一致。
+        // 存量路径（`(`/`[` 组，含 \left/\right 伸缩）：SVG 路径绘制，几何与 5-I11 前逐位一致。
         const markWidth = fontSize * 0.3;
         const markY = Math.max(0, body.ascent - height / 2);
         body.y = Math.max(0, height / 2 - body.ascent);
@@ -427,7 +427,7 @@ function layoutNode(
         ];
         break;
       }
-      // 字形定界符（5-I9）：按字形度量布置，伸缩时按目标高度同比放大字号；
+      // 字形定界符（5-I11）：按字形度量布置，伸缩时按目标高度同比放大字号；
       // 左右两侧各自以组中线居中，字形由 draw 以 text 绘制。
       const targetHeight = node.stretchy ? height : undefined;
       const openGlyph = measureDelimiterGlyph(openEntry.glyph, fontSize, targetHeight, metrics);
@@ -460,7 +460,7 @@ function layoutNode(
       break;
     }
     case 'delimiterSize': {
-      // 尺寸定界符原子（5-I9）：`\bigl(` 等，字形按 KaTeX sizeToMaxHeight 档位放大，
+      // 尺寸定界符原子（5-I11）：`\bigl(` 等，字形按 KaTeX sizeToMaxHeight 档位放大，
       // 单原子以字高中线对基线居半（与 symbol 叶同口径）。
       const entry = getSizeCommand(node.command);
       const delimiter = getDelimiter(node.delimiter);

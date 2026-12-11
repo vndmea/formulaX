@@ -694,7 +694,7 @@ QA 参照：`expected-macros.json`（展开行为矩阵：定义/引用/作用�
 4. **伸缩实现（限制登记）**：命令式定界符在 `\left`/`\right` 下按目标高度**同比放大字号**，未实现 KaTeX 的 size 变体/叠拼；由此 `\left\langle` 在超高内容下宽度随之放大，与 KaTeX 的窄变体不同。
 5. **保存往返**：别名与宏拼写原样保存（`\lang` 不折叠为 `\langle`；`\lbrack` 保持 `\lbrack`）；控制字开符后继字母按既有行级规则补分隔空格（`\left\langle x`）。
 6. **`closeDelimiter` 影响面（先列后改）**：旧常量 `Record<FormulaDelimiter, ')'|']'>` 的消费点为 `parse.ts`（字面组闭合停止符与 `\left` 校验）、`serialize.ts`（闭合回写）、`commands.ts`（`closeDelimiterAtCaret` 自动补 `)`/`]`）；本包改为 `closeDelimiterOf()` 供字面配对，其他两处改读节点 `close` 字段，行为等价。
-7. **不在本包（登记，不实现）**：`\left.` 空定界符（KaTeX 单独特判，不属 40 条 `delimiters` 映射）、`\middle` 伸缩中缀（P12 联动项）、数学字面 `|` 与带参内置宏（用户明示不在范围）。前三者当前均按既有诊断拒绝，与 5-I9 前一致。
+7. **不在本包（登记，不实现）**：`\left.` 空定界符（KaTeX 单独特判，不属 40 条 `delimiters` 映射）、`\middle` 伸缩中缀（P12 联动项）、数学字面 `|` 与带参内置宏（用户明示不在范围）。前三者当前均按既有诊断拒绝，与 5-I11 前一致。
 
 **已知行为变更（旧 → 新，随收口另附对照表）**：
 | 输入 | 旧行为 | 新行为 |

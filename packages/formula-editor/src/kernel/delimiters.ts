@@ -1,5 +1,5 @@
 /**
- * P11 delimiter tables (EDITOR-008 · 5-I9), aligned with KaTeX v0.19.1.
+ * P11 delimiter tables (EDITOR-008 · 5-I11), aligned with KaTeX v0.19.1.
  *
  * Pure data module: no imports, no DOM. Parse, serialize, layout, and spacing all
  * consume these tables so delimiter spelling, rendered glyph, and math class never

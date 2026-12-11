@@ -107,7 +107,7 @@ export function insertStructureAtSelection(
       // 窄字面量并集的运行时守卫（pro0813 §10.3 非阻断观察的对称补齐）：
       // 宿主若以 `as any` 注入非法 open/stretchy，原子拒绝而非产生
       // `closeDelimiterOf(非法)=undefined` 之类的坏节点。
-      // 5-I9：open/close 可以是字面字符或定界符命令拼写；缺省 close 取旧字面配对。
+      // 5-I11：open/close 可以是字面字符或定界符命令拼写；缺省 close 取旧字面配对。
       const openEntry = getDelimiter(structure.open);
       const close = structure.close ?? closeDelimiterOf(structure.open);
       if (
@@ -175,7 +175,7 @@ export function insertStructureAtSelection(
       if (typeof structure.command !== 'string') {
         return { doc, selection, changed: false };
       }
-      // 5-I9：定界符命令（\langle 等）不在 symbols 表，字形取自定界符表。
+      // 5-I11：定界符命令（\langle 等）不在 symbols 表，字形取自定界符表。
       const symbolEntry = getSymbol(structure.command);
       const delimiterEntry = getDelimiter('\\' + structure.command);
       if (!symbolEntry && !delimiterEntry) {

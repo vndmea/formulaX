@@ -45,7 +45,7 @@ export interface FormulaLayoutMark {
   strokeWidth?: number;
   /** 虚线记号（hdashline / `:` 列分隔）置 true，draw 侧加 stroke-dasharray。 */
   dashed?: boolean;
-  /** 字形记号（5-I9 定界符）：非空时 draw 绘制 text 而非 path（path 置空串）。 */
+  /** 字形记号（5-I11 定界符）：非空时 draw 绘制 text 而非 path（path 置空串）。 */
   glyph?: string;
   /** 字形记号中心点（盒内坐标）。 */
   glyphX?: number;

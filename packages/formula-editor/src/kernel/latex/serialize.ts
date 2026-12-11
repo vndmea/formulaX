@@ -139,7 +139,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       return base + sub + sup;
     }
     case 'delimiters': {
-      // 拼写保真（5-I9）：open/close 存源拼写——字面 `(`/`)` 或 `\langle`/`\{`。
+      // 拼写保真（5-I11）：open/close 存源拼写——字面 `(`/`)` 或 `\langle`/`\{`。
       const open = (node.stretchy ? '\\left' : '') + node.open;
       const body = serializeRow(node.body);
       // 开符号为控制字（\left\langle）时，后继字母须补分隔空格避免粘连。
