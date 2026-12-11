@@ -1,7 +1,7 @@
 import { createNodeId } from './ids';
 import {
   canAttachScript,
-  closeDelimiter,
+  closeDelimiterOf,
   createRow,
   createSymbol,
   getChildRows,
@@ -9,6 +9,7 @@ import {
   slotRequired,
 } from './nodes';
 import { getBigOperator, getFunctionAtom, getSymbol } from './symbols';
+import { getDelimiter, getSizeCommand } from './delimiters';
 import { isTextCharacter } from './text';
 import { isMatrixEnv } from './matrix-env';
 import { clampSelection, findRowEntry, getSelectionRange, updateRow } from './selection';
@@ -105,10 +106,14 @@ export function insertStructureAtSelection(
     case 'delimiters': {
       // 窄字面量并集的运行时守卫（pro0813 §10.3 非阻断观察的对称补齐）：
       // 宿主若以 `as any` 注入非法 open/stretchy，原子拒绝而非产生
-      // `closeDelimiter[非法]=undefined` 之类的坏节点。
+      // `closeDelimiterOf(非法)=undefined` 之类的坏节点。
+      // 5-I9：open/close 可以是字面字符或定界符命令拼写；缺省 close 取旧字面配对。
+      const openEntry = getDelimiter(structure.open);
+      const close = structure.close ?? closeDelimiterOf(structure.open);
       if (
-        (structure.open !== '(' && structure.open !== '[') ||
-        (structure.stretchy !== undefined && typeof structure.stretchy !== 'boolean')
+        !openEntry || close === undefined || !getDelimiter(close)
+        || (structure.stretchy === true && (!openEntry.sizeable || !getDelimiter(close)!.sizeable))
+        || (structure.stretchy !== undefined && typeof structure.stretchy !== 'boolean')
       ) {
         return { doc, selection, changed: false };
       }
@@ -117,10 +122,27 @@ export function insertStructureAtSelection(
         type: 'delimiters',
         id: createNodeId('delimiters'),
         open: structure.open,
+        close,
         stretchy: structure.stretchy ?? false,
         body,
       };
       return replaceItems(doc, row, start, end, [node], { rowId: body.id, offset: chosen.length });
+    }
+    case 'delimiterSize': {
+      // 尺寸命令 + sizeable 定界符；level 由命令族决定，不接受宿主注入。
+      const sizeEntry = getSizeCommand(structure.command);
+      const delimiterEntry = getDelimiter(structure.delimiter);
+      if (!sizeEntry || !delimiterEntry || !delimiterEntry.sizeable) {
+        return { doc, selection, changed: false };
+      }
+      const node: FormulaNode = {
+        type: 'delimiterSize',
+        id: createNodeId('delimiterSize'),
+        command: sizeEntry.command,
+        level: sizeEntry.level,
+        delimiter: structure.delimiter,
+      };
+      return replaceItems(doc, row, start, end, [node, ...chosen], { rowId: row.id, offset: start + 1 });
     }
     case 'scripts': {
       // 同上：role 仅接受 'sub' | 'sup'，非法值原子拒绝。
@@ -150,14 +172,19 @@ export function insertStructureAtSelection(
       return replaceItems(doc, row, start, end, [node, ...chosen], { rowId: row.id, offset: start + 1 });
     }
     case 'symbol': {
-      if (typeof structure.command !== 'string' || !getSymbol(structure.command)) {
+      if (typeof structure.command !== 'string') {
         return { doc, selection, changed: false };
       }
-      const entry = getSymbol(structure.command)!;
+      // 5-I9：定界符命令（\langle 等）不在 symbols 表，字形取自定界符表。
+      const symbolEntry = getSymbol(structure.command);
+      const delimiterEntry = getDelimiter('\\' + structure.command);
+      if (!symbolEntry && !delimiterEntry) {
+        return { doc, selection, changed: false };
+      }
       const node: FormulaNode = {
         type: 'symbol',
         id: createNodeId('sym'),
-        value: entry.glyph,
+        value: (symbolEntry ?? delimiterEntry)!.glyph,
         command: structure.command,
       };
       return replaceItems(doc, row, start, end, [node, ...chosen], { rowId: row.id, offset: start + 1 });
@@ -218,7 +245,7 @@ export function closeDelimiterAtCaret(
   }
   const entry = findRowEntry(doc.root, selection.rowId);
   const parent = entry?.parent;
-  if (!parent || parent.node.type !== 'delimiters' || closeDelimiter[parent.node.open] !== delimiter
+  if (!parent || parent.node.type !== 'delimiters' || parent.node.close !== delimiter
     || entry.row.children.length !== selection.offset) {
     return null;
   }

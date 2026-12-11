@@ -77,6 +77,7 @@ describe('mathClassOfNode', () => {
       type: 'delimiters',
       id: 'n',
       open: '(',
+      close: ')',
       stretchy: false,
       body: { type: 'row', id: 'r1', children: [] },
     };

@@ -1,12 +1,13 @@
 import { createNodeId } from '../ids';
 import {
   canAttachScript,
-  closeDelimiter,
+  closeDelimiterOf,
   createCommandSymbol,
   createRow,
   createSymbol,
   isFormulaCharacter,
 } from '../nodes';
+import { getDelimiter, getSizeCommand } from '../delimiters';
 import { getFunctionAtom, getSymbol } from '../symbols';
 import { getSpacing } from '../spacing';
 import { getAccent, getOverUnder } from '../accents';
@@ -26,6 +27,7 @@ import type { FormulaOverUnderEntry } from '../accents';
 import type {
   FormulaDiagnostic,
   FormulaDiagnosticType,
+  FormulaDelimiter,
   FormulaDoc,
   FormulaFontNode,
   FormulaMatrixEnv,
@@ -152,8 +154,9 @@ export function parseLatex(source: string): ParseLatexResult {
     }
     if (char === '(' || char === '[') {
       cursor += 1;
-      const body = parseRow([closeDelimiter[char]]);
-      return { type: 'delimiters', id: createNodeId('delimiters'), open: char, stretchy: false, body };
+      const close = closeDelimiterOf(char)!;
+      const body = parseRow([close]);
+      return { type: 'delimiters', id: createNodeId('delimiters'), open: char, close, stretchy: false, body };
     }
     if (char === '}' || char === ')' || char === ']') {
       throw new ParseError('unexpected-close', start, 'unexpected ' + char);
@@ -185,19 +188,13 @@ export function parseLatex(source: string): ParseLatexResult {
         return { type: 'radical', id: createNodeId('radical'), index, body: parseArgument(stops) };
       }
       case 'left': {
-        skipWhitespace();
-        const open = src[cursor];
-        if (open !== '(' && open !== '[') {
-          throw new ParseError('invalid-character', cursor, 'expected a supported opening delimiter');
-        }
-        cursor += 1;
+        // 5-I9：左右定界符独立读取（KaTeX checkDelimiter 同口径），允许
+        // `\left( … \right]` 这类不配对组合；节点显式存 close。
+        const open = readDelimiterToken('\\left', true);
         const body = parseRow(['\\right']);
-        skipWhitespace();
-        if (src[cursor] !== closeDelimiter[open]) {
-          throw new ParseError('unexpected-close', cursor, 'expected a matching delimiter');
-        }
-        cursor += 1;
-        return { type: 'delimiters', id: createNodeId('delimiters'), open, stretchy: true, body };
+        // parseRow 消费 `\right` 后停在定界符实参前；EOF 已在 parseRow 报未闭合。
+        const close = readDelimiterToken('\\right', true);
+        return { type: 'delimiters', id: createNodeId('delimiters'), open, close, stretchy: true, body };
       }
       case 'right':
         throw new ParseError('unexpected-close', start, 'unexpected \\right');
@@ -319,6 +316,19 @@ export function parseLatex(source: string): ParseLatexResult {
         if (getFunctionAtom(command)) {
           return { type: 'function', id: createNodeId('func'), name: command };
         }
+        // 5-I9 尺寸定界符（\bigl( 等 16 条）：实参只接受 sizeable 定界符，
+        // 非 sizeable 的 8 条宏定界符按 invalid-character 拒绝（KaTeX 同口径）。
+        const sizeCommand = getSizeCommand(command);
+        if (sizeCommand) {
+          const delimiter = readDelimiterToken('\\' + command, true);
+          return { type: 'delimiterSize', id: createNodeId('delimiterSize'), command: sizeCommand.command, level: sizeCommand.level, delimiter };
+        }
+        // 5-I9 定界符命令（\langle 等 40 条）：独立原子，字形与类别取自定界符表
+        // （不入 symbols 表：类别查询由 spacing.ts 直接读定界符表）。
+        const delimiterEntry = getDelimiter('\\' + command);
+        if (delimiterEntry) {
+          return createCommandSymbol(delimiterEntry.glyph, command);
+        }
         const symbol = getSymbol(command);
         if (symbol) {
           return createCommandSymbol(symbol.glyph, command);
@@ -326,6 +336,31 @@ export function parseLatex(source: string): ParseLatexResult {
         throw new ParseError('unsupported-command', start, 'unsupported LaTeX command \\' + command);
       }
     }
+  }
+
+  /** 读取一个定界符实参（`\left`/`\right`/`\big*` 后）：字面字符或定界符命令。
+ *  `requireSizeable` 对齐 KaTeX `checkDelimiter`：只有 `delimiters` 集合内的
+ *  32 条可伸缩定界符可作为 `\left`/`\right`/`\big*` 实参。 */
+  function readDelimiterToken(context: string, requireSizeable = false): FormulaDelimiter {
+    skipWhitespace();
+    const start = cursor;
+    const token = src[cursor];
+    let spelling: FormulaDelimiter | undefined;
+    if (token === '(' || token === '[' || token === ')' || token === ']') {
+      cursor += 1;
+      spelling = token as FormulaDelimiter;
+    } else if (token === '\\') {
+      const name = readCommandName();
+      const candidate = ('\\' + name) as FormulaDelimiter;
+      if (getDelimiter(candidate)) {
+        spelling = candidate;
+      }
+    }
+    const entry = spelling === undefined ? undefined : getDelimiter(spelling);
+    if (spelling === undefined || entry === undefined || (requireSizeable && !entry.sizeable)) {
+      throw new ParseError('invalid-character', start, 'expected a delimiter after ' + context);
+    }
+    return spelling;
   }
 
   /** 读取 {\name} 形式的组名（环境名）。 */

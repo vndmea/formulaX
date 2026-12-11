@@ -1,4 +1,5 @@
 import { createNodeId } from './ids';
+import { legacyCloseDelimiter } from './delimiters';
 import type {
   FormulaDelimiter,
   FormulaNode,
@@ -14,7 +15,10 @@ export interface FormulaChildRow {
   row: FormulaRow;
 }
 
-export const closeDelimiter: Record<FormulaDelimiter, ')' | ']'> = { '(': ')', '[': ']' };
+/** 旧字面配对 `(`→`)`、`[`→`]`（命令式定界符无缺省配对，返回 undefined）。 */
+export function closeDelimiterOf(open: FormulaDelimiter): ')' | ']' | undefined {
+  return legacyCloseDelimiter(open);
+}
 
 /**
  * 按遍历顺序返回节点的全部子行（行主序）。矩阵单元格按行列顺序展开，
@@ -25,6 +29,7 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
     case 'symbol':
     case 'function':
     case 'spacing':
+    case 'delimiterSize':
       return [];
     case 'frac':
       return [
