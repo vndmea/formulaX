@@ -17,7 +17,8 @@ import type { MeasuredLayoutBox } from './types';
  * - 列对齐：gather 系单列居中 c；对齐模式（aligned/alignedat/split）列 0=r、1=l 交替。
  * - 列距（em × 字号）：对齐模式对间（l→下一 r）1em、对内（r→l）0em；
  *   alignedat 全 0em（裁定 2）。
- * - 行距 0.25em（AMS 多行族，与矩阵 0.1em 分叉口径）。
+ * - 行距 0.25em × (arraystretch ?? 1)（AMS 多行族，与矩阵 0.1em 基准分叉口径；
+ *   用户 \arraystretch 按 D4 缩放）。
  *
  * rowBoxes 为按 rows 同构的已布好格子（行主序，参差），整体无定界符、无标记。
  */
@@ -40,7 +41,7 @@ export function layoutMultilineNode(
   }
   const rowHeights = rowBoxes.map((row) => Math.max(0, ...row.map((cell) => cell.height)));
 
-  const rowGap = fontSize * MULTILINE_ROW_GAP_EM;
+  const rowGap = fontSize * MULTILINE_ROW_GAP_EM * (node.arraystretch ?? 1);
 
   const alignOf = (column: number): 'l' | 'c' | 'r' => (centered ? 'c' : column % 2 === 0 ? 'r' : 'l');
 

@@ -19,9 +19,11 @@ import type { FormulaLayoutMark, MeasuredLayoutBox } from './types';
  * - 列宽取该列最宽单元格、行高取该行最高单元格；单元格按行垂直居中，按列对齐档位
  *   水平放置（列对齐：cases 族 l、* 变体取参、array 列规格、余者 c）。
  * - 列间距 = cellFontSize × columnGapEm（cases 首列后 1em postgap、smallmatrix
- *   0.2778em、余 0.25em）；行间距 = baseFontSize × rowGapEm（cases 0.12em、
- *   smallmatrix 0.05em、余 0.1em）——R1/R2 裁定，smallmatrix 两值基准不同
- *   （列距随单元格字号、行距随外框 0.1em×arraystretch）。
+ *   0.2778em、余 0.25em）。
+ * - 行间距 = baseFontSize × rowGapEm × (arraystretch ?? 1)：cases 0.12em、
+ *   smallmatrix 0.05em 为族内固定值（用户 \arraystretch 不叠加），余者 0.1em
+ *   × 用户 \arraystretch（D4）——R1/R2 裁定，smallmatrix 两值基准不同
+ *   （列距随单元格字号、行距随外框 0.1em）。
  * - array 外沿 hskip 0.25em（R4）、横/竖规则线宽 0.04em。
  * - 定界符按 delimiterSpecOf：paren/bracket/brace/bar/doublebar，左右各自镜像。
  * - \hline/\hdashline 行级横线（boundary 0..rows）与 array `|`/`:` 列分隔竖线
@@ -55,7 +57,7 @@ export function layoutMatrixNode(
     rowHeights[row] = height;
   }
 
-  const rowGap = baseFontSize * rowGapEm(node.env);
+  const rowGap = baseFontSize * rowGapEm(node.env) * (node.arraystretch ?? 1);
   const markWidth = baseFontSize * 0.3;
   const outerHskip = baseFontSize * outerHskipEm(node.env);
 
