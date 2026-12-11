@@ -945,7 +945,7 @@ QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sh
 | `\dotsi` | `unsupported-command` | 展开 `\!\cdots` |
 | `\lq` / `\rq` | `unsupported-command` | 不变（不在本包） |
 
-**台账预登记（状态 `待验`；展开体逐条取自 KaTeX v0.19.1 `src/macros.ts`）**：
+**台账（5-Q13 PASS 后翻转 `待验`→`已验收`；展开体逐条取自 KaTeX v0.19.1 `src/macros.ts`）**：
 
 | 条目 | 展开体（KaTeX v0.19.1） | 类别 | 状态 |
 |---|---|---|---|
@@ -1021,7 +1021,7 @@ QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sh
 
 **收口记录（5-I13 / 5-Q13）**：
 
-1. **提交链**：派单 `6e96ef8`（docs，63 行台账 `待验` + EDITOR-008 行）→ 实现 `32fd317`（2 文件 +278/−0：`kernel/latex/gullet.ts` 宏表 +71 行、`test/p13-aliases.test.ts` +207 行）。派单为父提交，**先派单后实现成立**（qa-fx 复核 18:03:35 < 18:09:02）。
+1. **提交链**：派单 `6e96ef8`（docs，63 行台账 `待验` + EDITOR-008 行）→ 实现 `32fd317`（2 文件 +278/−0：`kernel/latex/gullet.ts` 宏表 +71 行、`test/p13-aliases.test.ts` +207 行）。派单为父提交，**先派单后实现成立**（qa-fx 复核 18:03:35 < 18:09:02）。相对远端 P12 头 `d2ae1c3`，本段推送范围 = `d2ae1c3..4833e88` **4 提交**（含 P12 推送后的检查点 26 `485a8c9` + 派单 + 实现 + 收口）；`e09b195..4833e88` 共 **11 提交**。（计数绑定固定 SHA，不随后续提交漂移。）
 2. **5-Q13 独立验收 PASS**（qa-fx，绑定 `32fd317`）：自 KaTeX v0.19.1 `src/macros.ts`（commit 8000fbd4…，sha256 a5979d76…）独立提取 63 条 body，六类计数 13/11/14/3/17/5 全对；派单 63 行与参照 0 缺 0 多 0 不符；产品宏表静态比对 63 行无重复。独立夹具 288/288（验收 263 + 观察 25）：63 条 save=body、树等价、幂等；箭头 8 与关系 14 目标字形码点、正体/变体希腊与数集字族、间距 command、参数/角标/矩阵/组作用域覆盖。
 3. **六门（同树）**：vitest 54 文件/755 用例、tsc 根 0 + 包 0、内核浏览器 39、宿主 26、旧入口 ckeditor5 13、AC30 build+domfree PASS、旧入口七路径对三基线零 diff、lint 0；产品 P13 测试 75/75。
 4. **影响面**：仅宏表加行（`numArgs: 0`），解析器、节点模型、序列化与既有测试零改动；序列化保存展开后形式（与 `\R` 同口径）。
