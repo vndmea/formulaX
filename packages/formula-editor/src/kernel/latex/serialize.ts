@@ -47,6 +47,10 @@ function braced(row: FormulaRow): string {
 function serializeNode(node: FormulaNode, isLast: boolean): string {
   switch (node.type) {
     case 'symbol':
+      // 5-I12：字面键入保留源拼写（`|` 不写成 `\vert`；与命令 `\|` 区分）。
+      if (node.literal !== undefined) {
+        return node.literal;
+      }
       // 命令式符号保留原始拼写（\to 与 \rightarrow 同字形不同命令）。
       return node.command ? '\\' + node.command : node.value;
     case 'function':

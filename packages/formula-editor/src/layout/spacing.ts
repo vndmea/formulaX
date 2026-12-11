@@ -50,6 +50,10 @@ const GREEK_LOWERCASE_COMMANDS: ReadonlySet<string> = new Set(
 export function mathClassOfNode(node: FormulaNode): MathClass {
   switch (node.type) {
     case 'symbol':
+      // 5-I12：字面竖线按定界符表取类（ord），先于命令拼写查表。
+      if (node.literal !== undefined) {
+        return getDelimiter(node.literal)?.mathClass ?? 'ord';
+      }
       if (node.command !== undefined) {
         // 5-I11：定界符命令（\langle/\lVert 等）不在 symbols 表，类别读定界符表。
         const delimiter = getDelimiter('\\' + node.command);

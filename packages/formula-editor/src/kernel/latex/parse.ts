@@ -145,6 +145,13 @@ export function parseLatex(source: string): ParseLatexResult {
   function parseAtom(stops: readonly string[], topLevel = false): FormulaNode {
     const start = cursor;
     const char = src[cursor];
+    // 5-I12：字面竖线 `|` 是可直接键入的定界符原子（KaTeX math textord U+2223，
+    // 可作 \left/\right 实参）。渲染字形取定界符表，literal 保留源拼写供序列化。
+    if (char === '|') {
+      cursor += 1;
+      const entry = getDelimiter('|')!;
+      return { type: 'symbol', id: createNodeId('sym'), value: entry.glyph, literal: '|' };
+    }
     if (isFormulaCharacter(char)) {
       cursor += 1;
       return createSymbol(char);
@@ -346,7 +353,7 @@ export function parseLatex(source: string): ParseLatexResult {
     const start = cursor;
     const token = src[cursor];
     let spelling: FormulaDelimiter | undefined;
-    if (token === '(' || token === '[' || token === ')' || token === ']') {
+    if (token === '(' || token === '[' || token === ')' || token === ']' || token === '|') {
       cursor += 1;
       spelling = token as FormulaDelimiter;
     } else if (token === '\\') {
