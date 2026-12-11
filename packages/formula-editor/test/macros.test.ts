@@ -1,5 +1,5 @@
 // 5-P10 宏机制验收测试：20 命令 + 23 诊断 + 23 roundtrip + 守卫 + 作用域 + arraystretch。
-// 诊断 type+position 硬断言以 .qa-dflash/acceptance-5p10/ref/expected-macros.json (v3, sha256 0d586b022797956802bc2f32ee384d43e65173302616cd62c7a7d05be2bdfe64) 逐条为准。
+// 诊断 type+position 硬断言以 .qa-dflash/acceptance-5p10/ref/expected-macros.json (v4, sha256 b88825f493f89c8263920b691698bc7d98f6ce0ad5fb573a787fd9ef0de15308) 逐条为准。
 import { describe, expect, it } from 'vitest';
 import { parseLatex, serializeFormulaDoc } from '../src/index';
 import type { FormulaDoc, FormulaMatrixEnv, FormulaMatrixNode, FormulaMultilineNode, MultilineEnv } from '../src/index';
@@ -118,7 +118,7 @@ describe('5-P10 宏：let/futurelet/newcommand 族/relax/预定义宏', () => {
   });
 });
 
-describe('5-P10 宏：诊断（type+position 硬断言 = v3 参照）', () => {
+describe('5-P10 宏：诊断（type+position 硬断言 = v4 参照）', () => {
   it.each([
     ['\\foo', 'unsupported-command', 0],
     ['{\\def\\f{a}\\f}\\f', 'unsupported-command', 13],
