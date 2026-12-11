@@ -848,3 +848,45 @@ QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sh
 **4）P11 全链收口**：5-P11（定界符 40 + 尺寸档 16 = 56 条）全链闭环——派单（「批次六派单」，用户 2026-12-11 只批 P11）→ 实现 7adde85 + 编号勘误 d19c1ae → 5-Q11 PASS（d9b4386 六门 + 19/19 夹具）→ F1 docs 判修（11d8c1f/0bd8d51）→ 收口记录 9ff5934（新语法分组清单 + old-vs-new 14 行 + `closeDelimiter` 影响面 + 台账 56 行翻已验收）→ F2 docs 判修（0a0ad92）→ 措辞精确化 e09b195 → 5-R11 GO → gpt-fx 审计 GO → 推送 e09b195 → 云端五绿。**推送链 10 提交 = 产品 2（7adde85 功能 + d19c1ae 注释/台账级编号勘误）+ docs 8**（216f98c → 7adde85 → d19c1ae → d9b4386 → 11d8c1f → 0bd8d51 → d6393dd → 9ff5934 → 0a0ad92 → e09b195）。台账 = 213 + 56 = **269**。远端冻结点更新为 e09b195。
 
 **5）边界与移交**：P12–P15 押后，按用户决定逐包报批；数学字面 `|`、参数化内建宏、`\middle`、`\left.` 空界符仍未实现（登记限制）；4 条宏括号单码点、伸缩按字号同比缩放、8 条宏界符非 sizeable 为已登记限制。`AGENTS.md` 仍为用户自有未提交改动，未入推送。本检查点为推送后本地 docs 记录（检查点 17/19/21 同例），不单独推送。
+
+### 批次六第二包派单：P12 bra/ket + 两项地基（2026-12-11，用户批准）
+
+**批准**：用户 2026-12-11 于 P11 上线后批准「P12 + 两项地基」。范围 = 5 条宏 + 数学字面 `|` + 带参预定义宏；`\Braket`/`\Set`（依赖 `\middle`）、`\left.`、字面 `<`/`>`/`.` 不在本包。
+
+**实现面与 KaTeX 实据**：`macros.ts:920-924`（`\bra` `\ket` `\braket` `\Bra` `\Ket` 展开体）；`symbols.ts:624`（`|` = math textord **U+2223**）；`delimiter.ts` `stackAlwaysDelimiters`（`|` 可作 `\left`/`\right` 实参、可伸缩）；`MacroExpander.ts` `consumeArgs`（带参宏实参读取口径）。
+
+**裁定**：
+1. **字面 `|`**：可键入字面，字形 **U+2223**、间距类 ord、sizeable；与命令 `\|`（U+2225）在字形与序列化上区分。**不隐式成组**（`|x|` = 三个原子，与 KaTeX 一致）；可挂角标。
+2. **节点**：`symbol` 节点新增可选 `literal` 字段存源拼写（仅 `|` 使用），渲染沿用 `value` 字形；序列化优先输出 `literal`。
+3. **`\mathinner` 丢弃**：按 5-P10 裁定 6 不新增节点、丢弃包装，内容按 Ord——与 KaTeX minner 间距的差异登记为限制。
+4. **展开实参用花括号**：展开结果是文本流，`\langle` 后直接接字母会被读成 `\langlex`，故展开体写 `\langle{#1}|` 等（与 KaTeX 原定义同形）；序列化保存**展开后**形式（宏展开有损，同 `\R`）。
+5. **带参预定义宏**：`PREDEFINED_MACROS` 升级为 `{name, literal, numArgs}`；`numArgs>0` 走新 `expandBuiltinWithArgs`（body token 位置按调用处重定位）；本地 `\def` 可覆盖内建。
+6. **不在本包**：`\Braket`/`\Set`（`\middle` 联动）、`\left.`、字面 `<` `>` `/` `.`、`\mathinner` 节点。
+
+**旧 → 新行为**：
+| 输入 | 旧 | 新 |
+|---|---|---|
+| `|` 键入 | `invalid-character` | 符号原子（U+2223，ord） |
+| `\|x\|` → `|x|` | 不支持 | 三原子，序列化 `|x|` |
+| `\left| x \right|` | `invalid-character` | 伸缩对（两侧 `|`） |
+| `\big|` | `invalid-character` | 尺寸原子 1.2em |
+| `\bra{x}` | `unsupported-command` | 展开 `\langle{x}|` |
+| `\ket{x}` | `unsupported-command` | 展开 `|{x}\rangle` |
+| `\braket{a\|b}` | `unsupported-command` | 展开 `\langle{a|b}\rangle` |
+| `\Bra{x}` / `\Ket{x}` | `unsupported-command` | `\left\langle{x}\right|` / `\left|{x}\right\rangle` |
+
+**台账预登记（状态 `待验`；QA 参照独立于实现提取）**：
+
+| 条目 | 类别 | 断言点 | 限制 | 状态 |
+|---|---|---|---|---|
+| `\bra` | 带参宏 | `\bra{x}` → `\langle{x}|`；空参合法 | mathinner 丢弃 | 待验 |
+| `\ket` | 带参宏 | `\ket{x}` → `|{x}\rangle` | 同上 | 待验 |
+| `\braket` | 带参宏 | `\braket{a|b}` → `\langle{a|b}\rangle` | 同上 | 待验 |
+| `\Bra` | 带参宏 | 伸缩对 open `\langle` / close `|` | 同上 | 待验 |
+| `\Ket` | 带参宏 | 伸缩对 open `|` / close `\rangle` | 同上 | 待验 |
+| 地基：字面 `|` | 字面集 | U+2223、ord、sizeable、`literal` 保拼写、可挂角标 | 不隐式成组 | 待验 |
+| 地基：带参内建宏 | 宏机制 | `numArgs>0` 读取实参、本地 `\def` 可覆盖、0 参不回归 | — | 待验 |
+
+**流程偏差登记**：本包派单与台账落盘**滞后于实现**（候选 505f7e9 先出），违反「登记先于实现」；QA 参照须自 KaTeX 源独立提取，不得采信实现或本表数字。
+
+**QA 参照建议**：新建 `ref/expected-braket.json`（5 条展开体 + `|` 码点/类别/可伸缩 + 带参宏边界），取自 KaTeX v0.19.1 源，与实现解耦。
