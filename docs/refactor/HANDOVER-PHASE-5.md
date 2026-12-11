@@ -915,3 +915,106 @@ QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sh
 **5）P12 全链收口**：派单 `ccf17c3` → 实现 `505f7e9`（8 文件 +275/−16）→ F3 修复 `08fe451`（4 文件 +45/−5）→ F4/F5 登记 `160758f` → 收口 `eae3796`（docs +19/−10）→ F6/F7 订正 `d2ae1c3`（docs +2/−2）→ 推送 `d2ae1c3` → 云端五绿。**推送链 7 提交 = 产品 2（`505f7e9` 功能 + `08fe451` 修复）+ docs 5**；本包新增测试 22 条、既有测试改动 0。台账 = 269 + 7 = **276**。远端冻结点更新为 `d2ae1c3`。
 
 **6）边界与移交**：P13（零参别名 63）/ P14 / P15 未动，等用户逐包报批，且今后先派单后实现；`\Braket`/`\Set`（待 `\middle`）、`\left.`、字面 `<` `>` `/` `.` 仍未实现；`\mathinner` 丢弃（内容按 Ord）、宏展开有损、F4/F5 为已登记限制。`AGENTS.md` 仍为用户自有未提交改动，未入推送。本检查点为推送后本地 docs 记录（检查点 17/19/21/25 同例），不单独推送。
+
+### 批次六第三包派单：P13 零参纯别名（63 条）（2026-12-11，用户批准）
+
+**批准**：用户 2026-12-11（P12 上线后）选定「P13 63 条别名」；范围严格限于 63 条零参纯别名。P14（52 条 html/`\DOTSB`）、P15（5 条 TeX 原语）未批准，不得一并实现。
+
+**实现面与 KaTeX 实据**：KaTeX v0.19.1 `src/macros.ts` 各 `defineMacro` 行（本轮已取官方 v0.19.1 源逐条提取，见下台账）；机制为 `gullet.ts` `PREDEFINED_MACROS` 加行、`numArgs: 0`，走既有 `expandZeroArg`，**不改解析器**。
+
+**裁定**：
+
+1. **机制**：仅宏表加行（`numArgs: 0`）；每条展开体逐字取 KaTeX v0.19.1 定义，不自行改写。
+2. **序列化**：保存**展开后**形式（宏展开有损，与既有 `\R`/`\Z`/`\bra` 同口径）；不保留别名拼写。
+3. **剔除 2 条**：`\lq`（展开为反引号，数学字面集不含）与 `\rq`（KaTeX 按 **prime** 语义处理，不是别名）不在本包；故 65 − 2 = 63。
+4. **间距类**：`\medspace`→`\:`、`\thinspace`→`\,`、`\thickspace`→`\;`、`\negthinspace`→`\!`，落既有 spacing 节点；`\dotsi`→`\!\cdots` 保留负细空。
+5. **字形类**：`\varDelta`→`\mathit{\Delta}` 等 10 条走既有 font 节点（`mathit` 参数形），不新造字形；`\Bbbk`→`\Bbb{k}` 走既有 `\Bbb` 别名族。
+6. **本地覆盖**：`\def\ne{...}` 等仍可覆盖内建（namespace 本地层优先，与 `\R` 同）。
+7. **不在本包**：P14 52 条、P15 5 条、带参宏 9 条、`\middle`、`\lq`/`\rq`、41 条依赖未覆盖符号的余量。
+
+**旧 → 新行为（代表行，全量见台账）**：
+
+| 输入 | 旧 | 新 |
+|---|---|---|
+| `\larr` | `unsupported-command` | 展开 `\leftarrow` |
+| `\reals` | `unsupported-command` | 展开 `\mathbb{R}` |
+| `\varDelta` | `unsupported-command` | 展开 `\mathit{\Delta}` |
+| `\ne` | `unsupported-command` | 展开 `\neq` |
+| `\empty` | `unsupported-command` | 展开 `\emptyset` |
+| `\medspace` | `unsupported-command` | 展开 `\:`（细空） |
+| `\dotsi` | `unsupported-command` | 展开 `\!\cdots` |
+| `\lq` / `\rq` | `unsupported-command` | 不变（不在本包） |
+
+**台账预登记（状态 `待验`；展开体逐条取自 KaTeX v0.19.1 `src/macros.ts`）**：
+
+| 条目 | 展开体（KaTeX v0.19.1） | 类别 | 状态 |
+|---|---|---|---|
+| `\Alpha` | `\mathrm{A}` | 零参别名 | 待验 |
+| `\Bbbk` | `\Bbb{k}` | 零参别名 | 待验 |
+| `\Beta` | `\mathrm{B}` | 零参别名 | 待验 |
+| `\Chi` | `\mathrm{X}` | 零参别名 | 待验 |
+| `\Epsilon` | `\mathrm{E}` | 零参别名 | 待验 |
+| `\Eta` | `\mathrm{H}` | 零参别名 | 待验 |
+| `\Harr` | `\Leftrightarrow` | 零参别名 | 待验 |
+| `\Iota` | `\mathrm{I}` | 零参别名 | 待验 |
+| `\Kappa` | `\mathrm{K}` | 零参别名 | 待验 |
+| `\Larr` | `\Leftarrow` | 零参别名 | 待验 |
+| `\Lrarr` | `\Leftrightarrow` | 零参别名 | 待验 |
+| `\Mu` | `\mathrm{M}` | 零参别名 | 待验 |
+| `\Nu` | `\mathrm{N}` | 零参别名 | 待验 |
+| `\Omicron` | `\mathrm{O}` | 零参别名 | 待验 |
+| `\Rarr` | `\Rightarrow` | 零参别名 | 待验 |
+| `\Reals` | `\mathbb{R}` | 零参别名 | 待验 |
+| `\Rho` | `\mathrm{P}` | 零参别名 | 待验 |
+| `\Tau` | `\mathrm{T}` | 零参别名 | 待验 |
+| `\Zeta` | `\mathrm{Z}` | 零参别名 | 待验 |
+| `\alef` | `\aleph` | 零参别名 | 待验 |
+| `\alefsym` | `\aleph` | 零参别名 | 待验 |
+| `\darr` | `\downarrow` | 零参别名 | 待验 |
+| `\dotsb` | `\cdots` | 零参别名 | 待验 |
+| `\dotsi` | `\!\cdots` | 零参别名 | 待验 |
+| `\dotsm` | `\cdots` | 零参别名 | 待验 |
+| `\empty` | `\emptyset` | 零参别名 | 待验 |
+| `\exist` | `\exists` | 零参别名 | 待验 |
+| `\hArr` | `\Leftrightarrow` | 零参别名 | 待验 |
+| `\harr` | `\leftrightarrow` | 零参别名 | 待验 |
+| `\image` | `\Im` | 零参别名 | 待验 |
+| `\infin` | `\infty` | 零参别名 | 待验 |
+| `\isin` | `\in` | 零参别名 | 待验 |
+| `\lArr` | `\Leftarrow` | 零参别名 | 待验 |
+| `\larr` | `\leftarrow` | 零参别名 | 待验 |
+| `\lrArr` | `\Leftrightarrow` | 零参别名 | 待验 |
+| `\lrarr` | `\leftrightarrow` | 零参别名 | 待验 |
+| `\medspace` | `\:` | 零参别名 | 待验 |
+| `\natnums` | `\mathbb{N}` | 零参别名 | 待验 |
+| `\ne` | `\neq` | 零参别名 | 待验 |
+| `\negthinspace` | `\!` | 零参别名 | 待验 |
+| `\plusmn` | `\pm` | 零参别名 | 待验 |
+| `\rArr` | `\Rightarrow` | 零参别名 | 待验 |
+| `\rarr` | `\rightarrow` | 零参别名 | 待验 |
+| `\real` | `\Re` | 零参别名 | 待验 |
+| `\reals` | `\mathbb{R}` | 零参别名 | 待验 |
+| `\sdot` | `\cdot` | 零参别名 | 待验 |
+| `\sub` | `\subset` | 零参别名 | 待验 |
+| `\sube` | `\subseteq` | 零参别名 | 待验 |
+| `\thetasym` | `\vartheta` | 零参别名 | 待验 |
+| `\thickspace` | `\;` | 零参别名 | 待验 |
+| `\thinspace` | `\,` | 零参别名 | 待验 |
+| `\uarr` | `\uparrow` | 零参别名 | 待验 |
+| `\varDelta` | `\mathit{\Delta}` | 零参别名 | 待验 |
+| `\varGamma` | `\mathit{\Gamma}` | 零参别名 | 待验 |
+| `\varLambda` | `\mathit{\Lambda}` | 零参别名 | 待验 |
+| `\varOmega` | `\mathit{\Omega}` | 零参别名 | 待验 |
+| `\varPhi` | `\mathit{\Phi}` | 零参别名 | 待验 |
+| `\varPi` | `\mathit{\Pi}` | 零参别名 | 待验 |
+| `\varPsi` | `\mathit{\Psi}` | 零参别名 | 待验 |
+| `\varSigma` | `\mathit{\Sigma}` | 零参别名 | 待验 |
+| `\varTheta` | `\mathit{\Theta}` | 零参别名 | 待验 |
+| `\varUpsilon` | `\mathit{\Upsilon}` | 零参别名 | 待验 |
+| `\varXi` | `\mathit{\Xi}` | 零参别名 | 待验 |
+
+**前置核验（派单时已完成）**：63 条展开体的每个控制序列均在现内核已支持集内（`symbolEntry`/`fontEntry`/`spacingEntry` 三类注册表逐条比对，未知命令 0）；`\mathbb`/`\mathit`/`\Bbb` 与 `\,` `\:` `\;` `\!` 均已注册。
+
+**QA 参照建议**：新建 `ref/expected-macros-aliases.json`（63 条 name → 展开体与渲染结果），取自 KaTeX v0.19.1 源，与实现解耦；QA 另需断言别名与被展开目标命令的树等价（`\larr` 与 `\leftarrow` stripIds 后深度相等）。
+
+**与 P12 的流程口径差异**：本包按 gpt-fx 要求**先派单后实现**（派单提交早于任何产品提交）。
