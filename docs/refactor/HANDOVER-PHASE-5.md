@@ -814,9 +814,11 @@ QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sh
 | `\left( x \right]` | `unexpected-close`（强制配对） | 支持（不配对放行，两侧均须 sizeable） | 放宽（用户裁定，四项约束满足） |
 | `\left\langle x \right\rangle` | `invalid-character`（只收 `(`/`[`） | 支持 | 新增 |
 | `\left\lBrace x \right\rBrace` | `invalid-character` | `invalid-character`（非 sizeable） | 不变（仍拒） |
-| `\big(` / `\bigl\langle` / `\Biggl\{` | `invalid-character` | 支持（16 档） | 新增 |
-| 独立 `\langle` / `\lVert` | `invalid-character` | 原子（间距类 open 等） | 新增 |
-| `\left.` / `\middle` | `invalid-character` | `invalid-character` | 不变（P12 外） |
+| `\big(` / `\bigl\langle` / `\Biggl\{` | `unsupported-command`（`\big*` 未实现） | 支持（16 档） | 新增 |
+| 独立 `\langle` / `\lVert` | `unsupported-command`（未知命令） | 原子（间距类 open 等） | 新增 |
+| `\left.` 空界符 | `invalid-character`（`\left` 只收 `(`/`[`） | `invalid-character` | 不变（P12 外） |
+| `\middle` 独立使用 | `unsupported-command`（两侧同） | `unsupported-command` | 不变（P12 外） |
+| `\big\middle`（`\middle` 作尺寸档实参） | `unsupported-command`（`\big` 未实现） | `invalid-character`（实参非定界符） | 诊断变化 |
 | 字面 `\|` 之外的 `|` | 非定界符 | 非定界符（P12） | 不变 |
 | 键入 `)` 自动闭合 | 由 `open` 推论 close | 比较 `node.close`；legacy 节点等价，命令界符不触发 | legacy 无变化 |
 | 序列化 `\left` + 控制词 | 不适用（仅字面） | 插空格分隔 | 新增规则 |
@@ -830,4 +832,4 @@ QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sh
 (d) 测试触点：`test/spacing.test.ts` 夹具补 `close: ')'`（唯一编译影响）；新增 21 用例（17 单测 + 4 DOM）。
 (e) 风险结论：legacy `(`/`[` 行为等价（配对、字面、路径几何），命令界符走新分支；不配对放行只作用于 `\left`/`\right`，用户裁定四项约束（不配对允许 / 配对零回归 / 保拼写 / 变更对照表）全部满足。
 
-**4）验收状态**：5-Q11 flash-fx 独立验收 **PASS**（同 SHA 六门 + 19/19 独立夹具；非 sizeable 拒绝 144 例全 `invalid-character`；两条限制按限制接受）；其唯一判修 F1 为 docs-only（推送链段过期计数），已整改为不写死计数（0bd8d51）并补索引（d6393dd），产品树自 d19c1ae 零变化。台账上述 56 行已由 `待验` 翻为 `已验收`，EDITOR-008 行同步。5-R11 技术放行与 Go/No-Go 不在本记录自签，归 flash-fx（定向复核后）+ gpt-fx 审计；推送须三签齐备并整链覆盖 ac3b87e..HEAD。
+**4）验收状态**：5-Q11 flash-fx 独立验收 **PASS**（同 SHA 六门 + 19/19 独立夹具；非 sizeable 拒绝 144 例全 `invalid-character`；两条限制按限制接受）。F1（推送链过期计数）docs-only，已整改为不写死计数（0bd8d51）并补索引（d6393dd）。**5-R11 flash-fx 复核：产品树放行 PASS，Go 暂缓于 F2**——F2 为 docs-only 诊断名判修（`\big*` 与独立定界符命令旧名应为 `unsupported-command`；`\middle` 独立与作实参拆开），已按基线 216f98c 源码实跑更正（对照表三行改/拆为 14 行），产品树自 d19c1ae 零变化。待 flash-fx 核 diff 给最终 Go。台账 56 行已由 `待验` 翻为 `已验收`，EDITOR-008 行同步。5-R11 最终放行与 Go/No-Go 不由本人自签；推送须三签齐备并整链覆盖 ac3b87e..HEAD。
