@@ -4,6 +4,7 @@ import {
   closeDelimiterOf,
   createRow,
   createSymbol,
+  createTypedSymbol,
   getChildRows,
   isFormulaCharacter,
   slotRequired,
@@ -63,7 +64,11 @@ export function insertTextAtSelection(
   if (!valid) {
     return { doc, selection, changed: false };
   }
-  return replaceSelection(doc, selection, characters.map(createSymbol));
+  return replaceSelection(
+    doc,
+    selection,
+    characters.map((char) => (textMode ? createSymbol(char) : createTypedSymbol(char))),
+  );
 }
 
 export function insertFractionAtSelection(

@@ -5,6 +5,7 @@ import {
   createCommandSymbol,
   createRow,
   createSymbol,
+  createTypedSymbol,
   isFormulaCharacter,
 } from '../nodes';
 import { getDelimiter, getSizeCommand } from '../delimiters';
@@ -149,8 +150,7 @@ export function parseLatex(source: string): ParseLatexResult {
     // 可作 \left/\right 实参）。渲染字形取定界符表，literal 保留源拼写供序列化。
     if (char === '|') {
       cursor += 1;
-      const entry = getDelimiter('|')!;
-      return { type: 'symbol', id: createNodeId('sym'), value: entry.glyph, literal: '|' };
+      return createTypedSymbol('|');
     }
     if (isFormulaCharacter(char)) {
       cursor += 1;
