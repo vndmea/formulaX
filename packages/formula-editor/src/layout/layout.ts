@@ -1,5 +1,6 @@
 import { getChildRows } from '../kernel/nodes';
 import { getSpacing } from '../kernel/spacing';
+import { getDelimiter, getSizeCommand, SIZE_TO_MAX_HEIGHT_EM } from '../kernel/delimiters';
 import { getText } from '../kernel/text';
 import type { FormulaDoc, FormulaNode, FormulaRow, FormulaRowRole, MathFontFamily } from '../kernel/types';
 import { layoutAccentNode } from './accent';
@@ -402,18 +403,78 @@ function layoutNode(
     }
     case 'delimiters': {
       const body = first;
+      const openEntry = getDelimiter(node.open);
+      const closeEntry = getDelimiter(node.close);
+      if (openEntry === undefined || closeEntry === undefined) {
+        throw new Error('unknown delimiter in layout: ' + node.open + ' / ' + node.close);
+      }
       const height = node.stretchy ? body.height + fontSize * 0.2 : fontSize;
-      const markWidth = fontSize * 0.3;
-      const markY = Math.max(0, body.ascent - height / 2);
-      body.y = Math.max(0, height / 2 - body.ascent);
-      body.x = markWidth;
-      box.width = body.width + markWidth * 2;
-      box.height = Math.max(markY + height, body.y + body.height);
+      if (isLegacyParenDelimiter(node.open) && isLegacyParenDelimiter(node.close)) {
+        // 存量路径（`(`/`[` 组，含 \left/\right 伸缩）：SVG 路径绘制，几何与 5-I9 前逐位一致。
+        const markWidth = fontSize * 0.3;
+        const markY = Math.max(0, body.ascent - height / 2);
+        body.y = Math.max(0, height / 2 - body.ascent);
+        body.x = markWidth;
+        box.width = body.width + markWidth * 2;
+        box.height = Math.max(markY + height, body.y + body.height);
+        box.ascent = body.y + body.ascent;
+        box.marks = [
+          { role: 'delimiter-open', path: delimiterPath(parenShape(node.open), 0, markWidth, markY, height, true) },
+          {
+            role: 'delimiter-close',
+            path: delimiterPath(parenShape(node.close), box.width - markWidth, markWidth, markY, height, false),
+          },
+        ];
+        break;
+      }
+      // 字形定界符（5-I9）：按字形度量布置，伸缩时按目标高度同比放大字号；
+      // 左右两侧各自以组中线居中，字形由 draw 以 text 绘制。
+      const targetHeight = node.stretchy ? height : undefined;
+      const openGlyph = measureDelimiterGlyph(openEntry.glyph, fontSize, targetHeight, metrics);
+      const closeGlyph = measureDelimiterGlyph(closeEntry.glyph, fontSize, targetHeight, metrics);
+      const glyphHeight = Math.max(openGlyph.height, closeGlyph.height);
+      const center = Math.max(body.ascent, glyphHeight / 2);
+      body.y = center - body.ascent;
+      body.x = openGlyph.width;
+      box.width = openGlyph.width + body.width + closeGlyph.width;
+      box.height = Math.max(center + glyphHeight / 2, body.y + body.height);
       box.ascent = body.y + body.ascent;
       box.marks = [
-        { role: 'delimiter-open', path: delimiterPath(node.open, 0, markWidth, markY, height, true) },
-        { role: 'delimiter-close', path: delimiterPath(node.open, box.width - markWidth, markWidth, markY, height, false) },
+        {
+          role: 'delimiter-open',
+          path: '',
+          glyph: openEntry.glyph,
+          glyphX: openGlyph.width / 2,
+          glyphY: center,
+          glyphFontSize: openGlyph.fontSize,
+        },
+        {
+          role: 'delimiter-close',
+          path: '',
+          glyph: closeEntry.glyph,
+          glyphX: box.width - closeGlyph.width / 2,
+          glyphY: center,
+          glyphFontSize: closeGlyph.fontSize,
+        },
       ];
+      break;
+    }
+    case 'delimiterSize': {
+      // 尺寸定界符原子（5-I9）：`\bigl(` 等，字形按 KaTeX sizeToMaxHeight 档位放大，
+      // 单原子以字高中线对基线居半（与 symbol 叶同口径）。
+      const entry = getSizeCommand(node.command);
+      const delimiter = getDelimiter(node.delimiter);
+      if (!entry || !delimiter) {
+        throw new Error('unknown size delimiter in layout: \\' + node.command + node.delimiter);
+      }
+      const glyph = measureDelimiterGlyph(delimiter.glyph, fontSize, fontSize * SIZE_TO_MAX_HEIGHT_EM[entry.level], metrics);
+      box.width = glyph.width;
+      box.height = glyph.height;
+      box.ascent = glyph.height / 2;
+      box.text = delimiter.glyph;
+      box.fontSize = glyph.fontSize;
+      box.fontStyle = 'normal';
+      box.fontFamily = FORMULA_FONT_FAMILY;
       break;
     }
     case 'group':
@@ -429,6 +490,37 @@ function layoutNode(
     }
   }
   return box;
+}
+
+/** 旧路径可绘制的 4 个字面定界符（`(`/`)`/`[`/`]`）。 */
+function isLegacyParenDelimiter(delimiter: string): delimiter is '(' | ')' | '[' | ']' {
+  return delimiter === '(' || delimiter === ')' || delimiter === '[' || delimiter === ']';
+}
+
+/** 路径形状按开/闭对称归一：`)` 同 `(`，`]` 同 `[`（left 标志决定镜像）。 */
+function parenShape(delimiter: '(' | ')' | '[' | ']'): '(' | '[' {
+  return delimiter === '(' || delimiter === ')' ? '(' : '[';
+}
+
+/**
+ * 字形定界符度量：按基础字号量自然字形；给目标高度（伸缩/尺寸档）时按高度
+ * 同比放大字号，返回缩放后的字号与度量。
+ */
+function measureDelimiterGlyph(
+  glyph: string,
+  baseFontSize: number,
+  targetHeight: number | undefined,
+  metrics: FormulaMetrics,
+): { width: number; height: number; fontSize: number } {
+  const style = { fontSize: baseFontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' as const };
+  const natural = metrics.measureText(glyph, style);
+  if (targetHeight === undefined || natural.height <= 0 || targetHeight <= natural.height) {
+    return { width: natural.width, height: natural.height, fontSize: baseFontSize };
+  }
+  // KaTeX 用 size 变体/叠拼实现伸缩；此处按字号同比放大（已登记限制）。
+  const scaledFontSize = baseFontSize * (targetHeight / natural.height);
+  const scaled = metrics.measureText(glyph, { ...style, fontSize: scaledFontSize });
+  return { width: scaled.width, height: scaled.height, fontSize: scaledFontSize };
 }
 
 function delimiterPath(open: '(' | '[', x: number, width: number, y: number, height: number, left: boolean): string {

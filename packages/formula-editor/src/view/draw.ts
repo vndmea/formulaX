@@ -82,7 +82,7 @@ function appendBox(
   if (box.kind === 'row' || box.kind === 'placeholder') {
     group.setAttribute('data-fx-row-id', box.nodeId);
   }
-  if (box.kind === 'symbol' || box.kind === 'function') {
+  if (box.kind === 'symbol' || box.kind === 'function' || box.kind === 'delimiterSize') {
     // 文字原子：symbol 为单字形，function 为函数名（sin/log 等），均以文本渲染。
     const text = document.createElementNS(SVG_NAMESPACE, 'text');
     text.setAttribute('x', String(box.width / 2));
@@ -157,6 +157,22 @@ function appendBox(
     group.appendChild(appendBox(document, fontSize, placeholders, child, box.x, box.y, ink, shadow));
   }
   for (const mark of box.marks ?? []) {
+    if (mark.glyph !== undefined) {
+      // 字形记号（5-I9 定界符）：以 text 绘制，中心点对齐（与文本原子同口径）。
+      const text = document.createElementNS(SVG_NAMESPACE, 'text');
+      text.setAttribute('x', String(mark.glyphX ?? 0));
+      text.setAttribute('y', String(mark.glyphY ?? 0));
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('dominant-baseline', 'middle');
+      text.setAttribute('font-size', String(mark.glyphFontSize ?? fontSize));
+      text.setAttribute('font-family', FORMULA_FONT_FAMILY);
+      text.setAttribute('font-style', 'normal');
+      text.setAttribute('fill', ink);
+      text.setAttribute('data-fx-role', mark.role);
+      text.textContent = mark.glyph;
+      group.appendChild(text);
+      continue;
+    }
     const path = document.createElementNS(SVG_NAMESPACE, 'path');
     path.setAttribute('d', mark.path);
     path.setAttribute('fill', 'none');

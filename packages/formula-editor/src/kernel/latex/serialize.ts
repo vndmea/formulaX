@@ -1,5 +1,5 @@
 import type { FormulaDoc, FormulaNode, FormulaRow } from '../types';
-import { canAttachScript, closeDelimiter } from '../nodes';
+import { canAttachScript } from '../nodes';
 import { getFunctionAtom } from '../symbols';
 import { getOverUnder } from '../accents';
 import { foldTextWhitespace } from '../text';
@@ -139,9 +139,17 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       return base + sub + sup;
     }
     case 'delimiters': {
+      // 拼写保真（5-I9）：open/close 存源拼写——字面 `(`/`)` 或 `\langle`/`\{`。
       const open = (node.stretchy ? '\\left' : '') + node.open;
-      const close = (node.stretchy ? '\\right' : '') + closeDelimiter[node.open];
-      return open + serializeRow(node.body) + close;
+      const body = serializeRow(node.body);
+      // 开符号为控制字（\left\langle）时，后继字母须补分隔空格避免粘连。
+      const between = endsWithControlWord(open) && startsWithAsciiLetter(body) ? ' ' : '';
+      const close = (node.stretchy ? '\\right' : '') + node.close;
+      return open + between + body + close;
+    }
+    case 'delimiterSize': {
+      // 尺寸命令 + 定界符实参：\bigl( / \bigl\langle / \bigl\{（均为数字符或无字母后备）。
+      return '\\' + node.command + node.delimiter;
     }
     case 'group':
       return braced(node.body);

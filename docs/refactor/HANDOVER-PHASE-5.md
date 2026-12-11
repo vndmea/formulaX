@@ -676,3 +676,98 @@ QA 参照：`expected-macros.json`（展开行为矩阵：定义/引用/作用�
 **3）云端核验（同 SHA 五绿）**：Actions run **48722361720**（Refactor CI，push 触发，created 2026-12-11T05:39:55Z = 13:39:55 +08:00）——completed / **success**，五作业全绿：Vitest、Typecheck、Lint、Package build、Playwright runtime (Chromium)。glm 经后台监视亲见完成态 + `gh run view` 作业明细复核。
 
 **4）批次五第一包（宏机制 20 条）全链收口**：派单（批次五派单 2026-12-10 + D1–D8 前置裁定）→ QA 前置参照（v1→v2（04a00a50/2a998bbd）→v3（3f64ca3 裁定 D9/D10 + de463f54）→v4（1e60ab14：scopeMatrix 三串 D10 直推 + 45cda100））→ 实现 81d15d3（pro 磁盘锚点小步协议 8 段；含会话三断恢复 + 幻觉回执纠正 + a122e1f 提交污染事故拆分恢复三项过程事件，均如实入账）→ glm 技术复核（检查点 22/7df5a92：架构裁定 1–9 + D1–D10 逐项、六门亲跑）→ 5-Q10 验收（§30 首签 PASS + §31 v4 改绑复确认）→ v4 落账（ef4d1cf）+ 头注释同步（d644430）→ 5-R10 书面放行（检查点 23/ac3b87e）→ 双腿（§32 扩展签核 + docs 链复核）→ 推送 ac3b87e → 云端五绿（48722361720）。**台账累计 = 193 + 20 = 213**（98 符号基线 + 批次一 8 + 5-P3 11 + 5-P4 19 + 5-P5 7 + 5-P6 4 + 5-P7 22 + 5-P8 17 + 5-P9 7 + **5-P10 20**）。过程事件存档：v4 首轮裁定 steer 落空（12:49 780a220b steer 进 flash 收尾回合未被处置）经 assistant-fx 13:08 巡检唤醒 + 重发独立派令 1e60ab14 恢复——巡检兜底闭环首次实战有效，登记为流程资产。遗留移交（均登记不阻断）：\bra/\ket/\braket/\Bra/\Ket（依赖 \langle/\rangle/`|` 符号——Delimiters 差集组联动）、\Braket/\Set（\middle 伸缩中缀）、\TeX/\LaTeX/\KaTeX logo 族、\noexpand/\expandafter/\@ 内部宏（宏后续包）、macros.ts 其余预定义别名族（后续包批量转正）；O1 参照 navigation 措辞、d* 变体退化与 dasharray 固定图案（5-P8 观察）照旧登记。**远端冻结点更新为 ac3b87e**（下行改记）。本检查点为推送后本地 docs 记录，随下一批（宏/扩展后续包或收尾批）双签推送。
+
+### 批次六派单（P12–P15 押后；2026-12-11 用户只批 P11）
+
+**用户决定（2026-12-11，assistant-fx 转达 d7a8459e）**：「只批 P11，看结果再说」。批准范围严格限定 **P11 = 56 条 = 40 条定界符 + 16 条尺寸档**；P12–P15 全部押后，待 P11 通过 flash1017 独立验收 + 六门全绿 + 收口记录后逐包单独报批。P12 依赖的两项地基（数学字面 `|`、带参内置宏）明确不在本次范围，实施中若确认必须动它们即停工上报。纪律照旧：不得自签、提交路径限定、六门基线、旧入口零 diff；P11 收口 ≠ 推送。
+
+**工作包 5-P11（定界符与尺寸档 56 条）**
+
+来源：KaTeX v0.19.1 `src/symbols.ts` 的 `delimiters` 映射（40 条命令 + 4 字面 `(`/`)`/`[`/`]`）、`src/functions/delimsizing.ts` 的 `checkDelimiter`（只有 `delimiters` 集合内条目可作 `\left`/`\right`/`\big*` 实参）与尺寸类映射（`l`→mopen、`r`→mclose、`m`→mrel、裸→mord）、`src/functions/delimiter.ts` 的 `sizeToMaxHeight = [0, 1.2, 1.8, 2.4, 3.0]` em。
+
+节点模型（`kernel/types.ts`）：`FormulaDelimiter` 由「`'(' | '['`」拓宽为「字面 4 字符 + `\` + 40 命令名」的拼写并集；`delimiters` 节点新增**显式 `close` 字段**（`\left( … \right]` 合法，KaTeX 同口径）；新增 `delimiterSize` 节点（`command` + `level` + `delimiter`）。界符数据表新建 `kernel/delimiters.ts`（纯数据、无导入），parse / serialize / layout / spacing 共用，避免字形与类别漂移；**未改动 `symbols.ts`**（独立原子经定界符表解析，类别由 spacing 直接查表）。
+
+**裁定**：
+1. **不配对放开**：`\left`/`\right` 两侧独立读取定界符，存量字面配对路径（`(…)`/`[…]`）保持严格不回归；序列化按 `open`/`close` 两字段如实回写。
+2. **8 条宏界定符非 sizeable**：`\lBrace`/`\rBrace`/`\llbracket`/`\rrbracket`/`\ulcorner`/`\urcorner`/`\llcorner`/`\lrcorner` 仅作独立原子；作 `\left`/`\right`/`\big*` 实参按 `invalid-character` 拒绝（与 KaTeX `checkDelimiter` 一致，**不做超 KaTeX 的扩展**）。
+3. **渲染形态（限制登记）**：4 条括号/花括号宏的 HTML 支为双字形组合，本项目取 **MathML 支单码点**（⦃⦄⟦⟧）；4 条角符两支同为单字形。与 KaTeX 浏览器 HTML 渲染视觉不同，登记为本包限制。
+4. **伸缩实现（限制登记）**：命令式定界符在 `\left`/`\right` 下按目标高度**同比放大字号**，未实现 KaTeX 的 size 变体/叠拼；由此 `\left\langle` 在超高内容下宽度随之放大，与 KaTeX 的窄变体不同。
+5. **保存往返**：别名与宏拼写原样保存（`\lang` 不折叠为 `\langle`；`\lbrack` 保持 `\lbrack`）；控制字开符后继字母按既有行级规则补分隔空格（`\left\langle x`）。
+6. **`closeDelimiter` 影响面（先列后改）**：旧常量 `Record<FormulaDelimiter, ')'|']'>` 的消费点为 `parse.ts`（字面组闭合停止符与 `\left` 校验）、`serialize.ts`（闭合回写）、`commands.ts`（`closeDelimiterAtCaret` 自动补 `)`/`]`）；本包改为 `closeDelimiterOf()` 供字面配对，其他两处改读节点 `close` 字段，行为等价。
+7. **不在本包（登记，不实现）**：`\left.` 空定界符（KaTeX 单独特判，不属 40 条 `delimiters` 映射）、`\middle` 伸缩中缀（P12 联动项）、数学字面 `|` 与带参内置宏（用户明示不在范围）。前三者当前均按既有诊断拒绝，与 5-I9 前一致。
+
+**已知行为变更（旧 → 新，随收口另附对照表）**：
+| 输入 | 旧行为 | 新行为 |
+|---|---|---|
+| `\left( x \right]` | `unexpected-close` | 解析成功，节点 `{open:'(', close:']'}`，按路径分别绘制 `(` 与镜像 `]` |
+| `\left\langle x \right\rangle` | `invalid-character`（只认 `(`/`[`） | 解析成功，字形绘制 |
+| `\left` 后接非定界符 | `invalid-character`（措辞 `expected a supported opening delimiter`） | `invalid-character`（措辞 `expected a delimiter after \left`） |
+| `\bigl(` 等 16 条 | `unsupported-command` | 解析成功，尺寸原子 |
+
+台账预登记（**登记先于实现**；验收后替换状态）：
+
+| 条目 | 类别 | 码点 | 尺寸实参 | 样例 | 限制 | 登记状态 |
+|---|---|---|---|---|---|---|
+| `\Downarrow` | rel | U+21D3 | 可 | `\left\Downarrow x \right\Downarrow` | — | 待验 |
+| `\Uparrow` | rel | U+21D1 | 可 | `\left\Uparrow x \right\Uparrow` | — | 待验 |
+| `\Updownarrow` | rel | U+21D5 | 可 | `\left\Updownarrow x \right\Updownarrow` | — | 待验 |
+| `\updownarrow` | rel | U+2195 | 可 | `\left\updownarrow x \right\updownarrow` | — | 待验 |
+| `\Vert` | ord | U+2225 | 可 | `\left\Vert x \right\Vert` | 字形 U+2225；与 `\vert` 族 U+2223 区别锁定 | 待验 |
+| `\backslash` | ord | U+005C | 可 | `\left\backslash x \right\backslash` | — | 待验 |
+| `\vert` | ord | U+2223 | 可 | `\left\vert x \right\vert` | — | 待验 |
+| `\|` | ord | U+2225 | 可 | `\left\| x \right\|` | 字形 U+2225；与 `\vert` 族 U+2223 区别锁定 | 待验 |
+| `\lBrace` | open | U+2983 | 不可 | `\lBrace` | 非 sizeable：不可作 `\left`/`\right`/`\big*` 实参（KaTeX `delimiters` 映射外）；仅独立原子；渲染取 MathML 单码点（不含 KaTeX HTML 双字形组合） | 待验 |
+| `\lVert` | open | U+2225 | 可 | `\left\lVert x \right\lVert` | 字形 U+2225；与 `\vert` 族 U+2223 区别锁定 | 待验 |
+| `\lang` | open | U+27E8 | 可 | `\left\lang x \right\lang` | 宏别名，按导入拼写保存（不折叠为 `\langle`/`\rangle`） | 待验 |
+| `\langle` | open | U+27E8 | 可 | `\left\langle x \right\langle` | — | 待验 |
+| `\lbrace` | open | U+007B | 可 | `\left\lbrace x \right\lbrace` | — | 待验 |
+| `\lbrack` | open | U+005B | 可 | `\left\lbrack x \right\lbrack` | — | 待验 |
+| `\lceil` | open | U+2308 | 可 | `\left\lceil x \right\lceil` | — | 待验 |
+| `\lfloor` | open | U+230A | 可 | `\left\lfloor x \right\lfloor` | — | 待验 |
+| `\lgroup` | open | U+27EE | 可 | `\left\lgroup x \right\lgroup` | — | 待验 |
+| `\llbracket` | open | U+27E6 | 不可 | `\llbracket` | 非 sizeable：不可作 `\left`/`\right`/`\big*` 实参（KaTeX `delimiters` 映射外）；仅独立原子；渲染取 MathML 单码点（不含 KaTeX HTML 双字形组合） | 待验 |
+| `\llcorner` | open | U+2514 | 不可 | `\llcorner` | 非 sizeable：不可作 `\left`/`\right`/`\big*` 实参（KaTeX `delimiters` 映射外）；仅独立原子 | 待验 |
+| `\lmoustache` | open | U+23B0 | 可 | `\left\lmoustache x \right\lmoustache` | — | 待验 |
+| `\lparen` | open | U+0028 | 可 | `\left\lparen x \right\lparen` | — | 待验 |
+| `\lvert` | open | U+2223 | 可 | `\left\lvert x \right\lvert` | — | 待验 |
+| `\{` | open | U+007B | 可 | `\left\{ x \right\{` | — | 待验 |
+| `\lrcorner` | close | U+2518 | 不可 | `\lrcorner` | 非 sizeable：不可作 `\left`/`\right`/`\big*` 实参（KaTeX `delimiters` 映射外）；仅独立原子 | 待验 |
+| `\rBrace` | close | U+2984 | 不可 | `\rBrace` | 非 sizeable：不可作 `\left`/`\right`/`\big*` 实参（KaTeX `delimiters` 映射外）；仅独立原子；渲染取 MathML 单码点（不含 KaTeX HTML 双字形组合） | 待验 |
+| `\rVert` | close | U+2225 | 可 | `\left\rVert x \right\rVert` | 字形 U+2225；与 `\vert` 族 U+2223 区别锁定 | 待验 |
+| `\rang` | close | U+27E9 | 可 | `\left\rang x \right\rang` | 宏别名，按导入拼写保存（不折叠为 `\langle`/`\rangle`） | 待验 |
+| `\rangle` | close | U+27E9 | 可 | `\left\rangle x \right\rangle` | — | 待验 |
+| `\rbrace` | close | U+007D | 可 | `\left\rbrace x \right\rbrace` | — | 待验 |
+| `\rbrack` | close | U+005D | 可 | `\left\rbrack x \right\rbrack` | — | 待验 |
+| `\rceil` | close | U+2309 | 可 | `\left\rceil x \right\rceil` | — | 待验 |
+| `\rfloor` | close | U+230B | 可 | `\left\rfloor x \right\rfloor` | — | 待验 |
+| `\rgroup` | close | U+27EF | 可 | `\left\rgroup x \right\rgroup` | — | 待验 |
+| `\rmoustache` | close | U+23B1 | 可 | `\left\rmoustache x \right\rmoustache` | — | 待验 |
+| `\rparen` | close | U+0029 | 可 | `\left\rparen x \right\rparen` | — | 待验 |
+| `\rrbracket` | close | U+27E7 | 不可 | `\rrbracket` | 非 sizeable：不可作 `\left`/`\right`/`\big*` 实参（KaTeX `delimiters` 映射外）；仅独立原子；渲染取 MathML 单码点（不含 KaTeX HTML 双字形组合） | 待验 |
+| `\rvert` | close | U+2223 | 可 | `\left\rvert x \right\rvert` | — | 待验 |
+| `\ulcorner` | open | U+250C | 不可 | `\ulcorner` | 非 sizeable：不可作 `\left`/`\right`/`\big*` 实参（KaTeX `delimiters` 映射外）；仅独立原子 | 待验 |
+| `\urcorner` | close | U+2510 | 不可 | `\urcorner` | 非 sizeable：不可作 `\left`/`\right`/`\big*` 实参（KaTeX `delimiters` 映射外）；仅独立原子 | 待验 |
+| `\}` | close | U+007D | 可 | `\left\} x \right\}` | — | 待验 |
+
+| 命令 | 档位 | 类别 | 最大高度 | 样例 | 登记状态 |
+|---|---|---|---|---|---|
+| `\big` | 1 | ord | 1.2em | `\big\langle x \big\rangle` | 待验 |
+| `\Big` | 2 | ord | 1.8em | `\Big\langle x \Big\rangle` | 待验 |
+| `\bigg` | 3 | ord | 2.4em | `\bigg\langle x \bigg\rangle` | 待验 |
+| `\Bigg` | 4 | ord | 3.0em | `\Bigg\langle x \Bigg\rangle` | 待验 |
+| `\bigl` | 1 | open | 1.2em | `\bigl\langle x \bigr\rangle` | 待验 |
+| `\Bigl` | 2 | open | 1.8em | `\Bigl\langle x \Bigr\rangle` | 待验 |
+| `\biggl` | 3 | open | 2.4em | `\biggl\langle x \biggr\rangle` | 待验 |
+| `\Biggl` | 4 | open | 3.0em | `\Biggl\langle x \Biggr\rangle` | 待验 |
+| `\bigr` | 1 | close | 1.2em | `\bigr\langle x \bigr\rangle` | 待验 |
+| `\Bigr` | 2 | close | 1.8em | `\Bigr\langle x \Bigr\rangle` | 待验 |
+| `\biggr` | 3 | close | 2.4em | `\biggr\langle x \biggr\rangle` | 待验 |
+| `\Biggr` | 4 | close | 3.0em | `\Biggr\langle x \Biggr\rangle` | 待验 |
+| `\bigm` | 1 | rel | 1.2em | `\bigm\langle x \bigm\rangle` | 待验 |
+| `\Bigm` | 2 | rel | 1.8em | `\Bigm\langle x \Bigm\rangle` | 待验 |
+| `\biggm` | 3 | rel | 2.4em | `\biggm\langle x \biggm\rangle` | 待验 |
+| `\Biggm` | 4 | rel | 3.0em | `\Biggm\langle x \Biggm\rangle` | 待验 |
+
+QA 独立参照：`.qa-dflash/acceptance-5p11/ref/expected-delimiters.json`（sha256 `9393802c7b09861eed6bb26411f6949ea933cec102d72d3412deead2252f8974`，40 + 16 行，由脚本自 KaTeX 源码提取，含 `sizeableDelimiter` 与 kind provenance）；generator `c0a6c402…fe710`、SOURCES `c7faa2f1…653979`；QA 记录 EDITOR-PHASE-5.md §34。落点 = 本节 + 参照，EDITOR-008 口径不变。
+
+基线 = 检查点 24 六门基线（vitest 50 文件/637、tsc 0、内核浏览器 39、宿主 26、旧入口 13、AC30 PASS、零 diff、lint 0）。本包新增用例 `test/delimiters-p11.test.ts`（17）+ `test/delimiters-p11.dom.test.ts`（4）= 21，其余门计数不变。

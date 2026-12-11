@@ -1,3 +1,7 @@
+import type { FormulaDelimiter, SizeCommandLevel } from './delimiters';
+
+export type { FormulaDelimiter } from './delimiters';
+
 export type FormulaNodeId = string;
 
 export interface FormulaDoc {
@@ -44,7 +48,6 @@ export interface FormulaRadicalNode {
 }
 
 export type FormulaScriptRole = 'sub' | 'sup';
-export type FormulaDelimiter = '(' | '[';
 
 export interface FormulaScriptsNode {
   type: 'scripts';
@@ -57,9 +60,23 @@ export interface FormulaScriptsNode {
 export interface FormulaDelimitersNode {
   type: 'delimiters';
   id: FormulaNodeId;
+  /** 左定界符拼写：字面 `(`/`[` 或命令式 `\langle` 等（5-I9）。 */
   open: FormulaDelimiter;
+  /** 右定界符拼写：与 open 独立（`\left( … \right]` 合法，KaTeX 同口径）。 */
+  close: FormulaDelimiter;
   stretchy: boolean;
   body: FormulaRow;
+}
+
+/** 尺寸定界符（`\bigl(` 等）：单个定界符原子，尺寸档 1–4 取自命令族。 */
+export interface FormulaDelimiterSizeNode {
+  type: 'delimiterSize';
+  id: FormulaNodeId;
+  /** 尺寸命令名（不含反斜杠）：big/Big/bigg/Bigg + l/r/m 后缀。 */
+  command: string;
+  level: SizeCommandLevel;
+  /** 定界符拼写（限 sizeable 条目）。 */
+  delimiter: FormulaDelimiter;
 }
 
 export interface FormulaGroupNode {
@@ -315,6 +332,7 @@ export type FormulaNode =
   | FormulaRadicalNode
   | FormulaScriptsNode
   | FormulaDelimitersNode
+  | FormulaDelimiterSizeNode
   | FormulaGroupNode
   | FormulaOperatorNode
   | FormulaMatrixNode
@@ -346,7 +364,8 @@ export type FormulaStructure =
   | { type: 'frac' }
   | { type: 'radical'; indexed?: boolean }
   | { type: 'scripts'; role: FormulaScriptRole }
-  | { type: 'delimiters'; open: FormulaDelimiter; stretchy?: boolean }
+  | { type: 'delimiters'; open: FormulaDelimiter; close?: FormulaDelimiter; stretchy?: boolean }
+  | { type: 'delimiterSize'; command: string; delimiter: FormulaDelimiter }
   | { type: 'function'; name: string }
   | { type: 'symbol'; command: string }
   | { type: 'operator'; command: FormulaOperatorCommand }

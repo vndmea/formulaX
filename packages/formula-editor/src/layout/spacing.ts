@@ -7,6 +7,7 @@
 
 import type { FormulaNode, FormulaRow } from '../kernel/types';
 import { getSymbol, greekLowercaseSymbols } from '../kernel/symbols';
+import { getDelimiter, getSizeCommand } from '../kernel/delimiters';
 import type { MathClass } from '../kernel/symbols';
 
 /** thin 间距（1/6 em）。 */
@@ -50,6 +51,11 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
   switch (node.type) {
     case 'symbol':
       if (node.command !== undefined) {
+        // 5-I9：定界符命令（\langle/\lVert 等）不在 symbols 表，类别读定界符表。
+        const delimiter = getDelimiter('\\' + node.command);
+        if (delimiter) {
+          return delimiter.mathClass;
+        }
         return getSymbol(node.command)?.mathClass ?? 'ord';
       }
       if (TYPED_BIN.test(node.value)) {
@@ -59,6 +65,9 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
         return 'rel';
       }
       return 'ord';
+    case 'delimiterSize':
+      // 尺寸定界符的间距类由命令族决定（l→open、r→close、m→rel、裸→ord）。
+      return getSizeCommand(node.command)?.mathClass ?? 'ord';
     case 'function':
     case 'operator':
       return 'op';
