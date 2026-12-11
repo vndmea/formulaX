@@ -124,9 +124,9 @@ export function createCommandSymbol(value: string, command: string): FormulaSymb
   return { type: 'symbol', id: createNodeId('sym'), value, command };
 }
 
-/** 可直接键入的字符：字母数字、四则运算符与关系符（< > 按关系类键入）。 */
+/** 可直接键入的字符：字母数字、四则运算符、关系符与竖线（| 按 Ord 键入）。 */
 export function isFormulaCharacter(value: string): boolean {
-  return /^[A-Za-z0-9=+\-<>]$/.test(value);
+  return /^[A-Za-z0-9=+\-<>|]$/.test(value);
 }
 
 export function canAttachScript(node: FormulaNode | undefined): node is FormulaNode {
@@ -136,7 +136,8 @@ export function canAttachScript(node: FormulaNode | undefined): node is FormulaN
   switch (node.type) {
     case 'symbol':
       // 表内命令符号（\alpha 等）可作底数；裸字符仅字母数字可。
-      return /^[A-Za-z0-9]$/.test(node.value) || node.command !== undefined;
+      // 5-I12：字面竖线（literal='|'）可作底数（KaTeX 允许 |x|^2 形式）。
+      return node.literal !== undefined || /^[A-Za-z0-9]$/.test(node.value) || node.command !== undefined;
     case 'operator':
       // 运算符的上下限是节点自身字段，不允许再包 scripts。
       return false;

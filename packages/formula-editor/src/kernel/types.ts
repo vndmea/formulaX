@@ -22,6 +22,9 @@ export interface FormulaSymbolNode {
   value: string;
   /** 命令式符号（\times、\to 等）的原始拼写；序列化时优先于 value 输出以保留别名。 */
   command?: string;
+  /** 5-I12：可直接键入字面（目前仅 `|`）的源拼写；value 存渲染字形（U+2223），
+   * 序列化优先输出本字段，保证 `|` 原样往返（与命令 `\|` 的 U+2225 区分）。 */
+  literal?: string;
 }
 
 /** 函数原子（\sin、\log 等）：单个原子，可作为上下标底数。 */

@@ -144,21 +144,37 @@ export class Namespace {
 }
 
 /**
- * 预定义宏首批（范围修正 517ef65）：\R/\Z/\N/\cnums/\Complex → \mathbb{X}。
- * numArgs = 0；tokens 为展开目标的 token 化（pos 相对字面量，展开时重定位到调用处）。
+ * 预定义宏（5-I10 首批 + 5-I12 带参）：\R/\Z/\N/\cnums/\Complex → \mathbb{X}；
+ * \bra/\ket/\braket/\Bra/\Ket 为带参宏（numArgs = 1，body 用 #1）。
+ * body tokens 为展开目标的 token 化（pos 相对字面量，展开时重定位到调用处）。
+ * \mathinner 不实现（5-P10 裁定 6：不新增节点、丢弃包装，内容按 Ord），
+ * 故 bra/ket 展开体直接给 \langle … | 序列。
  */
-const PREDEFINED_MACROS: ReadonlyArray<readonly [string, string]> = [
-  ['R', '\\mathbb{R}'],
-  ['Z', '\\mathbb{Z}'],
-  ['N', '\\mathbb{N}'],
-  ['cnums', '\\mathbb{C}'],
-  ['Complex', '\\mathbb{C}'],
+interface BuiltinMacroSpec {
+  readonly name: string;
+  readonly literal: string;
+  readonly numArgs: number;
+}
+
+const PREDEFINED_MACROS: readonly BuiltinMacroSpec[] = [
+  { name: 'R', literal: '\\mathbb{R}', numArgs: 0 },
+  { name: 'Z', literal: '\\mathbb{Z}', numArgs: 0 },
+  { name: 'N', literal: '\\mathbb{N}', numArgs: 0 },
+  { name: 'cnums', literal: '\\mathbb{C}', numArgs: 0 },
+  { name: 'Complex', literal: '\\mathbb{C}', numArgs: 0 },
+  // 5-I12 bra/ket（KaTeX macros.ts:920-924；mathinner 包装按裁定 6 丢弃）。
+  // 实参用花括号包裹：展开后是文本流，`\langle` 后直接接字母会被读成 `\langlex`。
+  { name: 'bra', literal: '\\langle{#1}|', numArgs: 1 },
+  { name: 'ket', literal: '|{#1}\\rangle', numArgs: 1 },
+  { name: 'braket', literal: '\\langle{#1}\\rangle', numArgs: 1 },
+  { name: 'Bra', literal: '\\left\\langle{#1}\\right|', numArgs: 1 },
+  { name: 'Ket', literal: '\\left|{#1}\\right\\rangle', numArgs: 1 },
 ];
 
 /** 把预定义宏注入 namespace 全局层。 */
 export function installBuiltinMacros(ns: Namespace): void {
-  for (const [name, literal] of PREDEFINED_MACROS) {
-    ns.set(name, { tokens: tokenizeLatex(literal), numArgs: 0, builtin: true }, true);
+  for (const spec of PREDEFINED_MACROS) {
+    ns.set(spec.name, { tokens: tokenizeLatex(spec.literal), numArgs: spec.numArgs, builtin: true }, true);
   }
 }
 
@@ -293,6 +309,10 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
       }
       const builtin = ctx.ns.get(name);
       if (builtin && builtin.builtin) {
+        if (builtin.numArgs > 0) {
+          i = expandBuiltinWithArgs(tok, builtin, ctx, tokens, i);
+          continue;
+        }
         for (const b of builtin.tokens) {
           emit(b.raw, tok.pos + b.pos, ctx);
         }
@@ -726,6 +746,40 @@ function expandWithArgs(
       continue;
     }
     emitExpandedToken(b, guardPos, ctx);
+  }
+  return j;
+}
+
+/**
+ * 带参预定义宏展开（5-I12）：读实参后把 body 的 #N 替换为实参 token。
+ * body token 的位置相对定义字面量，按调用处起点重定位（与 0 参预定义宏同口径）；
+ * 实参 token 保留调用处位置。body 里的命令原样直通，由结构 parser 处理。
+ */
+function expandBuiltinWithArgs(
+  refTok: GulletToken,
+  def: MacroDef,
+  ctx: ExpandContext,
+  tokens: GulletToken[],
+  i: number,
+): number {
+  guardExpansion(refTok.pos, ctx);
+  const args: GulletToken[][] = [];
+  let j = i + 1;
+  for (let a = 0; a < def.numArgs; a += 1) {
+    const r = readArg(tokens, j);
+    args.push(r.arg);
+    j = r.index;
+  }
+  for (const b of def.tokens) {
+    if (b.kind === 'arg') {
+      const n = Number(b.raw.slice(1));
+      const argToks = n >= 1 && n <= args.length ? args[n - 1] : [];
+      for (const at of argToks) {
+        emitExpandedToken(at, refTok.pos, ctx);
+      }
+      continue;
+    }
+    emit(b.raw, refTok.pos + b.pos, ctx);
   }
   return j;
 }
