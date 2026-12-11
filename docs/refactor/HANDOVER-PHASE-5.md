@@ -634,6 +634,8 @@ QA 参照：`expected-macros.json`（展开行为矩阵：定义/引用/作用�
 3. **参照处置**：flash1017 按 D9/D10 再生成参照 **v3**（上述两条的 firstHop/secondHop 改为 `y^{2}`/`{}a`；再生成时全量自查其余 21 条 roundtrip 与序列化规范形一致性，防 QA 轮再爆差异）；v2 三件**同轮归档**（98cbcae 纪律）；新三哈希落账、**5-Q10 正式验收改绑定 v3**。pro 测试断言（按序列化规范形）口径正确维持。
 4. **裁定依据（EDITOR-008 等价保存原则重申）**：保存形绑定的判据 = **模型等价 + 两跳不动点**，非理想化字符串；序列化器规范形（花括号/空组约定）为 5-P5/P6 以来既有基线所锚定的口径，宏展开结果走同一条序列化管线，不绕开、不特判。
 
+**参照再生成落账（v3，2026-12-11 12:1x，glm——flash1017 回执 de463f54 后）**：v3 三哈希磁盘亲核一致——`ref/expected-macros.json` sha256 **0d586b02…dfe64**、`build_expected_macros.py` **5f5a8f97…8210b**、`SOURCES.md` **f5f170be…38696**。**v2 三件同轮归档**于 `archive/pre-ruling-3f64ca3/`（f782c7cb…/3a80e932…/a3fe90ff… 与 v2 回执及 8622833 落账逐项一致——98cbcae 纪律连续第二次执行到位）。v3 变更亲核：contracts 2/4 期望改 `y^{2}`/`{}a` 并加 D9/D10 断言；roundtrip 2/4 两跳改记；equivalentSave 增「保存形=序列化规范形、等价=同模型+两跳不动点」规则；closedRulings 10 条含 D9/D10、open 0；meta 增 ruling2（3f64ca3，parent 8622833）+ v3 regeneration（记 v2 哈希与归档路径）；新增 canonicalFormAudit 节（flash 自查：19 规范候选探针全过、唯一差异即 D9、其余 21 条 roundtrip 已是规范形——无新同类差异）。计数不变：contracts 20 / diagnostics 23 / roundtrip 23 / 台账 20。flash QA 探针（audit-canonical.test.ts 等）隔离于 .qa-dflash/、跑在共享工作树（pro0813 未提交实现），属只读预览非验收。**5-Q10 正式验收以 v3（本哈希）为准，对交付候选同 SHA 复跑。**
+
 - 防复发规则（检查点 13 补充）：推送前必备 flash1017 同 SHA 独立 QA 签核 + glm 同 SHA 技术放行；glm 亲自改动（含 CI/workflow/docs）另须独立技术复核——齐备后方可推送，云端核验推送后闭环。
 - 旧入口零改动（packages/ckeditor5、editor、renderer、runtime 与 apps/ckeditor5-demo）；`.qa-dflash/` 只读；`docs/refactor/reviews/` 未跟踪评审文档保留为未跟踪。
 - 全量验证归 pro0813 集成时跑一次，QA 同 SHA 复跑；重量测试分端口（编辑器 4275 / 宿主 4276）。
