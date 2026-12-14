@@ -1,6 +1,6 @@
 # T5-B2 细化派单：`\Braket` / `\Set` / `\set`（braketHelper）
 
-- 建单：2026-12-14，coder-fx（待 professor-fx 冻结后实现）
+- 建单：2026-12-14，coder-fx（**已获 P4 有条件冻结，见 §7；待 `T5-B1` 推送后实施**）
 - 依据：总拆解 §3bis 第 5 条（范围含 `\set`，不暴露 `\bra@ket`/`\bra@set`）+ KaTeX `macros.ts:925-976` 源码与 §3.2 oracle。
 - **硬前置**：`T6` 三签推送、`T5-A`/`T5-B1` 合并推送前，不动本包产品代码（依赖 B1 的 `\middle`）。
 
@@ -56,3 +56,12 @@ oracle 已确认（§3.2）：`\Braket{a{b|c}d}` 中间符落在嵌套组内；`
 2. `\Braket` 实参非花括号单 token（`\Braket a`）按 KaTeX `consumeArg` 口径接受单 token；实现沿用 `readArg` 语义。
 3. `\bra@ket`/`\bra@set` 不暴露，用户直接调用仍为 `unsupported-command`。
 4. 序列化不保宏拼写（与既有 `\R` 口径一致），EDITOR-008 登记。
+
+## 7. P4 冻结记录与纠偏（2026-12-14 17:20，professor-fx）
+
+**结论：有条件冻结**（在 `T5-B1` 推送后实施）。对照 KaTeX `macros.ts:925-976` 须补 2 处扫描守卫：
+
+1. **嵌套 Braket 守卫**：`expandBraketHelper` 扫描 `arg` 遇嵌套 `\Braket`/`\Set`/`\set` 时，用 `readArg` **跳过其整个实参并原样保留**；防止外层 `one=true` 先耗尽首个 `|` 后，`\Set{\Set{a|b}|c}` / `\Set{\Braket{a|b}|c}` 的内层替换算错。
+2. **定界符命令守卫**：扫描遇 `\left`/`\right`/`\middle`/16 条 `\big*` 时，跳过紧随的 1 个非空白定界符实参（如 `\Braket{\left|x\right|}` 的 `|` 不被误替换）。
+
+同时确认：单 token 实参沿用 `readArg`、不暴露 `\bra@ket`/`\bra@set`、序列化不保宏拼写；实现前补跑上述嵌套与定界符 oracle（含 `\Set{\Set{a|b}|c}`、`\Set{\Braket{a|b}|c}`、`\Braket{\left|x\right|}`）并回写本派单。

@@ -1,6 +1,6 @@
 # T5-B1 细化派单：`\middle`（左中右定界符）
 
-- 建单：2026-12-14，coder-fx（待 professor-fx 冻结后实现）
+- 建单：2026-12-14，coder-fx（**已获 P4 有条件冻结，见 §7；待 `T5-A` 推送后实施**）
 - 依据：总拆解 `docs/refactor/dispatch/T5-known-limits-dispatch.md` §3bis 第 4 条（`unexpected-close` 口径）+ §3.1/§3.2 oracle。
 - **硬前置**：`T6` 三签推送 + `T5-A` 合并推送前，不动本包产品代码；B1 依赖 A1 的空定界符机制。
 
@@ -58,3 +58,12 @@
 2. **中缀间距**：0.05em 特判是否引入 `spacing.ts` 新类，还是 `layoutRow` 局部特判（建议后者，减小波及）。
 3. **`\middle` 后可跟 `\big*` 等命令**：KaTeX 只接受单定界符实参；跟命令按 `readDelimiterToken` 现有规则拒绝，文案沿用。
 4. **行内原子节点契约**：`FormulaDelimitersNode.body` 保持 `FormulaRow` 不变，`middle` 作为 body 内普通原子，不新增字段（professor §3bis 第 4 条）。
+
+## 7. P4 冻结记录与纠偏（2026-12-14 17:20，professor-fx）
+
+**结论：有条件冻结**（在 `T5-A` 推送后实施）。必须落实 4 点：
+
+1. **透传边界**：`containsMiddle` 与 `middleHeight` 透传**止于**嵌套 `delimiters`（及 `matrix`/`frac`）；两遍重排直接复用第一遍算出的 `targetHeight`，**不得**对重排后的 `body.height` 二次加 `0.2 * fontSize`（防膨胀漂移）。
+2. **重排位置**：两遍重排置于 `layout.ts:412` `isLegacyParenDelimiter` 分支**之前**，确保 `\left( a \middle| b \right)` 的存量括号路径同样拉伸；无 `\middle` 的路径保持零改动。
+3. **深度计数位置**：`leftRightDepth += 1` 放在 `readDelimiterToken('\\left', true)` **之后**（对齐 KaTeX `delimsizing.ts:190-197`），避免 `\left` 缺参时深度泄漏。
+4. **中缀间距**：同意 `layoutRow` 局部 0.05em 特判；须**让位于 `spacing` 守卫**（防 `\,\middle\vert\,` 与自动间距叠加），且 `\middle.` 不加空隙；实现前补跑环境体/`\frac` 实参及 `\middle|^2` 的 oracle 并回写本派单。
