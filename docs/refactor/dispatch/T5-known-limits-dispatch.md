@@ -73,6 +73,33 @@
 5. `\Braket`/`\Set` 展开后结构（middle 数量、类别）。
 6. F1：`\def\x{\R}\x` 在 KaTeX 的结果（作为 C1 目标）。
 
+### 3.1 S0 实测结果（2026-12-14 16:30，coder-fx，KaTeX v0.19.1 dist）
+
+| 项 | KaTeX 结果 | 本引擎现状 |
+| :--- | :--- | :--- |
+| `\left. x\right\|` / `\left( x\right.` | OK，空侧不绘字形 | `invalid-character @ 5`（A1 待修） |
+| `a<b`、`a>b` | OK，`<`/`>` 为 rel（`<mo>&lt;</mo>`） | **已 OK** |
+| `a/b`、`a.b` | OK，`/`/`.` 为 ord（`<mi mathvariant="normal">`） | `invalid-character @ 1`（A2 待修，仅 2 条） |
+| `\|x\|` | OK，`\|` 是**命令**，ord 竖线 `∥` | **已 OK** |
+| `\left\ulcorner…\right\urcorner` | **ERR** `Invalid delimiter type 'htmlmathml'` | `invalid-character @ 5`（同为拒绝，仅文案不同） |
+| `\left\llcorner…` / `\left\lrcorner…` | **ERR** 同上 | 同上 |
+| `\left\llbracket…\right\rrbracket` | **ERR** 同上 | 同上 |
+| `\left\lBrace…\right\rBrace` | **ERR** 同上 | 同上 |
+| `\llbracket x\rrbracket`（不配 `\left`） | OK，HTML 双字形 `[[x]]`，MathML 单码点 `⟦x⟧` | 单码点 U+27E6（= MathML 分支） |
+| `\lBrace x\rBrace` | OK，HTML `{[x]}`，MathML `⦃x⦄` | 单码点 U+2983（= MathML 分支） |
+| `\left( a\middle\| b\right)` | OK；`<mo fence="true" lspace="0.05em" rspace="0.05em">\|</mo>` | `unsupported-command @ 9`（B1 待实现） |
+| 裸 `a\middle\| b` | ERR `\middle without preceding \left at position 10` | 同 unsupported（B1 需补） |
+| `\Braket{a\|b}` | OK：`⟨ a ␣\|␣ b ⟩`，middle 带 thin space | `unsupported-command @ 0`（B2） |
+| `\Set{x\|x>0}` | OK：`{ ␣x␣ \| ␣x>0␣ }` | `unsupported-command @ 0`（B2） |
+| `\def\x{\R}\x`、`\def\x{\larr}\x` | OK（展开为 `\mathbb{R}`/箭头） | `unsupported-command`（C1/F1） |
+
+**据此修正范围**：
+- A2 缩为 `/` `.` 两个字面（`<` `>` `\|` 已 OK，补回归用例即可）。
+- A3/A4 **无代码改动**：KaTeX 的 HTML 侧为复合字形、MathML 侧单码点，本引擎单码点与 MathML 分支一致；且 KaTeX 对 `\left\ulcorner`/`\llbracket`/`\lBrace` 同样拒绝。二者转为**登记 + 文案对齐评估**（是否把 `invalid-character` 文案改为「不可作伸缩定界符」由 professor 定）。
+- B1 裸 `\middle` 诊断文案可直接对齐 KaTeX `\middle without preceding \left`；本引擎诊断类型建议仍用 `unexpected-close` 或新增专用类型，待冻结。
+- B2 中间分隔符带 `lspace/rspace = 0.05em`（`\middle` 语义），`\Braket` 两侧另有 `\,` 细空；`\Set` 用 `\;`/`\:`。
+- C1 目标明确：KaTeX 会展开用户宏体内的预定义宏。
+
 ## 4. 子包派单顺序（建议）
 
 1. **T5-A1/A2/A4**（界符与字面量，低风险，先落地）
@@ -95,8 +122,8 @@
 
 ## 7. 待 professor 冻结的决策点
 
-1. A3 取方案 ①（登记偏差）还是 ②（复合字形）？
-2. A4 以 oracle 为准二分，是否同意「KaTeX 不支持则保持非 sizeable + 登记」的口径？
+1. A3：S0 已证实 KaTeX HTML 侧为复合字形、MathML 侧单码点，本引擎单码点 = MathML 分支。建议取方案 ①「登记为已接受偏差（与 MathML 分支一致），不实现复合字形」；是否同意？
+2. A4：S0 已证实 KaTeX 对 `\left\ulcorner`/`\llcorner`/`\llbracket`/`\lBrace` 全部报 `Invalid delimiter type 'htmlmathml'`。建议**不改表**、仅登记「与 KaTeX 同拒绝」，并把拒绝文案对齐评估列入 A4；是否同意？
 3. B2 范围是否含 `\set` 与 `\bra@ket`/`\bra@set` 助手？
 4. C1 是否保留在 T5 内（作为最后一包），还是登记为长期限制？
-5. 子包顺序与是否允许 A1/A2 合并为一个提交。
+5. 子包顺序与是否允许 A1/A2 合并为一个提交；A2 已缩为 `/` `.` 两字面（`<` `>` `\|` 已支持，只补回归用例）。
