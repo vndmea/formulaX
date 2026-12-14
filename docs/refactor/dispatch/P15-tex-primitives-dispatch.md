@@ -68,7 +68,7 @@ spike 结论先回写本文件再动实现；若任一不成立，改机制或�
 - **L3**：内建宏与带参宏在 `\edef`/`\xdef` 体内本就不展开（同 T5 既有语义），`\noexpand` 对其为透传；`\noexpand` 的抑制作用限于 0 参用户宏的定义期展开与顶层可展开命令的零宽消费。
 - **L4**：5 条原语均为展开期原语，**不参与序列化**（保存为展开后/取支后内容），与既有宏「展开后保存」一致。
 - **L5（spike S6 新增）**：5 条原语只在顶层 token 流生效（`\noexpand` 另覆盖 `\edef`/`\xdef` 体）；用户宏体内的原语按既有单遍展开口径落为文本，由 parse 报 `unsupported-command`，与「用户宏体内嵌套预定义宏不展开」同源（S5）。
-- **L6（2026-12-14 13:38 新增，QA D3 派生）**：`\noexpand` 不消费尺寸定界符（`\bigl`/`\Bigl`/`\biggl`/`\Biggl` 及其右配对）：KaTeX 视其为可展开并零宽丢弃，但本引擎把 `\bigl(`…`\bigr)` 视为配对组，消费左定界符会使 `(` 落单并 `unclosed-group`。故登记为偏差：`\noexpand\bigl(x\bigr)` → `\bigl(x\bigr)`（KaTeX 为 `(x\bigr)`→随后报错）。不影响其余五族判据。
+- **L6（2026-12-14 13:38 新增，QA D3 派生；2026-12-14 17:10 按 QA T6 订正补全 16 条）**：`\noexpand` 不消费尺寸定界符（**16 条全表**：裸 `\big`/`\Big`/`\bigg`/`\Bigg`、左 `\bigl`/`\Bigl`/`\biggl`/`\Biggl`、右 `\bigr`/`\Bigr`/`\biggr`/`\Biggr`、中缀 `\bigm`/`\Bigm`/`\biggm`/`\Biggm`；实现注释按 l/r 8 条列举，行为覆盖全表）：KaTeX 视其为可展开并零宽丢弃，但本引擎把 `\bigl(`…`\bigr)` 视为配对组，消费左定界符会使 `(` 落单并 `unclosed-group`。故登记为偏差：`\noexpand\bigl(x\bigr)` → `\bigl(x\bigr)`（KaTeX 为 `(x\bigr)`→随后报错）。不影响其余五族判据。
 - **已定 R2**：`\endgroup` 不配对/交叉报 `unexpected-close` @ `\endgroup`；EOF 未闭合 `\begingroup` 报 `unclosed-group` @ `ctx.end`（professor 2026-12-14 否决静默容忍）。
 - **已定 R1**：`\mathchoice` 恒取 D 支为本包限制（professor 同意，不扩范围）。
 - **已定 R3**：`\noexpand` 按 §2-M3 两处语义实现（professor 更正：`emitExpandedToken` 已递归展开 0 参用户宏，无需改展开器架构）。
