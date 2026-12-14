@@ -9,6 +9,6 @@
     "dev": "vite"
   },
   "dependencies": {
-    "@formulaxjs/runtime-kity": "workspace:*"
+    "@formulaxjs/formula-editor": "workspace:*"
   }
 }

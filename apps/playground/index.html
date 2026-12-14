@@ -5,15 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>FormulaX Playground</title>
     <link rel="stylesheet" href="/src/app.css" />
-    <script type="module">
-      import { FormulaXEditor } from '@formulaxjs/runtime-kity';
-
-      new FormulaXEditor({
-        el: '#app',
-      });
-    </script>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div id="playground-controls">
+        <button type="button" id="insert-fraction">Insert fraction</button>
+        <span id="playground-templates"></span>
+        <button type="button" id="save-latex">Save LaTeX</button>
+        <button type="button" id="reopen-latex">Reopen saved</button>
+        <output id="saved-latex" aria-live="polite"></output>
+      </div>
+      <div id="editor"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
   </body>
-  </html>
+</html>

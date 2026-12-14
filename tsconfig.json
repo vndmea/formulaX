@@ -9,6 +9,8 @@
       "@formulaxjs/editor": ["packages/editor/src/index.ts"],
       "@formulaxjs/editor/standard": ["packages/editor/src/standard.ts"],
       "@formulaxjs/editor/kity": ["packages/editor/src/kity.ts"],
+      "@formulaxjs/formula-editor": ["packages/formula-editor/src/index.ts"],
+      "@formulaxjs/formula-editor/browser": ["packages/formula-editor/src/browser.ts"],
       "@formulaxjs/renderer": ["packages/renderer/src/index.ts"],
       "@formulaxjs/renderer/standard": ["packages/renderer/src/standard/index.ts"],
       "@formulaxjs/renderer/kity": ["packages/renderer/src/kity/index.ts"],

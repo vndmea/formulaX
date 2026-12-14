@@ -92,9 +92,9 @@ importers:
 
   apps/playground:
     dependencies:
-      '@formulaxjs/runtime-kity':
+      '@formulaxjs/formula-editor':
         specifier: workspace:*
-        version: link:../../packages/runtime-kity
+        version: link:../../packages/formula-editor
 
   apps/react-demo:
     dependencies:
@@ -4403,8 +4403,6 @@ snapshots:
       '@ckeditor/ckeditor5-widget': 46.1.1
       ckeditor5: 46.1.1
       es-toolkit: 1.39.5
-    transitivePeerDependencies:
-      - supports-color
 
   '@ckeditor/ckeditor5-list@46.1.1':
     dependencies:
