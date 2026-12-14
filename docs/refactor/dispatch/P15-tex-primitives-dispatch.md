@@ -41,15 +41,15 @@ spike 结论先回写本文件再动实现；若任一不成立，改机制或�
 - **S5 台账样例订正（重要）**：原第 3 行样例 `\def\a{\R}\def\b{\Z}\expandafter\a\b` → `\mathbb{R}\mathbb{Z}` **不成立，且与本包无关**：既有引擎在「用户宏体内嵌套预定义宏」时不展开（`expandZeroArg` → `emitExpandedToken` 只递归 0 参**用户**宏，预定义宏原样落文本 → `unsupported-command @ \R`），属 T5 既有口径，P15 不改。样例改为 `\def\a{1}\def\b{2}\expandafter\a\b` → `12`，并补 `\def\a{1}\expandafter\a\R` → `1\mathbb{R}`（B 为预定义宏，成立）。
 - **S6 新限制 L5（登记）**：5 条原语只在**顶层 token 流**生效（`\noexpand` 额外覆盖 `\edef`/`\xdef` 体）。用户宏体（`\def\a{…}`）内的这 5 条会原样落入展开后文本，由 parse 报 `unsupported-command`（实测 `\def\a{\begingroup x\endgroup}\a`、`\def\a{\expandafter}…`、`\def\a{\mathchoice{x}{y}{z}{w}}\a` 均如此）。原因同 S5：展开层只迭代一遍、宏体以文本落盘，不再二次进 gullet。P15 不改展开架构。
 
-## 3. 逐条台账（预登记，状态一律 `待验`）
+## 3. 逐条台账（5 条均已验收：5-Q15 二轮 PASS，绑 `826a85a`）
 
 | # | 条目 | KaTeX 语义 | 取支/行为 | 断言样例 | 限制 | 状态 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | `\begingroup` | 开本地作用域 | 作用域栈压栈，零输出 | `\begingroup\def\x{1}\x\endgroup` → `1` | 不参与序列化（L4） | 待验 |
-| 2 | `\endgroup` | 关本地作用域 | 作用域栈出栈，零输出；多余/交叉报 `unexpected-close` | `\begingroup\def\x{1}\endgroup\x` → `\x` 不可见（`unsupported-command`）；裸 `\endgroup` → `unexpected-close` | EOF 未闭合 `\begingroup` → `unclosed-group` @ EOF | 待验 |
-| 3 | `\expandafter` | 先展开第二 token，再处理第一 token | A + B 一次展开重注入，计入守卫 | `\def\a{1}\def\b{2}\expandafter\a\b` → `12`；`\def\a{1}\expandafter\a\R` → `1\mathbb{R}`（spike S5 订正第 3 行原样例） | 仅零参（L2） | 待验 |
-| 4 | `\noexpand` | 抑制一次定义期展开 | `expandBodyTokens` 原样存回；顶层可展开命令零宽消费 | `\def\a{1}\edef\x{\noexpand\a}\def\a{2}\x` → `2`；`\edef\y{\a}` → `1` | 内建/带参宏透传（L3） | 待验 |
-| 5 | `\mathchoice` | 按 D/T/S/SS 取支 | 校验 4 组后恒取 D 支重入展开 | `\mathchoice{a}{b}{c}{d}` → `a`；缺组 → `unclosed-group`/`invalid-macro-definition` | 无样式贯通（L1） | 待验 |
+| 1 | `\begingroup` | 开本地作用域 | 作用域栈压栈，零输出 | `\begingroup\def\x{1}\x\endgroup` → `1` | 不参与序列化（L4） | 已验收（5-Q15 二轮 PASS，绑 `826a85a`） |
+| 2 | `\endgroup` | 关本地作用域 | 作用域栈出栈，零输出；多余/交叉报 `unexpected-close` | `\begingroup\def\x{1}\endgroup\x` → `\x` 不可见（`unsupported-command`）；裸 `\endgroup` → `unexpected-close` | EOF 未闭合 `\begingroup` → `unclosed-group` @ EOF | 已验收（5-Q15 二轮 PASS，绑 `826a85a`） |
+| 3 | `\expandafter` | 先展开第二 token，再处理第一 token | A + B 一次展开重注入，计入守卫 | `\def\a{1}\def\b{2}\expandafter\a\b` → `12`；`\def\a{1}\expandafter\a\R` → `1\mathbb{R}`（spike S5 订正第 3 行原样例） | 仅零参（L2） | 已验收（5-Q15 二轮 PASS，绑 `826a85a`） |
+| 4 | `\noexpand` | 抑制一次定义期展开 | `expandBodyTokens` 原样存回；顶层可展开命令零宽消费 | `\def\a{1}\edef\x{\noexpand\a}\def\a{2}\x` → `2`；`\edef\y{\a}` → `1` | 内建/带参宏透传（L3） | 已验收（5-Q15 二轮 PASS，绑 `826a85a`） |
+| 5 | `\mathchoice` | 按 D/T/S/SS 取支 | 校验 4 组后恒取 D 支重入展开 | `\mathchoice{a}{b}{c}{d}` → `a`；缺组 → `unclosed-group`/`invalid-macro-definition` | 无样式贯通（L1） | 已验收（5-Q15 二轮 PASS，绑 `826a85a`） |
 
 ## 4. 允许 / 禁止路径
 
@@ -105,4 +105,4 @@ qa-fx 对 `18cf286` 的独立验收为**失败(3)**（`147600ed-e30e-4801-9992-4
 
 伴随订正：S1 边界句（`}`/`\end` 不可关 `begingroup`）、S3 可展开判据（弃 `isExpandable` 对齐措辞，改家族归类）、S4（D 支为独立组）、新增 L6（尺寸定界符不消费）。S5 归因与 S6/L5 经 qa 接受，不变。
 
-修复后本地探针与专用用例（43 条）全绿；待提交新 SHA → qa 对新 SHA 重跑合规/缺陷探针与全量门 → professor 三签后方可推送。`18cf286` 不得推送。
+修复后本地探针与专用用例（43 条）全绿；**修复 `826a85a` 已通过 5-Q15 二轮独立验收（PASS，无阻断），并经三签推送 `119706f`（CI 全绿）**。`18cf286` 未推送。
