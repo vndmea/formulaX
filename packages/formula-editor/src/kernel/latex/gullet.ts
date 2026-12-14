@@ -7,6 +7,11 @@
 import type { FormulaDiagnostic, FormulaDiagnosticType } from '../types';
 import { isMatrixEnv, isCasesFamily } from '../matrix-env';
 import { isMultilineEnv } from '../multiline-env';
+import { getBigOperator, getFunctionAtom } from '../symbols';
+import { getAccent, getOverUnder } from '../accents';
+import { getFontEntry, isPmbCommand } from '../font';
+import { getText } from '../text';
+import { getSpacing } from '../spacing';
 
 export type GulletTokenKind =
   | 'command'     // \ + 字母串（控制字）或 \ + 单个非字母（控制符号，含 \\）
@@ -354,6 +359,10 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
       continue;
     }
     if (tok.kind === 'groupEnd') {
+      if (ctx.groups[ctx.groups.length - 1] === 'begingroup') {
+        // D1：`}` 不能关闭 `\begingroup` 作用域（KaTeX：Expected '\endgroup', got '}'）。
+        throw new ExpandError('unexpected-close', tok.pos, 'unexpected } (expected \\endgroup)');
+      }
       ctx.ns.endGroup();
       ctx.groups.pop();
       emit(tok.raw, tok.pos, ctx);
@@ -370,6 +379,10 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
         ctx.groups.push('env');
       }
       if (name === 'end') {
+        if (ctx.groups[ctx.groups.length - 1] === 'begingroup') {
+          // D1：`\end` 不能关闭 `\begingroup` 作用域（KaTeX：Expected '\endgroup', got '\end'）。
+          throw new ExpandError('unexpected-close', tok.pos, 'unexpected \\end (expected \\endgroup)');
+        }
         ctx.ns.endGroup();
         ctx.groups.pop();
       }
@@ -454,16 +467,62 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
   }
 }
 
-/** 可展开原语名（M3 顶层 \noexpand 判据；对齐 KaTeX isExpandable 的宏口径）。 */
-const EXPANDABLE_PRIMITIVES: ReadonlySet<string> = new Set(['expandafter', 'noexpand', 'mathchoice']);
+/** 可展开原语名（M3 顶层 \noexpand 判据）：KaTeX 中 \expandafter/\noexpand 为宏，可展开。 */
+const EXPANDABLE_PRIMITIVES: ReadonlySet<string> = new Set(['expandafter', 'noexpand']);
 
-/** 该 token 是否会被展开层继续展开：已定义宏（用户/预定义）或可展开原语。 */
+/**
+ * 我们支持、但 KaTeX `functions` 标记 `primitive: true`（或 TeX 结构原语）的命令：
+ * `\noexpand` 不消费，原样交回后续处理。`\mathchoice` 在 KaTeX 为 primitive 函数，
+ * 因此 `\noexpand\mathchoice…` 应放行并由展开层取支（D3）。
+ */
+const NON_EXPANDABLE_COMMANDS: ReadonlySet<string> = new Set([
+  'def', 'gdef', 'edef', 'xdef', 'global', 'long', 'let', 'futurelet', 'relax',
+  'newcommand', 'renewcommand', 'providecommand', 'arraystretch',
+  'begingroup', 'endgroup', 'mathchoice', 'left', 'right', 'middle', 'mathop',
+  'limits', 'nolimits',
+  'displaystyle', 'textstyle', 'scriptstyle', 'scriptscriptstyle',
+  'mathbin', 'mathrel', 'mathord', 'mathopen', 'mathclose', 'mathpunct', 'mathinner',
+]);
+
+/**
+ * 我们支持、且 KaTeX 视作宏或非 primitive 函数（`isExpandable` 为真）的解析层命令：
+ * 分式族/根式/上下标组/函数名/颜色族，以及 `\begin`/`\end`（KaTeX environment 函数，非 primitive）。
+ */
+const EXPANDABLE_FUNCTION_COMMANDS: ReadonlySet<string> = new Set([
+  'frac', 'dfrac', 'tfrac', 'sqrt', 'substack', 'operatorname',
+  'textcolor', 'color', 'colorbox', 'fcolorbox',
+  'begin', 'end',
+]);
+
+/**
+ * 该 token 是否会被展开层继续展开（KaTeX `MacroExpander.isExpandable` 口径）：
+ * 已定义宏（用户/预定义）、KaTeX 宏类原语，或解析层的非 primitive 函数族。
+ * 符号、定界符、primitive 函数（`\mathchoice`/`\left`/样式类等）不可展开。
+ * 偏差 L6：`\bigl` 等尺寸定界符在 KaTeX 为非 primitive 函数（会被 `\noexpand` 消费），
+ * 但本引擎把 `(`…`)` 解析为配对组，零宽消费会破坏配对，故按不可展开处理（原样直出）。
+ */
 function isExpandableToken(tok: GulletToken, ctx: ExpandContext): boolean {
   if (tok.kind !== 'command') {
     return false;
   }
   const name = commandName(tok);
-  return ctx.ns.has(name) || EXPANDABLE_PRIMITIVES.has(name);
+  if (ctx.ns.has(name) || EXPANDABLE_PRIMITIVES.has(name)) {
+    return true;
+  }
+  if (NON_EXPANDABLE_COMMANDS.has(name)) {
+    return false;
+  }
+  return (
+    EXPANDABLE_FUNCTION_COMMANDS.has(name)
+    || getSpacing(name) !== undefined
+    || getFunctionAtom(name) !== undefined
+    || getBigOperator(name) !== undefined
+    || getAccent(name) !== undefined
+    || getOverUnder(name) !== undefined
+    || getFontEntry(name) !== undefined
+    || isPmbCommand(name)
+    || getText(name) !== undefined
+  );
 }
 
 /** 零参宏的一次展开结果 token 列表；非零参宏/非宏返回 null（原样注入，L2）。 */
@@ -529,7 +588,11 @@ function handleNoexpand(tokens: GulletToken[], i: number, ctx: ExpandContext): n
 }
 
 /** 读一个花括号组的内容 token（不含花括号）；非 `{` 或 EOF 报诊断（M4 用）。 */
-function readBracedGroupTokens(tokens: GulletToken[], i: number, ctx: ExpandContext): { group: GulletToken[]; index: number } {
+function readBracedGroupTokens(
+  tokens: GulletToken[],
+  i: number,
+  ctx: ExpandContext,
+): { group: GulletToken[]; index: number; openPos: number; closePos: number } {
   const start = tokens[i];
   if (start === undefined) {
     throw new ExpandError('unclosed-group', ctx.end, 'expected four braced groups after \\mathchoice');
@@ -547,7 +610,7 @@ function readBracedGroupTokens(tokens: GulletToken[], i: number, ctx: ExpandCont
     } else if (t.kind === 'groupEnd') {
       depth -= 1;
       if (depth === 0) {
-        return { group, index: j + 1 };
+        return { group, index: j + 1, openPos: start.pos, closePos: t.pos };
       }
     }
     group.push(t);
@@ -559,20 +622,30 @@ function readBracedGroupTokens(tokens: GulletToken[], i: number, ctx: ExpandCont
 /**
  * M4 `\mathchoice{D}{T}{S}{SS}`：校验四个花括号组，恒取 D 支内容重入展开主循环；
  * 其余三组纯跳过、不展开、无副作用（L1，单一布局模式无 D/T/S/SS 上下文）。
+ * D 支实参本身是一个组（D2）：用零宽哨兵 token 包成独立 `Namespace` 作用域，
+ * 组内 `\def` 等赋值不泄漏到后续内容；哨兵 `raw` 为空，不向序列化输出花括号。
  */
 function handleMathchoice(tokens: GulletToken[], i: number, ctx: ExpandContext): number {
   let j = i + 1;
   const groups: GulletToken[][] = [];
+  let openPos = tokens[i].pos;
+  let closePos = tokens[i].pos;
   for (let g = 0; g < 4; g += 1) {
     while (isSpaceTok(tokens[j])) {
       j += 1;
     }
     const r = readBracedGroupTokens(tokens, j, ctx);
     groups.push(r.group);
+    if (g === 0) {
+      openPos = r.openPos;
+      closePos = r.closePos;
+    }
     j = r.index;
   }
   guardExpansion(tokens[i].pos, ctx);
-  tokens.splice(i, j - i, ...groups[0]);
+  const scopeStart: GulletToken = { kind: 'groupStart', raw: '', pos: openPos };
+  const scopeEnd: GulletToken = { kind: 'groupEnd', raw: '', pos: closePos };
+  tokens.splice(i, j - i, scopeStart, ...groups[0], scopeEnd);
   return i;
 }
 

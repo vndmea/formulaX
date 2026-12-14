@@ -146,6 +146,73 @@ describe('5-I15 M4：\\mathchoice 恒取 D 支', () => {
   });
 });
 
+describe('5-Q15 D1 回归：`}`/`\end` 不得静默关闭 `\begingroup`', () => {
+  it('花括号组结束遇未闭合 \\begingroup：unexpected-close @ `}`', () => {
+    expect(mustFail('{\\begingroup x}')).toEqual({ type: 'unexpected-close', position: 14 });
+  });
+
+  it('空组同样报错', () => {
+    expect(mustFail('{\\begingroup}')).toEqual({ type: 'unexpected-close', position: 12 });
+  });
+
+  it('环境结束遇未闭合 \\begingroup：unexpected-close @ `\\end`', () => {
+    expect(mustFail('\\begin{matrix}\\begingroup 1\\end{matrix}')).toEqual({
+      type: 'unexpected-close',
+      position: 27,
+    });
+  });
+
+  it('对照：组内正常闭合 \\begingroup…\\endgroup 通过', () => {
+    expect(parseText('{\\begingroup x\\endgroup}')).toBe('{x}');
+  });
+});
+
+describe('5-Q15 D2 回归：`\\mathchoice` D 支是独立组（赋值不外泄）', () => {
+  it('D 支内 \\def 在 D 支结束后不可见', () => {
+    expect(mustFail('\\mathchoice{\\def\\a{2}}{}{}{}\\a')).toEqual({ type: 'unsupported-command', position: 28 });
+  });
+
+  it('外层同名宏不被 D 支覆盖', () => {
+    expect(parseText('\\def\\a{1}\\mathchoice{\\def\\a{2}}{}{}{}\\a')).toBe('1');
+  });
+
+  it('对照：D 支显式再包一层花括号同样隔离', () => {
+    expect(mustFail('\\mathchoice{{\\def\\a{2}}}{}{}{}\\a')).toEqual({ type: 'unsupported-command', position: 30 });
+  });
+
+  it('D 支未闭合 \\begingroup 在 D 支组结束时被报出', () => {
+    expect(mustFail('\\mathchoice{\\begingroup x}{}{}{}')).toEqual({ type: 'unexpected-close', position: 25 });
+  });
+});
+
+describe('5-Q15 D3 回归：`\\noexpand` 判据对齐 KaTeX isExpandable', () => {
+  it('`\\mathchoice` 是 primitive：不被消费，照常取 D 支', () => {
+    expect(parseText('\\noexpand\\mathchoice{a}{b}{c}{d}')).toBe('a');
+  });
+
+  it('分式族/根式/字体/重音/间距/函数名 属可展开：零宽消费后只剩实参', () => {
+    expect(parseText('\\noexpand\\frac{1}{2}')).toBe('{1}{2}');
+    expect(parseText('\\noexpand\\sqrt{2}')).toBe('{2}');
+    expect(parseText('\\noexpand\\mathbb{R}')).toBe('{R}');
+    expect(parseText('\\noexpand\\hat{x}')).toBe('{x}');
+    expect(parseText('\\noexpand\\quad x')).toBe('x');
+    expect(parseText('\\noexpand\\sin x')).toBe('x');
+  });
+
+  it('符号与 `\\left` 属不可展开：原样保留', () => {
+    expect(parseText('\\noexpand\\alpha')).toBe('\\alpha');
+    expect(parseText('\\noexpand\\left(x\\right)')).toBe('\\left(x\\right)');
+  });
+
+  it('未定义命令不被消费，交解析层报 unsupported-command', () => {
+    expect(mustFail('\\noexpand\\foo')).toEqual({ type: 'unsupported-command', position: 9 });
+  });
+
+  it('L6 偏差：尺寸定界符不消费（配对组语义）', () => {
+    expect(parseText('\\noexpand\\bigl(x\\bigr)')).toBe('\\bigl(x\\bigr)');
+  });
+});
+
 describe('5-I15 位置映射：注入 token 保留源坐标', () => {
   it('\\expandafter 注入的 A 与 B 展开体指向各自源位置', () => {
     const result = expandLatex('\\def\\a{1}\\expandafter\\a x');
