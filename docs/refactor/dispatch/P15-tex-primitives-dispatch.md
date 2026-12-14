@@ -6,6 +6,8 @@
 - 报批依据：`C:\Users\wenzh\OpenBot\Agents\agent-04712346-6a05-4558-98e6-22e7f45fae39\coverage-refresh\P11-P15-APPROVAL-DRAFT.md` §6
 - KaTeX 基准：v0.19.1（`src/macros.ts`；原语在 gullet 层，不在 macros 表）
 
+**冻结记录（2026-12-14，professor-fx 回复 `c5a1d068`）**：派单 `7eae4a1` **有条件冻结**——按下列 4 点订正本文件后方可开工；**不同意提前并行改代码**：P15 实现须等 P14 5-Q14 通过**并推送后**再动 `gullet.ts`。① R1 同意恒取 D 支、其余三组跳过并记 L1，补规格（4 组校验、D 支重入展开、posMap/arraystretch 保持）；② R2 否决静默容忍，改维护组类型栈并报诊断（多余/交叉 `\endgroup` → `unexpected-close`；EOF 未闭合 `\begingroup` → `unclosed-group` @ `ctx.end`）；③ R3 更正：`emitExpandedToken`（`gullet.ts:754-763`）已递归展开 0 参用户宏，无需改架构——`expandBodyTokens` 遇 `\noexpand` 跳过下一 token 的定义期展开、原样存回，调用期再展开；顶层 `run()` 遇可展开命令按 `treatAsRelax` 零宽消费，否则原样直出，L3 收窄；④ P14 类别裁定：冒号关系族与否定/变体关系族统一取 `rel`（HTML 视觉支 `\mathrel` 与 TeX class 3；MathML `\mathop` 仅为 `<mo>` 映射，L2 成立）。
+
 ## 1. 范围
 
 5 条 TeX 编程原语：`\begingroup`、`\endgroup`、`\expandafter`、`\noexpand`、`\mathchoice`。
@@ -18,15 +20,16 @@
 
 | 编号 | 命令 | 机制 | 说明 |
 | :--- | :--- | :--- | :--- |
-| M1 | `\begingroup` / `\endgroup` | 作用域栈 | 分别调用既有 `Namespace.beginGroup()` / `endGroup()`，**不输出任何字符**；与 `{`/`}` 共用同一栈。作用域不配对（多余 `\endgroup`）按 `endGroup` 现有「栈底不弹」语义静默容忍，或报 `invalid-macro-definition`——实现前与 professor 定稿（见 §5-R2）。 |
-| M2 | `\expandafter` | 展开顺序 | 读取其后两个 token A、B；先对 B 做**一次**展开（零参内建宏展开体 / 零参用户宏展开体；B 不是宏则原样），把 A 与 B 的一次展开结果重新注入 token 流继续处理。仅支持零参宏的「一次展开」；带参宏或 `\def` 等复杂 B 按原样注入并登记限制（L2）。 |
-| M3 | `\noexpand` | 抑制一次展开 | 读取其后一个 token，**原样输出**（不查宏表、不展开）；仅抑制当前这一遍。由于本项目是 expand-then-parse 单遍展开，顶层 `\noexpand\R` 会把 `\R` 原样交给解析器（未展开的宏名在解析层仍是 `unsupported-command`）；其主要价值在 `\edef`/`\xdef` 体展开（`expandBodyTokens`）中抑制一次展开（L3）。 |
-| M4 | `\mathchoice` | 取支 | 读取四个花括号组 `{D}{T}{S}{SS}`，**恒取第一组（D，display）内容**注入 token 流，其余三组跳过（不展开）。理由：本项目为单一布局模式，无 D/T/S/SS 样式上下文可判定（P14 §5-L5 已登记同类口径）；不新增 style 贯通（L1）。若 professor 要求样式贯通，本机制改为「节点级四支 + 布局期选择」，属**范围变更**，须重新报批。 |
+| M1 | `\begingroup` / `\endgroup` | 作用域栈 + 组类型栈 | 分别调用既有 `Namespace.beginGroup()` / `endGroup()`，**不输出任何字符**；与 `{`/`}`、环境体共用同一作用域栈。另维护轻量**组类型栈**（`brace`/`env`/`begingroup`）区分组来源：多余或交叉 `\endgroup`（栈顶非 `begingroup`）报 `unexpected-close` @ `\endgroup`；EOF 时仍有未闭合 `\begingroup` 报 `unclosed-group` @ `ctx.end`（对齐 `parse.ts:121,169` 与 KaTeX `Parser.ts:827`）。 |
+| M2 | `\expandafter` | 展开顺序 | 读取其后两个 token A、B；先对 B 做**一次**展开（零参内建宏展开体 / 零参用户宏展开体；B 不是宏则原样），把 A 与 B 的一次展开结果重新注入 token 流继续处理。仅支持零参宏的「一次展开」；带参宏或 `\def` 等复杂 B 按原样注入并登记限制（L2）。**须计入 `guardExpansion`**；展开内建宏 B 时按调用 token 位置重定位，避免 `pos` 越界。控制字后空白按 `tokenizeLatex` 现状（`gullet.ts:48-55` 不吞空白）与 `handleFuturelet`（`gullet.ts:632-644`）口径处理。 |
+| M3 | `\noexpand` | 抑制一次定义期展开 | ① `expandBodyTokens`（`\edef`/`\xdef` 体）：遇 `\noexpand` 跳过其下一 token 的定义期展开并**原样存入 body**；调用期由 `emitExpandedToken`（`gullet.ts:754-763`，已递归展开 0 参用户宏）按新定义展开。例：`\def\a{1}\edef\x{\noexpand\a}\def\a{2}\x` → `2`，而 `\edef\y{\a}` → `1`。② 顶层 `run()`：若下一 token 为可展开命令（`ctx.ns` 已定义或可展开原语），按 KaTeX `treatAsRelax`（`MacroExpander.ts:344`）**零宽消费**；不可展开则原样直出。内建宏与带参宏在 `\edef`/`\xdef` 体内本就不展开（同 T5），`\noexpand` 对其为透传（L3）。 |
+| M4 | `\mathchoice` | 取支 | 校验并读取**四个显式花括号组** `{D}{T}{S}{SS}`（跳过组间空白）：缺组或非 `{` 报 `unclosed-group` / `invalid-macro-definition`（取缺失位置）。**恒取第一组（D，display）内容重入展开主循环**（保持 `posMap` 与 `\arraystretch` 记录），其余三组纯跳过、不展开、无副作用。理由：单一布局模式无 D/T/S/SS 上下文（L1）；不新增 style 贯通。 |
 
 **前置验证（spike，实现第一步）**：
-1. `\begingroup … \endgroup` 与 `{…}` 混用时作用域栈平衡（含 `\def` 本地/全局可见性）。
-2. `\expandafter` 的重注入不破坏 `posMap`（诊断位置仍指向源）。
-3. `\mathchoice` 跳过三组时不影响 `posMap` 与 `\arraystretch` 记录。
+1. `\begingroup … \endgroup` 与 `{…}`、`\begin{}` 混用时作用域栈与组类型栈平衡（含 `\def` 本地/全局可见性、多余/交叉 `\endgroup` 诊断位置）。
+2. `\expandafter` 的重注入不破坏 `posMap`（诊断位置仍指向源）、计入 `guardExpansion`、控制字后空白按 `gullet.ts:48-55`/`632-644` 口径，内建宏 B 的 `pos` 不越界。
+3. `\mathchoice` 四组校验、D 支重入展开循环（`posMap` 与 `\arraystretch` 保持）、其余三组纯跳过无副作用。
+4. `\noexpand` 在 `\edef`/`\xdef` 体中存回后于调用期展开（`\def\a{1}\edef\x{\noexpand\a}\def\a{2}\x` → `2`），顶层可展开命令零宽消费、不可展开原样直出。
 spike 结论先回写本文件再动实现；若任一不成立，改机制或改登记限制。
 
 ## 3. 逐条台账（预登记，状态一律 `待验`）
@@ -34,10 +37,10 @@ spike 结论先回写本文件再动实现；若任一不成立，改机制或�
 | # | 条目 | KaTeX 语义 | 取支/行为 | 断言样例 | 限制 | 状态 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | `\begingroup` | 开本地作用域 | 作用域栈压栈，零输出 | `\begingroup\def\x{1}\x\endgroup` → `1` | 不参与序列化（L4） | 待验 |
-| 2 | `\endgroup` | 关本地作用域 | 作用域栈出栈，零输出 | `\begingroup\def\x{1}\endgroup\x` → `\x` 不可见（`unsupported-command`） | 堆底不配对行为待 R2 | 待验 |
-| 3 | `\expandafter` | 先展开第二 token，再处理第一 token | A + B 一次展开重注入 | `\def\a{\R}\def\b{\Z}\expandafter\a\b` → `\mathbb{R}\mathbb{Z}` | 仅零参（L2） | 待验 |
-| 4 | `\noexpand` | 抑制一次展开 | 下一 token 原样输出 | `\edef\x{\noexpand\a}\x`（`\a` 不展开） | 单遍展开与体存回行为待 R3（L3） | 待验 |
-| 5 | `\mathchoice` | 按 D/T/S/SS 取支 | 恒取 D 支 | `\mathchoice{a}{b}{c}{d}` → `a` | 无样式贯通（L1） | 待验 |
+| 2 | `\endgroup` | 关本地作用域 | 作用域栈出栈，零输出；多余/交叉报 `unexpected-close` | `\begingroup\def\x{1}\endgroup\x` → `\x` 不可见（`unsupported-command`）；裸 `\endgroup` → `unexpected-close` | EOF 未闭合 `\begingroup` → `unclosed-group` @ EOF | 待验 |
+| 3 | `\expandafter` | 先展开第二 token，再处理第一 token | A + B 一次展开重注入，计入守卫 | `\def\a{\R}\def\b{\Z}\expandafter\a\b` → `\mathbb{R}\mathbb{Z}` | 仅零参（L2） | 待验 |
+| 4 | `\noexpand` | 抑制一次定义期展开 | `expandBodyTokens` 原样存回；顶层可展开命令零宽消费 | `\def\a{1}\edef\x{\noexpand\a}\def\a{2}\x` → `2`；`\edef\y{\a}` → `1` | 内建/带参宏透传（L3） | 待验 |
+| 5 | `\mathchoice` | 按 D/T/S/SS 取支 | 校验 4 组后恒取 D 支重入展开 | `\mathchoice{a}{b}{c}{d}` → `a`；缺组 → `unclosed-group`/`invalid-macro-definition` | 无样式贯通（L1） | 待验 |
 
 ## 4. 允许 / 禁止路径
 
@@ -49,15 +52,15 @@ spike 结论先回写本文件再动实现；若任一不成立，改机制或�
 
 **禁止**：其它包与 `apps/`；`AGENTS.md`；P14 已交付的 6 个源文件（`symbols.ts`/`types.ts`/`parse.ts` 默认不动/`commands.ts`/`layout/operators.ts`）；`docs/` 中除本文件、`specs/EDITOR-008.md` 台账行与 `STATUS.md` 外任何文件；任何推送或新分支。
 
-## 5. 限制登记（预登记）与待定项
+## 5. 限制登记（已按 professor 裁定定稿）
 
-- **L1**：`\mathchoice` 恒取 D 支，不实现 D/T/S/SS 样式选择（单一布局模式，无样式上下文）。
+- **L1**：`\mathchoice` 恒取 D 支，其余三组跳过；不实现 D/T/S/SS 样式选择（单一布局模式，无样式上下文）。
 - **L2**：`\expandafter` 仅对零参宏做一次展开；带参宏、`\def` 等作为 B 时原样注入，不保证 TeX 全语义。
-- **L3**：`\noexpand` 仅抑制单遍展开；顶层 `\noexpand` 后的宏名在解析层可能 `unsupported-command`，主要用途在 `\edef`/`\xdef` 体。
-- **L4**：`\begingroup`/`\endgroup`/`\expandafter`/`\noexpand`/`\mathchoice` 均为展开期原语，**不参与序列化**（保存为展开后/取支后内容），与既有宏「展开后保存」一致。
-- **待定 R2**：`\endgroup` 不配对（栈底）时的行为——静默容忍（现状）或报诊断。**实现前请 professor 裁定**；默认按现状静默。
-- **待定 R1**：`\mathchoice` 是否接受「恒取 D 支」作为本包限制（而非样式贯通）。**实现前请 professor 明确**；若不接受，本包范围变更、重新报批。
-- **待定 R3**：`\noexpand` 在 `\edef`/`\xdef` 体中保留的 token，若被存回宏体后**使用时不再二次展开**（现有 `expandZeroArg` 直出 body 文本），则 `\edef\x{\noexpand\a}\x` 的 `\a` 最终不会被展开，与 TeX 语义有差。需 professor 裁定按哪条口径登记（L3 扩写 / 要求体使用期二次展开——后者属展开器语义变更，范围扩大）。**实现前定稿**。
+- **L3**：内建宏与带参宏在 `\edef`/`\xdef` 体内本就不展开（同 T5 既有语义），`\noexpand` 对其为透传；`\noexpand` 的抑制作用限于 0 参用户宏的定义期展开与顶层可展开命令的零宽消费。
+- **L4**：5 条原语均为展开期原语，**不参与序列化**（保存为展开后/取支后内容），与既有宏「展开后保存」一致。
+- **已定 R2**：`\endgroup` 不配对/交叉报 `unexpected-close` @ `\endgroup`；EOF 未闭合 `\begingroup` 报 `unclosed-group` @ `ctx.end`（professor 2026-12-14 否决静默容忍）。
+- **已定 R1**：`\mathchoice` 恒取 D 支为本包限制（professor 同意，不扩范围）。
+- **已定 R3**：`\noexpand` 按 §2-M3 两处语义实现（professor 更正：`emitExpandedToken` 已递归展开 0 参用户宏，无需改展开器架构）。
 
 ## 6. 验收与交付
 
@@ -71,10 +74,10 @@ spike 结论先回写本文件再动实现；若任一不成立，改机制或�
 
 1. spike（作用域/posMap/取支）→ 2. M1 `\begingroup`/`\endgroup` → 3. M3 `\noexpand` → 4. M2 `\expandafter` → 5. M4 `\mathchoice` → 6. 用例与六门 → 7. 交 qa。
 
-风险：gullet 主循环改动会波及全部宏用例与诊断位置（最高风险）；`\expandafter` 重注入易破坏 `posMap`；`\mathchoice` 的 D 支取舍可能被 QA 判语义缺失（L1）；`\endgroup` 不配对行为需 professor 先定（R2）。若 qa 判阻断，按缺陷流程修复或经 professor 裁定改登记为限制。
+风险：gullet 主循环改动会波及全部宏用例与诊断位置（最高风险）；`\expandafter` 重注入易破坏 `posMap`，且须计入 `guardExpansion`、处理控制字后空白（`tokenizeLatex` 不吞空白）与内建宏 `pos` 越界；`\mathchoice` 的 D 支取舍可能被 QA 判语义缺失（L1）；`\endgroup` 诊断位置须与 `parse.ts:121,169` 对齐。若 qa 判阻断，按缺陷流程修复或经 professor 裁定改登记为限制。
 
 ## 8. 启动条件
 
-- **前置**：P14（`c87d942`）5-Q14 通过且无阻断，或 professor-fx 明确允许并行。
-- 实现前送 professor-fx 只读审查本派单（重点 R1/R2）。
+- **前置（硬）**：P14（`c87d942`）5-Q14 通过**且已推送**后，才可动 `gullet.ts`；professor 明确**不同意提前并行改代码**。
+- 本派单已按 2026-12-14 professor 冻结意见（`c5a1d068`）4 点订正（见文首冻结记录），订正提交为实现的父提交。
 - 不与 P14 同提交、不同推送。
