@@ -270,6 +270,9 @@ class ExpandError extends Error {
   }
 }
 
+/** 组来源类型（与 Namespace 作用域栈同步推进；M1 的 \endgroup 配对校验用）。 */
+type GroupKind = 'brace' | 'env' | 'begingroup';
+
 /** 展开循环的共享状态。 */
 interface ExpandContext {
   ns: Namespace;
@@ -284,6 +287,8 @@ interface ExpandContext {
   rootPos: number | null;
   /** 源长度（EOF 诊断定位）。 */
   end: number;
+  /** 组来源栈：`{`→brace、`\begin`→env、`\begingroup`→begingroup（M1）。 */
+  groups: GroupKind[];
 }
 
 /** 把一个 token 的 raw（源内连续切片）逐字符送入输出流，记录源位置 pos + j。 */
@@ -308,6 +313,7 @@ export function expandLatex(source: string): ExpandResult {
     expansions: 0,
     rootPos: null,
     end: source.length,
+    groups: [],
   };
 
   try {
@@ -342,12 +348,14 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
 
     if (tok.kind === 'groupStart') {
       ctx.ns.beginGroup();
+      ctx.groups.push('brace');
       emit(tok.raw, tok.pos, ctx);
       i += 1;
       continue;
     }
     if (tok.kind === 'groupEnd') {
       ctx.ns.endGroup();
+      ctx.groups.pop();
       emit(tok.raw, tok.pos, ctx);
       i += 1;
       continue;
@@ -359,12 +367,40 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
         recordMatrixStretch(tokens, i, ctx);
         // 架构裁定 3：环境体开本地宏作用域，\end 对应关闭（scopeMatrix 1）。
         ctx.ns.beginGroup();
+        ctx.groups.push('env');
       }
       if (name === 'end') {
         ctx.ns.endGroup();
+        ctx.groups.pop();
       }
       if (name === 'relax') {
         i += 1;
+        continue;
+      }
+      if (name === 'begingroup') {
+        ctx.ns.beginGroup();
+        ctx.groups.push('begingroup');
+        i += 1;
+        continue;
+      }
+      if (name === 'endgroup') {
+        if (ctx.groups.pop() !== 'begingroup') {
+          throw new ExpandError('unexpected-close', tok.pos, 'unexpected \\endgroup');
+        }
+        ctx.ns.endGroup();
+        i += 1;
+        continue;
+      }
+      if (name === 'expandafter') {
+        i = handleExpandafter(tokens, i, ctx);
+        continue;
+      }
+      if (name === 'noexpand') {
+        i = handleNoexpand(tokens, i, ctx);
+        continue;
+      }
+      if (name === 'mathchoice') {
+        i = handleMathchoice(tokens, i, ctx);
         continue;
       }
       if (name === 'long' || name === 'global' || isDefCommandName(name)) {
@@ -412,6 +448,132 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
     emit(tok.raw, tok.pos, ctx);
     i += 1;
   }
+
+  if (ctx.groups.includes('begingroup')) {
+    throw new ExpandError('unclosed-group', ctx.end, 'unclosed \\begingroup');
+  }
+}
+
+/** 可展开原语名（M3 顶层 \noexpand 判据；对齐 KaTeX isExpandable 的宏口径）。 */
+const EXPANDABLE_PRIMITIVES: ReadonlySet<string> = new Set(['expandafter', 'noexpand', 'mathchoice']);
+
+/** 该 token 是否会被展开层继续展开：已定义宏（用户/预定义）或可展开原语。 */
+function isExpandableToken(tok: GulletToken, ctx: ExpandContext): boolean {
+  if (tok.kind !== 'command') {
+    return false;
+  }
+  const name = commandName(tok);
+  return ctx.ns.has(name) || EXPANDABLE_PRIMITIVES.has(name);
+}
+
+/** 零参宏的一次展开结果 token 列表；非零参宏/非宏返回 null（原样注入，L2）。 */
+function singleTokenExpansion(tok: GulletToken, ctx: ExpandContext): GulletToken[] | null {
+  if (tok.kind !== 'command') {
+    return null;
+  }
+  const def = ctx.ns.get(commandName(tok));
+  if (def === undefined || def.numArgs > 0) {
+    return null;
+  }
+  guardExpansion(tok.pos, ctx);
+  if (def.builtin) {
+    // 预定义宏体位置相对字面量，按调用 token 位置重定位（与 run 内联展开同口径）。
+    return def.tokens.map((b) => ({ kind: b.kind, raw: b.raw, pos: tok.pos + b.pos }));
+  }
+  return def.tokens;
+}
+
+/**
+ * M2 `\expandafter`：读 A、B，对 B 做一次展开（仅零参宏），把 A 与 B 的展开结果
+ * 重新注入 token 流。控制字后空白按 handleFuturelet 口径跳过。
+ */
+function handleExpandafter(tokens: GulletToken[], i: number, ctx: ExpandContext): number {
+  let j = i + 1;
+  while (isSpaceTok(tokens[j])) {
+    j += 1;
+  }
+  const first = tokens[j];
+  if (first === undefined) {
+    throw new ExpandError('invalid-macro-definition', ctx.end, 'expected two tokens after \\expandafter');
+  }
+  let k = j + 1;
+  if (isControlWord(first)) {
+    while (isSpaceTok(tokens[k])) {
+      k += 1;
+    }
+  }
+  const second = tokens[k];
+  if (second === undefined) {
+    throw new ExpandError('invalid-macro-definition', ctx.end, 'expected two tokens after \\expandafter');
+  }
+  const expanded = singleTokenExpansion(second, ctx);
+  const injected = expanded === null ? [first, second] : [first, ...expanded];
+  tokens.splice(i, k - i + 1, ...injected);
+  return i;
+}
+
+/**
+ * M3 顶层 `\noexpand`：零宽。下一 token 可展开则按 KaTeX `treatAsRelax` 一并零宽消费；
+ * 否则交回主循环原样处理（控制字后空白一并跳过）。
+ */
+function handleNoexpand(tokens: GulletToken[], i: number, ctx: ExpandContext): number {
+  let j = i + 1;
+  while (isSpaceTok(tokens[j])) {
+    j += 1;
+  }
+  const next = tokens[j];
+  if (next === undefined) {
+    throw new ExpandError('invalid-macro-definition', ctx.end, 'expected a token after \\noexpand');
+  }
+  return isExpandableToken(next, ctx) ? j + 1 : j;
+}
+
+/** 读一个花括号组的内容 token（不含花括号）；非 `{` 或 EOF 报诊断（M4 用）。 */
+function readBracedGroupTokens(tokens: GulletToken[], i: number, ctx: ExpandContext): { group: GulletToken[]; index: number } {
+  const start = tokens[i];
+  if (start === undefined) {
+    throw new ExpandError('unclosed-group', ctx.end, 'expected four braced groups after \\mathchoice');
+  }
+  if (start.kind !== 'groupStart') {
+    throw new ExpandError('invalid-macro-definition', start.pos, 'expected a braced group after \\mathchoice');
+  }
+  const group: GulletToken[] = [];
+  let depth = 1;
+  let j = i + 1;
+  while (j < tokens.length) {
+    const t = tokens[j];
+    if (t.kind === 'groupStart') {
+      depth += 1;
+    } else if (t.kind === 'groupEnd') {
+      depth -= 1;
+      if (depth === 0) {
+        return { group, index: j + 1 };
+      }
+    }
+    group.push(t);
+    j += 1;
+  }
+  throw new ExpandError('unclosed-group', ctx.end, 'unclosed group after \\mathchoice');
+}
+
+/**
+ * M4 `\mathchoice{D}{T}{S}{SS}`：校验四个花括号组，恒取 D 支内容重入展开主循环；
+ * 其余三组纯跳过、不展开、无副作用（L1，单一布局模式无 D/T/S/SS 上下文）。
+ */
+function handleMathchoice(tokens: GulletToken[], i: number, ctx: ExpandContext): number {
+  let j = i + 1;
+  const groups: GulletToken[][] = [];
+  for (let g = 0; g < 4; g += 1) {
+    while (isSpaceTok(tokens[j])) {
+      j += 1;
+    }
+    const r = readBracedGroupTokens(tokens, j, ctx);
+    groups.push(r.group);
+    j = r.index;
+  }
+  guardExpansion(tokens[i].pos, ctx);
+  tokens.splice(i, j - i, ...groups[0]);
+  return i;
 }
 
 /** 空白字符 token（gullet 把空格当作普通 char token 切分）。 */
@@ -863,7 +1025,22 @@ function expandBuiltinWithArgs(
 /** 定义期展开（\edef/\xdef）：0 参宏引用就地展开为 token 列表，#N/字面 token 保留。计入守卫（D5）。 */
 function expandBodyTokens(tokens: GulletToken[], guardPos: number, ctx: ExpandContext): GulletToken[] {
   const out: GulletToken[] = [];
-  for (const t of tokens) {
+  for (let i = 0; i < tokens.length; i += 1) {
+    const t = tokens[i];
+    if (t.kind === 'command' && commandName(t) === 'noexpand') {
+      // M3①：抑制下一 token 的定义期展开，原样存回 body；调用期由 emitExpandedToken 再展开。
+      let j = i + 1;
+      while (isSpaceTok(tokens[j])) {
+        j += 1;
+      }
+      const next = tokens[j];
+      if (next === undefined) {
+        throw new ExpandError('invalid-macro-definition', guardPos, 'expected a token after \\noexpand');
+      }
+      out.push(next);
+      i = j;
+      continue;
+    }
     if (t.kind === 'command') {
       const d = ctx.ns.get(commandName(t));
       if (d && !d.builtin && d.numArgs === 0) {
