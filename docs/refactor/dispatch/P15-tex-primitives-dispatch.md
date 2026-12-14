@@ -32,13 +32,22 @@
 4. `\noexpand` 在 `\edef`/`\xdef` 体中存回后于调用期展开（`\def\a{1}\edef\x{\noexpand\a}\def\a{2}\x` → `2`），顶层可展开命令零宽消费、不可展开原样直出。
 spike 结论先回写本文件再动实现；若任一不成立，改机制或改登记限制。
 
+**spike 结论（2026-12-14 12:57，coder-fx；原型实测后回写，以下为实现口径）**：
+
+- **S1 作用域栈（M1）成立**：`groups` 类型栈（`brace`/`env`/`begingroup`）与 `Namespace` 作用域栈同点推进，`\begingroup`/`\endgroup` 零输出。实测：`\begingroup\def\x{1}\x\endgroup` → `1`；`\begingroup\def\x{1}\endgroup\x` → `unsupported-command @ 29`；`\def\x{1}\begingroup\def\x{2}\endgroup\x` → `1`；两层嵌套遮蔽 → `21`；`\begingroup\begin{matrix}1\end{matrix}\endgroup` 正常。诊断：裸 `\endgroup` → `unexpected-close @ 0`；`{\endgroup}` → `unexpected-close @ 1`；`\begin{matrix}\endgroup…` → `unexpected-close @ 14`；`\begingroup a` → `unclosed-group @ 13`（= EOF）。**边界**：`}` 可关闭 `begingroup` 作用域（与 `Namespace` 对称），`\begingroup }` 仍由 parse 报 `unexpected-close @ }`，可见诊断不变；R2 要求的「多余/交叉 `\endgroup`」诊断按上表成立。
+- **S2 重注入（M2）成立**：`\expandafter` 以 `tokens.splice(i, …, [A, ...B一次展开])` 重注入并回到主循环，`posMap` 保留源坐标（实测 `\def\a{1}\expandafter\a x` → text `1x`、`posMap [7,24]`）。B 为预定义宏时按 B 的调用位置重定位（`\def\a{1}\expandafter\a\R` → `1\mathbb{R}`）；B 非宏原样（`\expandafter x y` → `xy`）；带参宏按 L2 不展开。空白口径：`\expandafter` 后恒跳空白；A 为控制字时跳 A 与 B 间空白（A 为非控制字则不跳，保留 TeX 语义）。缺 A/B → `invalid-macro-definition @ EOF`。**计入 `guardExpansion`：仅 B 实际展开时计 1 次**。
+- **S3 抑制（M3）成立**：`\edef` 体内 `\noexpand` 跳过下一 token 的定义期展开并原样存回（`\def\a{1}\edef\x{\noexpand\a}\def\a{2}\x` → `2`；对照 `\edef\y{\a}` → `1`）。顶层 `\noexpand` 零宽：下一 token 可展开则一并零宽消费（`\def\a{1}\noexpand\a` → 空），不可展开则交回主循环原样处理（`\noexpand x` → `x`）；`\noexpand` 后无 token → `invalid-macro-definition @ EOF`。可展开判据 = `Namespace` 已定义（用户/预定义宏）或 `\expandafter`/`\noexpand`/`\mathchoice`（对齐 KaTeX `isExpandable`；`\begingroup`/`\endgroup` 为解析层原语，不计）。`\noexpand` 后空白一并跳过（TeX 控制字后空白口径）。
+- **S4 取支（M4）成立**：校验四个显式花括号组后 `splice` D 支内容重入主循环，`posMap` 与 `\arraystretch` 天然保持（实测 `\mathchoice{\frac{1}{2}}{b}{c}{d}` → `\frac{1}{2}`、`posMap 12..22`）。其余三组纯跳过、无副作用（`\def\a{1}\mathchoice{a}{\def\a{2}}{c}{d}\a` → `a1`）。诊断：缺组 → `unclosed-group @ EOF`（如 `\mathchoice{a}{b}{c}` @ 20）；组位置非 `{` → `invalid-macro-definition @ 该 token`（如 `\mathchoice a…` @ 12），D 支内的 `\begingroup` 等可正常组合。`\mathchoice` 计 1 次展开。
+- **S5 台账样例订正（重要）**：原第 3 行样例 `\def\a{\R}\def\b{\Z}\expandafter\a\b` → `\mathbb{R}\mathbb{Z}` **不成立，且与本包无关**：既有引擎在「用户宏体内嵌套预定义宏」时不展开（`expandZeroArg` → `emitExpandedToken` 只递归 0 参**用户**宏，预定义宏原样落文本 → `unsupported-command @ \R`），属 T5 既有口径，P15 不改。样例改为 `\def\a{1}\def\b{2}\expandafter\a\b` → `12`，并补 `\def\a{1}\expandafter\a\R` → `1\mathbb{R}`（B 为预定义宏，成立）。
+- **S6 新限制 L5（登记）**：5 条原语只在**顶层 token 流**生效（`\noexpand` 额外覆盖 `\edef`/`\xdef` 体）。用户宏体（`\def\a{…}`）内的这 5 条会原样落入展开后文本，由 parse 报 `unsupported-command`（实测 `\def\a{\begingroup x\endgroup}\a`、`\def\a{\expandafter}…`、`\def\a{\mathchoice{x}{y}{z}{w}}\a` 均如此）。原因同 S5：展开层只迭代一遍、宏体以文本落盘，不再二次进 gullet。P15 不改展开架构。
+
 ## 3. 逐条台账（预登记，状态一律 `待验`）
 
 | # | 条目 | KaTeX 语义 | 取支/行为 | 断言样例 | 限制 | 状态 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | `\begingroup` | 开本地作用域 | 作用域栈压栈，零输出 | `\begingroup\def\x{1}\x\endgroup` → `1` | 不参与序列化（L4） | 待验 |
 | 2 | `\endgroup` | 关本地作用域 | 作用域栈出栈，零输出；多余/交叉报 `unexpected-close` | `\begingroup\def\x{1}\endgroup\x` → `\x` 不可见（`unsupported-command`）；裸 `\endgroup` → `unexpected-close` | EOF 未闭合 `\begingroup` → `unclosed-group` @ EOF | 待验 |
-| 3 | `\expandafter` | 先展开第二 token，再处理第一 token | A + B 一次展开重注入，计入守卫 | `\def\a{\R}\def\b{\Z}\expandafter\a\b` → `\mathbb{R}\mathbb{Z}` | 仅零参（L2） | 待验 |
+| 3 | `\expandafter` | 先展开第二 token，再处理第一 token | A + B 一次展开重注入，计入守卫 | `\def\a{1}\def\b{2}\expandafter\a\b` → `12`；`\def\a{1}\expandafter\a\R` → `1\mathbb{R}`（spike S5 订正第 3 行原样例） | 仅零参（L2） | 待验 |
 | 4 | `\noexpand` | 抑制一次定义期展开 | `expandBodyTokens` 原样存回；顶层可展开命令零宽消费 | `\def\a{1}\edef\x{\noexpand\a}\def\a{2}\x` → `2`；`\edef\y{\a}` → `1` | 内建/带参宏透传（L3） | 待验 |
 | 5 | `\mathchoice` | 按 D/T/S/SS 取支 | 校验 4 组后恒取 D 支重入展开 | `\mathchoice{a}{b}{c}{d}` → `a`；缺组 → `unclosed-group`/`invalid-macro-definition` | 无样式贯通（L1） | 待验 |
 
@@ -58,6 +67,7 @@ spike 结论先回写本文件再动实现；若任一不成立，改机制或�
 - **L2**：`\expandafter` 仅对零参宏做一次展开；带参宏、`\def` 等作为 B 时原样注入，不保证 TeX 全语义。
 - **L3**：内建宏与带参宏在 `\edef`/`\xdef` 体内本就不展开（同 T5 既有语义），`\noexpand` 对其为透传；`\noexpand` 的抑制作用限于 0 参用户宏的定义期展开与顶层可展开命令的零宽消费。
 - **L4**：5 条原语均为展开期原语，**不参与序列化**（保存为展开后/取支后内容），与既有宏「展开后保存」一致。
+- **L5（spike S6 新增）**：5 条原语只在顶层 token 流生效（`\noexpand` 另覆盖 `\edef`/`\xdef` 体）；用户宏体内的原语按既有单遍展开口径落为文本，由 parse 报 `unsupported-command`，与「用户宏体内嵌套预定义宏不展开」同源（S5）。
 - **已定 R2**：`\endgroup` 不配对/交叉报 `unexpected-close` @ `\endgroup`；EOF 未闭合 `\begingroup` 报 `unclosed-group` @ `ctx.end`（professor 2026-12-14 否决静默容忍）。
 - **已定 R1**：`\mathchoice` 恒取 D 支为本包限制（professor 同意，不扩范围）。
 - **已定 R3**：`\noexpand` 按 §2-M3 两处语义实现（professor 更正：`emitExpandedToken` 已递归展开 0 参用户宏，无需改展开器架构）。
