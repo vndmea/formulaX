@@ -58,9 +58,12 @@ describe('T5-A delimiter rendering', () => {
   });
 
   it('renders \\big. with no glyph text and \\big< with the angle glyph', () => {
-    const nullSize = render('\\big. x');
-    expect(roles(nullSize, 'delimiter-size')).toHaveLength(0);
-    expect(nullSize.textContent).toBe('x');
+    for (const command of ['big', 'Big', 'bigg', 'Bigg']) {
+      const svg = render('\\' + command + '. x');
+      const texts = Array.from(svg.querySelectorAll('text')).map((node) => node.textContent);
+      // D1：空字形不得产出空 `<text>`（冻结注意点②）。
+      expect(texts).toEqual(['x']);
+    }
 
     const angle = render('\\big< x');
     expect(angle.textContent).toContain(cp(0x27e8));
