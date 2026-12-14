@@ -68,3 +68,11 @@
 | `\big. x^2` | `\big.` 独立空盒，`^2` 挂 `x` | 与机制 2 一致 |
 
 结论：`/` `.` 用带 `literal` 的键入符号（既满足键入，也与 KaTeX 角标一致）；`<`/`>`/`+`/`=` 等既有裸字符的 `missing-base` 行为保持不变并登记差异。
+
+## 8. 实现记录（2026-12-14 17:25，coder-fx，绑 `6b9863e`）
+
+- 实现提交 `6b9863e`（父 `7062b86`，7 文件 +311/−15）：`kernel/delimiters.ts`（类型 + 4 条 `LITERAL_DELIMITERS`）、`kernel/nodes.ts`（`createTypedSymbol` 支持 `/` `.`、`isFormulaCharacter` 扩集）、`kernel/latex/parse.ts`（解析字面与 `readDelimiterToken` 集）、`layout/layout.ts`（空字形不产 mark/`box.text`，`\big.` 保尺寸盒高）、`test/delimiters-p11.test.ts`（`\left.` 从拒绝用例改为合法断言）、新增 `test/t5-a-delimiter-literal.test.ts`（13）与 `.dom.test.ts`（5）。
+- 落实冻结注意点：① `glyph === ''` 不 push 对应 mark；② `delimiterSize` 空字形不设 `box.text`；③ `isFormulaCharacter` 开放 `/` `.`（`3.14`/`a/b` 键入）；④ `a/^2`/`a.^2` 可挂角标、`a<^2` 保持 `missing-base`（登记差异）。
+- 自测门禁全绿：vitest **59 文件 924 用例**（基线 57/906）、根/包 `tsc` 0、`eslint .` 0、`build:packages` + `test:kernel-domfree` PASS、内核浏览器 **39**、旧入口 **13**、宿主 E2E **26**、旧入口七路径 × `d9ab7b2`/`216f98c`/`e09b195` 零 diff。
+- 文件 SHA-256 前 16 位：`delimiters.ts` `89451D08E968EB43` · `nodes.ts` `9F3DEE3975C8B182` · `parse.ts` `DF84E19E266356F6` · `layout.ts` `538DD3CE2C31986B` · `t5-a-delimiter-literal.test.ts` `68F8D3507E372573` · `.dom.test.ts` `D3AA43BADD1B6B8B` · `delimiters-p11.test.ts` `2C0215C33764FE41`。产品树 `6b9863e:packages` = `c70b3dc9d152107ca397c771b8de718311c0a679`。
+- **待 qa 独立验收；未推送；不自签。**
