@@ -2,7 +2,7 @@ import { getBigOperator } from '../kernel/symbols';
 import type { OperatorLimitsMode } from '../kernel/symbols';
 import type { FormulaOperatorNode } from '../kernel/types';
 import { FORMULA_FONT_FAMILY } from './layout';
-import type { FormulaMetrics, MeasuredLayoutBox } from './types';
+import type { FormulaMetrics, FormulaLayoutMark, MeasuredLayoutBox } from './types';
 
 /**
  * 布局大运算符节点。subBox/supBox 由调用方按 0.68 倍字号布好（可为 undefined），
@@ -35,6 +35,8 @@ export function layoutOperatorNode(
     fontStyle: 'normal',
   };
   const box: MeasuredLayoutBox = { kind: 'operator', nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
+  // 5-I14 M5：箭头装饰子盒（仅 \varinjlim/\varprojlim 使用；其它模式恒 undefined）。
+  let arrow: MeasuredLayoutBox | undefined;
   // 显式 \limits/\nolimits 后缀覆盖默认限位模式（EDITOR-008）：
   // \limits → under-over（上下堆叠）、\nolimits → sub-sup（右侧）。
   const effectiveMode: OperatorLimitsMode = node.limits === 'nolimits' ? 'sub-sup'
@@ -65,24 +67,82 @@ export function layoutOperatorNode(
   } else {
     // 求和求积类与 \lim 同一堆叠：上限 → 字形 → 下限，各项水平居中。
     const vgap = fontSize * 0.1;
-    glyph.y = upperBox ? upperBox.height + vgap : 0;
+    // 5-I14 M5：\var*lim 本体装饰。线与箭头随基座（字形）宽度绘制在远离限位的一侧，
+    // 上下限仍挂在同一 operator 盒内，不外包 \overline{\lim}（否则脚本会挂到外层注记）。
+    const mark = spec.mark;
+    const thickness = fontSize * 0.06; // 与 overline/underline 布局同一线厚口径
+    const markGap = fontSize * 0.05;
+    let glyphTop = upperBox ? upperBox.height + vgap : 0;
+    if (mark === 'overline') {
+      glyphTop += thickness + markGap;
+    }
+    glyph.y = glyphTop;
     if (upperBox) {
       upperBox.y = 0;
     }
+    let below = glyph.y + glyph.height;
+    let arrowBox: MeasuredLayoutBox | undefined;
+    let underlineY: number | undefined;
+    if (mark === 'underline') {
+      underlineY = below + markGap + thickness / 2;
+      below = underlineY + thickness / 2;
+    } else if (mark === 'underrightarrow' || mark === 'underleftarrow') {
+      // 箭头取内核既有箭头字形，按字形宽度横向拉伸（stretch）——与宽体重音同绘制口径。
+      const arrowText = mark === 'underrightarrow' ? '→' : '←';
+      const arrowMeasured = metrics.measureText(arrowText, {
+        fontSize,
+        fontFamily: FORMULA_FONT_FAMILY,
+        fontStyle: 'normal',
+      });
+      arrowBox = {
+        kind: 'symbol',
+        nodeId: node.id,
+        x: 0,
+        y: below + markGap,
+        width: glyph.width,
+        height: arrowMeasured.height,
+        ascent: arrowMeasured.height / 2,
+        text: arrowText,
+        fontSize,
+        fontStyle: 'normal',
+        stretch: true,
+      };
+      below = arrowBox.y + arrowBox.height;
+    }
     if (subBox) {
-      subBox.y = glyph.y + glyph.height + vgap;
+      subBox.y = below + vgap;
     }
     box.width = Math.max(glyph.width, subBox?.width ?? 0, upperBox?.width ?? 0);
-    for (const item of [glyph, subBox, upperBox]) {
+    for (const item of [glyph, arrowBox, subBox, upperBox]) {
       if (item) {
         item.x = (box.width - item.width) / 2;
       }
     }
-    box.height = subBox ? subBox.y + subBox.height : glyph.y + glyph.height;
+    box.height = subBox ? subBox.y + subBox.height : below;
     box.ascent = glyph.y + glyph.height / 2;
+    const marks: FormulaLayoutMark[] = [];
+    if (mark === 'overline') {
+      marks.push({
+        role: 'overline',
+        path: 'M ' + glyph.x + ' ' + (glyph.y - markGap - thickness / 2)
+          + ' H ' + (glyph.x + glyph.width),
+      });
+    } else if (underlineY !== undefined) {
+      marks.push({
+        role: 'underline',
+        path: 'M ' + glyph.x + ' ' + underlineY + ' H ' + (glyph.x + glyph.width),
+      });
+    }
+    if (marks.length > 0) {
+      box.marks = marks;
+    }
+    arrow = arrowBox;
   }
 
   const children: MeasuredLayoutBox[] = [glyph];
+  if (arrow) {
+    children.push(arrow);
+  }
   if (subBox) {
     children.push(subBox);
   }

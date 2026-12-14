@@ -1,4 +1,5 @@
 import type { FormulaDelimiter, SizeCommandLevel } from './delimiters';
+import type { BigOperatorCommand } from './symbols';
 
 export type { FormulaDelimiter } from './delimiters';
 
@@ -88,7 +89,9 @@ export interface FormulaGroupNode {
   body: FormulaRow;
 }
 
-export type FormulaOperatorCommand = 'int' | 'sum' | 'prod' | 'lim';
+/** 大运算符命令：由 kernel/symbols.ts 的 BIG_OPERATOR_ENTRIES 表推导（5-I14 M4），
+ *  新增运算符只改表，不再逐条改本类型。 */
+export type FormulaOperatorCommand = BigOperatorCommand;
 
 /** 显式限位后缀：\limits 强制上下堆叠、\nolimits 强制右侧上下标。 */
 export type FormulaLimitsOverride = 'limits' | 'nolimits';

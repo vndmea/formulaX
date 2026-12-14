@@ -101,15 +101,25 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
     ]);
     expect(binarySymbols.map((entry) => entry.command)).toEqual([
       'times', 'div', 'cdot', 'pm', 'mp', 'cap', 'cup', 'wedge', 'vee',
+      'minuso',
     ]);
     expect(relationSymbols.map((entry) => entry.command)).toEqual([
       'leq', 'geq', 'neq', 'approx', 'equiv', 'll', 'gg',
       'in', 'ni', 'subset', 'subseteq', 'sim', 'cong', 'propto', 'perp',
       'parallel', 'prec', 'succ',
+      // 5-I14（P14）冒号关系族 13 条
+      'dblcolon', 'coloneqq', 'coloneq', 'eqqcolon', 'eqcolon',
+      'colonapprox', 'colonsim', 'Coloneqq', 'Coloneq', 'Eqqcolon',
+      'Eqcolon', 'Colonapprox', 'Colonsim',
+      // 5-I14（P14）否定/变体关系 15 条 + \not/\notin
+      'notni', 'gvertneqq', 'lvertneqq', 'ngeqq', 'ngeqslant', 'nleqq',
+      'nleqslant', 'nshortmid', 'nshortparallel', 'nsubseteqq', 'nsupseteqq',
+      'varsubsetneq', 'varsubsetneqq', 'varsupsetneq', 'varsupsetneqq',
+      'not', 'notin',
     ]);
     expect(arrowSymbols.map((entry) => entry.command)).toEqual([
       'to', 'rightarrow', 'leftarrow', 'Rightarrow', 'Leftarrow', 'leftrightarrow', 'Leftrightarrow',
-      'mapsto', 'uparrow', 'downarrow', 'longrightarrow', 'longleftarrow',
+      'mapsto', 'mapsfrom', 'uparrow', 'downarrow', 'longrightarrow', 'longleftarrow',
       'longleftrightarrow', 'Longleftarrow', 'Longrightarrow', 'Longleftrightarrow',
       'hookrightarrow', 'hookleftarrow',
     ]);
@@ -117,10 +127,11 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'infty', 'partial', 'cdots', 'ldots',
       'varnothing', 'emptyset', 'forall', 'exists', 'neg', 'nabla', 'hbar',
       'ell', 'aleph', 'Re', 'Im',
+      'imath', 'jmath', 'textregistered', 'TeX', 'LaTeX', 'KaTeX',
     ]);
 
-    // 27 + 11 + 9 + 18 + 18 + 15 = 98（阶段三 57 + S5-A 41）。
-    expect(SYMBOLS).toHaveLength(27 + 11 + 9 + 18 + 18 + 15);
+    // 27 + 11 + 10 + 48 + 19 + 21 = 136（阶段三 57 + S5-A 41 + 5-I14 P14 38）。
+    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 48 + 19 + 21);
   });
 
   it('registers every new command with its glyph and math class in the table', () => {

@@ -25,11 +25,16 @@ export interface FormulaFunctionAtom {
 
 export type OperatorLimitsMode = 'sub-sup' | 'under-over' | 'under';
 
+/** 运算符本体装饰标记（5-I14 M5）：随基座宽度绘制在字形上/下侧，限位仍挂同一盒子。 */
+export type OperatorMark = 'overline' | 'underline' | 'underrightarrow' | 'underleftarrow';
+
 export interface FormulaBigOperator {
   readonly command: string;
   readonly glyph: string;
   readonly limitsMode: OperatorLimitsMode;
   readonly glyphScale: number;
+  /** 本体装饰（\var*lim 族）：线/箭头绘制在字形远离限位的一侧。缺省无装饰。 */
+  readonly mark?: OperatorMark;
 }
 
 function symbolEntry(command: string, glyph: string, mathClass: MathClass): FormulaSymbolEntry {
@@ -40,13 +45,16 @@ function functionEntry(name: string): FormulaFunctionAtom {
   return Object.freeze({ name, text: name, mathClass: 'op' });
 }
 
-function operatorEntry(
-  command: string,
+function operatorEntry<C extends string>(
+  command: C,
   glyph: string,
   limitsMode: OperatorLimitsMode,
   glyphScale: number,
-): FormulaBigOperator {
-  return Object.freeze({ command, glyph, limitsMode, glyphScale });
+  mark?: OperatorMark,
+): FormulaBigOperator & { readonly command: C } {
+  return Object.freeze(mark === undefined
+    ? { command, glyph, limitsMode, glyphScale }
+    : { command, glyph, limitsMode, glyphScale, mark });
 }
 
 export const greekLowercaseSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
@@ -105,6 +113,8 @@ export const binarySymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('cup', '∪', 'bin'),
   symbolEntry('wedge', '∧', 'bin'),
   symbolEntry('vee', '∨', 'bin'),
+  // 5-I14（P14）：\minuso —— KaTeX MathML 支 `\char`⦵`（U+29B5 PLIMSOLL，macros.ts:831），类 bin。
+  symbolEntry('minuso', '⦵', 'bin'),
 ]);
 
 export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
@@ -127,6 +137,40 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('parallel', '∥', 'rel'),
   symbolEntry('prec', '≺', 'rel'),
   symbolEntry('succ', '≻', 'rel'),
+  // 5-I14（P14）冒号关系族（mathrel 语义；MathML 支为 \char 序列，macros.ts:670-718）：
+  symbolEntry('dblcolon', '∷', 'rel'), // U+2237
+  symbolEntry('coloneqq', '≔', 'rel'), // ≔
+  symbolEntry('coloneq', ':−', 'rel'), // U+003A U+2212
+  symbolEntry('eqqcolon', '≕', 'rel'), // ≕
+  symbolEntry('eqcolon', '∹', 'rel'), // ∹
+  symbolEntry('colonapprox', ':≈', 'rel'), // U+003A U+2248
+  symbolEntry('colonsim', ':∼', 'rel'), // U+003A U+223C
+  symbolEntry('Coloneqq', '∷=', 'rel'), // U+2237 + '='
+  symbolEntry('Coloneq', '∷−', 'rel'), // U+2237 U+2212
+  symbolEntry('Eqqcolon', '=∷', 'rel'), // '=' + U+2237
+  symbolEntry('Eqcolon', '−∷', 'rel'), // U+2212 U+2237
+  symbolEntry('Colonapprox', '∷≈', 'rel'), // U+2237 U+2248
+  symbolEntry('Colonsim', '∷∼', 'rel'), // U+2237 U+223C
+  // 5-I14（P14）否定/变体关系（MathML 支为单码点，macros.ts:759-787）：
+  symbolEntry('notni', '∌', 'rel'), // U+220C
+  symbolEntry('gvertneqq', '≩', 'rel'), // U+2269
+  symbolEntry('lvertneqq', '≨', 'rel'), // U+2268
+  symbolEntry('ngeqq', '≱', 'rel'), // U+2271
+  symbolEntry('ngeqslant', '≱', 'rel'), // U+2271（与 \ngeqq 同字形）
+  symbolEntry('nleqq', '≰', 'rel'), // U+2270
+  symbolEntry('nleqslant', '≰', 'rel'), // U+2270（与 \nleqq 同字形）
+  symbolEntry('nshortmid', '∤', 'rel'), // U+2224
+  symbolEntry('nshortparallel', '∦', 'rel'), // U+2226
+  symbolEntry('nsubseteqq', '⊈', 'rel'), // U+2288
+  symbolEntry('nsupseteqq', '⊉', 'rel'), // U+2289
+  symbolEntry('varsubsetneq', '⊊', 'rel'), // U+228A
+  symbolEntry('varsubsetneqq', '⫋', 'rel'), // ⫋
+  symbolEntry('varsupsetneq', '⊋', 'rel'), // U+228B
+  symbolEntry('varsupsetneqq', '⫌', 'rel'), // ⫌
+  // 5-I14（P14）\not：KaTeX MathML 支 U+0338 组合长斜线（macros.ts:288）。
+  // 按 L3 登记为独立组合符，不实现「叠加后一符号」；\not= 的叠加视觉不复刻。
+  symbolEntry('not', '̸', 'rel'),
+  symbolEntry('notin', '∉', 'rel'), // U+2209
 ]);
 
 export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
@@ -140,6 +184,8 @@ export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   // S5-A 箭头补全（KaTeX 支持表 Arrows，类 rel；\uparrow/\downarrow 页面双列于
   // Delimiters，按 TeX class 3 与本表箭头约定取 rel，pro0813 复核点）：
   symbolEntry('mapsto', '↦', 'rel'),
+  // 5-I14（P14）：\mapsfrom —— MathML 支 U+21A4（macros.ts:815；814 为 U+21A4 的别名宏）。
+  symbolEntry('mapsfrom', '↤', 'rel'),
   symbolEntry('uparrow', '↑', 'rel'),
   symbolEntry('downarrow', '↓', 'rel'),
   symbolEntry('longrightarrow', '⟶', 'rel'),
@@ -169,6 +215,16 @@ export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('aleph', 'ℵ', 'ord'),
   symbolEntry('Re', 'ℜ', 'ord'),
   symbolEntry('Im', 'ℑ', 'ord'),
+  // 5-I14（P14）：无点字母（MathML 支 U+0131/U+0237，macros.ts:788-789），类 ord。
+  symbolEntry('imath', 'ı', 'ord'), // ı
+  symbolEntry('jmath', 'ȷ', 'ord'), // ȷ
+  // 5-I14（P14）：\textregistered —— MathML 支 `\char`®`（U+00AE，macros.ts:253），类 ord。
+  symbolEntry('textregistered', '®', 'ord'),
+  // 5-I14（P14）：徽标按文本符号登记（KaTeX MathML 支原样文字，macros.ts:624/644/649），
+  // 不复刻 \kern/\raisebox 字距（L1）。
+  symbolEntry('TeX', 'TeX', 'ord'),
+  symbolEntry('LaTeX', 'LaTeX', 'ord'),
+  symbolEntry('KaTeX', 'KaTeX', 'ord'),
 ]);
 
 export const SYMBOLS: readonly FormulaSymbolEntry[] = Object.freeze([
@@ -191,12 +247,38 @@ export const FUNCTION_ATOMS: readonly FormulaFunctionAtom[] = Object.freeze([
   functionEntry('min'),
 ]);
 
-export const BIG_OPERATORS: readonly FormulaBigOperator[] = Object.freeze([
+/**
+ * 大运算符表（5-I14 M4/M5 扩展）：命令 → 字形 + 限位模式 + 字形缩放 + 可选本体装饰。
+ * 解析、布局与命令插入统一查本表（parse.ts 不再硬编码 int/sum/prod/lim 分支）。
+ */
+const BIG_OPERATOR_ENTRIES = [
   operatorEntry('int', '∫', 'sub-sup', 1),
   operatorEntry('sum', '∑', 'under-over', 1.4),
   operatorEntry('prod', '∏', 'under-over', 1.4),
   operatorEntry('lim', 'lim', 'under', 1),
-]);
+  // 5-I14（P14）：KaTeX \operatorname* / \limits 语义 → 一律 under-over（L5/L6）。
+  operatorEntry('argmax', 'arg max', 'under-over', 1),
+  operatorEntry('argmin', 'arg min', 'under-over', 1),
+  operatorEntry('injlim', 'inj lim', 'under-over', 1),
+  operatorEntry('liminf', 'lim inf', 'under-over', 1),
+  operatorEntry('limsup', 'lim sup', 'under-over', 1),
+  operatorEntry('projlim', 'proj lim', 'under-over', 1),
+  operatorEntry('plim', 'plim', 'under-over', 1),
+  // 5-I14（P14）M5：\var*lim = `lim` + 运算符本体装饰（macros.ts:767-770）；
+  // 不用 \overline{\lim} 宏包裹，避免脚本挂到外层注记（L7）。
+  operatorEntry('varlimsup', 'lim', 'under-over', 1, 'overline'),
+  operatorEntry('varliminf', 'lim', 'under-over', 1, 'underline'),
+  operatorEntry('varinjlim', 'lim', 'under-over', 1, 'underrightarrow'),
+  operatorEntry('varprojlim', 'lim', 'under-over', 1, 'underleftarrow'),
+] as const;
+
+/** 运算符命令联合类型：由本表推导（types.ts 的 FormulaOperatorCommand 复用）。 */
+export type BigOperatorCommand = (typeof BIG_OPERATOR_ENTRIES)[number]['command'];
+
+/** 单条运算符表项（command 为字面量，含可选 mark）。 */
+export type BigOperatorEntry = (typeof BIG_OPERATOR_ENTRIES)[number];
+
+export const BIG_OPERATORS: readonly FormulaBigOperator[] = Object.freeze(BIG_OPERATOR_ENTRIES);
 
 const symbolByCommand = new Map<string, FormulaSymbolEntry>(
   SYMBOLS.map((entry) => [entry.command, entry] as const),
@@ -206,8 +288,8 @@ const functionByName = new Map<string, FormulaFunctionAtom>(
   FUNCTION_ATOMS.map((entry) => [entry.name, entry] as const),
 );
 
-const bigOperatorByCommand = new Map<string, FormulaBigOperator>(
-  BIG_OPERATORS.map((entry) => [entry.command, entry] as const),
+const bigOperatorByCommand = new Map<string, BigOperatorEntry>(
+  BIG_OPERATOR_ENTRIES.map((entry) => [entry.command, entry] as const),
 );
 
 export function getSymbol(command: string): FormulaSymbolEntry | undefined {
@@ -218,6 +300,6 @@ export function getFunctionAtom(name: string): FormulaFunctionAtom | undefined {
   return functionByName.get(name);
 }
 
-export function getBigOperator(command: string): FormulaBigOperator | undefined {
+export function getBigOperator(command: string): BigOperatorEntry | undefined {
   return bigOperatorByCommand.get(command);
 }

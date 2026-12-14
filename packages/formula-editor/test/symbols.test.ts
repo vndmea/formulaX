@@ -39,15 +39,25 @@ describe('EDITOR-005 symbol tables', () => {
     ]);
     expect(binarySymbols.map((entry) => entry.command)).toEqual([
       'times', 'div', 'cdot', 'pm', 'mp', 'cap', 'cup', 'wedge', 'vee',
+      'minuso',
     ]);
     expect(relationSymbols.map((entry) => entry.command)).toEqual([
       'leq', 'geq', 'neq', 'approx', 'equiv', 'll', 'gg',
       'in', 'ni', 'subset', 'subseteq', 'sim', 'cong', 'propto', 'perp',
       'parallel', 'prec', 'succ',
+      // 5-I14（P14）冒号关系族 13 条
+      'dblcolon', 'coloneqq', 'coloneq', 'eqqcolon', 'eqcolon',
+      'colonapprox', 'colonsim', 'Coloneqq', 'Coloneq', 'Eqqcolon',
+      'Eqcolon', 'Colonapprox', 'Colonsim',
+      // 5-I14（P14）否定/变体关系 15 条 + \not/\notin
+      'notni', 'gvertneqq', 'lvertneqq', 'ngeqq', 'ngeqslant', 'nleqq',
+      'nleqslant', 'nshortmid', 'nshortparallel', 'nsubseteqq', 'nsupseteqq',
+      'varsubsetneq', 'varsubsetneqq', 'varsupsetneq', 'varsupsetneqq',
+      'not', 'notin',
     ]);
     expect(arrowSymbols.map((entry) => entry.command)).toEqual([
       'to', 'rightarrow', 'leftarrow', 'Rightarrow', 'Leftarrow', 'leftrightarrow', 'Leftrightarrow',
-      'mapsto', 'uparrow', 'downarrow', 'longrightarrow', 'longleftarrow',
+      'mapsto', 'mapsfrom', 'uparrow', 'downarrow', 'longrightarrow', 'longleftarrow',
       'longleftrightarrow', 'Longleftarrow', 'Longrightarrow', 'Longleftrightarrow',
       'hookrightarrow', 'hookleftarrow',
     ]);
@@ -55,11 +65,13 @@ describe('EDITOR-005 symbol tables', () => {
       'infty', 'partial', 'cdots', 'ldots',
       'varnothing', 'emptyset', 'forall', 'exists', 'neg', 'nabla', 'hbar',
       'ell', 'aleph', 'Re', 'Im',
+      'imath', 'jmath', 'textregistered', 'TeX', 'LaTeX', 'KaTeX',
     ]);
 
     // 阶段三 57 项 + S5-A 41 项（greekLowercase 27、greekUppercase 11、binary 9、
-    // relation 18、arrow 18、misc 15）。
-    expect(SYMBOLS).toHaveLength(27 + 11 + 9 + 18 + 18 + 15);
+    // relation 18、arrow 18、misc 15）+ 5-I14 P14 38 项（binary +1、relation +30、
+    // arrow +1、misc +6）。
+    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 48 + 19 + 21);
     for (const group of symbolGroups) {
       for (const entry of group) {
         expect(SYMBOLS).toContain(entry);
@@ -76,9 +88,11 @@ describe('EDITOR-005 symbol tables', () => {
     expect(new Set(commands).size).toBe(commands.length);
   });
 
-  it('maps every symbol to a single-character glyph and a valid math class', () => {
+  it('maps every symbol to a non-empty glyph and a valid math class', () => {
     for (const entry of SYMBOLS) {
-      expect(entry.glyph).toHaveLength(1);
+      // 5-I14（P14）：多码点字形（冒号关系族等）以相邻码点序列登记，长度不再恒为 1；
+      // 单码点仍是常态，空串仍不允许。
+      expect(entry.glyph.length).toBeGreaterThanOrEqual(1);
       expect(mathClasses.has(entry.mathClass)).toBe(true);
     }
   });
@@ -99,6 +113,18 @@ describe('EDITOR-005 symbol tables', () => {
       ['sum', '∑', 'under-over', 1.4],
       ['prod', '∏', 'under-over', 1.4],
       ['lim', 'lim', 'under', 1],
+      // 5-I14（P14）新增 11 条：一律 under-over，字形按名内空格原样（L5/L6）。
+      ['argmax', 'arg max', 'under-over', 1],
+      ['argmin', 'arg min', 'under-over', 1],
+      ['injlim', 'inj lim', 'under-over', 1],
+      ['liminf', 'lim inf', 'under-over', 1],
+      ['limsup', 'lim sup', 'under-over', 1],
+      ['projlim', 'proj lim', 'under-over', 1],
+      ['plim', 'plim', 'under-over', 1],
+      ['varlimsup', 'lim', 'under-over', 1],
+      ['varliminf', 'lim', 'under-over', 1],
+      ['varinjlim', 'lim', 'under-over', 1],
+      ['varprojlim', 'lim', 'under-over', 1],
     ]);
   });
 

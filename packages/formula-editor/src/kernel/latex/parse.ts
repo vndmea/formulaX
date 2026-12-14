@@ -9,7 +9,7 @@ import {
   isFormulaCharacter,
 } from '../nodes';
 import { getDelimiter, getSizeCommand } from '../delimiters';
-import { getFunctionAtom, getSymbol } from '../symbols';
+import { getBigOperator, getFunctionAtom, getSymbol } from '../symbols';
 import { getSpacing } from '../spacing';
 import { getAccent, getOverUnder } from '../accents';
 import { getText, isTextCharacter, foldTextWhitespace } from '../text';
@@ -219,39 +219,6 @@ export function parseLatex(source: string): ParseLatexResult {
         return parseSubstack();
       case 'end':
         throw new ParseError('unexpected-close', start, 'unexpected \\end');
-      case 'int':
-      case 'sum':
-      case 'prod':
-      case 'lim': {
-        // 大运算符：紧随其后的 _/^（任意顺序）是节点自身的限位，而非包一层 scripts；
-        // 显式 \limits/\nolimits 后缀先于限位，覆盖该运算符默认限位模式。
-        const node: FormulaOperatorNode = { type: 'operator', id: createNodeId('op'), command };
-        skipWhitespace();
-        if (matches('\\limits')) {
-          cursor += '\\limits'.length;
-          node.limits = 'limits';
-        } else if (matches('\\nolimits')) {
-          cursor += '\\nolimits'.length;
-          node.limits = 'nolimits';
-        }
-        for (;;) {
-          skipWhitespace();
-          const token = src[cursor];
-          if (token !== '_' && token !== '^') {
-            break;
-          }
-          const position = cursor++;
-          const role: FormulaScriptRole = token === '^' ? 'sup' : 'sub';
-          if (node[role]) {
-            throw new ParseError('duplicate-script', position, 'the operator already has this limit');
-          }
-          if (command === 'lim' && role === 'sup') {
-            throw new ParseError('duplicate-script', position, '\\lim only supports a lower limit');
-          }
-          node[role] = parseArgument(stops);
-        }
-        return node;
-      }
       case 'operatorname': {
         // S5-B（EDITOR-005 §27 预留路径）：\operatorname{arg} → 函数原子，
         // 与 \sin 复用同一布局（正立 + op 间距）与序列化机制。
@@ -292,6 +259,42 @@ export function parseLatex(source: string): ParseLatexResult {
         return { type: 'colorBox', id: createNodeId('colorBox'), background, border, body: parseTextContent() };
       }
       default: {
+        // 5-I14（M4）：大运算符统一查表分派（\int/\sum/\prod/\lim 与 P14 新增 11 条），
+        // 不再逐条硬编码 case。紧随其后的 _/^（任意顺序）是节点自身的限位，而非包一层
+        // scripts；显式 \limits/\nolimits 后缀先于限位，覆盖该运算符默认限位模式。
+        const bigOperator = getBigOperator(command);
+        if (bigOperator) {
+          const node: FormulaOperatorNode = {
+            type: 'operator',
+            id: createNodeId('op'),
+            command: bigOperator.command,
+          };
+          skipWhitespace();
+          if (matches('\\limits')) {
+            cursor += '\\limits'.length;
+            node.limits = 'limits';
+          } else if (matches('\\nolimits')) {
+            cursor += '\\nolimits'.length;
+            node.limits = 'nolimits';
+          }
+          for (;;) {
+            skipWhitespace();
+            const token = src[cursor];
+            if (token !== '_' && token !== '^') {
+              break;
+            }
+            const position = cursor++;
+            const role: FormulaScriptRole = token === '^' ? 'sup' : 'sub';
+            if (node[role]) {
+              throw new ParseError('duplicate-script', position, 'the operator already has this limit');
+            }
+            if (bigOperator.command === 'lim' && role === 'sup') {
+              throw new ParseError('duplicate-script', position, '\\lim only supports a lower limit');
+            }
+            node[role] = parseArgument(stops);
+          }
+          return node;
+        }
         const fontEntry = getFontEntry(command);
         if (fontEntry) {
           return parseFont(fontEntry, stops);

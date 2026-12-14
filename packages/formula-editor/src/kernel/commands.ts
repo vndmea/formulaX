@@ -195,15 +195,19 @@ export function insertStructureAtSelection(
       return replaceItems(doc, row, start, end, [node, ...chosen], { rowId: row.id, offset: start + 1 });
     }
     case 'operator': {
-      if (typeof structure.command !== 'string' || !getBigOperator(structure.command)) {
+      // 5-I14（M4）：运算符命令合法性与规范拼写统一取自运算符表（parse 同源）。
+      const operatorSpec = typeof structure.command === 'string'
+        ? getBigOperator(structure.command)
+        : undefined;
+      if (!operatorSpec) {
         return { doc, selection, changed: false };
       }
       const sub = createRow();
-      const sup = structure.command === 'lim' ? undefined : createRow();
+      const sup = operatorSpec.limitsMode === 'under' ? undefined : createRow();
       const node: FormulaOperatorNode = {
         type: 'operator',
         id: createNodeId('op'),
-        command: structure.command,
+        command: operatorSpec.command,
         sub,
         sup,
       };

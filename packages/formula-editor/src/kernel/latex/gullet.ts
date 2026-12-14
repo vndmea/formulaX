@@ -240,6 +240,11 @@ const PREDEFINED_MACROS: readonly BuiltinMacroSpec[] = [
   { name: 'thinspace', literal: '\\,', numArgs: 0 },
   { name: 'thickspace', literal: '\\;', numArgs: 0 },
   { name: 'negthinspace', literal: '\\!', numArgs: 0 },
+  // 5-I14（P14）逻辑蕴含宏（KaTeX macros.ts:383-385 原样展开体）：
+  // \DOTSB 为零宽标记不复刻（L4）；展开后保存为 `\;\Longleftrightarrow\;` 形式。
+  { name: 'iff', literal: '\\;\\Longleftrightarrow\\;', numArgs: 0 },
+  { name: 'implies', literal: '\\;\\Longrightarrow\\;', numArgs: 0 },
+  { name: 'impliedby', literal: '\\;\\Longleftarrow\\;', numArgs: 0 },
 ];
 
 /** 把预定义宏注入 namespace 全局层。 */
