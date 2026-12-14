@@ -6,6 +6,8 @@
 - KaTeX 基准：v0.19.1 `src/macros.ts`（本地副本 `.qa-dflash/acceptance-d429594/ref/katex-0.19.1/pkg/package/src/macros.ts`）
 - 报批依据：`C:\Users\wenzh\OpenBot\Agents\agent-04712346-6a05-4558-98e6-22e7f45fae39\coverage-refresh\P11-P15-APPROVAL-DRAFT.md` §5
 
+**订正记录（2026-12-14，professor-fx 提前只读审查后，实现前）**：① `\minuso` 码点 U+29F5 → **U+29B5**（KaTeX `macros.ts:831` 实测）；② 大写冒号族行号改为 710/686/678/718/702/694、`\mapsfrom` 815；③ M4 增加 `parse.ts` 表驱动化要求；④ M5 由「宏包裹注记」改为「运算符本体装饰标记」，L5/L6/L7 与风险项同步改写。
+
 ## 1. 范围与取支规则
 
 52 条 = **38 条 html/MathML 双支宏 + 14 条 `\DOTSB` 类**。
@@ -19,8 +21,8 @@
 | M1 | 符号表加行（`kernel/symbols.ts`） | 38 条中的 35 条 | 命令 → 字形（单码点或双码点序列）+ 六类（`ord`/`op`/`bin`/`rel`/`open`/`close`）；序列化保留命令拼写 |
 | M2 | 徽标按文本符号登记 | `\TeX` `\LaTeX` `\KaTeX` | 字形 `TeX`/`LaTeX`/`KaTeX`，`ord`；KaTeX 的 `\kern`/`\raisebox` 排版不复刻（限制 §5-L1） |
 | M3 | 宏表加行（`kernel/latex/gullet.ts`，`numArgs: 0`） | `\iff` `\implies` `\impliedby` | 展开为 `\;\Longleftrightarrow\;` / `\;\Longrightarrow\;` / `\;\Longleftarrow\;`（三个关系符内核已有） |
-| M4 | 大运算符表加行（`operatorEntry`） | `\argmax` `\argmin` `\injlim` `\liminf` `\limsup` `\projlim` `\plim` | 字形 `arg max` / `arg min` / `inj lim` / `lim inf` / `lim sup` / `proj lim`；前六条 `under-over`，`\plim` 取 `under`（对齐 `\lim`） |
-| M5 | 上/下注记 + 宏展开 | `\varlimsup`→`\overline{\lim}`、`\varliminf`→`\underline{\lim}`、`\varinjlim`→`\underrightarrow{\lim}`、`\varprojlim`→`\underleftarrow{\lim}` | `\overline`/`\underline` 已有；`\underrightarrow`/`\underleftarrow` 为本包新增的下注记（箭头字形取自 `\rightarrow`/`\leftarrow`，按基座宽度缩放） |
+| M4 | 大运算符表加行（`operatorEntry`）+ **解析表驱动化** | `\argmax` `\argmin` `\injlim` `\liminf` `\limsup` `\projlim` `\plim` | 字形 `arg max` / `arg min` / `inj lim` / `lim inf` / `lim sup` / `proj lim` / `plim`，限位一律 `under-over`（KaTeX `\operatorname*` / `\limits` 语义）。`parse.ts:222-254` 现硬编码 `int/sum/prod/lim` 四 case，须改为查 `getBigOperator(command)` 统一分派；`types.ts` 的 `FormulaOperatorCommand` 不再逐条硬编码，改由运算符表推导 |
+| M5 | 大运算符**装饰标记**（扩展 `FormulaBigOperator` 可选 `mark`） | `\varlimsup`→`lim`+上划线、`\varliminf`→`lim`+下划线、`\varinjlim`→`lim`+下右箭头、`\varprojlim`→`lim`+下左箭头 | 标记作为运算符本体装饰绘制（线/箭头宽度随基座），上下限仍挂在运算符下方/上方同一盒子内，**不**用 `\overline{\lim}` 宏包裹（避免 `canAttachScript` 把下标挂到外层注记成右侧 `scripts`）。复用既有 `overline`/`underline` 画线与箭头字形，`layout/operators.ts` 负责绘制 |
 
 **多码点符号前置验证（spike，实现第一步）**：确认 `FormulaSymbolNode.value` 为双码点字符串时，测量、绘制、序列化与命中测试均正常；若不成立，改为「同类别相邻双符号」并在台账逐条登记偏差。spike 结论先写回本文件再动实现。
 
@@ -28,12 +30,12 @@
 
 | # | 条目 | KaTeX 行 | 取支（最终字符/序列） | 类 | 断言样例 | 限制 | 状态 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | `\Colonapprox` | macros.ts:706 | `∷≈`（U+2237 U+2248） | rel | `a\Colonapprox b` | 双码点无内嵌调距（§5-L2） | 待验 |
-| 2 | `\Coloneq` | 682 | `∷−`（U+2237 U+2212） | rel | `a\Coloneq b` | 同上 | 待验 |
-| 3 | `\Coloneqq` | 674 | `∷=`（U+2237 `=`） | rel | `a\Coloneqq b` | 同上 | 待验 |
-| 4 | `\Colonsim` | 714 | `∷∼`（U+2237 U+223C） | rel | `a\Colonsim b` | 同上 | 待验 |
-| 5 | `\Eqcolon` | 698 | `−∷`（U+2212 U+2237） | rel | `a\Eqcolon b` | 同上 | 待验 |
-| 6 | `\Eqqcolon` | 690 | `=∷`（`=` U+2237） | rel | `a\Eqqcolon b` | 同上 | 待验 |
+| 1 | `\Colonapprox` | macros.ts:710 | `∷≈`（U+2237 U+2248） | rel | `a\Colonapprox b` | 双码点无内嵌调距（§5-L2） | 待验 |
+| 2 | `\Coloneq` | 686 | `∷−`（U+2237 U+2212） | rel | `a\Coloneq b` | 同上 | 待验 |
+| 3 | `\Coloneqq` | 678 | `∷=`（U+2237 `=`） | rel | `a\Coloneqq b` | 同上 | 待验 |
+| 4 | `\Colonsim` | 718 | `∷∼`（U+2237 U+223C） | rel | `a\Colonsim b` | 同上 | 待验 |
+| 5 | `\Eqcolon` | 702 | `−∷`（U+2212 U+2237） | rel | `a\Eqcolon b` | 同上 | 待验 |
+| 6 | `\Eqqcolon` | 694 | `=∷`（`=` U+2237） | rel | `a\Eqqcolon b` | 同上 | 待验 |
 | 7 | `\colonapprox` | 706 | `:≈`（U+003A U+2248） | rel | `a\colonapprox b` | 同上 | 待验 |
 | 8 | `\coloneq` | 682 | `:−`（U+003A U+2212） | rel | `a\coloneq b` | 同上 | 待验 |
 | 9 | `\coloneqq` | 674 | `≔`（U+2254） | rel | `a\coloneqq b` | — | 待验 |
@@ -45,8 +47,8 @@
 | 15 | `\imath` | 788 | `ı`（U+0131） | ord | `\imath` | 无点 i | 待验 |
 | 16 | `\jmath` | 789 | `ȷ`（U+0237） | ord | `\jmath` | 无点 j | 待验 |
 | 17 | `\lvertneqq` | 775 | `≨`（U+2268） | rel | `a\lvertneqq b` | — | 待验 |
-| 18 | `\mapsfrom` | 814 | `↤`（U+21A4） | rel | `a\mapsfrom b` | — | 待验 |
-| 19 | `\minuso` | 828 | `⦵`（U+29F5） | bin | `a\minuso b` | — | 待验 |
+| 18 | `\mapsfrom` | 815 | `↤`（U+21A4） | rel | `a\mapsfrom b` | — | 待验 |
+| 19 | `\minuso` | 828 | `⦵`（U+29B5） | bin | `a\minuso b` | — | 待验 |
 | 20 | `\ngeqq` | 776 | `≱`（U+2271） | rel | `a\ngeqq b` | — | 待验 |
 | 21 | `\ngeqslant` | 777 | `≱`（U+2271） | rel | `a\ngeqslant b` | 与 `\ngeqq` 同字形 | 待验 |
 | 22 | `\nleqq` | 778 | `≰`（U+2270） | rel | `a\nleqq b` | — | 待验 |
@@ -75,21 +77,22 @@
 | 45 | `\liminf` | 761 | `lim inf` | op（under-over） | `\liminf_{n}` | 同上 | 待验 |
 | 46 | `\limsup` | 760 | `lim sup` | op（under-over） | `\limsup_{n}` | 同上 | 待验 |
 | 47 | `\projlim` | 766 | `proj lim` | op（under-over） | `\projlim_{i}` | 同上 | 待验 |
-| 48 | `\plim` | 914 | `plim` | op（under） | `\plim_{n}` | KaTeX 用 `\mathop…\limits`，本包直取运算符（§5-L6） | 待验 |
-| 49 | `\varinjlim` | 769 | `\underrightarrow{\lim}` | op + 下注记 | `\varinjlim_{i}` | 限位贴 `\lim` 而非整框（§5-L7） | 待验 |
-| 50 | `\varliminf` | 768 | `\underline{\lim}` | op + 下注记 | `\varliminf_{n}` | 线宽随基座（§5-L7） | 待验 |
-| 51 | `\varlimsup` | 767 | `\overline{\lim}` | op + 上注记 | `\varlimsup_{n}` | 同上 | 待验 |
-| 52 | `\varprojlim` | 770 | `\underleftarrow{\lim}` | op + 下注记 | `\varprojlim_{i}` | 同上 | 待验 |
+| 48 | `\plim` | 914 | `plim` | op（under-over） | `\plim_{n}` | KaTeX 用 `\mathop…\limits`，本包直取 `under-over` 运算符（§5-L6） | 待验 |
+| 49 | `\varinjlim` | 769 | `lim` + 下右箭头标记 | op（under-over，带 mark） | `\varinjlim_{i}` | 箭头随基座宽度（§5-L7） | 待验 |
+| 50 | `\varliminf` | 768 | `lim` + 下划线标记 | op（under-over，带 mark） | `\varliminf_{n}` | 线宽随基座（§5-L7） | 待验 |
+| 51 | `\varlimsup` | 767 | `lim` + 上划线标记 | op（under-over，带 mark） | `\varlimsup_{n}` | 同上 | 待验 |
+| 52 | `\varprojlim` | 770 | `lim` + 下左箭头标记 | op（under-over，带 mark） | `\varprojlim_{i}` | 同上 | 待验 |
 
 ## 4. 允许 / 禁止路径
 
 **允许**（仅限 `packages/formula-editor/`）：
 
-- `src/kernel/symbols.ts`（M1/M4 数据行）
-- `src/kernel/latex/gullet.ts`（M3/M5 宏行）
-- `src/kernel/latex/parse.ts`、`src/kernel/latex/serialize.ts`（仅当 `\underrightarrow`/`\underleftarrow` 需要命令识别与回写）
-- `src/kernel/accents.ts`、`src/layout/overunder.ts`、`src/layout/accent.ts`（下注记）
-- `src/kernel/types.ts`（仅当注记枚举需扩展）
+- `src/kernel/symbols.ts`（M1/M2/M4/M5 数据行，含 `FormulaBigOperator.mark` 可选字段）
+- `src/kernel/latex/gullet.ts`（M3 宏行）
+- `src/kernel/latex/parse.ts`（M4 表驱动化；`int/sum/prod/lim` 硬编码改查 `getBigOperator`）
+- `src/kernel/types.ts`（`FormulaOperatorCommand` 由运算符表推导；如 `mark` 需类型）
+- `src/layout/operators.ts`（M5 mark 绘制：上/下划线、下箭头）
+- `src/kernel/latex/serialize.ts`（仅当新增运算符命令需回写，默认沿用 `command`）
 - `test/p14-html-dotsb.test.ts`（新建）、`test/p14-html-dotsb.dom.test.ts`（新建，如需浏览器验证）
 
 **禁止**：其它包与 `apps/`；`AGENTS.md`；既有测试的删改（只准新增）；`docs/` 中除本文件、`specs/EDITOR-008.md` 台账行与 `STATUS.md` 外的任何文件；任何推送或新分支。
@@ -100,9 +103,9 @@
 - **L2**：双码点关系（9 条）以单符号相邻两码点绘制，无 KaTeX `\mathop` 内嵌调距；间距按整体 `rel` 处理。
 - **L3**：`\not` 登记为独立组合符（U+0338），不实现「叠加后一符号」；`\not=` 的 KaTeX 叠加视觉不复刻。
 - **L4**：`\DOTSB` 为零宽标记，不复刻；`\dots` 的前瞻表不属本包。
-- **L5**：运算符名内空格为普通空格宽度（KaTeX 为 `\,`）；`\operatorname*` 的 display 语义按 `under-over` 限位近似。
-- **L6**：`\plim` 直取 `under` 限位运算符，不复刻 `\mathop{\operatorname{plim}}\limits` 组装链。
-- **L7**：`\varinjlim`/`\varprojlim`/`\varlimsup`/`\varliminf` 以注记包裹 `\lim`；上下限贴 `\lim` 本体，注记不包住上下限（与 KaTeX 整框略有差异）。
+- **L5**：运算符名内空格为普通空格宽度（KaTeX 为 `\,`）；`\operatorname*` 的 display/inline 二分语义在本项目**单一布局模式**下统一按 `under-over` 堆叠（KaTeX 仅 display 堆叠），属布局模式既有差异。
+- **L6**：`\plim` 直取 `under-over` 运算符，不复刻 `\mathop{\operatorname{plim}}\limits` 组装链。
+- **L7**：`\varinjlim`/`\varprojlim`/`\varlimsup`/`\varliminf` 以**运算符本体装饰**实现（线/箭头随基座宽度绘制），上下限仍挂在同一运算符盒子内、位于装饰同侧；箭头取 `\rightarrow`/`\leftarrow` 字形横向缩放，线取既有 0.06em 粗线。
 
 ## 6. 验收与交付
 
@@ -114,6 +117,6 @@
 
 ## 7. 顺序与风险
 
-1. spike：多码点符号（M1 前提）→ 2. M1/M2 38 条符号 → 3. M3 三条宏 → 4. M4 七条运算符 → 5. M5 四条注记（含新下注记命令）→ 6. 用例与六门 → 7. 交 qa。
+1. spike：多码点符号（M1 前提）与大运算符 mark 绘制（M5 前提）→ 2. M1/M2 38 条符号 → 3. M3 三条宏 → 4. M4 七条运算符 + `parse.ts` 表驱动化 → 5. M5 四条带 mark 运算符 → 6. 用例与六门 → 7. 交 qa。
 
-风险：`\not` 叠加语义（L3）与 `\var*lim` 限位位置（L7）最可能被 QA 判偏差；若 qa 判阻断，按缺陷流程修复或经 professor-fx 裁定改登记为限制。
+风险：`\not` 叠加语义（L3）最可能被 QA 判偏差；M4 解析表驱动化可能触达 `\lim` 既有分支，须以全量 vitest 与内核浏览器门兜底；`\var*lim` 的 mark 绘制需与上下限盒对齐（L7）。若 qa 判阻断，按缺陷流程修复或经 professor-fx 裁定改登记为限制。
