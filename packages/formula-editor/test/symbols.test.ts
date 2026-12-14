@@ -89,10 +89,18 @@ describe('EDITOR-005 symbol tables', () => {
   });
 
   it('maps every symbol to a non-empty glyph and a valid math class', () => {
+    // 5-I14（P14）：多码点字形只允许登记在册的冒号关系族与 \TeX/\LaTeX/\KaTeX 文本字形；
+    // 其余符号必须是单码点，避免未来无意引入多字符字形时静默通过（5-Q14 N1）。
+    const multiCodepointAllowlist = new Set([
+      ':−', ':≈', ':∼', '∷=', '∷−', '=∷', '−∷', '∷≈', '∷∼',
+      'TeX', 'LaTeX', 'KaTeX',
+    ]);
     for (const entry of SYMBOLS) {
-      // 5-I14（P14）：多码点字形（冒号关系族等）以相邻码点序列登记，长度不再恒为 1；
-      // 单码点仍是常态，空串仍不允许。
-      expect(entry.glyph.length).toBeGreaterThanOrEqual(1);
+      const codepoints = [...entry.glyph];
+      expect(codepoints.length).toBeGreaterThanOrEqual(1);
+      if (codepoints.length > 1) {
+        expect(multiCodepointAllowlist.has(entry.glyph)).toBe(true);
+      }
       expect(mathClasses.has(entry.mathClass)).toBe(true);
     }
   });

@@ -68,4 +68,20 @@ describe('P14 rendering', () => {
     expect(texts(svg)).toContain('lim');
     expect(texts(svg)).toContain('n');
   });
+
+  // 5-Q14 N5：显式 \nolimits 走 sub-sup 分支时，本体装饰（线/箭头）仍须绘制。
+  it('keeps the \\varinjlim under-arrow with explicit \\nolimits', () => {
+    const svg = render('\\varinjlim\\nolimits_{i}');
+    const arrow = Array.from(svg.querySelectorAll('text')).find((node) => node.textContent === '→');
+    expect(arrow).toBeDefined();
+    expect(arrow!.getAttribute('textLength')).not.toBeNull();
+    expect(texts(svg)).toContain('i');
+  });
+
+  it('keeps the \\varlimsup overline with explicit \\nolimits', () => {
+    const svg = render('\\varlimsup\\nolimits_{n}');
+    expect(roles(svg, 'overline')).toHaveLength(1);
+    expect(texts(svg)).toContain('lim');
+    expect(texts(svg)).toContain('n');
+  });
 });

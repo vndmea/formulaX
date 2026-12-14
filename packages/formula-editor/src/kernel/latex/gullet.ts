@@ -296,11 +296,11 @@ interface ExpandContext {
   groups: GroupKind[];
 }
 
-/** 把一个 token 的 raw（源内连续切片）逐字符送入输出流，记录源位置 pos + j。 */
+/** 把一个 token 的 raw（源内连续切片）逐字符送入输出流，记录源位置 pos + j（钳制在源长度内）。 */
 function emit(raw: string, pos: number, ctx: ExpandContext): void {
   for (let j = 0; j < raw.length; j += 1) {
     ctx.chunks.push(raw[j]);
-    ctx.positions.push(pos + j);
+    ctx.positions.push(Math.min(pos + j, ctx.end));
   }
 }
 
@@ -359,9 +359,14 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
       continue;
     }
     if (tok.kind === 'groupEnd') {
-      if (ctx.groups[ctx.groups.length - 1] === 'begingroup') {
+      const top = ctx.groups[ctx.groups.length - 1];
+      if (top === 'begingroup') {
         // D1：`}` 不能关闭 `\begingroup` 作用域（KaTeX：Expected '\endgroup', got '}'）。
         throw new ExpandError('unexpected-close', tok.pos, 'unexpected } (expected \\endgroup)');
+      }
+      if (top === 'env') {
+        // N1（防御性加固）：`}` 不能关闭环境作用域；栈空时仍交解析层，保持既有诊断。
+        throw new ExpandError('unexpected-close', tok.pos, 'unexpected } (inside environment)');
       }
       ctx.ns.endGroup();
       ctx.groups.pop();
@@ -379,9 +384,14 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
         ctx.groups.push('env');
       }
       if (name === 'end') {
-        if (ctx.groups[ctx.groups.length - 1] === 'begingroup') {
+        const top = ctx.groups[ctx.groups.length - 1];
+        if (top === 'begingroup') {
           // D1：`\end` 不能关闭 `\begingroup` 作用域（KaTeX：Expected '\endgroup', got '\end'）。
           throw new ExpandError('unexpected-close', tok.pos, 'unexpected \\end (expected \\endgroup)');
+        }
+        if (top === 'brace') {
+          // N1（防御性加固）：`\end` 不能关闭花括号组；栈空时仍交解析层。
+          throw new ExpandError('unexpected-close', tok.pos, 'unexpected \\end (unclosed group)');
         }
         ctx.ns.endGroup();
         ctx.groups.pop();
@@ -439,7 +449,8 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
           continue;
         }
         for (const b of builtin.tokens) {
-          emit(b.raw, tok.pos + b.pos, ctx);
+          // 内建宏体位置相对字面量，按调用 token 重定位；钳制在源长度内，避免越界。
+          emit(b.raw, Math.min(tok.pos + b.pos, ctx.end), ctx);
         }
         i += 1;
         continue;
@@ -498,8 +509,9 @@ const EXPANDABLE_FUNCTION_COMMANDS: ReadonlySet<string> = new Set([
  * 该 token 是否会被展开层继续展开（KaTeX `MacroExpander.isExpandable` 口径）：
  * 已定义宏（用户/预定义）、KaTeX 宏类原语，或解析层的非 primitive 函数族。
  * 符号、定界符、primitive 函数（`\mathchoice`/`\left`/样式类等）不可展开。
- * 偏差 L6：`\bigl` 等尺寸定界符在 KaTeX 为非 primitive 函数（会被 `\noexpand` 消费），
- * 但本引擎把 `(`…`)` 解析为配对组，零宽消费会破坏配对，故按不可展开处理（原样直出）。
+ * 偏差 L6：尺寸定界符（`\bigl`/`\Bigl`/`\biggl`/`\Biggl` 及右配对 `\bigr`/`\Bigr`/`\biggr`/`\Biggr`）
+ * 在 KaTeX 为非 primitive 函数（会被 `\noexpand` 消费），但本引擎把 `(`…`)` 解析为配对组，
+ * 零宽消费会破坏配对，故按不可展开处理（原样直出）。
  */
 function isExpandableToken(tok: GulletToken, ctx: ExpandContext): boolean {
   if (tok.kind !== 'command') {
@@ -536,8 +548,9 @@ function singleTokenExpansion(tok: GulletToken, ctx: ExpandContext): GulletToken
   }
   guardExpansion(tok.pos, ctx);
   if (def.builtin) {
-    // 预定义宏体位置相对字面量，按调用 token 位置重定位（与 run 内联展开同口径）。
-    return def.tokens.map((b) => ({ kind: b.kind, raw: b.raw, pos: tok.pos + b.pos }));
+    // 预定义宏体位置相对字面量，按调用 token 位置重定位（与 run 内联展开同口径）；
+    // 钳制在源长度内，避免越界。
+    return def.tokens.map((b) => ({ kind: b.kind, raw: b.raw, pos: Math.min(tok.pos + b.pos, ctx.end) }));
   }
   return def.tokens;
 }

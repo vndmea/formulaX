@@ -48,22 +48,91 @@ export function layoutOperatorNode(
   if (effectiveMode === 'sub-sup') {
     // 积分类：限位按上下标规则放在字形右侧，字形坐底于基线。
     const gap = fontSize * 0.07;
-    glyph.y = 0;
-    if (upperBox) {
-      upperBox.x = glyph.width + gap;
-      upperBox.y = Math.max(0, glyph.ascent - gap - upperBox.height);
+    const mark = spec.mark;
+    if (mark === undefined) {
+      glyph.y = 0;
+      if (upperBox) {
+        upperBox.x = glyph.width + gap;
+        upperBox.y = Math.max(0, glyph.ascent - gap - upperBox.height);
+      }
+      if (subBox) {
+        subBox.x = glyph.width + gap;
+        subBox.y = glyph.ascent + gap;
+      }
+      box.width = glyph.width + gap + Math.max(subBox?.width ?? 0, upperBox?.width ?? 0);
+      box.height = Math.max(
+        glyph.height,
+        subBox ? subBox.y + subBox.height : 0,
+        upperBox ? upperBox.y + upperBox.height : 0,
+      );
+      box.ascent = glyph.ascent;
+    } else {
+      // N5：\var*lim 显式 \nolimits 时仍保留本体装饰（线/箭头绘制在字形远离限位的一侧），
+      // 与 under-over 分支同一 mark 通道与线厚口径；无 mark 的路径保持原几何不变。
+      const thickness = fontSize * 0.06;
+      const markGap = fontSize * 0.05;
+      glyph.y = mark === 'overline' ? thickness + markGap : 0;
+      if (upperBox) {
+        upperBox.x = glyph.width + gap;
+        upperBox.y = Math.max(0, glyph.y + glyph.ascent - gap - upperBox.height);
+      }
+      let below = glyph.y + glyph.height;
+      let arrowBox: MeasuredLayoutBox | undefined;
+      let underlineY: number | undefined;
+      const marks: FormulaLayoutMark[] = [];
+      if (mark === 'overline') {
+        marks.push({
+          role: 'overline',
+          path: 'M ' + glyph.x + ' ' + (glyph.y - markGap - thickness / 2)
+            + ' H ' + (glyph.x + glyph.width),
+        });
+      } else if (mark === 'underline') {
+        underlineY = below + markGap + thickness / 2;
+        below = underlineY + thickness / 2;
+        marks.push({
+          role: 'underline',
+          path: 'M ' + glyph.x + ' ' + underlineY + ' H ' + (glyph.x + glyph.width),
+        });
+      } else if (mark === 'underrightarrow' || mark === 'underleftarrow') {
+        const arrowText = mark === 'underrightarrow' ? '→' : '←';
+        const arrowMeasured = metrics.measureText(arrowText, {
+          fontSize,
+          fontFamily: FORMULA_FONT_FAMILY,
+          fontStyle: 'normal',
+        });
+        arrowBox = {
+          kind: 'symbol',
+          nodeId: node.id,
+          x: glyph.x,
+          y: below + markGap,
+          width: glyph.width,
+          height: arrowMeasured.height,
+          ascent: arrowMeasured.height / 2,
+          text: arrowText,
+          fontSize,
+          fontStyle: 'normal',
+          stretch: true,
+        };
+        below = arrowBox.y + arrowBox.height;
+      }
+      if (subBox) {
+        subBox.x = glyph.width + gap;
+        subBox.y = below + gap;
+      }
+      box.width = glyph.width + gap
+        + Math.max(subBox?.width ?? 0, upperBox?.width ?? 0);
+      box.height = Math.max(
+        glyph.y + glyph.height,
+        subBox ? subBox.y + subBox.height : 0,
+        upperBox ? upperBox.y + upperBox.height : 0,
+        arrowBox ? arrowBox.y + arrowBox.height : 0,
+      );
+      box.ascent = glyph.y + glyph.ascent;
+      if (marks.length > 0) {
+        box.marks = marks;
+      }
+      arrow = arrowBox;
     }
-    if (subBox) {
-      subBox.x = glyph.width + gap;
-      subBox.y = glyph.ascent + gap;
-    }
-    box.width = glyph.width + gap + Math.max(subBox?.width ?? 0, upperBox?.width ?? 0);
-    box.height = Math.max(
-      glyph.height,
-      subBox ? subBox.y + subBox.height : 0,
-      upperBox ? upperBox.y + upperBox.height : 0,
-    );
-    box.ascent = glyph.ascent;
   } else {
     // 求和求积类与 \lim 同一堆叠：上限 → 字形 → 下限，各项水平居中。
     const vgap = fontSize * 0.1;

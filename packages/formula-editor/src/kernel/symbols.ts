@@ -113,7 +113,7 @@ export const binarySymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('cup', '∪', 'bin'),
   symbolEntry('wedge', '∧', 'bin'),
   symbolEntry('vee', '∨', 'bin'),
-  // 5-I14（P14）：\minuso —— KaTeX MathML 支 `\char`⦵`（U+29B5 PLIMSOLL，macros.ts:831），类 bin。
+  // 5-I14（P14）：\minuso —— KaTeX MathML 支 `\char`⦵`（U+29B5 PLIMSOLL，macros.ts:828），类 bin。
   symbolEntry('minuso', '⦵', 'bin'),
 ]);
 

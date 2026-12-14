@@ -5,6 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { parseLatex, serializeFormulaDoc } from '../src/index';
 import type { FormulaDoc } from '../src/index';
 import { expandLatex } from '../src/kernel/latex/gullet';
+import { ACCENTS, OVERUNDER_COMMANDS } from '../src/kernel/accents';
+import { FONT_COMMANDS, PMB_COMMAND } from '../src/kernel/font';
+import { TEXT_COMMANDS } from '../src/kernel/text';
+import { SPACING_COMMANDS } from '../src/kernel/spacing';
+import { BIG_OPERATORS, FUNCTION_ATOMS } from '../src/kernel/symbols';
 
 function mustParse(source: string): FormulaDoc {
   const result = parseLatex(source);
@@ -146,7 +151,7 @@ describe('5-I15 M4：\\mathchoice 恒取 D 支', () => {
   });
 });
 
-describe('5-Q15 D1 回归：`}`/`\end` 不得静默关闭 `\begingroup`', () => {
+describe('5-Q15 D1 回归：`}`/`\\end` 不得静默关闭 `\\begingroup`', () => {
   it('花括号组结束遇未闭合 \\begingroup：unexpected-close @ `}`', () => {
     expect(mustFail('{\\begingroup x}')).toEqual({ type: 'unexpected-close', position: 14 });
   });
@@ -210,6 +215,9 @@ describe('5-Q15 D3 回归：`\\noexpand` 判据对齐 KaTeX isExpandable', () =>
 
   it('L6 偏差：尺寸定界符不消费（配对组语义）', () => {
     expect(parseText('\\noexpand\\bigl(x\\bigr)')).toBe('\\bigl(x\\bigr)');
+    expect(parseText('\\noexpand\\Bigl(x\\Bigr)')).toBe('\\Bigl(x\\Bigr)');
+    expect(parseText('\\noexpand\\biggl(x\\biggr)')).toBe('\\biggl(x\\biggr)');
+    expect(parseText('\\noexpand\\Biggl(x\\Biggr)')).toBe('\\Biggl(x\\Biggr)');
   });
 });
 
@@ -233,5 +241,53 @@ describe('5-I15 位置映射：注入 token 保留源坐标', () => {
     }
     expect(result.text).toBe('\\frac{1}{2}');
     expect(result.posMap).toEqual([12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]);
+  });
+});
+
+describe('5-Q15 N1 加固：组类型冲突防御性诊断', () => {
+  it('`}` 遇环境栈顶报 unexpected-close @ `}`', () => {
+    expect(mustFail('\\begin{matrix}}\\end{matrix}')).toEqual({ type: 'unexpected-close', position: 14 });
+  });
+
+  it('`\\end` 遇花括号栈顶报 unexpected-close @ `\\end`', () => {
+    expect(mustFail('\\begin{matrix}{1\\end{matrix}')).toEqual({ type: 'unexpected-close', position: 16 });
+  });
+});
+
+describe('5-Q15 N2 守护：`\\noexpand` 判据覆盖解析层注册表命令', () => {
+  const evaluated: string[] = [
+    'frac', 'dfrac', 'tfrac', 'sqrt', 'substack', 'operatorname',
+    'textcolor', 'color', 'colorbox', 'fcolorbox', PMB_COMMAND,
+    ...ACCENTS.map((entry) => entry.command),
+    ...OVERUNDER_COMMANDS.map((entry) => entry.command),
+    ...FONT_COMMANDS.map((entry) => entry.command),
+    ...TEXT_COMMANDS.map((entry) => entry.command),
+    ...SPACING_COMMANDS.map((entry) => entry.command),
+    ...BIG_OPERATORS.map((entry) => entry.command),
+    ...FUNCTION_ATOMS.map((entry) => entry.name),
+  ];
+
+  it.each(evaluated)('`\\noexpand\\%s` 被零宽消费', (name) => {
+    const result = expandLatex('\\noexpand\\' + name + '{x}{y}');
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.text).toBe('{x}{y}');
+  });
+});
+
+describe('5-Q15 N7 加固：内建宏重定位位置钳制在源长度内', () => {
+  it('多码点字形与文本宏的 posMap 不越界', () => {
+    for (const source of ['\\coloneq', '\\Colonapprox', '\\LaTeX', '\\KaTeX', '\\R', 'x\\coloneq']) {
+      const result = expandLatex(source);
+      expect(result.ok).toBe(true);
+      if (!result.ok) {
+        continue;
+      }
+      for (const position of result.posMap) {
+        expect(position).toBeLessThanOrEqual(source.length);
+      }
+    }
   });
 });
