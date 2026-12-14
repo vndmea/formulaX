@@ -1,0 +1,58 @@
+# T5-B2 细化派单：`\Braket` / `\Set` / `\set`（braketHelper）
+
+- 建单：2026-12-14，coder-fx（待 professor-fx 冻结后实现）
+- 依据：总拆解 §3bis 第 5 条（范围含 `\set`，不暴露 `\bra@ket`/`\bra@set`）+ KaTeX `macros.ts:925-976` 源码与 §3.2 oracle。
+- **硬前置**：`T6` 三签推送、`T5-A`/`T5-B1` 合并推送前，不动本包产品代码（依赖 B1 的 `\middle`）。
+
+## 1. 范围与 KaTeX 语义（源码逐字）
+
+| 宏 | 展开（KaTeX） | 语义 |
+| :--- | :--- | :--- |
+| `\Braket{arg}` | `\bra@ket{\left\langle}{\,\middle\vert\,}{\,\middle\vert\,}{\right\rangle}` | arg 内**全部** `|`、`\|\|`、`\|` → 单个 `\,\middle\vert\,`；外层 `\left\langle … \right\rangle` |
+| `\Set{arg}` | `\bra@set{\left\{\:}{\;\middle\vert\;}{\;\middle\Vert\;}{\:\right\}}` | arg 内**仅首个**：`\|`→`\;\middle\Vert\;`；`\|\|`→`\;\middle\Vert\;`（一次消费两个）；单个 `|`→`\;\middle\vert\;`。其余 `|` 保持普通竖线 |
+| `\set{arg}` | `\bra@set{\{\,}{\mid}{}{\,\}}` | 外层**普通花括号**（非 `\left/\right`，`mo stretchy="false"`）；**仅首个** `|`→`\mid`；`\|\|` 不合并；`\|` 不特殊处理 |
+| `bra@ket`/`bra@set` | 助手，不可直接调用 | **不对外暴露**（用户写 `\bra@ket` 仍按未知命令） |
+
+oracle 已确认（§3.2）：`\Braket{a{b|c}d}` 中间符落在嵌套组内；`\Braket{a\|b}` 与 `\Braket{a\|\|b}` 都只产生一个 middle；`\Set{a|b|c}` 仅首个替换；`\set{a|b}` 为 `\mid` + 普通花括号。实现前补测：`\set{a||b}`、`\Set{a\|\|b}`、嵌套 `\Braket{\Braket{a|b}|c}` 的归属。
+
+## 2. 机制草案（`gullet.ts` 专用助手，不用字符串宏表）
+
+1. **登记**：`PREDEFINED_MACROS` 的 `BuiltinMacroSpec` 增 `helper?: 'braket' | 'set'`（`\Braket`/`\Set` → braket，`\set` → set），`numArgs: 1`，`literal` 仅占位（不参与展开）。
+2. **分派**：主循环 `builtin && builtin.builtin` 分支中，`helper` 非空 → 调 `expandBraketHelper(tok, spec, ctx, tokens, i)`。
+3. **助手实现**（token 拼接，复用主循环展开）：
+   - `readArg(tokens, i + 1)` 取 arg token 流（花括号组已解包；缺参按现有宏口径报错/空参）。
+   - 扫描 arg tokens，**任意花括号深度**（KaTeX 宏作用域穿透组）：
+     - braket：`|` → `\,\middle\vert\,`；连续 `||` 合并为一个；命令 token `\|` → 同；
+     - set：仅首次命中，`||`/`\|` → `\;\middle\Vert\;`，单个 `|` → `\;\middle\vert\;`，此后原样；
+     - set（小写）：仅首次 `|` → `\mid`；`\|`/`||` 原样不处理。
+   - 拼装 `left + 变换后 arg + right` 的新 token 数组，`tokens.splice(i, consumed, ...newTokens)` 后**不前进索引**，交主循环继续（arg 内其它宏/嵌套 `\Braket` 自然展开）。
+   - 位置：left/right 合成 token 用调用点 `tok.pos`；中缀 token 用触发 `|` 的原 token pos；arg 原 token 保位置；`emit` 逐字符钳制已覆盖越界。
+   - `one`（仅首个）语义**不需要**作用域宏重定义：本引擎 `|`/`\|` 不是宏，只替换首个、其余保留即等价；嵌套 `\Braket` 各自独立扫描（外层替换不进入内层 arg？以 oracle 为准，差异登记）。
+4. **展开顺序**：新 token 进入主循环时，`\left…\right` 是 `NON_EXPANDABLE_COMMANDS`，`\middle` 已登记，`\middle` 节点由 B1 解析；`\,\;` 为 spacing 命令。
+5. **序列化**：宏本身不留节点，序列化输出**展开后**文本（`\left\langle a\,\middle\vert\,b\right\rangle`），与 `\R`→`\mathbb{R}` 同口径；派单登记「宏拼写不保真」。
+6. **冲突**：现有 `\bra`/`\ket`/`\braket`/`\Bra`/`\Ket` 字符串宏不受影响；`\Braket` 大小写敏感，`\set` 与 `\Set` 分开登记。
+
+## 3. 用例（新增 `test/t5-b2-braket.test.ts` + DOM）
+
+- braket：`\Braket{a|b}`、`\Braket{a|b|c}`（两个 middle）、`\Braket{a\|b}`、`\Braket{a\|\|b}`（均一个 middle）、`\Braket{a{b|c}d}`（嵌套组内 middle）。
+- set：`\Set{x|x>0}`、`\Set{a|b|c}`（仅首个 middle，其余普通 `|`）、`\Set{a\|b}`、`\Set{a\|\|b}`（`\Vert`）、`\Set{a{b|c}d}`。
+- 小写：`\set{a|b}`（`\mid`，普通花括号，stretchy=false）、`\set{a||b}`（第二个 `|` 普通）、`\set{a\|b}`（`\|` 不特殊）。
+- 嵌套/实参：`\Braket{\frac{a|b}{2}}`、`\Braket{\Braket{a|b}|c}`、缺参报错文案、`\Braket` 在用户宏体内。
+- 结构断言：middle 数量/类别（`\vert` vs `\Vert` vs `\mid`）、外层是否 `\left/\right`、序列化往返再解析同构。
+- 回归：`\bra`/`\ket`/`\braket`/`\Bra`/`\Ket` 既有用例零改动；B1 `\middle` 用例全过。
+
+## 4. 允许 / 禁止路径
+
+- 允许：`src/kernel/latex/gullet.ts`（PREDEFINED 表与专用助手）、`test/` 新增与本包用例、`docs/refactor/` 本文档/总派单/`EDITOR-008.md`/`STATUS.md`。
+- 禁止：解析/布局层改动（B1 已完成）、其它包与 `apps/`、`AGENTS.md`、任何未三签推送；不得改既有 5 个 bra/ket 宏的展开体。
+
+## 5. 验收门
+
+六门全绿 + 本包用例 + KaTeX oracle 结构对照；交付同 SHA + 文件哈希 + 复现命令 + 已测/未测；STATUS 记「待QA」。
+
+## 6. 限制与待冻结决策
+
+1. 嵌套 `\Braket` 的外层替换是否穿透内层 arg（KaTeX 宏作用域行为）——实现前 oracle，按真值实现或登记差异。
+2. `\Braket` 实参非花括号单 token（`\Braket a`）按 KaTeX `consumeArg` 口径接受单 token；实现沿用 `readArg` 语义。
+3. `\bra@ket`/`\bra@set` 不暴露，用户直接调用仍为 `unsupported-command`。
+4. 序列化不保宏拼写（与既有 `\R` 口径一致），EDITOR-008 登记。

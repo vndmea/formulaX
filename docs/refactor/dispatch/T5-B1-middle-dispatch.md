@@ -1,0 +1,60 @@
+# T5-B1 细化派单：`\middle`（左中右定界符）
+
+- 建单：2026-12-14，coder-fx（待 professor-fx 冻结后实现）
+- 依据：总拆解 `docs/refactor/dispatch/T5-known-limits-dispatch.md` §3bis 第 4 条（`unexpected-close` 口径）+ §3.1/§3.2 oracle。
+- **硬前置**：`T6` 三签推送 + `T5-A` 合并推送前，不动本包产品代码；B1 依赖 A1 的空定界符机制。
+
+## 1. 范围
+
+| 项 | 内容 | 目标行为（KaTeX v0.19.1 已测） |
+| :--- | :--- | :--- |
+| B1-1 | `\left( a \middle\| b \right)` | 接受；中缀定界符与左右同高同伸缩 |
+| B1-2 | `\left\{ x \middle\Vert y \right\}` | 接受；`\middle` 实参支持全部可伸缩定界符（含 `.`） |
+| B1-3 | 裸 `a \middle\| b` | `unexpected-close`，文案对齐 KaTeX `\middle without preceding \left` |
+| B1-4 | 嵌套：`\left( \left[ a \middle\| b \right] \middle/ c \right)` | `\middle` 归属**最近**未闭合 `\left`；跨花括号组仍归属外层 `\left`（`\left( a{b\middle\|c}d \right)` 合法） |
+| B1-5 | `\noexpand\middle` | 原样放行（`NON_EXPANDABLE_COMMANDS` 已含 `middle`，补测试） |
+
+## 2. 机制草案
+
+1. **节点**（`types.ts` + `nodes.ts` 联合类型）：新增
+   `{ type: 'middle', id, delimiter: FormulaDelimiter }`。
+   序列化（`serialize.ts`）：`'\\middle' + node.delimiter`（原拼写，不反推 glyph）。
+   序列化补 `case` 后，`serializeNode` 的穷举 `never` 检查会强制其它模块补分支。
+2. **解析**（`parse.ts`）：
+   - 解析器闭包内加 `let leftRightDepth = 0`；
+   - `case 'left'`：`readDelimiterToken('\\left', true)` 前 `leftRightDepth += 1`，`\right` 实参读完 `leftRightDepth -= 1`（用 `try/finally`，异常路径不泄漏）；
+   - 新增 `case 'middle'`：`leftRightDepth === 0` 时 `throw new ParseError('unexpected-close', start, '\\middle without preceding \\left')`；否则 `{ type:'middle', delimiter: readDelimiterToken('\\middle', true) }`。
+   - 深度计数天然穿透花括号/`\frac` 实参/环境体（同一闭包）；`\middle` 在环境内、`\frac` 实参内的合法性以 KaTeX 实测为准，差异登记（见 §6）。
+3. **实参集合**：`\middle` 与 `\left`/`\right` 同集（B1 依赖 `T5-A` 的 `<>/.`），`\middle.` 空字形沿用 A1 机制；`readDelimiterToken` 复用，不另建表。
+4. **布局**（`layout.ts`）：
+   - `layoutNode` 增加可选参 `middleHeight?: number`，`layoutRow`/递归实参一并透传（默认 `undefined`）。
+   - `middle` 节点布局：`getDelimiter(delimiter)`；`glyph === ''` → 零宽盒（同 A1，无 `text`、无 mark）；否则 `measureDelimiterGlyph(glyph, fontSize, middleHeight, metrics)`，几何与 `delimiterSize` 同口径（字高中线对基线居半，`box.text = glyph`）。
+   - `delimiters` 分支：先按现状布局 `body`；若 `containsMiddle(node.body)`，取 `targetHeight = node.stretchy ? body.height + fontSize * 0.2 : undefined` **重排 body 一次**（`middleHeight = targetHeight`），随后再按重排后的 `body.height` 重算 `height`/`openGlyph`/`closeGlyph`（第二遍不递归重排同一层，避免循环）。
+   - 中缀与左右同高：`targetHeight` 与左右一致；`glyphHeight = max(open, close, middle)`；`box.height` 用三者最大值，`center` 对三者统一。
+   - 行内间距：`\middle` 两侧各 0.05em（KaTeX `lspace/rspace="0.05em"`）。在 `layoutRow` 的相邻间距计算中按节点类型 `middle` 特判（不扩 `MathClass` 表），并与 `spacing.ts` 的类判定解耦。
+5. **渲染**：`box.text` 路径已支持字形（同 `delimiterSize`），`draw.ts` 无需新角色；若用 marks 则复用 `delimiter-open` 形态但**不新增 role**（默认取 `box.text` 方案）。
+6. **诊断**：类型 `unexpected-close`，位置为 `\middle` 命令起始；不新增 `FormulaDiagnosticType`。
+
+## 3. 用例（新增 `test/t5-b1-middle.test.ts` + DOM）
+
+- 解析/序列化往返：`\left( a \middle| b \right)`、`\left\{ x \middle\Vert y \right\}`、`\left. a \middle/ b \right.`、嵌套归属、`\left( a{b\middle|c}d \right)`。
+- 拒绝：裸 `a\middle| b` → `unexpected-close` @6 文案含 `without preceding`；`\middle` 在 `\right` 之后 → 拒绝；未闭合 `\left( a \middle|` → `unclosed-group`。
+- 布局：中缀字形高度 ≥ 内容高度；`\middle.` 零宽无 DOM `<text>`；`\left( x \middle| \frac{a}{b} \right)` 后 open/close/middle 同高。
+- `\noexpand\middle` 原样保留（扩展现有 `\noexpand` guard 用例）。
+- 回归：`T5-A` 全部用例、P11 拒绝 144 例、既有 `\left…\right` 几何零 diff（`\left` 无 `\middle` 时 layout 第一遍路径不变）。
+
+## 4. 允许 / 禁止路径
+
+- 允许：`src/kernel/types.ts`、`src/kernel/nodes.ts`、`src/kernel/latex/parse.ts`、`src/kernel/latex/serialize.ts`、`src/layout/layout.ts`、`src/layout/spacing.ts`（仅如需行内特判）、`test/` 新增与本包用例、`docs/refactor/` 本文档/总派单/`EDITOR-008.md`/`STATUS.md`。
+- 禁止：`gullet.ts`（B2 助手）、其它包与 `apps/`、`AGENTS.md`、任何未三签推送；不得改动非 `\middle` 的既有几何。
+
+## 5. 验收门
+
+六门全绿 + 本包用例 + KaTeX oracle 对照（结构与高度）；交付同 SHA + 文件哈希 + 复现命令 + 已测/未测；STATUS 记「待QA」。
+
+## 6. 限制与待冻结决策
+
+1. **环境/实参内 `\middle`**：`\left(\begin{matrix}\middle|\end{matrix}\right)`、`\left(\frac{\middle|}{2}\right)` 的 KaTeX 真值未测；实现前补 oracle，合法则放行、非法则在进入 `\begin`/`\frac` 实参时重置深度（或解析后校验）并登记。
+2. **中缀间距**：0.05em 特判是否引入 `spacing.ts` 新类，还是 `layoutRow` 局部特判（建议后者，减小波及）。
+3. **`\middle` 后可跟 `\big*` 等命令**：KaTeX 只接受单定界符实参；跟命令按 `readDelimiterToken` 现有规则拒绝，文案沿用。
+4. **行内原子节点契约**：`FormulaDelimitersNode.body` 保持 `FormulaRow` 不变，`middle` 作为 body 内普通原子，不新增字段（professor §3bis 第 4 条）。

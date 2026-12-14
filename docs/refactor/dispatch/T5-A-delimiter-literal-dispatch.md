@@ -47,3 +47,24 @@
 
 - 不做复合字形（A3 方案①）；不改非 sizeable 表（A4）；`\middle`/`\Braket`/`\Set`/F1 归后续包。
 - 空定界符不参与脚本挂载/配对语义（仅左右侧占位）。
+
+## 7. P4 冻结记录与实现期注意点（2026-12-14，professor-fx）
+
+**结论：`T5-A` 细化派单（`fa82550`）正式冻结**；机制 1–6 全部同意；硬前置不变（T6 推送前不动产品代码）。
+
+实现期注意点（必须落实并补测）：
+1. **`layout.ts:442-459`（`delimiters` 分支）**：`openEntry.glyph === ''` 或 `closeEntry.glyph === ''` 时，除跳过 `measureDelimiterGlyph` 外，**不向 `box.marks` push 该侧 mark**，确保 DOM 无空 `<text>`；补测 `\left. x \right.` 双空几何不 NaN/不塌陷。
+2. **`layout.ts:462-478`（`delimiterSize` 分支）**：`\big.` 时 `delimiter.glyph === ''` **不设 `box.text = ''`（留 `undefined`）**，保留尺寸盒高度且 DOM 无空 `<text>`。
+3. **`isFormulaCharacter`（`nodes.ts:140`）** 补 `/` `.` 会同步开放交互键入（`commands.ts:63`），顺带覆盖 `3.14`/`a/b` 的键入与 `ord` 间距用例。
+4. `canAttachScript`：实现前补跑 `a/^2`、`a.^2` oracle 并回写；不得破坏既有 `missing-base` 回归。
+
+### 7.1 实现期 oracle 补充（2026-12-14 17:00，coder-fx）
+
+| 表达式 | KaTeX 结果 | 本引擎计划 |
+| :--- | :--- | :--- |
+| `a/^2` | `^2` 挂在 `/`（`msup` 底数为 `/`） | 给键入的 `/` 打 `literal` 标记（复用 `createTypedSymbol` 的 `\|` 口径），使 `canAttachScript` 为真，**仅新增字符**，不影响既有 |
+| `a.^2` | `^2` 挂在 `.` | 同上 |
+| `a<^2` | `^2` 挂在 `<` | **保持既有** `missing-base`（裸关系符不可挂角标），作为已登记口径差异，不在本包改动 |
+| `\big. x^2` | `\big.` 独立空盒，`^2` 挂 `x` | 与机制 2 一致 |
+
+结论：`/` `.` 用带 `literal` 的键入符号（既满足键入，也与 KaTeX 角标一致）；`<`/`>`/`+`/`=` 等既有裸字符的 `missing-base` 行为保持不变并登记差异。
