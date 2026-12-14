@@ -76,3 +76,11 @@
 - 自测门禁全绿：vitest **59 文件 924 用例**（基线 57/906）、根/包 `tsc` 0、`eslint .` 0、`build:packages` + `test:kernel-domfree` PASS、内核浏览器 **39**、旧入口 **13**、宿主 E2E **26**、旧入口七路径 × `d9ab7b2`/`216f98c`/`e09b195` 零 diff。
 - 文件 SHA-256 前 16 位：`delimiters.ts` `89451D08E968EB43` · `nodes.ts` `9F3DEE3975C8B182` · `parse.ts` `DF84E19E266356F6` · `layout.ts` `538DD3CE2C31986B` · `t5-a-delimiter-literal.test.ts` `68F8D3507E372573` · `.dom.test.ts` `D3AA43BADD1B6B8B` · `delimiters-p11.test.ts` `2C0215C33764FE41`。产品树 `6b9863e:packages` = `c70b3dc9d152107ca397c771b8de718311c0a679`。
 - **待 qa 独立验收；未推送；不自签。**
+
+### 8.1 QA 首轮 D1 修复（2026-12-14，qa 失败(1) → `e359e53`）
+
+- qa 首轮唯一阻断 **D1**：`\big.`/`\Big.`/`\bigg.`/`\Bigg.` 仍产出 1 个空 `<text>`（`draw.ts:85` 按 kind 无条件建 `<text>`）。
+- 修复 `e359e53`：`draw.ts` 文字原子分支加 `box.text !== undefined` 守卫；新增 DOM 断言遍历 4 条尺寸命令，断言 `<text>` 序列严格为 `['x']`（无空节点）。仅改 `draw.ts` + 测试。
+- 复跑门禁：vitest **59 文件 924 用例**、根/包 tsc 0、eslint 0、build+domfree PASS、浏览器 **39/13/26**、七路径×3 零 diff。
+- 新哈希：`view/draw.ts` `6A83956448B4495C` · `t5-a-delimiter-literal.dom.test.ts` `90FB388E8758CAB8`；产品树 `e359e53:packages` = `51b6a220cb0734390d4125d221ad77a31548c154`。
+- 登记差异（professor 已指示）：`\big.` 等空字形保留**尺寸盒高度**（1.2/1.8/2.4/3.0em），KaTeX HTML 实测为 0em——本引擎按冻结注意点②保盒，登记为有意差异。
