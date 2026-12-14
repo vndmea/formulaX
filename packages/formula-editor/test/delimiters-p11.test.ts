@@ -144,8 +144,14 @@ describe('P11 delimiter parse / serialize', () => {
     expect(mustFail('(x]').type).toBe('unexpected-close');
   });
 
-  it('rejects unsupported \\left arguments', () => {
-    expect(mustFail('\\left. x \\right)').type).toBe('invalid-character');
+  it('parses the T5-A null delimiter and rejects unsupported \\left arguments', () => {
+    // T5-A／A1：KaTeX 的 `.` 是合法 null delimiter（无字形），不再是拒绝用例。
+    expect(mustParse('\\left. x \\right)').root.children[0]).toMatchObject({
+      type: 'delimiters',
+      open: '.',
+      close: ')',
+      stretchy: true,
+    });
     expect(mustFail('\\left x \\right)').type).toBe('invalid-character');
   });
 

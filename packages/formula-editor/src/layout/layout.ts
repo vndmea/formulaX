@@ -429,9 +429,14 @@ function layoutNode(
       }
       // 字形定界符（5-I11）：按字形度量布置，伸缩时按目标高度同比放大字号；
       // 左右两侧各自以组中线居中，字形由 draw 以 text 绘制。
+      // T5-A：`.`（null delimiter）字形为空——零宽、不产生 mark/DOM text，仅保留占位。
       const targetHeight = node.stretchy ? height : undefined;
-      const openGlyph = measureDelimiterGlyph(openEntry.glyph, fontSize, targetHeight, metrics);
-      const closeGlyph = measureDelimiterGlyph(closeEntry.glyph, fontSize, targetHeight, metrics);
+      const openGlyph = openEntry.glyph === ''
+        ? { width: 0, height: 0, fontSize }
+        : measureDelimiterGlyph(openEntry.glyph, fontSize, targetHeight, metrics);
+      const closeGlyph = closeEntry.glyph === ''
+        ? { width: 0, height: 0, fontSize }
+        : measureDelimiterGlyph(closeEntry.glyph, fontSize, targetHeight, metrics);
       const glyphHeight = Math.max(openGlyph.height, closeGlyph.height);
       const center = Math.max(body.ascent, glyphHeight / 2);
       body.y = center - body.ascent;
@@ -439,24 +444,27 @@ function layoutNode(
       box.width = openGlyph.width + body.width + closeGlyph.width;
       box.height = Math.max(center + glyphHeight / 2, body.y + body.height);
       box.ascent = body.y + body.ascent;
-      box.marks = [
-        {
+      box.marks = [];
+      if (openEntry.glyph !== '') {
+        box.marks.push({
           role: 'delimiter-open',
           path: '',
           glyph: openEntry.glyph,
           glyphX: openGlyph.width / 2,
           glyphY: center,
           glyphFontSize: openGlyph.fontSize,
-        },
-        {
+        });
+      }
+      if (closeEntry.glyph !== '') {
+        box.marks.push({
           role: 'delimiter-close',
           path: '',
           glyph: closeEntry.glyph,
           glyphX: box.width - closeGlyph.width / 2,
           glyphY: center,
           glyphFontSize: closeGlyph.fontSize,
-        },
-      ];
+        });
+      }
       break;
     }
     case 'delimiterSize': {
@@ -466,6 +474,13 @@ function layoutNode(
       const delimiter = getDelimiter(node.delimiter);
       if (!entry || !delimiter) {
         throw new Error('unknown size delimiter in layout: \\' + node.command + node.delimiter);
+      }
+      // T5-A：`.` 为空字形定界符——零宽、无 text/DOM 字形，但保留尺寸盒高度。
+      if (delimiter.glyph === '') {
+        box.width = 0;
+        box.height = fontSize * SIZE_TO_MAX_HEIGHT_EM[entry.level];
+        box.ascent = box.height / 2;
+        break;
       }
       const glyph = measureDelimiterGlyph(delimiter.glyph, fontSize, fontSize * SIZE_TO_MAX_HEIGHT_EM[entry.level], metrics);
       box.width = glyph.width;

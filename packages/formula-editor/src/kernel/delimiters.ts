@@ -85,16 +85,32 @@ export const DELIMITER_ENTRIES = [
 /** A delimiter spelling as stored in a node: literal char or `\` + command. */
 export type DelimiterCommand = (typeof DELIMITER_ENTRIES)[number]['command'];
 
-export type FormulaDelimiter = '(' | '[' | ')' | ']' | '|' | `\\${DelimiterCommand}`;
+export type FormulaDelimiter =
+  | '('
+  | '['
+  | ')'
+  | ']'
+  | '|'
+  | '<'
+  | '>'
+  | '/'
+  | '.'
+  | `\\${DelimiterCommand}`;
 
 /** Literal-char delimiters: the legacy `(`/`[` group and their `\right` partners,
- * plus the P12 typed bar `|` (KaTeX: math textord U+2223, sizeable in the delimiters set). */
+ * plus the P12 typed bar `|` (KaTeX: math textord U+2223, sizeable in the delimiters set),
+ * and the T5-A literals `<` `>` `/` `.` (KaTeX `delimsizing.ts` delimiter set: `<`/`>`
+ * render as `⟨`/`⟩` in the HTML path, `.` is the null delimiter with no glyph). */
 const LITERAL_DELIMITERS: readonly FormulaDelimiterEntry[] = Object.freeze([
   { command: '(', glyph: '(', mathClass: 'open', sizeable: true },
   { command: '[', glyph: '[', mathClass: 'open', sizeable: true },
   { command: ')', glyph: ')', mathClass: 'close', sizeable: true },
   { command: ']', glyph: ']', mathClass: 'close', sizeable: true },
   { command: '|', glyph: '∣', mathClass: 'ord', sizeable: true },
+  { command: '<', glyph: '⟨', mathClass: 'open', sizeable: true },
+  { command: '>', glyph: '⟩', mathClass: 'close', sizeable: true },
+  { command: '/', glyph: '/', mathClass: 'ord', sizeable: true },
+  { command: '.', glyph: '', mathClass: 'ord', sizeable: true },
 ]);
 
 const delimiterBySpelling = new Map<string, FormulaDelimiterEntry>([

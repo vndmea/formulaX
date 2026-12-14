@@ -152,6 +152,11 @@ export function parseLatex(source: string): ParseLatexResult {
       cursor += 1;
       return createTypedSymbol('|');
     }
+    // T5-A：`/` `.` 按定界符表 ord 键入，literal 保源拼写（KaTeX 可挂角标）。
+    if (char === '/' || char === '.') {
+      cursor += 1;
+      return createTypedSymbol(char);
+    }
     if (isFormulaCharacter(char)) {
       cursor += 1;
       return createSymbol(char);
@@ -356,7 +361,17 @@ export function parseLatex(source: string): ParseLatexResult {
     const start = cursor;
     const token = src[cursor];
     let spelling: FormulaDelimiter | undefined;
-    if (token === '(' || token === '[' || token === ')' || token === ']' || token === '|') {
+    if (
+      token === '(' ||
+      token === '[' ||
+      token === ')' ||
+      token === ']' ||
+      token === '|' ||
+      token === '<' ||
+      token === '>' ||
+      token === '/' ||
+      token === '.'
+    ) {
       cursor += 1;
       spelling = token as FormulaDelimiter;
     } else if (token === '\\') {
