@@ -65,3 +65,21 @@ oracle 已确认（§3.2）：`\Braket{a{b|c}d}` 中间符落在嵌套组内；`
 2. **定界符命令守卫**：扫描遇 `\left`/`\right`/`\middle`/16 条 `\big*` 时，跳过紧随的 1 个非空白定界符实参（如 `\Braket{\left|x\right|}` 的 `|` 不被误替换）。
 
 同时确认：单 token 实参沿用 `readArg`、不暴露 `\bra@ket`/`\bra@set`、序列化不保宏拼写；实现前补跑上述嵌套与定界符 oracle（含 `\Set{\Set{a|b}|c}`、`\Set{\Braket{a|b}|c}`、`\Braket{\left|x\right|}`）并回写本派单。
+
+### 7.1 实现前 oracle 结果（2026-12-14 17:50，coder-fx，KaTeX v0.19.1 dist）
+
+| 表达式 | KaTeX 结果 |
+| :--- | :--- |
+| `\Set{\Set{a\|b}\|c}` | OK；内层 `\Set` 保留自己的 middle，外层**跳过内层实参**后把外层 `\|` 变 middle（验证守卫 (a) 必要） |
+| `\Set{\Braket{a\|b}\|c}` | OK；同上，内层 `\Braket` 的 middle 与外层 middle 各一 |
+| `\Braket{\left\|x\right\|}` | **ERR** `Got function '\mskip' with no arguments as argument to '\left'`（KaTeX 的 active `\|` 破坏 `\left|`）；本引擎计划按守卫 (b) 跳过定界符实参后正常渲染，**登记为与 KaTeX 的行为差异**（KaTeX 拒绝、本引擎接受） |
+| `\Braket{\frac{a\|b}{2}}` | OK；middle 在 `\frac` 分子内（替换穿透 `\frac` 实参） |
+| `\Set{a\|\|b}`（两个 `\|` 命令） | OK；首个 `\|` → `\;\middle\Vert\;`，第二个 `\|` 保持普通 `∥` |
+| `\set{a||b}`（两个普通竖线） | 首个 `|` → `\mid`，第二个 `|` 原样普通 `∣` |
+| `\set{a\|b}`（单个 `\|`） | `\|` 原样保留（普通 `∥`），不替换 |
+| `\Braket{a\|\|b}` | OK；`\|\|` 合并为**单个** middle |
+
+**据此修正**：
+- 守卫 (a) 必须实现（嵌套宏先跳过整段实参），否则外层 `one=true` 会误吞内层首个 `|`。
+- 守卫 (b) 的 `\left|…\right|` 在 KaTeX 本身报错；本引擎将登记「KaTeX ERR / 本引擎接受」差异，不复制该错误。
+- `\set` 的 `\|\|` 不合并（middleDouble 为空），与 `\Set` 区分。

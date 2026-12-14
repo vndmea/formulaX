@@ -67,3 +67,23 @@
 2. **重排位置**：两遍重排置于 `layout.ts:412` `isLegacyParenDelimiter` 分支**之前**，确保 `\left( a \middle| b \right)` 的存量括号路径同样拉伸；无 `\middle` 的路径保持零改动。
 3. **深度计数位置**：`leftRightDepth += 1` 放在 `readDelimiterToken('\\left', true)` **之后**（对齐 KaTeX `delimsizing.ts:190-197`），避免 `\left` 缺参时深度泄漏。
 4. **中缀间距**：同意 `layoutRow` 局部 0.05em 特判；须**让位于 `spacing` 守卫**（防 `\,\middle\vert\,` 与自动间距叠加），且 `\middle.` 不加空隙；实现前补跑环境体/`\frac` 实参及 `\middle|^2` 的 oracle 并回写本派单。
+
+### 7.1 实现前 oracle 结果（2026-12-14 17:50，coder-fx，KaTeX v0.19.1 dist）
+
+| 表达式 | KaTeX 结果 |
+| :--- | :--- |
+| `\left( a\middle\| b\right)` | OK；middle = `mo fence lspace/rspace 0.05em`，字形 `\|` |
+| `\left\{ x\middle\Vert y\right\}` | OK；middle 字形 `∥` |
+| `\left(\frac{\middle\|}{2}\right)` | **合法**；middle 在 `\frac` 分子内，`lspace/rspace 0em`（上下文间距为 0） |
+| `\left(\begin{matrix}\middle\|\\1\end{matrix}\right)` | **合法**；middle 在矩阵单元格内，`lspace/rspace 0em` |
+| `\left( a\middle\|^2 b\right)` | OK；`^2` 挂在 middle 上（`msup` 底为 middle） |
+| `\left( a\middle. b\right)` | **`\middle.` 渲染可见 `.` 字形**（`mo fence lspace/rspace 0.05em`），**不是 null delimiter**（与 `\left.` 不同） |
+| `\left( a{b\middle\|c}d\right)` | OK；middle 在嵌套花括号组内，归属外层 `\left` |
+| 裸 `a\middle\| b` | ERR `\middle without preceding \left at position 9` |
+
+**据此修正**：
+- `\middle` 在 `\frac`/矩阵实参内合法（不重置深度），间距按 0em 处理，登记与 body 级 0.05em 的差异。
+- `\middle.` 按**可见点**实现（不复用 A1 空字形）；仅 `\left.`/`\right.` 为 null。
+- `\middle` 可挂角标（`\middle|^2`）：若本引擎 `middle` 原子默认不可挂，需在 `canAttachScript` 放行 middle（或登记差异，实现前定）。
+- 裸用诊断位置 = `\middle` 的 `\` 起点（KaTeX 报 9，随输入而定）。
+- **待 professor 确认**：纠偏 (d)「`\middle.` 不加空隙」与 oracle（`.` 带 `lspace/rspace 0.05em`）不一致；实现前以 professor 口径为准，默认先按 oracle 0.05em。
