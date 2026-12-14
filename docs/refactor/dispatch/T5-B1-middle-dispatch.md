@@ -77,13 +77,17 @@
 | `\left(\frac{\middle\|}{2}\right)` | **合法**；middle 在 `\frac` 分子内，`lspace/rspace 0em`（上下文间距为 0） |
 | `\left(\begin{matrix}\middle\|\\1\end{matrix}\right)` | **合法**；middle 在矩阵单元格内，`lspace/rspace 0em` |
 | `\left( a\middle\|^2 b\right)` | OK；`^2` 挂在 middle 上（`msup` 底为 middle） |
-| `\left( a\middle. b\right)` | **`\middle.` 渲染可见 `.` 字形**（`mo fence lspace/rspace 0.05em`），**不是 null delimiter**（与 `\left.` 不同） |
+| `\left( a\middle. b\right)` | **MathML 支路**渲染可见 `.`（`mo fence lspace/rspace 0.05em`）；**HTML 支路**（`makeNullDelimiter`）输出 `<span class="nulldelimiter"></span>`，无字形、无间距（见 §7.2 裁定） |
 | `\left( a{b\middle\|c}d\right)` | OK；middle 在嵌套花括号组内，归属外层 `\left` |
 | 裸 `a\middle\| b` | ERR `\middle without preceding \left at position 9` |
 
 **据此修正**：
 - `\middle` 在 `\frac`/矩阵实参内合法（不重置深度），间距按 0em 处理，登记与 body 级 0.05em 的差异。
-- `\middle.` 按**可见点**实现（不复用 A1 空字形）；仅 `\left.`/`\right.` 为 null。
+- `\middle.` 按**空定界符**实现（见 §7.2 professor 裁定）：无可见字形、不参与拉伸、不叠加 0.05em；序列化保留 `\middle.`。
 - `\middle` 可挂角标（`\middle|^2`）：若本引擎 `middle` 原子默认不可挂，需在 `canAttachScript` 放行 middle（或登记差异，实现前定）。
 - 裸用诊断位置 = `\middle` 的 `\` 起点（KaTeX 报 9，随输入而定）。
-- **待 professor 确认**：纠偏 (d)「`\middle.` 不加空隙」与 oracle（`.` 带 `lspace/rspace 0.05em`）不一致；实现前以 professor 口径为准，默认先按 oracle 0.05em。
+- 本表 MathML 输出来自 KaTeX `output:'mathml'`；FormulaX 视觉口径取 HTML 支路（`makeNullDelimiter`），与上表 MathML 的 `.` 差异已由 §7.2 裁定收口。
+
+### 7.2 professor 裁定（2026-12-14 18:05，回执 `32f03b4f`）
+
+**B1 `\middle.`：保留空定界符语义**——无可见字形、不参与拉伸、不叠加两侧各 `0.05em` 自动间距，序列化保留 `\middle.` 拼写。依据：KaTeX v0.19.1 HTML 支路走 `makeNullDelimiter`（实测 `\left( a\middle. b\right)` → `<span class="nulldelimiter"></span>`），MathML 支路的可见点与 0.05em 不作为视觉口径。`\middle|` 等非空字形仍按 0.05em 与左右同高拉伸。

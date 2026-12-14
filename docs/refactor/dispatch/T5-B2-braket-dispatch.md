@@ -37,7 +37,7 @@ oracle 已确认（§3.2）：`\Braket{a{b|c}d}` 中间符落在嵌套组内；`
 - braket：`\Braket{a|b}`、`\Braket{a|b|c}`（两个 middle）、`\Braket{a\|b}`、`\Braket{a\|\|b}`（均一个 middle）、`\Braket{a{b|c}d}`（嵌套组内 middle）。
 - set：`\Set{x|x>0}`、`\Set{a|b|c}`（仅首个 middle，其余普通 `|`）、`\Set{a\|b}`、`\Set{a\|\|b}`（`\Vert`）、`\Set{a{b|c}d}`。
 - 小写：`\set{a|b}`（`\mid`，普通花括号，stretchy=false）、`\set{a||b}`（第二个 `|` 普通）、`\set{a\|b}`（`\|` 不特殊）。
-- 嵌套/实参：`\Braket{\frac{a|b}{2}}`、`\Braket{\Braket{a|b}|c}`、缺参报错文案、`\Braket` 在用户宏体内。
+- 嵌套/实参：`\Braket{\frac{a|b}{2}}`、`\Braket{\Braket{a|b}|c}`、`\Set{\Set{a|b}|c}`、`\Set{\Braket{a|b}|c}`、`\Braket{\left|x\right| | y}`（内层左右竖线保留、仅外层分隔替换）、缺参报错文案、`\Braket` 在用户宏体内。
 - 结构断言：middle 数量/类别（`\vert` vs `\Vert` vs `\mid`）、外层是否 `\left/\right`、序列化往返再解析同构。
 - 回归：`\bra`/`\ket`/`\braket`/`\Bra`/`\Ket` 既有用例零改动；B1 `\middle` 用例全过。
 
@@ -72,7 +72,7 @@ oracle 已确认（§3.2）：`\Braket{a{b|c}d}` 中间符落在嵌套组内；`
 | :--- | :--- |
 | `\Set{\Set{a\|b}\|c}` | OK；内层 `\Set` 保留自己的 middle，外层**跳过内层实参**后把外层 `\|` 变 middle（验证守卫 (a) 必要） |
 | `\Set{\Braket{a\|b}\|c}` | OK；同上，内层 `\Braket` 的 middle 与外层 middle 各一 |
-| `\Braket{\left\|x\right\|}` | **ERR** `Got function '\mskip' with no arguments as argument to '\left'`（KaTeX 的 active `\|` 破坏 `\left|`）；本引擎计划按守卫 (b) 跳过定界符实参后正常渲染，**登记为与 KaTeX 的行为差异**（KaTeX 拒绝、本引擎接受） |
+| `\Braket{\left\|x\right\|}` | **KaTeX ERR** `Got function '\mskip' with no arguments as argument to '\left'`；**FormulaX（按守卫 (b)）正常渲染**：内层 `\left|…\right|` 保留为左右定界符、不生成 `\middle`；**有意差异已登记**（§7.2） |
 | `\Braket{\frac{a\|b}{2}}` | OK；middle 在 `\frac` 分子内（替换穿透 `\frac` 实参） |
 | `\Set{a\|\|b}`（两个 `\|` 命令） | OK；首个 `\|` → `\;\middle\Vert\;`，第二个 `\|` 保持普通 `∥` |
 | `\set{a||b}`（两个普通竖线） | 首个 `|` → `\mid`，第二个 `|` 原样普通 `∣` |
@@ -81,5 +81,9 @@ oracle 已确认（§3.2）：`\Braket{a{b|c}d}` 中间符落在嵌套组内；`
 
 **据此修正**：
 - 守卫 (a) 必须实现（嵌套宏先跳过整段实参），否则外层 `one=true` 会误吞内层首个 `|`。
-- 守卫 (b) 的 `\left|…\right|` 在 KaTeX 本身报错；本引擎将登记「KaTeX ERR / 本引擎接受」差异，不复制该错误。
+- 守卫 (b) 的 `\left|…\right|` 在 KaTeX 本身报错；经 professor §7.2 裁定，FormulaX **按守卫正常渲染**并登记为有意差异，不复制该错误。
 - `\set` 的 `\|\|` 不合并（middleDouble 为空），与 `\Set` 区分。
+
+### 7.2 professor 裁定（2026-12-14 18:05，回执 `32f03b4f`）
+
+**B2 守卫 (b)：同意并登记有意差异。** `\Braket{\left|x\right|}` 应正常渲染，内层两根字面竖线保留为左右定界符，**不生成 `\middle`**；验收建议用 `\Braket{\left|x\right| | y}`——只有外层分隔竖线被替换为 `\middle`，内层 `\left|x\right|` 原样保留。此差异（KaTeX ERR / FormulaX 接受）在 EDITOR-008 与 QA 对照矩阵登记。
