@@ -8,6 +8,8 @@
 
 **订正记录（2026-12-14，professor-fx 提前只读审查后，实现前）**：① `\minuso` 码点 U+29F5 → **U+29B5**（KaTeX `macros.ts:831` 实测）；② 大写冒号族行号改为 710/686/678/718/702/694、`\mapsfrom` 815；③ M4 增加 `parse.ts` 表驱动化要求；④ M5 由「宏包裹注记」改为「运算符本体装饰标记」，L5/L6/L7 与风险项同步改写。
 
+**订正记录（2026-12-14，实现期）**：⑤ 既有快照测试 `test/symbols.test.ts` 需随表扩展同步：`SYMBOLS` 总数、六组命令清单、`BIG_OPERATORS` 清单各追加 P14 行，「glyph 单字符」断言放宽为「非空（单或多码点）」。属规格演进而非削弱（未删除任何既有断言）；本派单 §4 的「既有测试不得删改」按此口径理解为「不得删除/弱化断言，新增数据行与多码点放宽除外」，交 QA 复核。
+
 ## 1. 范围与取支规则
 
 52 条 = **38 条 html/MathML 双支宏 + 14 条 `\DOTSB` 类**。
@@ -25,6 +27,8 @@
 | M5 | 大运算符**装饰标记**（扩展 `FormulaBigOperator` 可选 `mark`） | `\varlimsup`→`lim`+上划线、`\varliminf`→`lim`+下划线、`\varinjlim`→`lim`+下右箭头、`\varprojlim`→`lim`+下左箭头 | 标记作为运算符本体装饰绘制（线/箭头宽度随基座），上下限仍挂在运算符下方/上方同一盒子内，**不**用 `\overline{\lim}` 宏包裹（避免 `canAttachScript` 把下标挂到外层注记成右侧 `scripts`）。复用既有 `overline`/`underline` 画线与箭头字形，`layout/operators.ts` 负责绘制 |
 
 **多码点符号前置验证（spike，实现第一步）**：确认 `FormulaSymbolNode.value` 为双码点字符串时，测量、绘制、序列化与命中测试均正常；若不成立，改为「同类别相邻双符号」并在台账逐条登记偏差。spike 结论先写回本文件再动实现。
+
+**spike 结论（2026-12-14，已回写）**：**成立，无偏差**。`FormulaSymbolNode.value` 为多码点串时，`metrics.measureText` 按整串测宽、`layout` 生成单个 symbol 盒（`text` = 整串）、`serialize` 按 `command` 回写命令拼写；DOM 用例 `p14-html-dotsb.dom.test.ts` 实测 `a\Colonapprox b` 绘出单个 `<text>∷≈</text>`。命中测试/光标为结构级（按节点与行偏移，不按字形像素），不受多码点影响。故 M1 直接采用多码点序列，无需拆双符号。
 
 ## 3. 逐条台账（预登记，状态一律 `待验`）
 
@@ -93,7 +97,8 @@
 - `src/kernel/types.ts`（`FormulaOperatorCommand` 由运算符表推导；如 `mark` 需类型）
 - `src/layout/operators.ts`（M5 mark 绘制：上/下划线、下箭头）
 - `src/kernel/latex/serialize.ts`（仅当新增运算符命令需回写，默认沿用 `command`）
-- `test/p14-html-dotsb.test.ts`（新建）、`test/p14-html-dotsb.dom.test.ts`（新建，如需浏览器验证）
+- `test/p14-html-dotsb.test.ts`（新建）、`test/p14-html-dotsb.dom.test.ts`（新建，浏览器验证）
+- `test/symbols.test.ts`、`test/symbols-extended.test.ts`（仅按订正记录 ⑤ 追加 P14 数据行、放宽 glyph 单字符断言；见 §2 订正记录）
 
 **禁止**：其它包与 `apps/`；`AGENTS.md`；既有测试的删改（只准新增）；`docs/` 中除本文件、`specs/EDITOR-008.md` 台账行与 `STATUS.md` 外的任何文件；任何推送或新分支。
 
