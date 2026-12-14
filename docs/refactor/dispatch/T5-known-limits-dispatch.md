@@ -100,6 +100,35 @@
 - B2 中间分隔符带 `lspace/rspace = 0.05em`（`\middle` 语义），`\Braket` 两侧另有 `\,` 细空；`\Set` 用 `\;`/`\:`。
 - C1 目标明确：KaTeX 会展开用户宏体内的预定义宏。
 
+### 3.2 S0 补充实测（2026-12-14 16:45，对应 professor 纠偏项）
+
+| 项 | KaTeX 结果 |
+| :--- | :--- |
+| `\left< x\right>` | OK；**HTML 渲染 `⟨`/`⟩`（U+27E8/U+27E9）**，MathML 注释保留 `&lt;`/`&gt;` |
+| `\left/ y\right/` | OK；`/` 作定界符，渲染 `/` |
+| `\left. x\right>` | OK；空侧无字形 |
+| `\big<`/`\Big<` | OK；`minsize/maxsize` 1.2em / 1.8em，HTML 仍为 `⟨` |
+| `\big.` | OK；空 `mo` 但保留 stretchy 与尺寸盒 |
+| `\Braket{a{b\|c}d}` | OK；`\middle` 落在**嵌套花括号组内**（`{b|c}` 内部） |
+| `\Braket{a\|b}`、`\Braket{a\|\|b}` | OK；`\|`/`||` 均替换为**单个** `\middle\|` |
+| `\Set{a\|b\|c}` | OK；**仅首个** `\|` 变 `\middle`，后续保持普通 `∣`（ord） |
+| `\set{a\|b}` | OK；`\mid`（非 fence、非 stretchy），外层花括号为 `mo stretchy="false"`（非 `\left/\right`） |
+
+结论：`T5-A` 须把 `<` `>` `/` `.` 同时补进**定界符实参**集合（`readDelimiterToken` 与 `delimiters` 表），`<`/`>` 作定界符时字形取 `⟨`/`⟩`（HTML 口径）、序列化保留原拼写；`B2` 的 `\Braket`/`\Set`/`\set` 不能用字符串宏表实现，须专用助手。
+
+## 3bis. P4 冻结记录（2026-12-14，professor-fx）
+
+**结论：有条件冻结**（回写本节后生效）。硬前置：T6（`f497c27`）通过 QA 且三签推送前，**不得动 T5 产品代码**；等待期仅允许订正本派单、补跑 S0 oracle、起草 `T5-A` 细化派单。
+
+逐项裁定：
+1. **A3**：取方案 ①——维持 MathML 单码点，登记为已接受偏差，不做复合字形。
+2. **A4**：不改表，登记「与 KaTeX 同拒绝」；诊断类型保持 `invalid-character`（不破 P11 144 例拒绝回归），文案不强制另改，随 `T5-A` 文档登记收口；A3/A4 **不占独立实现子包**。
+3. **A1+A2 合并为 `T5-A`（关键纠偏）**：S0 仅测独立原子，漏测 `<` `>` `/` 作 `\left`/`\right`/`\big*` 实参（KaTeX `delimsizing.ts:44-57` 的 `delimiters` 集合含 `<` `>` `/` `.`）。`T5-A` 范围定稿：① 独立字面补 `/` `.`（ord，并核 `canAttachScript`）；`<`/`>` 维持 `rel`、`\|` 维持 `ord` 命令并补回归；② 定界符实参补 `.`（空字形、保盒与间距）与 `<` `>` `/`（`<`/`>` 渲染 `⟨`/`⟩`，序列化保留原拼写）。
+4. **B1**：裸 `\middle` 诊断类型**沿用 `unexpected-close`**（对齐 `parse.ts:207` 裸 `\right`，不扩 `FormulaDiagnosticType`），文案 `\middle without preceding \left`；实现建议行内原子节点 + `parseRow` 传递 `inLeftRight` 深度栈，不破坏 `FormulaDelimitersNode.body` 契约；须核对 `\noexpand\middle` 放行（现有 `NON_EXPANDABLE_COMMANDS` 已含 `middle`）。
+5. **B2（关键纠偏）**：范围含 `\Braket`、`\Set`、`\set`（不暴露 `\bra@ket`/`\bra@set`）。KaTeX `macros.ts:925-976` 的 `braketHelper` 是 JS active-char 宏函数：`\Braket` 全部 `|`→`\,\middle\vert\,`；`\Set` 仅首个 `|`→`\;\middle\vert\;` 或 `\;\middle\Vert\;`；`\set` 仅首个→`\mid`。**不能用字符串宏表**，须在 `gullet.ts` 写专用助手；细化派单前先 oracle 嵌套花括号行为（3.2 已补）。
+6. **C1**：保留为最后一包 `T5-C1`（先 spike，可单独 NO-GO）；建议局部扩展 `gullet.ts:1002-1011` `emitExpandedToken` 支持 `nested.builtin && nested.numArgs === 0`，复用 `pos` 钳制与 `guardExpansion`，不重写主循环。
+7. **顺序**：`T5-A` → `T5-B1` → `T5-B2` → `T5-C1`；每包独立细化派单 → 实现六门 → qa 独立验收 → 三签推送。
+
 ## 4. 子包派单顺序（建议）
 
 1. **T5-A1/A2/A4**（界符与字面量，低风险，先落地）
@@ -121,6 +150,8 @@
 - 禁止：其它包与 `apps/`；`AGENTS.md`；T6 已交付文件（除非本包明确涉及且经冻结）；任何未经三签的推送。
 
 ## 7. 待 professor 冻结的决策点
+
+> 2026-12-14 已由 professor P4 有条件冻结，见 §3bis（以下保留为历史记录）。
 
 1. A3：S0 已证实 KaTeX HTML 侧为复合字形、MathML 侧单码点，本引擎单码点 = MathML 分支。建议取方案 ①「登记为已接受偏差（与 MathML 分支一致），不实现复合字形」；是否同意？
 2. A4：S0 已证实 KaTeX 对 `\left\ulcorner`/`\llcorner`/`\llbracket`/`\lBrace` 全部报 `Invalid delimiter type 'htmlmathml'`。建议**不改表**、仅登记「与 KaTeX 同拒绝」，并把拒绝文案对齐评估列入 A4；是否同意？
