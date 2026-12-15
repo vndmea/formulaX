@@ -56,7 +56,7 @@ oracle 已确认（§3.2）：`\Braket{a{b|c}d}` 中间符落在嵌套组内；`
 2. `\Braket` 实参非花括号单 token（`\Braket a`）按 KaTeX `consumeArg` 口径接受单 token；实现沿用 `readArg` 语义。
 3. `\bra@ket`/`\bra@set` 不暴露：用户直接输入 `\bra@ket{…}` / `\bra@set{…}` 当场报 **`invalid-character`**（`@` 在实参内是普通字符）。本包用两条固定用例精确断言该类型（`\bra@ket{a|b}`、`\bra@set{a|b}`），不再接受 `unsupported-command` 的宽断言（professor 2026-12-15 裁定，见 §7.3）。
 4. 序列化不保宏拼写（与既有 `\R` 口径一致），EDITOR-008 登记。
-5. 别名：`\let\BB=\Braket` 可用（定义复制带 helper，顶层与嵌套都生效）；**实参内声明** `\Set{\let\BB=\Braket \BB{a|b}|c}` 也支持（§7.6），属本引擎扩展——KaTeX v0.19.1 对该形态报 `Undefined control sequence: \BB`。作用域按扫描期活动命名空间，**不随实参花括号隔离**（`\Braket{\let\BB=x}` 之后 `\BB` 仍可见，与 TeX 局部性不同），登记为限制。`\def\BB{\Braket}`/`\newcommand{\BB}{\Braket}` 这类宏体别名在顶层即报 `unsupported-command`，属展开层 `emitExpandedToken` 只递归 0 参用户宏的既有边界，本包不改（§7.5 第 3 条）。
+5. 别名：`\let\BB=\Braket` 可用（定义复制带 helper，顶层与嵌套都生效）；**实参内声明带参 helper 别名不支持**（`\Set{\let\BB=\Braket \BB{a|b}|c}` 报 `invalid-character`，§7.6；KaTeX v0.19.1 同样报错）。曾尝试在实参扫描期提前执行 `\let`，因破坏按序求值与花括号作用域已撤回，登记为限制并随长尾宏兼容项处理。`\def\BB{\Braket}`/`\newcommand{\BB}{\Braket}` 这类宏体别名在顶层即报 `unsupported-command`，属展开层 `emitExpandedToken` 只递归 0 参用户宏的既有边界，本包不改（§7.5 第 3 条）。
 
 ## 7. P4 冻结记录与纠偏（2026-12-14 17:20，professor-fx）
 
@@ -131,8 +131,13 @@ oracle 已确认（§3.2）：`\Braket{a{b|c}d}` 中间符落在嵌套组内；`
 - 修复：`scanBraketArg` 的 braket 分支合并条件由「`|` 配 `|`、`\|` 配 `\|`」收窄为「仅 `|` + 紧邻字面 `|`」；`\Set`/`\set` 的 `one=true` 逻辑一行未动（其 `\|\|` 合并已与 KaTeX 一致）。
 - 订正范围：本派单 §1（表与 oracle 句）、§2 第 3 条、§3 用例、§7.1 表；`test/t5-b2-braket.test.ts` 原第 101 行断言（`\|\|` → 1）改为七形态枚举表。
 
-**实参内 `\let`**：预审后续要求复核 `\Set{\let\BB=\Braket \BB{a|b}|c}`。实测**复现且比推导更严重**——不是「内外各处理自己的竖线」，而是整式报 `invalid-character`@13「expected a delimiter after \left」：扫描先把 RHS 的 `\Braket` 当嵌套 helper 展开，把它后面那个无关的 `\BB` 当作单 token 实参吃掉，主循环随后 `handleLet` 读到的别名体成了被改写的 `\left`，`\BB{a|b}` 展开后 `\left` 背后跟着 `{` 即报错。
+**实参内 `\let`：尝试后撤回，维持已知限制**（professor 预审 `782577e1`）。原先为让 `\Set{\let\BB=\Braket \BB{a|b}|c}` 可解析，在 `scanBraketArg` 遇 `\let` 时提前调用 `handleLet`。该做法越过主循环的顺序与显式花括号作用域，两条复现证明语义错误：
 
-- 修复：`scanBraketArg` 遇 `\let` 时先按既有 `handleLet` 就地执行（声明 token 不进入输出），别名随即对后续 token 生效；`\let` 不计数、作用域沿用扫描期活动命名空间，与顶层规则一致。
-- 修后输出与 professor 预期一致：`\Set{…}` → `\left\{\:\left\langle a\,\middle\vert\,b\right\rangle\;\middle\vert\;c\:\right\}`；`\Braket{\let\BB=\Set …}` → `\left\langle\left\{\:a\;\middle\vert\;b\:\right\}\,\middle\vert\,c\right\rangle`（内外各一根，共 2）。
-- KaTeX 对照：该形态在 KaTeX **报错**（`Undefined control sequence: \BB`，`\let` 在宏实参内不生效），故本修复是登记扩展、不宣称「与 KaTeX 一致」。`\futurelet` 未一并处理（同类缺陷，随 `\def`/`\newcommand` 长尾项）。
+| 表达式 | 提前执行（错误） | 期望（主循环按序 + 组作用域） |
+| :--- | :--- | :--- |
+| `\let\BB=x \set{\BB|\let\BB=y \BB}` | `\{\,y\mid y\,\}`（左侧也被改成 y） | `\{\,x\mid y\,\}` |
+| `\let\BB=x \set{{\let\BB=y \BB}|z}\BB` | `\{\,{y}\mid z\,\}y`（组内声明泄漏到外层） | `\{\,{y}\mid z\,\}x` |
+
+- 处置：撤回扫描期执行 `\let` 的代码与其正例，声明一律交主循环按序执行；两条上表表达式已固化为回归用例（`t5-b2-braket.test.ts`）。
+- 遗留限制：实参内声明**带参 helper 别名**（`\Set{\let\BB=\Braket \BB{a|b}|c}`、`\Braket{\let\BB=\Set …}`）仍报 `invalid-character`@13/@16「expected a delimiter after \left」——扫描先展开 RHS 的 helper 并吃掉紧随 token。KaTeX v0.19.1 同样不支持（`Undefined control sequence: \BB`）。随 `\def`/`\newcommand` 长尾宏兼容项处理，`\futurelet` 同类。
+
