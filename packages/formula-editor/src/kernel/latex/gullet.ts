@@ -109,7 +109,15 @@ export interface MacroDef {
   readonly builtin?: boolean;
   /** 引擎参数标记（\arraystretch）：\begin 时读值，不参与普通宏展开语义。 */
   readonly engineParam?: boolean;
+  /** T5-B2 专用展开助手：`\Braket`/`\Set`/`\set` 的实参扫描方式（不暴露给用户）。 */
+  readonly helper?: BraketHelperKind;
 }
+
+/**
+ * T5-B2 助手种类：三者外层定界符与首个分隔符规则不同。
+ * `set` 与 `smallset` 必须分开登记——`\Set` 外层是 `\left\{ … \right\}`，`\set` 是普通花括号。
+ */
+export type BraketHelperKind = 'braket' | 'set' | 'smallset';
 
 /**
  * 宏作用域栈（架构裁定 3）：下标 0 为全局层，之上为花括号组/环境体的本地层。
@@ -159,6 +167,8 @@ interface BuiltinMacroSpec {
   readonly name: string;
   readonly literal: string;
   readonly numArgs: number;
+  /** T5-B2：\Braket/\Set/\set 走专用助手，literal 仅占位不参与展开。 */
+  readonly helper?: BraketHelperKind;
 }
 
 const PREDEFINED_MACROS: readonly BuiltinMacroSpec[] = [
@@ -176,6 +186,12 @@ const PREDEFINED_MACROS: readonly BuiltinMacroSpec[] = [
   { name: 'Ket', literal: '\\left|{#1}\\right\\rangle', numArgs: 1 },
   // 5-I13 零参纯别名 63 条（KaTeX v0.19.1 src/macros.ts 逐条原样提取）。
   // 剔除 \lq（反引号）与 \rq（prime 语义，非别名）；序列化保存展开后形式。
+  // T5-B2（KaTeX macros.ts:925-976 braketHelper）：\Braket/\Set/\set 为 JS 函数宏，
+  // 实参须按分隔竖线改写，字符串宏表无法表达，改由 expandBraketHelper 展开。
+  // 三者 literal 仅占位；\bra@ket/\bra@set 不登记（用户直接写仍报 unsupported-command）。
+  { name: 'Braket', literal: '', numArgs: 1, helper: 'braket' },
+  { name: 'Set', literal: '', numArgs: 1, helper: 'set' },
+  { name: 'set', literal: '', numArgs: 1, helper: 'smallset' },
   // -- 正体希腊大写 → \mathrm（13 条）
   { name: 'Alpha', literal: '\\mathrm{A}', numArgs: 0 },
   { name: 'Beta', literal: '\\mathrm{B}', numArgs: 0 },
@@ -255,7 +271,16 @@ const PREDEFINED_MACROS: readonly BuiltinMacroSpec[] = [
 /** 把预定义宏注入 namespace 全局层。 */
 export function installBuiltinMacros(ns: Namespace): void {
   for (const spec of PREDEFINED_MACROS) {
-    ns.set(spec.name, { tokens: tokenizeLatex(spec.literal), numArgs: spec.numArgs, builtin: true }, true);
+    ns.set(
+      spec.name,
+      {
+        tokens: tokenizeLatex(spec.literal),
+        numArgs: spec.numArgs,
+        builtin: true,
+        helper: spec.helper,
+      },
+      true,
+    );
   }
 }
 
@@ -444,6 +469,10 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
       }
       const builtin = ctx.ns.get(name);
       if (builtin && builtin.builtin) {
+        if (builtin.helper !== undefined) {
+          i = expandBraketHelper(tok, builtin, ctx, tokens, i);
+          continue;
+        }
         if (builtin.numArgs > 0) {
           i = expandBuiltinWithArgs(tok, builtin, ctx, tokens, i);
           continue;
@@ -1108,8 +1137,186 @@ function expandBuiltinWithArgs(
   return j;
 }
 
-/** 定义期展开（\edef/\xdef）：0 参宏引用就地展开为 token 列表，#N/字面 token 保留。计入守卫（D5）。 */
-function expandBodyTokens(tokens: GulletToken[], guardPos: number, ctx: ExpandContext): GulletToken[] {
+/* ---------------------------------------------------------------------------
+ * T5-B2：`\Braket` / `\Set` / `\set` 专用展开助手（KaTeX v0.19.1 `macros.ts:925-976`）
+ * 三者在 KaTeX 是 JS 函数宏：读实参后按分隔竖线改写 token 流，字符串宏表表达不了。
+ * 展开结果直接拼回主 token 流，由主循环继续处理（`\left`/`\middle` 由 B1 解析）。
+ * ------------------------------------------------------------------------- */
+
+/**
+ * 定界符命令（守卫 (b)，派单 §7 纠偏 2）：紧随的 1 个 token 是定界符实参，
+ * 不得当作分隔竖线替换（`\Braket{\left|x\right|}` 的两根内层竖线必须保留）。
+ */
+const DELIMITER_ARG_COMMANDS: ReadonlySet<string> = new Set([
+  'left', 'right', 'middle',
+  'big', 'Big', 'bigg', 'Bigg',
+  'bigl', 'Bigl', 'biggl', 'Biggl',
+  'bigr', 'Bigr', 'biggr', 'Biggr',
+  'bigm', 'Bigm', 'biggm', 'Biggm',
+]);
+
+/** 把字面量切成 token 并统一重定位到 pos（合成 token 的源坐标）。 */
+function tokensAt(literal: string, pos: number): GulletToken[] {
+  return tokenizeLatex(literal).map((t) => ({ kind: t.kind, raw: t.raw, pos }));
+}
+
+/** 该 token 是否是字面 `|`。 */
+function isBarTok(tok: GulletToken | undefined): boolean {
+  return tok !== undefined && tok.kind === 'char' && tok.raw === '|';
+}
+
+/** 该 token 是否是命令 `\|`（控制符号）。 */
+function isVertCommandTok(tok: GulletToken | undefined): boolean {
+  return tok !== undefined && tok.kind === 'command' && tok.raw === '\\|';
+}
+
+/** helper 名 → 助手种类（`\bra@ket`/`\bra@set` 不登记，故不在表内）。 */
+function helperKindOf(name: string): BraketHelperKind | undefined {
+  if (name === 'Braket') {
+    return 'braket';
+  }
+  if (name === 'Set') {
+    return 'set';
+  }
+  if (name === 'set') {
+    return 'smallset';
+  }
+  return undefined;
+}
+
+/** 生成一次 helper 的完整展开（外层定界符 + 改写实参 + 收尾定界符）并追加到 out。 */
+function emitHelper(
+  kind: BraketHelperKind,
+  arg: GulletToken[],
+  base: number,
+  out: GulletToken[],
+): void {
+  // 控制字后若紧跟字母会被读成更长的控制字（`\langlea`），故左定界符尾部留一个空格。
+  if (kind === 'braket') {
+    out.push(...tokensAt('\\left\\langle ', base));
+  } else if (kind === 'set') {
+    out.push(...tokensAt('\\left\\{\\:', base));
+  } else {
+    out.push(...tokensAt('\\{\\,', base));
+  }
+  scanBraketArg(arg, kind, out);
+  if (kind === 'braket') {
+    out.push(...tokensAt('\\right\\rangle', base));
+  } else if (kind === 'set') {
+    out.push(...tokensAt('\\:\\right\\}', base));
+  } else {
+    out.push(...tokensAt('\\,\\}', base));
+  }
+}
+
+/**
+ * 按 helper 规则扫描实参，把改写结果追加到 out。
+ * 规则逐条对应派单 §1 表与 §7.1 实测：
+ * - braket：所有 `|`、`\|`、`||`、`\|\|` 都合并成一个 `\,\middle\vert\,`；
+ * - set（`\Set`）：仅首个命中；`||` 合并为 `\;\middle\Vert\;`，单个 `\|` 也变 `\Vert` 但只吃一个，
+ *   单个 `|` 变 `\;\middle\vert\;`；
+ * - smallset（`\set`）：仅首个字面 `|` 变 `\mid`；`||` 不合并；`\|` 不处理。
+ */
+function scanBraketArg(
+  source: GulletToken[],
+  helper: BraketHelperKind,
+  out: GulletToken[],
+): void {
+  let replaced = false;
+  for (let k = 0; k < source.length; k += 1) {
+    const tok = source[k];
+    if (tok.kind === 'command') {
+      const name = commandName(tok);
+      const nestedKind = helperKindOf(name);
+      if (nestedKind !== undefined) {
+        // 守卫 (a)：嵌套 helper 就地展开成自己的定界符结构，外层不再扫描其内部
+        // （外层 one=true 若先吃掉内层首个竖线就会算错）。不加花括号，避免多出组节点。
+        const nested = readArg(source, k + 1);
+        emitHelper(nestedKind, nested.arg, tok.pos, out);
+        k = nested.index - 1;
+        continue;
+      }
+      if (DELIMITER_ARG_COMMANDS.has(name)) {
+        // 守卫 (b)：命令本体 + 紧随的 1 个定界符 token 原样保留。
+        out.push(tok);
+        let m = k + 1;
+        if (m < source.length && isSpaceTok(source[m])) {
+          out.push(source[m]);
+          m += 1;
+        }
+        if (m < source.length) {
+          out.push(source[m]);
+          k = m;
+        }
+        continue;
+      }
+    }
+
+    const isBar = isBarTok(tok);
+    const isVertBar = isVertCommandTok(tok);
+    if (!isBar && !isVertBar) {
+      out.push(tok);
+      continue;
+    }
+
+    const adjacent = source[k + 1];
+    const paired = isBar ? isBarTok(adjacent) : isVertCommandTok(adjacent);
+
+    if (helper === 'braket') {
+      out.push(...tokensAt('\\,\\middle\\vert\\,', tok.pos));
+      k += paired ? 1 : 0;
+      continue;
+    }
+    if (replaced) {
+      out.push(tok);
+      continue;
+    }
+    if (helper === 'smallset') {
+      if (!isBar) {
+        out.push(tok);
+        continue;
+      }
+      replaced = true;
+      out.push(...tokensAt('\\mid ', tok.pos));
+      continue;
+    }
+    // `\Set`：仅首个命中。
+    replaced = true;
+    if (isBar && paired) {
+      out.push(...tokensAt('\\;\\middle\\Vert\\;', tok.pos));
+      k += 1;
+    } else if (isBar) {
+      out.push(...tokensAt('\\;\\middle\\vert\\;', tok.pos));
+    } else {
+      // 单个 `\|` 变 `\Vert` 但只消费一个：后续 `\|` 按普通 ∥ 保留（§7.1 实测）。
+      out.push(...tokensAt('\\;\\middle\\Vert\\;', tok.pos));
+    }
+  }
+}
+
+/**
+ * 展开 `\Braket{…}` / `\Set{…}` / `\set{…}`：拼出 `左定界符 + 改写实参 + 右定界符`
+ * 的新 token 段替换调用，返回同一索引让主循环继续（不前进，避免跳过新 token）。
+ * 外层定界符沿用 KaTeX 表里的间距：braket `\left\langle…\right\rangle`、
+ * `\Set` `\left\{\:…\:\right\}`、`\set` `\{\,…\,\}`（普通花括号，不伸缩）。
+ */
+function expandBraketHelper(
+  refTok: GulletToken,
+  def: MacroDef,
+  ctx: ExpandContext,
+  tokens: GulletToken[],
+  i: number,
+): number {
+  guardExpansion(refTok.pos, ctx);
+  const helper = def.helper as BraketHelperKind;
+  const read = readArg(tokens, i + 1);
+  const out: GulletToken[] = [];
+  emitHelper(helper, read.arg, refTok.pos, out);
+  tokens.splice(i, read.index - i, ...out);
+  return i;
+}
+
+/** 定义期展开（\edef/\xdef）：0 参宏引用就地展开为 token 列表，#N/字面 token 保留。计入守卫（D5）。 */function expandBodyTokens(tokens: GulletToken[], guardPos: number, ctx: ExpandContext): GulletToken[] {
   const out: GulletToken[] = [];
   for (let i = 0; i < tokens.length; i += 1) {
     const t = tokens[i];
