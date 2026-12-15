@@ -155,6 +155,9 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       // 尺寸命令 + 定界符实参：\bigl( / \bigl\langle / \bigl\{（均为数字符或无字母后备）。
       return '\\' + node.command + node.delimiter;
     }
+    case 'middle':
+      // T5-B1：中缀定界符保留原拼写（与 open/close 同口径；`\middle.` 不折叠）。
+      return '\\middle' + node.delimiter;
     case 'group':
       return braced(node.body);
     case 'accent':

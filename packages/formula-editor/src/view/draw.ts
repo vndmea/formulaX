@@ -83,10 +83,11 @@ function appendBox(
     group.setAttribute('data-fx-row-id', box.nodeId);
   }
   if (
-    (box.kind === 'symbol' || box.kind === 'function' || box.kind === 'delimiterSize') &&
+    (box.kind === 'symbol' || box.kind === 'function' || box.kind === 'delimiterSize' || box.kind === 'middle') &&
     box.text !== undefined
   ) {
     // 文字原子：symbol 为单字形，function 为函数名（sin/log 等），均以文本渲染。
+    // T5-B1：`\middle` 为定界符字形（与 delimiterSize 同口径）。
     // T5-A：`\big.` 等空字形定界符的 box.text 保持 undefined，不产出空 `<text>`。
     const text = document.createElementNS(SVG_NAMESPACE, 'text');
     text.setAttribute('x', String(box.width / 2));

@@ -30,6 +30,7 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
     case 'function':
     case 'spacing':
     case 'delimiterSize':
+    case 'middle':
       return [];
     case 'frac':
       return [

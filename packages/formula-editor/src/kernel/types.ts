@@ -72,6 +72,18 @@ export interface FormulaDelimitersNode {
   body: FormulaRow;
 }
 
+/**
+ * `\middle` 中缀定界符（T5-B1）：只允许出现在未闭合的 `\left` 内，与左右定界符
+ * 同高拉伸、两侧各 0.05em。`\middle.` 为空定界符（无字形、不拉伸、无间距），
+ * 序列化保留原拼写（不反推字形）。
+ */
+export interface FormulaMiddleNode {
+  type: 'middle';
+  id: FormulaNodeId;
+  /** 定界符拼写，与 open/close 同口径（字面字符或 `\` + 命令）。 */
+  delimiter: FormulaDelimiter;
+}
+
 /** 尺寸定界符（`\bigl(` 等）：单个定界符原子，尺寸档 1–4 取自命令族。 */
 export interface FormulaDelimiterSizeNode {
   type: 'delimiterSize';
@@ -339,6 +351,7 @@ export type FormulaNode =
   | FormulaScriptsNode
   | FormulaDelimitersNode
   | FormulaDelimiterSizeNode
+  | FormulaMiddleNode
   | FormulaGroupNode
   | FormulaOperatorNode
   | FormulaMatrixNode

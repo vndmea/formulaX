@@ -72,6 +72,10 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
     case 'delimiterSize':
       // 尺寸定界符的间距类由命令族决定（l→open、r→close、m→rel、裸→ord）。
       return getSizeCommand(node.command)?.mathClass ?? 'ord';
+    case 'middle':
+      // T5-B1：`\middle` 默认按 Ord 参与类间距；两侧固定 0.05em 由 layoutRow
+      // 局部特判给出（不扩 MathClass 表），此处保持表驱动口径。
+      return 'ord';
     case 'function':
     case 'operator':
       return 'op';

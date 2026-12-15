@@ -72,6 +72,10 @@ export function parseLatex(source: string): ParseLatexResult {
   const stretchMap = expansion.stretchMap;
   const sourceEnd = (source ?? '').length;
   let cursor = 0;
+  // T5-B1：未闭合 `\left` 的深度计数（KaTeX delimsizing.ts 同口径）。
+  // 深度在同一闭包内天然穿透花括号组、`\frac`/矩阵实参与环境体——`\middle`
+  // 在这些位置合法（§7.1 oracle），仅布局层的伸缩传递止于它们。
+  let leftRightDepth = 0;
 
   /** 查 \begin（展开后 text 坐标）对应的 \arraystretch：经 posMap 回源坐标查 stretchMap。 */
   function readArraystretch(beginStart: number): number | undefined {
@@ -203,13 +207,29 @@ export function parseLatex(source: string): ParseLatexResult {
         // 5-I11：左右定界符独立读取（KaTeX checkDelimiter 同口径），允许
         // `\left( … \right]` 这类不配对组合；节点显式存 close。
         const open = readDelimiterToken('\\left', true);
-        const body = parseRow(['\\right']);
-        // parseRow 消费 `\right` 后停在定界符实参前；EOF 已在 parseRow 报未闭合。
-        const close = readDelimiterToken('\\right', true);
-        return { type: 'delimiters', id: createNodeId('delimiters'), open, close, stretchy: true, body };
+        // T5-B1：深度在**读完合法左定界符之后**才增（`\left` 缺参不泄漏深度，
+        // 对齐 KaTeX delimsizing.ts:190-197）；`\right` 实参读完再减，
+        // try/finally 保证异常路径（未闭合/坏实参）不泄漏深度。
+        leftRightDepth += 1;
+        try {
+          const body = parseRow(['\\right']);
+          // parseRow 消费 `\right` 后停在定界符实参前；EOF 已在 parseRow 报未闭合。
+          const close = readDelimiterToken('\\right', true);
+          return { type: 'delimiters', id: createNodeId('delimiters'), open, close, stretchy: true, body };
+        } finally {
+          leftRightDepth -= 1;
+        }
       }
       case 'right':
         throw new ParseError('unexpected-close', start, 'unexpected \\right');
+      case 'middle': {
+        // T5-B1：`\middle` 只在未闭合的 `\left` 内合法（KaTeX 同口径）；
+        // 裸用沿用 `unexpected-close`，位置为命令起点。
+        if (leftRightDepth === 0) {
+          throw new ParseError('unexpected-close', start, '\\middle without preceding \\left');
+        }
+        return { type: 'middle', id: createNodeId('middle'), delimiter: readDelimiterToken('\\middle', true) };
+      }
       case 'begin': {
         const envName = readGroupName();
         if (isMatrixEnv(envName)) {

@@ -34,6 +34,31 @@ const FRAC_TEXT_SCALE = 0.7;
 
 type MeasuredBox = MeasuredLayoutBox;
 
+/**
+ * T5-B1：`\middle` 两遍布局第二遍的边界子树复用表（nodeId → 第一遍已量的盒）。
+ * 边界节点（`\frac`/矩阵类/嵌套 `delimiters`）的子树不受外层 `middleHeight`
+ * 影响，第二遍直接复用第一遍结果即可；否则每层组都重新进入内层组的两遍布局，
+ * 深嵌套时最深层工作量按约 2^深度 增长（professor 在途预审 D 类发现）。
+ * 只在同一次两遍布局内生效，离开时恢复上一层（嵌套组的第二遍各自独立）。
+ */
+let boundaryReuse: Map<string, MeasuredBox> | undefined;
+
+/** 从第一遍盒树收集边界节点的盒（键为 nodeId）。 */
+function collectBoundaryBoxes(box: MeasuredBox, into = new Map<string, MeasuredBox>()): Map<string, MeasuredBox> {
+  if (isMiddleBoundaryKind(box.kind)) {
+    into.set(box.nodeId, box);
+  }
+  for (const child of box.children ?? []) {
+    collectBoundaryBoxes(child, into);
+  }
+  return into;
+}
+
+/** 边界节点的盒种类（与 {@link isMiddleBoundary} 一一对应）。 */
+function isMiddleBoundaryKind(kind: string): boolean {
+  return kind === 'frac' || kind === 'matrix' || kind === 'multiline' || kind === 'substack' || kind === 'delimiters';
+}
+
 export function layoutFormula(
   doc: FormulaDoc,
   metrics: FormulaMetrics,
@@ -55,9 +80,10 @@ function layoutRow(
   textStyle?: TextStyle,
   mathFamily?: MathFontFamily,
   leadingBinrel = false,
+  middleHeight?: number,
 ): { box: MeasuredBox; lines: FormulaVisualLine[] } {
   const box: MeasuredBox = { kind: 'row', nodeId: row.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
-  const items = row.children.map((node) => layoutNode(node, fontSize, metrics, textStyle, mathFamily));
+  const items = row.children.map((node) => layoutNode(node, fontSize, metrics, textStyle, mathFamily, middleHeight));
   if (items.length === 0) {
     box.width = fontSize * (role === 'root' ? 2.5 : 0.875);
     box.height = fontSize * 1.25;
@@ -124,10 +150,13 @@ function layoutRow(
       const previous = row.children[index - 1];
       const current = row.children[index];
       if (!textStyle && previous.type !== 'spacing' && current.type !== 'spacing') {
-        width += interAtomGapEm(
-          rightMathClassOfNode(previous),
-          leftMathClassOfNode(current),
-        ) * fontSize;
+        // T5-B1：`\middle` 两侧各 0.05em（KaTeX lspace/rspace="0.05em"）。
+        // 仅在两遍布局的第二遍（middleHeight 在场 = 本 \left 组 body）生效：
+        // 边界内（\frac/矩阵/嵌套组）与 `\middle.` 不加（KaTeX 0em），
+        // 显式 spacing 原子已由上面的守卫让位（防叠加）。
+        const middleGap = middleHeight === undefined ? undefined : middleGapEm(previous, current);
+        width += (middleGap
+          ?? interAtomGapEm(rightMathClassOfNode(previous), leftMathClassOfNode(current))) * fontSize;
       }
     }
     if (index > start && width + item.width > maxWidth) {
@@ -149,8 +178,22 @@ function layoutNode(
   metrics: FormulaMetrics,
   textStyle?: TextStyle,
   mathFamily?: MathFontFamily,
+  middleHeight?: number,
 ): MeasuredBox {
+  // T5-B1：第二遍布局时，边界节点（见 {@link isMiddleBoundary}）的子树不受本组
+  // 目标高度影响，直接复用第一遍量好的盒，避免逐层重入内层组的两遍布局（指数级）。
+  // 只复制顶层盒：坐标由新父行写入，不可改变复用的原盒。
+  const reused = boundaryReuse !== undefined && isMiddleBoundary(node)
+    ? boundaryReuse.get(node.id)
+    : undefined;
+  if (reused) {
+    return { ...reused, x: 0, y: 0 };
+  }
   const box: MeasuredBox = { kind: node.type, nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
+  // T5-B1：`middleHeight`（外层 `\left` 组的目标高度）只在同一 delimiters 组内
+  // 向 body 递归透传；止于 `\frac` 实参、矩阵类（matrix/multiline/substack）与
+  // 嵌套 `delimiters`——那些上下文里的 `\middle` 取自然高度、不加 0.05em（§7.1）。
+  const innerMiddleHeight = isMiddleBoundary(node) ? undefined : middleHeight;
   if (node.type === 'symbol') {
     // 文本模式：字符按文本样式（字体族/字重/体式）度量，正体默认（与数学模式
     // 变量的斜体区分）。每字符一个盒子，供 svg 命中/光标按字符几何定位。
@@ -212,15 +255,15 @@ function layoutNode(
   }
   if (node.type === 'operator') {
     // 限位按上下标字号规则布好，字形与定位由 operators 模块完成。
-    const subBox = node.sub ? layoutRow(node.sub, 'sub', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box : undefined;
-    const supBox = node.sup ? layoutRow(node.sup, 'sup', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box : undefined;
+    const subBox = node.sub ? layoutRow(node.sub, 'sub', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight).box : undefined;
+    const supBox = node.sup ? layoutRow(node.sup, 'sup', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight).box : undefined;
     return layoutOperatorNode(node, subBox, supBox, fontSize, metrics);
   }
   if (node.type === 'matrix') {
     // 单元格按整字号布好（空单元格走 placeholder 宽度规则）；smallmatrix 单元格字号
     // ×0.7（R1）。网格与标记由 matrix 模块完成——列距随单元格字号、行距随外框字号。
     const cellFontSize = node.env === 'smallmatrix' ? fontSize * 0.7 : fontSize;
-    const cellBoxes = node.cells.map((cell) => layoutRow(cell, 'cell', cellFontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box);
+    const cellBoxes = node.cells.map((cell) => layoutRow(cell, 'cell', cellFontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight).box);
     return layoutMatrixNode(node, cellBoxes, cellFontSize, fontSize);
   }
   if (node.type === 'multiline') {
@@ -229,7 +272,7 @@ function layoutNode(
     const leadingBinrel = !isCenteredEnv(node.env);
     const rowBoxes = node.rows.map((rowCells) =>
       rowCells.map((cell) =>
-        layoutRow(cell, 'cell', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, leadingBinrel).box,
+        layoutRow(cell, 'cell', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, leadingBinrel, innerMiddleHeight).box,
       ),
     );
     return layoutMultilineNode(node, rowBoxes, fontSize);
@@ -237,7 +280,7 @@ function layoutNode(
   if (node.type === 'substack') {
     // \substack：脚本尺寸（×0.7）单元格，单列居中、行距 0.05em。
     const cellBoxes = node.rows.map((row) =>
-      layoutRow(row, 'cell', fontSize * SUBSTACK_FONT_SCALE, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box,
+      layoutRow(row, 'cell', fontSize * SUBSTACK_FONT_SCALE, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight).box,
     );
     return layoutSubstackNode(node, cellBoxes, fontSize);
   }
@@ -252,14 +295,14 @@ function layoutNode(
   }
   if (node.type === 'accent') {
     // 重音：base 整字号布好，字形与定位由 accent 模块完成（宽体字形随 base 拉满）。
-    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box;
+    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight).box;
     return layoutAccentNode(node, baseBox, fontSize, metrics);
   }
   if (node.type === 'overunder') {
     // over/under：base 整字号、注记槽 0.68 倍字号布好，定位由 overunder 模块完成。
-    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box;
+    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight).box;
     const noteBox = node.note
-      ? layoutRow(node.note, 'note', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box
+      ? layoutRow(node.note, 'note', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight).box
       : undefined;
     return layoutOverUnderNode(node, baseBox, noteBox, fontSize, metrics);
   }
@@ -283,7 +326,7 @@ function layoutNode(
     // 整体包一层 'color' 盒、fill 记录前景色——后代 glyph/记号 fill 继承此色。
     // 间距类透传（\color 隐式体对外首/末边缘）由 spacing.ts 边缘函数处理。
     // 数学字族语境穿过 color 节点继续向体传播（ink 与字体两管道彼此独立）。
-    const bodyBox = layoutRow(node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box;
+    const bodyBox = layoutRow(node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight).box;
     box.width = bodyBox.width;
     box.height = bodyBox.height;
     box.ascent = bodyBox.ascent;
@@ -317,7 +360,7 @@ function layoutNode(
     // body 数学模式整字号布好（体内部保留自动间距），整体包一层 'font' 盒。
     // 字形解析在 symbol/function 叶处按 mathFamily 完成（体现族/字重/体式/映射）。
     const bodyBox = layoutRow(
-      node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, node.family,
+      node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, node.family, false, innerMiddleHeight,
     ).box;
     box.width = bodyBox.width;
     box.height = bodyBox.height;
@@ -330,7 +373,7 @@ function layoutNode(
     // 整体包一层 'pmb' 盒、textShadow 记录叠影参数——后代 glyph 继承此叠影；
     // 体盒度量不变（shadow 不参与布局）。字体语境穿过 pmb 继续向体传播。
     const bodyBox = layoutRow(
-      node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily,
+      node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight,
     ).box;
     box.width = bodyBox.width;
     box.height = bodyBox.height;
@@ -344,7 +387,7 @@ function layoutNode(
       : role === 'sub' || role === 'sup' ? fontSize * 0.68
       : node.type === 'frac' && node.style === 'text' ? fontSize * FRAC_TEXT_SCALE
       : fontSize;
-    return layoutRow(row, role, size, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily).box;
+    return layoutRow(row, role, size, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight).box;
   });
   box.children = slots;
   const first = slots[0];
@@ -402,13 +445,37 @@ function layoutNode(
       break;
     }
     case 'delimiters': {
-      const body = first;
       const openEntry = getDelimiter(node.open);
       const closeEntry = getDelimiter(node.close);
       if (openEntry === undefined || closeEntry === undefined) {
         throw new Error('unknown delimiter in layout: ' + node.open + ' / ' + node.close);
       }
-      const height = node.stretchy ? body.height + fontSize * 0.2 : fontSize;
+      // T5-B1：组内含 `\middle` 时两遍布局——第一遍（slots）已量出内容高度，
+      // 据此定目标高度；第二遍只给本组 body 传 middleHeight=targetHeight，
+      // 中缀字形与左右同高拉伸。目标高度直接复用第一遍结果，**不得**用第二遍
+      // body 高度重算或再叠加 0.2em（防膨胀漂移）；第二遍不再触发重排。
+      // 无中缀路径保持原单遍结果（零几何 diff）。
+      const middleTarget = node.stretchy && rowContainsMiddle(node.body)
+        ? first.height + fontSize * 0.2
+        : undefined;
+      let body = first;
+      if (middleTarget !== undefined) {
+        // 第二遍：边界子树复用第一遍的盒（见 {@link boundaryReuse}），只重排本组
+        // 直接受 middleHeight 影响的行；退出时恢复上一层复用表，不动外层两遍布局。
+        const previousReuse = boundaryReuse;
+        boundaryReuse = collectBoundaryBoxes(first);
+        try {
+          body = layoutRow(
+            node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, middleTarget,
+          ).box;
+        } finally {
+          boundaryReuse = previousReuse;
+        }
+      }
+      if (body !== first) {
+        box.children = [body];
+      }
+      const height = middleTarget ?? (node.stretchy ? body.height + fontSize * 0.2 : fontSize);
       if (isLegacyParenDelimiter(node.open) && isLegacyParenDelimiter(node.close)) {
         // 存量路径（`(`/`[` 组，含 \left/\right 伸缩）：SVG 路径绘制，几何与 5-I11 前逐位一致。
         const markWidth = fontSize * 0.3;
@@ -492,6 +559,27 @@ function layoutNode(
       box.fontFamily = FORMULA_FONT_FAMILY;
       break;
     }
+    case 'middle': {
+      // T5-B1：中缀定界符——与左右同高（middleHeight 由本层 delimiters 两遍布局传入）；
+      // 边界内（\frac/矩阵/嵌套组）middleHeight 为 undefined → 自然字形高度。
+      // `\middle.` 为空定界符（KaTeX makeNullDelimiter 口径）：零宽、无 text、不拉伸。
+      const entry = getDelimiter(node.delimiter);
+      if (entry === undefined) {
+        throw new Error('unknown delimiter in layout: \\middle' + node.delimiter);
+      }
+      if (entry.glyph === '') {
+        break;
+      }
+      const glyph = measureDelimiterGlyph(entry.glyph, fontSize, middleHeight, metrics);
+      box.width = glyph.width;
+      box.height = glyph.height;
+      box.ascent = glyph.height / 2;
+      box.text = entry.glyph;
+      box.fontSize = glyph.fontSize;
+      box.fontStyle = 'normal';
+      box.fontFamily = FORMULA_FONT_FAMILY;
+      break;
+    }
     case 'group':
       box.width = first.width;
       box.height = first.height;
@@ -510,6 +598,53 @@ function layoutNode(
 /** 旧路径可绘制的 4 个字面定界符（`(`/`)`/`[`/`]`）。 */
 function isLegacyParenDelimiter(delimiter: string): delimiter is '(' | ')' | '[' | ']' {
   return delimiter === '(' || delimiter === ')' || delimiter === '[' || delimiter === ']';
+}
+
+/** `\middle` 两侧的固定间距（KaTeX `lspace/rspace="0.05em"`，T5-B1）。 */
+const MIDDLE_GAP_EM = 0.05;
+
+/**
+ * T5-B1：中缀搜集与 `middleHeight` 透传的共同边界——`\frac` 实参、矩阵类
+ * （matrix/multiline/substack）与嵌套 `delimiters`。KaTeX 在这些上下文里的
+ * `\middle` 合法但不取外层伸缩高度、上下文间距 0em（§7.1 oracle），故两处
+ * 判定共用同一张边界表，避免搜集与透传口径漂移。
+ */
+function isMiddleBoundary(node: FormulaNode): boolean {
+  switch (node.type) {
+    case 'frac':
+    case 'matrix':
+    case 'multiline':
+    case 'substack':
+    case 'delimiters':
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** 行内是否含 `\middle` 原子（不穿透 {@link isMiddleBoundary} 边界）。 */
+function rowContainsMiddle(row: FormulaRow): boolean {
+  return row.children.some((child) => nodeContainsMiddle(child));
+}
+
+function nodeContainsMiddle(node: FormulaNode): boolean {
+  if (node.type === 'middle') {
+    return true;
+  }
+  if (isMiddleBoundary(node)) {
+    return false;
+  }
+  return getChildRows(node).some(({ row }) => rowContainsMiddle(row));
+}
+
+/** `\middle` 是否有可见字形（`\middle.` 为空定界符，不加 0.05em）。 */
+function isVisibleMiddle(node: FormulaNode): boolean {
+  return node.type === 'middle' && (getDelimiter(node.delimiter)?.glyph ?? '') !== '';
+}
+
+/** T5-B1：相邻原子含可见 `\middle` 时两侧各 0.05em；否则交回通用类间距表。 */
+function middleGapEm(previous: FormulaNode, current: FormulaNode): number | undefined {
+  return isVisibleMiddle(previous) || isVisibleMiddle(current) ? MIDDLE_GAP_EM : undefined;
 }
 
 /** 路径形状按开/闭对称归一：`)` 同 `(`，`]` 同 `[`（left 标志决定镜像）。 */
