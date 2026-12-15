@@ -207,18 +207,25 @@ describe('T5-B2 \\Set', () => {
     expect(middles(aliasedBraket)).toHaveLength(2);
   });
 
-  it('executes a \\let declared inside the argument before scanning (§7.6)', () => {
-    // 实参内声明：未修前扫描先把 RHS 的 `\Braket` 当嵌套 helper 展开并吃掉紧随的 `\BB`，
-    // 主循环读到的别名体变成被改写的 `\left`，整式报 invalid-character（expected a delimiter）。
-    // KaTeX v0.19.1 对这一形态报 `Undefined control sequence: \BB`（`\let` 在宏实参内不生效），
-    // 本引擎支持它，属登记的扩展（派单 §7.6），不与 KaTeX 对齐。
-    const innerBraket = roundTrip('\\Set{\\let\\BB=\\Braket \\BB{a|b}|c}');
-    expect(innerBraket).toBe('\\left\\{\\:\\left\\langle a\\,\\middle\\vert\\,b\\right\\rangle\\;\\middle\\vert\\;c\\:\\right\\}');
-    expect(middles(innerBraket)).toHaveLength(2);
+  it('keeps \\let order and brace scoping while rewriting bars (§7.6)', () => {
+    // 预审 782577e1：实参扫描不得提前执行 `\let`（曾试过，别名被提前写进活动命名空间，
+    // 导致左侧 `\BB` 也被改成新值、花括号内的声明泄漏到外层）。现在声明留给主循环按序执行。
+    expect(roundTrip('\\let\\BB=x \\set{\\BB|\\let\\BB=y \\BB}')).toBe('\\{\\,x\\mid y\\,\\}');
+    expect(roundTrip('\\let\\BB=x \\set{{\\let\\BB=y \\BB}|z}\\BB')).toBe('\\{\\,{y}\\mid z\\,\\}x');
+  });
 
-    const innerSet = roundTrip('\\Braket{\\let\\BB=\\Set \\BB{a|b}|c}');
-    expect(innerSet).toBe('\\left\\langle\\left\\{\\:a\\;\\middle\\vert\\;b\\:\\right\\}\\,\\middle\\vert\\,c\\right\\rangle');
-    expect(middles(innerSet)).toHaveLength(2);
+  it('leaves a helper alias declared inside the argument as a known limitation (§7.6)', () => {
+    // 已知限制（不修，随长尾宏兼容项）：实参内声明带参 helper 别名时，扫描先把 RHS 的
+    // `\Braket` 当嵌套 helper 展开并吃掉紧随的 `\BB`，别名体变成被改写的 `\left`。
+    // KaTeX v0.19.1 同样不支持该形态（`Undefined control sequence: \BB`）。
+    for (const [source, position] of [
+      ['\\Set{\\let\\BB=\\Braket \\BB{a|b}|c}', 13],
+      ['\\Braket{\\let\\BB=\\Set \\BB{a|b}|c}', 16],
+    ] as ReadonlyArray<readonly [string, number]>) {
+      const failure = mustFail(source);
+      expect(failure.type, source).toBe('invalid-character');
+      expect(failure.position, source).toBe(position);
+    }
   });
 });
 

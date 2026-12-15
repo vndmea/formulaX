@@ -1228,14 +1228,6 @@ function scanBraketArg(
     const tok = source[k];
     if (tok.kind === 'command') {
       const name = commandName(tok);
-      if (name === 'let') {
-        // 实参内声明（派单 §7.6）：先按既有 handleLet 就地执行，声明 token 不进入输出。
-        // 否则扫描会先把 RHS 的 `\Braket` 当嵌套 helper 展开并吃掉紧随的 `\BB`，
-        // 主循环读到的别名体就变成被改写的 `\left`，整式报 invalid-character。
-        // 作用域与计数规则不变：`\let` 不计数，别名注册在扫描期活动命名空间。
-        k = handleLet(source, k, ctx) - 1;
-        continue;
-      }
       const nestedKind = activeHelperKindOf(name, ctx);
       if (nestedKind !== undefined) {
         // 守卫 (a)：嵌套 helper 就地展开成自己的定界符结构，外层不再扫描其内部
