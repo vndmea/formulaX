@@ -56,6 +56,7 @@ oracle 已确认（§3.2）：`\Braket{a{b|c}d}` 中间符落在嵌套组内；`
 2. `\Braket` 实参非花括号单 token（`\Braket a`）按 KaTeX `consumeArg` 口径接受单 token；实现沿用 `readArg` 语义。
 3. `\bra@ket`/`\bra@set` 不暴露：用户直接输入 `\bra@ket{…}` / `\bra@set{…}` 当场报 **`invalid-character`**（`@` 在实参内是普通字符）。本包用两条固定用例精确断言该类型（`\bra@ket{a|b}`、`\bra@set{a|b}`），不再接受 `unsupported-command` 的宽断言（professor 2026-12-15 裁定，见 §7.3）。
 4. 序列化不保宏拼写（与既有 `\R` 口径一致），EDITOR-008 登记。
+5. 别名：`\let\BB=\Braket` 可用（定义复制带 helper，顶层与嵌套都生效）；`\def\BB{\Braket}`/`\newcommand{\BB}{\Braket}` 这类宏体别名在顶层即报 `unsupported-command`，属展开层 `emitExpandedToken` 只递归 0 参用户宏的既有边界，本包不改（§7.5 第 3 条）。
 
 ## 7. P4 冻结记录与纠偏（2026-12-14 17:20，professor-fx）
 
@@ -110,3 +111,14 @@ oracle 已确认（§3.2）：`\Braket{a{b|c}d}` 中间符落在嵌套组内；`
 | `a\mid b` | `<mo>∣</mo>`（关系符，与 `a\|b` 的 `<mi ∥>` 相对照） |
 
 结论：本引擎「首个换 `\mid`（rel）、其余保留字面 `|`（ord）」与 KaTeX 一致；两侧间距由关系符类自动给出，与 `\Set` 的 `\middle` 显式 `\,`/`\;` 不同源，无需额外拼 spacing。
+
+### 7.5 预审修复（2026-12-15，professor-fx 预审 `40cb4e60`，coder-fx）
+
+三条均在候选 `227e985` 上先复现、修后复测：
+
+1. **`\left` 后多个空白**。复现：`\Braket{\left  |x\right| | y}`（两个空格）报 `invalid-character`@15「expected a delimiter after \left」——守卫 (b) 只越过一个空白 token，第二个空格被当作定界符，真正的 `|` 被改写成 `\,`。修复：逐个跳过并**保留全部**空白，再原样保留紧随的定界符 token（与 `parse.ts` `readDelimiterToken` 的 `skipWhitespace` 同口径）。覆盖两个空格、制表符、换行三种。
+   - oracle 事实（补测）：KaTeX v0.19.1 对 `\Braket{\left|x\right|}` 即使**无空格**也报错——braket 实现把 `|` 重定义为展开成 `\mskip` 的宏，`\left` 取不到定界符。故守卫 (b) 仍是 §7.2 登记的有意差异（KaTeX ERR / FormulaX 接受），本修复只让该差异在空白形态下也成立。
+2. **嵌套展开绕过计数**。复现：1 个外层 + 1000 个嵌套 `\Set`（共 1001 次展开）仍成功；嵌套分支直调 `emitHelper`，未走 `guardExpansion`。修复：嵌套分支先 `guardExpansion(tok.pos, ctx)` 再展开，与顶层共用 `ctx.expansions`。验收：1 外层 + 999 嵌套（=1000）成功；改 1000 嵌套（=1001）报 `macro-expansion-limit`。
+3. **`\let` 别名**。复现：`\let\BB=\Braket \Set{\BB{a|b}|c}` 原输出 `\left\{\:\left\langle a\;\middle\vert\;b\right\rangle|c\:\right\}`——外层 `\Set` 抢走内层首个 `|` 改成 `\;`，自己的 `|` 反而不改。修复：嵌套识别不用硬编码名单，改按活动宏定义查 `ctx.ns.get(name).helper`（`\let` 复制定义时带 helper）。修后与 KaTeX 一致：`\left\{\:\left\langle a\,\middle\vert\,b\right\rangle\;\middle\vert\;c\:\right\}`。oracle：`\let`/`\def`/`\newcommand` 三种别名形态在 KaTeX 结果相同。
+   - 限制（既有，非本包引入）：把 helper 写进宏体的写法（`\def\BB{\Braket}`、`\newcommand{\BB}{\Braket}`）在**顶层**即报 `unsupported-command`@体内 `\Braket`——`emitExpandedToken` 只递归 0 参用户宏，不展开内置函数宏。属展开层既有边界，本包不改（见 §6 第 5 条）。
+4. **注释口径**：`symbols.ts` 的 `mid` 注释区分源码字符 `|`（U+007C）与展开后的渲染字形 ∣（U+2223）；`gullet.ts` 私有助手注释统一为 `invalid-character`。
