@@ -188,7 +188,7 @@ const PREDEFINED_MACROS: readonly BuiltinMacroSpec[] = [
   // 剔除 \lq（反引号）与 \rq（prime 语义，非别名）；序列化保存展开后形式。
   // T5-B2（KaTeX macros.ts:925-976 braketHelper）：\Braket/\Set/\set 为 JS 函数宏，
   // 实参须按分隔竖线改写，字符串宏表无法表达，改由 expandBraketHelper 展开。
-  // 三者 literal 仅占位；\bra@ket/\bra@set 不登记（用户直接写仍报 unsupported-command）。
+  // 三者 literal 仅占位；\bra@ket/\bra@set 不登记（用户直接写报 invalid-character，派单 §6 第 3 条）。
   { name: 'Braket', literal: '', numArgs: 1, helper: 'braket' },
   { name: 'Set', literal: '', numArgs: 1, helper: 'set' },
   { name: 'set', literal: '', numArgs: 1, helper: 'smallset' },
@@ -1144,8 +1144,10 @@ function expandBuiltinWithArgs(
  * ------------------------------------------------------------------------- */
 
 /**
- * 定界符命令（守卫 (b)，派单 §7 纠偏 2）：紧随的 1 个 token 是定界符实参，
+ * 定界符命令（守卫 (b)，派单 §7 纠偏 2）：跳过全部空白后紧随的 1 个 token 是定界符实参，
  * 不得当作分隔竖线替换（`\Braket{\left|x\right|}` 的两根内层竖线必须保留）。
+ * 空白须逐个跳过、全部保留：与 parse 层 `skipWhitespace` 同口径，`\left  |` 的第二个空格
+ * 若被当成定界符，真正的 `|` 就会被误改写（预审 40cb4e60 第 1 条）。
  */
 const DELIMITER_ARG_COMMANDS: ReadonlySet<string> = new Set([
   'left', 'right', 'middle',
@@ -1170,18 +1172,14 @@ function isVertCommandTok(tok: GulletToken | undefined): boolean {
   return tok !== undefined && tok.kind === 'command' && tok.raw === '\\|';
 }
 
-/** helper 名 → 助手种类（`\bra@ket`/`\bra@set` 不登记，故不在表内）。 */
-function helperKindOf(name: string): BraketHelperKind | undefined {
-  if (name === 'Braket') {
-    return 'braket';
-  }
-  if (name === 'Set') {
-    return 'set';
-  }
-  if (name === 'set') {
-    return 'smallset';
-  }
-  return undefined;
+/**
+ * helper 名 → 助手种类：按**活动宏定义**解析，`\let\BB=\Braket` 这类别名一并生效
+ * （`\let` 复制定义时带 helper）；重定义遮蔽内置 helper 时按用户定义处理。
+ * `\bra@ket`/`\bra@set` 不登记，故不在表内。
+ */
+function activeHelperKindOf(name: string, ctx: ExpandContext): BraketHelperKind | undefined {
+  const def = ctx.ns.get(name);
+  return def !== undefined && def.helper !== undefined ? def.helper : undefined;
 }
 
 /** 生成一次 helper 的完整展开（外层定界符 + 改写实参 + 收尾定界符）并追加到 out。 */
@@ -1190,6 +1188,7 @@ function emitHelper(
   arg: GulletToken[],
   base: number,
   out: GulletToken[],
+  ctx: ExpandContext,
 ): void {
   // 控制字后若紧跟字母会被读成更长的控制字（`\langlea`），故左定界符尾部留一个空格。
   if (kind === 'braket') {
@@ -1199,7 +1198,7 @@ function emitHelper(
   } else {
     out.push(...tokensAt('\\{\\,', base));
   }
-  scanBraketArg(arg, kind, out);
+  scanBraketArg(arg, kind, out, ctx);
   if (kind === 'braket') {
     out.push(...tokensAt('\\right\\rangle', base));
   } else if (kind === 'set') {
@@ -1216,31 +1215,35 @@ function emitHelper(
  * - set（`\Set`）：仅首个命中；`||` 合并为 `\;\middle\Vert\;`，单个 `\|` 也变 `\Vert` 但只吃一个，
  *   单个 `|` 变 `\;\middle\vert\;`；
  * - smallset（`\set`）：仅首个字面 `|` 变 `\mid`；`||` 不合并；`\|` 不处理。
+ * 嵌套 helper（含 `\let` 别名）就地展开并计入展开计数（预审 40cb4e60 第 2、3 条）。
  */
 function scanBraketArg(
   source: GulletToken[],
   helper: BraketHelperKind,
   out: GulletToken[],
+  ctx: ExpandContext,
 ): void {
   let replaced = false;
   for (let k = 0; k < source.length; k += 1) {
     const tok = source[k];
     if (tok.kind === 'command') {
       const name = commandName(tok);
-      const nestedKind = helperKindOf(name);
+      const nestedKind = activeHelperKindOf(name, ctx);
       if (nestedKind !== undefined) {
         // 守卫 (a)：嵌套 helper 就地展开成自己的定界符结构，外层不再扫描其内部
         // （外层 one=true 若先吃掉内层首个竖线就会算错）。不加花括号，避免多出组节点。
+        // 与顶层展开共用同一计数器：1001 次 helper 展开即 macro-expansion-limit。
+        guardExpansion(tok.pos, ctx);
         const nested = readArg(source, k + 1);
-        emitHelper(nestedKind, nested.arg, tok.pos, out);
+        emitHelper(nestedKind, nested.arg, tok.pos, out, ctx);
         k = nested.index - 1;
         continue;
       }
       if (DELIMITER_ARG_COMMANDS.has(name)) {
-        // 守卫 (b)：命令本体 + 紧随的 1 个定界符 token 原样保留。
+        // 守卫 (b)：命令本体 + 全部空白 + 紧随的 1 个定界符 token 原样保留。
         out.push(tok);
         let m = k + 1;
-        if (m < source.length && isSpaceTok(source[m])) {
+        while (m < source.length && isSpaceTok(source[m])) {
           out.push(source[m]);
           m += 1;
         }
@@ -1311,7 +1314,7 @@ function expandBraketHelper(
   const helper = def.helper as BraketHelperKind;
   const read = readArg(tokens, i + 1);
   const out: GulletToken[] = [];
-  emitHelper(helper, read.arg, refTok.pos, out);
+  emitHelper(helper, read.arg, refTok.pos, out, ctx);
   tokens.splice(i, read.index - i, ...out);
   return i;
 }

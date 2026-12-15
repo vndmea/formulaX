@@ -118,6 +118,15 @@ describe('T5-B2 \\Braket', () => {
     expect(middles(latex)).toHaveLength(1);
   });
 
+  it('skips every whitespace token after \\left (guard b, pre-review 40cb4e60)', () => {
+    // 预审第 1 条：原实现只越过一个空白 token，第二个空格被当成定界符、真正的 `|` 被误改写。
+    const expected = '\\left\\langle\\left|x\\right|\\,\\middle\\vert\\,y\\right\\rangle';
+    expect(roundTrip('\\Braket{\\left  |x\\right| | y}')).toBe(expected);
+    expect(roundTrip('\\Braket{\\left\t|x\\right| | y}')).toBe(expected);
+    expect(roundTrip('\\Braket{\\left\n|x\\right| | y}')).toBe(expected);
+    expect(middles(expected)).toHaveLength(1);
+  });
+
   it('expands a nested \\Braket per instance (guard a)', () => {
     const latex = roundTrip('\\Braket{\\Braket{a|b}|c}');
     expect(latex).toBe('\\left\\langle\\left\\langle a\\,\\middle\\vert\\,b\\right\\rangle\\,\\middle\\vert\\,c\\right\\rangle');
@@ -167,6 +176,18 @@ describe('T5-B2 \\Set', () => {
     const group = root.children.find((node) => node.type === 'delimiters');
     expect(group).toBeDefined();
     expect((group as unknown as { stretchy: boolean }).stretchy).toBe(true);
+  });
+
+  it('resolves a \\let alias of a helper on the nested path (pre-review 40cb4e60)', () => {
+    // 预审第 3 条：`\let` 复制定义时带 helper，嵌套扫描须按活动宏定义解析，
+    // 否则外层 `\Set` 会误吞内层首个 `|`（内层 spacing 错成 `\;`、外层竖线反而不改）。
+    const aliased = roundTrip('\\let\\BB=\\Braket \\Set{\\BB{a|b}|c}');
+    expect(aliased).toBe('\\left\\{\\:\\left\\langle a\\,\\middle\\vert\\,b\\right\\rangle\\;\\middle\\vert\\;c\\:\\right\\}');
+    expect(middles(aliased)).toHaveLength(2);
+
+    const aliasedBraket = roundTrip('\\let\\BB=\\Braket \\Braket{\\BB{a|b}|c}');
+    expect(aliasedBraket).toBe('\\left\\langle\\left\\langle a\\,\\middle\\vert\\,b\\right\\rangle\\,\\middle\\vert\\,c\\right\\rangle');
+    expect(middles(aliasedBraket)).toHaveLength(2);
   });
 });
 
@@ -222,6 +243,21 @@ describe('T5-B2 \\mid 符号登记', () => {
     expect(getSymbol('mid')!.glyph).toBe(String.fromCodePoint(0x2223));
     expect(getSymbol('mid')!.glyph).not.toBe('|');
     expect(roundTrip('|')).toBe('|');
+  });
+});
+
+describe('T5-B2 嵌套展开计入同一计数器', () => {
+  it('counts nested helper expansions against macro-expansion-limit (pre-review 40cb4e60)', () => {
+    // 预审第 2 条：原实现的嵌套 `emitHelper` 直调绕过 guardExpansion，1001 次展开也不报错。
+    const build = (n: number): string => '\\Braket{' + '\\Set{a|b}'.repeat(n) + '}';
+    // 1 个外层 + 999 个兄弟嵌套 = 1000 次，正好在上限内。
+    expect(parseLatex(build(999)).ok).toBe(true);
+    // 第 1000 个嵌套（总计 1001 次）触发上限。
+    const over = parseLatex(build(1000));
+    expect(over.ok).toBe(false);
+    if (!over.ok) {
+      expect(over.diagnostics[0].type).toBe('macro-expansion-limit');
+    }
   });
 });
 

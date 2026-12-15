@@ -136,7 +136,8 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('perp', '⊥', 'rel'),
   symbolEntry('parallel', '∥', 'rel'),
   // 5-I16（T5-B2）`\set` 首个分隔竖线的展开目标：关系符、不可伸缩（KaTeX `\mid` 同口径）。
-  // 与字面 `|`（U+007C）、定界符 `\vert`（`delimiters.ts`，可伸缩 ord）都不同，勿混淆。
+  // 区分三者，勿混同：源码字符仍是 `|`（U+007C）；展开后的渲染字形为 ∣（U+2223，与 `\mid` 同形）；
+  // 定界符 `\vert`（`delimiters.ts`）同为 U+2223 但属可伸缩 ord，语义与伸缩性都不同。
   symbolEntry('mid', '∣', 'rel'), // U+2223
   symbolEntry('prec', '≺', 'rel'),
   symbolEntry('succ', '≻', 'rel'),
