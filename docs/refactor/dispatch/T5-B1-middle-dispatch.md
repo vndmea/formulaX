@@ -92,6 +92,18 @@
 
 **B1 `\middle.`：保留空定界符语义**——无可见字形、不参与拉伸、不叠加两侧各 `0.05em` 自动间距，序列化保留 `\middle.` 拼写。依据：KaTeX v0.19.1 HTML 支路走 `makeNullDelimiter`（实测 `\left( a\middle. b\right)` → `<span class="nulldelimiter"></span>`），MathML 支路的可见点与 0.05em 不作为视觉口径。`\middle|` 等非空字形仍按 0.05em 与左右同高拉伸。
 
+### 7.3 professor 补充裁定（2026-12-15，高度与作用域）
+
+**裁定 A（采纳）：`\frac`/矩阵类与嵌套定界符的既定透传边界保持不变。** 分数、矩阵内的 `\middle` **不跟随外层拉伸**，沿用当前自然字号与间距规则。
+
+**依据（professor 实测，收口 coder 的误读）**：KaTeX `delimsizing.ts:212-260,318-331` 只替换本层直接 `isMiddle` 盒；`buildCommon.ts:553-572` 的 `pstrut` 是**基线定位支柱**，不是字形高度。用 `\rule{0pt}{6em}` 撑高外层后实测：顶层 `\middle|` 与左右均 **11.4em**；分数/矩阵内 `\middle|` 实际 **1.2em**（`isMiddle` 仍在，`pstrut` 3.2em 与 `\big|` 相同），`height+depth` 与 SVG `height` 一致。故 coder 由 `pstrut` 3.2em 得出「KaTeX 跟随外层」的结论作废。
+
+**登记差异**：KaTeX 内层竖线固定 size 1（按项目度量口径 ≈ `1.2em`），本项目取自然字号 `1em`；不追求逐像素对齐，作为已登记差异交 QA，不按缺陷处理。
+
+**撤回**：① 「KaTeX 内层 `\middle` 跟随外层拉伸」；② 由退化样例（分子/单元格内只有 `\middle`、无相邻原子）推出的「上下文间距 0em」通用断言——该样例无法证明相邻原子的实际间隙。组 body 级 0.05em（MathML `lspace/rspace`）继续有效。
+
+**作用域要求（实现）**：边界盒缓存必须限定在**单次顶层 `layoutFormula` 调用**内，不得跨 `measureText` 回调重入共享模块状态（同一 doc 不同字号会取错盒）；采集时遇到可复用边界即可停止下钻；保留深嵌套度量计数守护（不计墙钟）。
+
 ### 9. 实现前代码定位（2026-12-14 18:45，coder-fx 预研；仅文档，未动产品代码）
 
 逐包实现时按下列锚点改，`T5-A` 推送后即可开工。行号以 `e359e53` 为准，实现时以实际内容为准。
@@ -117,3 +129,51 @@
 3. `\middle` 在 `\frac`/矩阵实参/花括号组内**合法**（同一闭包深度计数天然穿透），但其高度**不跟外层组拉伸**（`middleHeight` 不透传、`containsMiddle` 不搜集），上下文类间距 0em。
 4. `\middle|^2` 可挂角标：`canAttachScript`（`nodes.ts:147`）`default: return true`，新 `middle` 类型天然落 default，**无需放行**（`parse.ts:130` 会照常并入 `scripts`），与 KaTeX 一致。
 5. 存量 `\left…\right`（无 `\middle`）必须**零几何 diff**：`containsMiddle` 为假时走原单遍路径，不得改变既有输出。
+
+## 10. 实现记录（2026-12-15，coder-fx；候选见 STATUS 绑定，未推送、未自签）
+
+### 10.1 交付坐标
+
+| 项 | 值 |
+| :--- | :--- |
+| 纠偏提交 | `7d8dcc4`（§9 表按 §7 校正）、`1a56b8f`（§3 两处按 §7.3 校正，docs-only） |
+| 实现提交 | `59a791b`（9 文件 +648/−24：产品 7 文件、测试 2 文件） |
+| 修复提交 | `b155f29`（复用表限定单次 `layoutFormula`；2 文件 +43/−5）、`2195e85`（剪贴板悬空 `\middle` 包裹；2 文件 +133/−4） |
+| 产品树 | `2195e85:packages` = `08fe6d5d69ff8d81ceff4eacb9143394dba1ff7a`（docs 回写提交不改 `packages/`，验收绑此树） |
+| 待推范围 | `2ad22218..2195e85` 共 5 笔（`7d8dcc4`、`1a56b8f`、`59a791b`、`b155f29`、`2195e85`；其后 §10 回写 docs 再 +1），`git rev-list --count` 实测 |
+
+文件哈希（SHA-256 前 16 位，绑 `2195e85`）：`kernel/types.ts` `62DFAE3CD8C0ADC6` · `kernel/nodes.ts` `E8C5E2B064EA92B4` · `kernel/session.ts` `3AC4DB9D03673CE5` · `kernel/latex/parse.ts` `1B5BE9037285EB4D` · `kernel/latex/serialize.ts` `70FB26A75D6D55AE` · `layout/layout.ts` `09C6A0B63244E10D` · `layout/spacing.ts` `FCD2118D2BD5262C` · `view/draw.ts` `88B025DB5DA56BC4` · `test/t5-b1-middle.test.ts` `25A7B93BBF9BD012` · `test/t5-b1-middle.dom.test.ts` `3613E68EC960A6F2`。
+
+### 10.2 实现要点（与 §7/§7.3 冻结逐条对应）
+
+1. **节点**：`FormulaMiddleNode { type:'middle'; id; delimiter }`（`types.ts`），并入 `FormulaNode` 联合；`nodes.ts` 工厂与穷举处补齐。
+2. **解析**：`leftRightDepth` 在 `readDelimiterToken('\\left', true)` **之后** `+=1`，`\right` 读完实参 `-=1`（`try/finally`，异常不回滚泄漏）；`middle` 在深度 0 报 `unexpected-close`，位置取 `\middle` 的 `\` 起点，文案 `\middle without preceding \left`；深度计数穿透 `\frac`/矩阵/花括号组（§7.1 实测合法）。
+3. **序列化**：`case 'middle': '\\middle' + node.delimiter`，保持导入拼写（`\vert` 不折叠为 `|`）；控制字后接字母的分隔空格沿用 `CONTROL_WORD_END` 规则。
+4. **布局两遍**：`delimiters` 组若 `node.stretchy && rowContainsMiddle(body)`，取 `middleTarget = first.height + fontSize*0.2`，第二遍只给本组 body 传 `middleHeight`；`middleTarget` 直接用于 `height` 与左右字形，**不用**第二遍 `body.height` 重算。无中缀、非伸缩组走原单遍路径（既有零几何 diff）。
+5. **透传边界**：`isMiddleBoundary`（`frac|matrix|multiline|substack|delimiters`）同时驱动 `rowContainsMiddle`/`nodeContainsMiddle` 的搜集与 `innerMiddleHeight` 的透传，两处口径不会漂移。按 §7.3 裁定 A，这些上下文内的 `\middle` 取自然字号、不跟随外层拉伸。
+6. **中缀字形**：`glyph===''`（`\middle.`）→ 零宽、无 `text`、不拉伸、不加空隙；其余走 `measureDelimiterGlyph(glyph, fontSize, middleHeight, metrics)`，`box.text` 由 `draw.ts` 文本白名单（新增 `middle`）绘制。
+7. **行内间距**：`layoutRow` 在 `middleHeight !== undefined`（= 本组第二遍）时对含可见 `\middle` 的相邻对给 `MIDDLE_GAP_EM = 0.05`，显式 `spacing` 原子在场时由既有守卫让位；不扩 `MathClass` 表（`spacing.ts` 的 `middle` 归 `ord`）。按 §7.3 撤回了「`\frac`/矩阵内上下文间距 0em」的通用说法（退化样例无法证明），该处不设间距断言。
+8. **性能（在途预审缺陷，已修）**：第二遍原本逐层重入内层组两遍布局，最深层工作量 ≈2^深度。现在第二遍前用 `collectBoundaryBoxes(first)` 建立 `nodeId → 第一遍实测盒` 的复用表，`layoutNode` 对边界节点直接返回浅拷贝（`x/y` 归零交给新父行），`try/finally` 保存恢复上一层表；采集遇到边界节点即记录并停止下钻。边界子树按冻结口径一律不接 `middleHeight`，复用与重算几何逐位相同。
+9. **作用域隔离（§7.3 要求，`b155f29`）**：`layoutFormula` 入口保存并清空复用表、出口 `finally` 恢复，保证 `metrics.measureText` 回调里重入布局（同一文档不同字号、或另一份文档）时内层从空表开始，不会按相同 `nodeId` 取到外层字号的盒。回归 `scopes the boundary reuse table to a single layoutFormula call`：第二遍度量 `\middle` 字形时以 16 号字重入，断言内层 `\frac` 盒与同字号独立布局逐值相同；去掉入口清空后该用例实测取到外层 32 号字盒（84.2 vs 42.6），确认断言有效。
+10. **有界性证据（不计墙钟）**：计数 `measureText` 调用，深度 2/4/6/8/10/12 → **8/14/20/26/32/38**（每层 +3，线性）；修前同用例 d8/d4 = **16.7**（≈2⁴）。用例 `keeps the measurement count bounded on deep nesting (no 2^depth)`。
+11. **剪贴板（在途预审缺陷，已修，`2195e85`）**：`copySelection` 原本把选区行片段当根序列化，选中 `\left(a\middle|b\right)` 里的 `a\middle|b` 复制得到裸命令，同一编辑器粘贴即被 `parseLatex` 顶层规则拒绝。现在仅当**片段内**存在没有自带伸缩定界符包裹的 `\middle` 时，用空定界符 `\left. … \right.` 包住整段（`\left.` 为与 `\middle.` 同表的空字形项）。归属口径与解析一致：词法上最近的 `\left` 即归属，`\frac`/矩阵/花括号组不切断归属，因此只在片段自带的伸缩定界符处停止下钻；完整定界符组与不含中缀的复制输出不变。裸命令诊断保持严格（`unexpected-close` @ `\middle` 起点），粘贴失败仍是原子操作。
+
+### 10.3 新增用例
+
+- `test/t5-b1-middle.test.ts`（29 例）：往返 9 组（含 `\middle\vert` 控制字拼写、嵌套归属、花括号组、`\frac`/矩阵内合法、`\middle|^2`、`\noexpand\middle`）、拒绝 5 组（裸用 @1、`\right` 之后、未闭合、非法实参、坏 `\left` 不泄漏深度）、布局 8 组（拉伸字号、中线居中、存量括号组、`\middle.` 零宽、0.05em 两侧、`\frac`/矩阵内自然高度、花括号组与角标拉伸、嵌套归属 38.4/44.8、无中缀 90.6）、性能与作用域 2 组（深嵌套度量计数有界、复用表单次调用隔离）、剪贴板 4 组（悬空中缀包裹后同编辑器粘贴→保存→重开逐字一致、`\frac` 分子内悬空同样包裹、完整组与无中缀不包裹、裸命令诊断仍严格且粘贴失败原子）、定界符表 2 组。
+- `test/t5-b1-middle.dom.test.ts`（6 例）：字形绘制、`\middle\Vert`、`\middle.` 无 `<text>`、高体同字号、控制字拼写、角标。
+- 旧断言修改：无。
+
+### 10.4 门禁实测（绑 `2195e85` 产品树 `08fe6d5d…`）
+
+`npm run typecheck` 0 · `npm run lint` 0 · `npm test` **61 文件 / 959 用例**（基线 59/924，+2 文件/+35 用例）· `npm run build:packages` Done · `npm run test:kernel-domfree` PASS（dot 入口 DOM-free）· `npm run test:browser:formula-editor` **39 passed** · `npm run test:browser:runtime` **13 passed** · `npm run test:browser:host-ckeditor5` **26 passed** · 旧入口七路径（`packages/ckeditor5`、`packages/ckeditor5-next`、`packages/editor`、`packages/renderer`、`packages/runtime`、`apps/ckeditor5-demo`、`apps/host-ckeditor5-demo`）× 基线 `d9ab7b2`/`216f98c`/`e09b195` = **21/21 零 numstat**。
+
+### 10.5 已知差异与已裁事项
+
+1. **已裁（§7.3 裁定 A）**：`\frac`/矩阵类与嵌套定界符内的 `\middle` 不跟随外层拉伸，取自然字号与现行间距规则。**登记差异**：KaTeX 内层竖线为固定 size 1（按项目度量口径 ≈`1.2em`），本项目取自然字号 `1em`；不追求逐像素对齐，交 QA 作为已知差异、不按缺陷处理。作废：coder 曾据 `pstrut 3.2em` 推断「KaTeX 内层跟随外层」（`pstrut` 是基线支柱）；由退化样例推出的「上下文间距 0em」通用断言同样撤回。
+2. **`\middle.`** 按 §7.2 裁定为空定界符（零宽、无 `<text>`、无 0.05em），与 KaTeX HTML 支路 `makeNullDelimiter` 一致；MathML 支路的可见点不作为视觉口径。
+3. **0.05em** 取值来自 KaTeX `mo` 的 `lspace/rspace` 属性（§7.1 MathML 实测），仅用于组 body 级相邻原子；未在真实浏览器里量实际间隙。
+4. `\middle` 挂在角标（`\middle|^2`）按 `canAttachScript` 默认放行，未单测 `\middle|_2` 下标形态。
+5. 环境体（`\begin{align}` 等）内的 `\middle` 合法性未单独 oracle；深度计数天然穿透，布局口径同 `\frac`/矩阵边界。
+6. **`\middle` 在脚本/`\color`/`\sum` 角标内**沿用 `middleHeight` 透传（非边界节点），按本层目标高度拉伸；未单独 oracle 对齐 KaTeX 的 size 阶梯。
+7. **剪贴板包裹的语义代价（登记，非缺陷）**：悬空 `\middle` 片段被 `\left. … \right.` 包裹后，粘贴回来会多出一层空定界符组——中缀归属与拉伸由该内层组承担，外层组的拉伸目标不再包含它，几何可能略窄于复制前。替代做法（保留选区层面的隐式上下文）会让剪贴板文本脱离编辑器后不可解析，故取显式包裹；跨编辑器粘贴优先。
