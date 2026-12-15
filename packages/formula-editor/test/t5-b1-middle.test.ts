@@ -8,9 +8,11 @@ import type { FormulaLayoutBox } from '../src/layout/types';
 /**
  * T5-B1（`\middle`，左/中/右定界符）。KaTeX v0.19.1 oracle 见派单 §7.1：
  * - `\middle` 只在未闭合 `\left` 内合法（裸用 = `unexpected-close`）；
- * - 中缀与左右定界符同高拉伸、两侧各 0.05em；
+ * - 组 body 内：中缀与左右定界符同高拉伸、两侧各 0.05em（MathML `lspace/rspace`）；
  * - `\middle.` 为空定界符（无字形、不拉伸、无间距）；
- * - `\middle` 在 `\frac`/矩阵实参/花括号组内合法；前者取自然高度、不加间距。
+ * - `\middle` 在 `\frac`/矩阵实参/花括号组内合法，按派单 §7.4 裁定取自然字号、
+ *   不跟随外层组拉伸；KaTeX 内层竖线为 size 1（≈1.2em）与项目自然字号（1em）
+ *   的差异登记在派单，不在此断言间距（旧「上下文间距 0em」由退化样例推出，已撤回）。
  */
 
 const cp = (codePoint: number): string => String.fromCodePoint(codePoint);
@@ -353,6 +355,29 @@ describe('T5-B1 layout', () => {
     const middles = findBox(layoutOf(nestedMiddle(4)), 'middle');
     expect(middles).toHaveLength(4);
     expect(outer.height).toBeGreaterThan(FONT_SIZE);
+  });
+
+  it('scopes the boundary reuse table to a single layoutFormula call', () => {
+    // professor 裁定：边界复用表不得跨 `measureText` 回调重入共享——同一文档
+    // 不同字号重入时 nodeId 相同，会取到外层字号的盒。这里在第二遍度量
+    // `\middle` 字形（第 2 次见到该字形）时以 16 号字重入布局，断言内层 `\frac`
+    // 盒与同字号单独布局逐值相同。
+    const doc = mustParse('\\left( x \\middle| \\frac{a}{b} \\right)');
+    const expected = findBox(layoutFormula(doc, metrics, { fontSize: 16 }).root, 'frac')[0];
+    let middleMeasures = 0;
+    let innerFrac: FormulaLayoutBox | undefined;
+    const reentrant = {
+      measureText: (text: string, style: { fontSize: number }) => {
+        if (text === cp(0x2223) && (middleMeasures += 1) === 2) {
+          innerFrac = findBox(layoutFormula(doc, metrics, { fontSize: 16 }).root, 'frac')[0];
+        }
+        return { width: text.length * style.fontSize * 0.5, height: style.fontSize };
+      },
+    };
+    layoutFormula(doc, reentrant, { fontSize: FONT_SIZE });
+    expect(innerFrac).toBeDefined();
+    expect(innerFrac?.height).toBe(expected.height);
+    expect(innerFrac?.width).toBe(expected.width);
   });
 });
 

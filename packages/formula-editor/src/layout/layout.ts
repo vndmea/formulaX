@@ -39,14 +39,21 @@ type MeasuredBox = MeasuredLayoutBox;
  * 边界节点（`\frac`/矩阵类/嵌套 `delimiters`）的子树不受外层 `middleHeight`
  * 影响，第二遍直接复用第一遍结果即可；否则每层组都重新进入内层组的两遍布局，
  * 深嵌套时最深层工作量按约 2^深度 增长（professor 在途预审 D 类发现）。
- * 只在同一次两遍布局内生效，离开时恢复上一层（嵌套组的第二遍各自独立）。
+ * **作用域限于单次 `layoutFormula` 调用**：入口清空、出口恢复上一层，避免
+ * `metrics.measureText` 回调里重入 `layoutFormula` 时拿到外层（可能不同字号、
+ * 甚至不同文档）的盒——nodeId 相同但字号不同会取错盒。
+ * 同一调用内嵌套组各自的两遍布局仍彼此独立（见 `delimiters` 分支的保存/恢复）。
  */
 let boundaryReuse: Map<string, MeasuredBox> | undefined;
 
-/** 从第一遍盒树收集边界节点的盒（键为 nodeId）。 */
+/**
+ * 从第一遍盒树收集边界节点的盒（键为 nodeId）。
+ * 遇到边界节点即记录并**停止下钻**：该子树整棵会被复用，其内部节点不会再被查询。
+ */
 function collectBoundaryBoxes(box: MeasuredBox, into = new Map<string, MeasuredBox>()): Map<string, MeasuredBox> {
   if (isMiddleBoundaryKind(box.kind)) {
     into.set(box.nodeId, box);
+    return into;
   }
   for (const child of box.children ?? []) {
     collectBoundaryBoxes(child, into);
@@ -66,9 +73,17 @@ export function layoutFormula(
 ): FormulaLayout {
   const fontSize = options.fontSize ?? DEFAULT_FONT_SIZE;
   const maxWidth = options.maxWidth && options.maxWidth > 0 ? options.maxWidth : Number.POSITIVE_INFINITY;
-  const { box, lines } = layoutRow(doc.root, 'root', fontSize, metrics, maxWidth);
-  const root = absoluteBox(box, 0, 0);
-  return { root, width: root.width, height: root.height, lines };
+  // T5-B1：边界复用表只在本次顶层布局内有效。`measureText` 若重入本函数
+  // （同文档不同字号、或另一份文档），内层调用必须从空表开始，不能继承外层的盒。
+  const outerReuse = boundaryReuse;
+  boundaryReuse = undefined;
+  try {
+    const { box, lines } = layoutRow(doc.root, 'root', fontSize, metrics, maxWidth);
+    const root = absoluteBox(box, 0, 0);
+    return { root, width: root.width, height: root.height, lines };
+  } finally {
+    boundaryReuse = outerReuse;
+  }
 }
 
 function layoutRow(
