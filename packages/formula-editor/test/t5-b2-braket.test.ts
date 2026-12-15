@@ -7,7 +7,9 @@ import type { FormulaDoc, FormulaNode, FormulaRow } from '../src/index';
  * T5-B2（`\Braket` / `\Set` / `\set`，KaTeX v0.19.1 `macros.ts:925-976` braketHelper）。
  *
  * 派单 §1 表 + §7.1 oracle 是唯一真值来源：
- * - `\Braket{…}`：实参内所有 `|`、`\|`、`||`、`\|\|` 都变成**一个** `\,\middle\vert\,`；
+ * - `\Braket{…}`：实参内每根分隔竖线都变成**一个** `\,\middle\vert\,`；仅相邻**字面** `|`
+ *   合并成一个（`||` → 1），两个 `\|` 命令各出一个（`\|\|` → 2，KaTeX v0.19.1 实测，
+ *   professor 2026-12-15 裁定 B2-03）；
  * - `\Set{…}`：只改**首个**；`||` 合并为 `\;\middle\Vert\;`，单个 `\|` 也变 `\Vert` 但只吃一个，
  *   单个 `|` 变 `\;\middle\vert\;`，其后竖线保持普通；
  * - `\set{…}`：只改首个字面 `|` 为 `\mid`（关系符、不可伸缩），`||` 不合并、`\|` 不处理。
@@ -96,10 +98,25 @@ describe('T5-B2 \\Braket', () => {
     expect(middles('\\Braket{a|b|c}')).toHaveLength(2);
   });
 
-  it('treats \\| and \\|\\| as one middle each (§7.1 oracle)', () => {
-    expect(roundTrip('\\Braket{a\\|b}')).toBe('\\left\\langle a\\,\\middle\\vert\\,b\\right\\rangle');
-    expect(roundTrip('\\Braket{a\\|\\|b}')).toBe('\\left\\langle a\\,\\middle\\vert\\,b\\right\\rangle');
-    expect(middles('\\Braket{a\\|\\|b}')).toHaveLength(1);
+  it('merges only adjacent literal bars, counting every other bar form separately (B2-03)', () => {
+    // KaTeX v0.19.1 `<mo>` 实测（macros.ts:925-976 + gullet `midMacro(false)` 前瞻）：
+    // | 1、|| 1、||| 2、\| 1、\|| 2、|\| 2、\|\| 2。`midMacro(false)` 只在「字面 `|` 且下一个
+    // token 文本也是 `|`」时合并；`\|` 走 `midMacro(true)` 直接产出 middleDouble、不参与合并。
+    const expected: ReadonlyArray<readonly [string, number]> = [
+      ['|', 1],
+      ['||', 1],
+      ['|||', 2],
+      ['\\|', 1],
+      ['\\||', 2],
+      ['|\\|', 2],
+      ['\\|\\|', 2],
+    ];
+    for (const [bars, count] of expected) {
+      const latex = roundTrip('\\Braket{a' + bars + 'b}');
+      expect(middles(latex), bars).toHaveLength(count);
+    }
+    expect(roundTrip('\\Braket{a||b}')).toBe('\\left\\langle a\\,\\middle\\vert\\,b\\right\\rangle');
+    expect(roundTrip('\\Braket{a\\|\\|b}')).toBe('\\left\\langle a\\,\\middle\\vert\\,\\,\\middle\\vert\\,b\\right\\rangle');
   });
 
   it('replaces a bar inside a nested brace group', () => {
@@ -188,6 +205,20 @@ describe('T5-B2 \\Set', () => {
     const aliasedBraket = roundTrip('\\let\\BB=\\Braket \\Braket{\\BB{a|b}|c}');
     expect(aliasedBraket).toBe('\\left\\langle\\left\\langle a\\,\\middle\\vert\\,b\\right\\rangle\\,\\middle\\vert\\,c\\right\\rangle');
     expect(middles(aliasedBraket)).toHaveLength(2);
+  });
+
+  it('executes a \\let declared inside the argument before scanning (§7.6)', () => {
+    // 实参内声明：未修前扫描先把 RHS 的 `\Braket` 当嵌套 helper 展开并吃掉紧随的 `\BB`，
+    // 主循环读到的别名体变成被改写的 `\left`，整式报 invalid-character（expected a delimiter）。
+    // KaTeX v0.19.1 对这一形态报 `Undefined control sequence: \BB`（`\let` 在宏实参内不生效），
+    // 本引擎支持它，属登记的扩展（派单 §7.6），不与 KaTeX 对齐。
+    const innerBraket = roundTrip('\\Set{\\let\\BB=\\Braket \\BB{a|b}|c}');
+    expect(innerBraket).toBe('\\left\\{\\:\\left\\langle a\\,\\middle\\vert\\,b\\right\\rangle\\;\\middle\\vert\\;c\\:\\right\\}');
+    expect(middles(innerBraket)).toHaveLength(2);
+
+    const innerSet = roundTrip('\\Braket{\\let\\BB=\\Set \\BB{a|b}|c}');
+    expect(innerSet).toBe('\\left\\langle\\left\\{\\:a\\;\\middle\\vert\\;b\\:\\right\\}\\,\\middle\\vert\\,c\\right\\rangle');
+    expect(middles(innerSet)).toHaveLength(2);
   });
 });
 
