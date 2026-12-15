@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseLatex, serializeFormulaDoc } from '../src/index';
+import { getSymbol } from '../src/kernel/symbols';
 import type { FormulaDoc, FormulaNode, FormulaRow } from '../src/index';
 
 /**
@@ -9,13 +10,18 @@ import type { FormulaDoc, FormulaNode, FormulaRow } from '../src/index';
  * - `\Braket{…}`：实参内所有 `|`、`\|`、`||`、`\|\|` 都变成**一个** `\,\middle\vert\,`；
  * - `\Set{…}`：只改**首个**；`||` 合并为 `\;\middle\Vert\;`，单个 `\|` 也变 `\Vert` 但只吃一个，
  *   单个 `|` 变 `\;\middle\vert\;`，其后竖线保持普通；
- * - `\set{…}`：只改首个字面 `|` 为 `\mid`，`||` 不合并、`\|` 不处理。
+ * - `\set{…}`：只改首个字面 `|` 为 `\mid`（关系符、不可伸缩），`||` 不合并、`\|` 不处理。
+ *
+ * `\set` 的类差异取自 KaTeX v0.19.1 MathML 实测（2026-12-15 补跑）：`\set{a|b|c}` →
+ * `<mo>∣</mo>`（关系符）+ `<mi mathvariant="normal">∣</mi>`（普通 ord），花括号
+ * `<mo stretchy="false">{</mo>` 不可伸缩；`\set{\set{a|b}|c}` 内外两处都是关系符。
  *
  * 守卫（派单 §7 两条纠偏）：
  * (a) 嵌套 helper 就地展开，外层不扫其内部（否则 `\Set{\Set{a|b}|c}` 的外层 one 会误吞内层首个 `|`）；
  * (b) `\left`/`\right`/`\middle`/16 条 `\big*` 后紧跟的定界符实参不当作分隔竖线。
  *
- * `\bra@ket`/`\bra@set` 不登记：用户直接写仍是未知命令（派单 §6 第 3 条）。
+ * `\bra@ket`/`\bra@set` 不登记：用户直接写固定报 `invalid-character`（派单 §6 第 3 条，
+ * professor 2026-12-15 裁定口径）。
  */
 
 function mustParse(source: string): FormulaDoc {
@@ -164,6 +170,61 @@ describe('T5-B2 \\Set', () => {
   });
 });
 
+describe('T5-B2 \\set', () => {
+  it('replaces only the first literal bar with \\mid', () => {
+    const latex = roundTrip('\\set{a|b|c}');
+    expect(latex).toBe('\\{\\,a\\mid b|c\\,\\}');
+    expect(middles(latex)).toHaveLength(0);
+    expect(collect(mustParse(latex).root, 'symbol').filter(
+      (node) => (node as unknown as { command?: string }).command === 'mid',
+    )).toHaveLength(1);
+  });
+
+  it('does not merge || and leaves \\| untouched (§7.1 oracle)', () => {
+    // `\mid` 后接非字母不加分隔空格，与 `\Set` 里的 `\middle` 同一序列化口径。
+    expect(roundTrip('\\set{a||b}')).toBe('\\{\\,a\\mid|b\\,\\}');
+    expect(roundTrip('\\set{a\\|b}')).toBe('\\{\\,a\\|b\\,\\}');
+  });
+
+  it('replaces a bar inside a nested brace group', () => {
+    expect(roundTrip('\\set{a{b|c}d}')).toBe('\\{\\,a{b\\mid c}d\\,\\}');
+  });
+
+  it('uses plain braces, not stretchy delimiters', () => {
+    const root = mustParse('\\set{a|b}').root;
+    expect(root.children.some((node) => node.type === 'delimiters')).toBe(false);
+    expect(serializeFormulaDoc(mustParse('\\set{a|b}')).startsWith('\\{\\,')).toBe(true);
+  });
+
+  it('keeps the expanded form stable across save and reopen', () => {
+    const saved = serializeFormulaDoc(mustParse('\\set{x|x>0}'));
+    const reopened = serializeFormulaDoc(mustParse(saved));
+    expect(reopened).toBe(saved);
+    expect(saved).toBe('\\{\\,x\\mid x>0\\,\\}');
+    // 重开后仍是关系符而不是字面竖线。
+    expect(saved).not.toContain('|');
+  });
+
+  it('expands nested \\set without letting the outer one steal the inner bar', () => {
+    // 守卫 (a)：内层先就地展开，外层只消费自己实参里剩下的首个 `|`（与 `\Set` 嵌套同口径）。
+    expect(roundTrip('\\set{\\set{a|b}|c}')).toBe('\\{\\,\\{\\,a\\mid b\\,\\}\\mid c\\,\\}');
+  });
+});
+
+describe('T5-B2 \\mid 符号登记', () => {
+  it('typesets \\mid directly as a relation glyph', () => {
+    expect(getSymbol('mid')).toEqual({ command: 'mid', glyph: '∣', mathClass: 'rel' });
+    expect(roundTrip('a\\mid b')).toBe('a\\mid b');
+  });
+
+  it('keeps \\mid distinct from the literal bar and the stretchy \\vert', () => {
+    // 易混对：U+2223 关系符 vs U+007C 字面竖线；\vert 只在定界符表里（ord、可伸缩）。
+    expect(getSymbol('mid')!.glyph).toBe(String.fromCodePoint(0x2223));
+    expect(getSymbol('mid')!.glyph).not.toBe('|');
+    expect(roundTrip('|')).toBe('|');
+  });
+});
+
 describe('T5-B2 既有 bra/ket 宏不受影响', () => {
   it('keeps the five bra-ket macros byte-identical', () => {
     expect(roundTrip('\\bra{x}')).toBe('\\langle{x}|');
@@ -174,9 +235,10 @@ describe('T5-B2 既有 bra/ket 宏不受影响', () => {
   });
 
   it('does not expose \\bra@ket or \\bra@set', () => {
+    // professor 裁定（§6 回写）：两个私有助手直接输入固定报 invalid-character。
     for (const source of ['\\bra@ket{a|b}', '\\bra@set{a|b}']) {
       const diagnostic = mustFail(source);
-      expect(['unsupported-command', 'invalid-character']).toContain(diagnostic.type);
+      expect(diagnostic.type).toBe('invalid-character');
     }
   });
 });

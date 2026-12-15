@@ -106,7 +106,10 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
     expect(relationSymbols.map((entry) => entry.command)).toEqual([
       'leq', 'geq', 'neq', 'approx', 'equiv', 'll', 'gg',
       'in', 'ni', 'subset', 'subseteq', 'sim', 'cong', 'propto', 'perp',
-      'parallel', 'prec', 'succ',
+      'parallel',
+      // 5-I16（T5-B2）`\set` 首个分隔竖线展开目标 1 条
+      'mid',
+      'prec', 'succ',
       // 5-I14（P14）冒号关系族 13 条
       'dblcolon', 'coloneqq', 'coloneq', 'eqqcolon', 'eqcolon',
       'colonapprox', 'colonsim', 'Coloneqq', 'Coloneq', 'Eqqcolon',
@@ -130,8 +133,8 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'imath', 'jmath', 'textregistered', 'TeX', 'LaTeX', 'KaTeX',
     ]);
 
-    // 27 + 11 + 10 + 48 + 19 + 21 = 136（阶段三 57 + S5-A 41 + 5-I14 P14 38）。
-    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 48 + 19 + 21);
+    // 27 + 11 + 10 + 49 + 19 + 21 = 137（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1）。
+    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 49 + 19 + 21);
   });
 
   it('registers every new command with its glyph and math class in the table', () => {

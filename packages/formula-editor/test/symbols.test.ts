@@ -44,7 +44,10 @@ describe('EDITOR-005 symbol tables', () => {
     expect(relationSymbols.map((entry) => entry.command)).toEqual([
       'leq', 'geq', 'neq', 'approx', 'equiv', 'll', 'gg',
       'in', 'ni', 'subset', 'subseteq', 'sim', 'cong', 'propto', 'perp',
-      'parallel', 'prec', 'succ',
+      'parallel',
+      // 5-I16（T5-B2）`\set` 首个分隔竖线展开目标 1 条
+      'mid',
+      'prec', 'succ',
       // 5-I14（P14）冒号关系族 13 条
       'dblcolon', 'coloneqq', 'coloneq', 'eqqcolon', 'eqcolon',
       'colonapprox', 'colonsim', 'Coloneqq', 'Coloneq', 'Eqqcolon',
@@ -70,8 +73,8 @@ describe('EDITOR-005 symbol tables', () => {
 
     // 阶段三 57 项 + S5-A 41 项（greekLowercase 27、greekUppercase 11、binary 9、
     // relation 18、arrow 18、misc 15）+ 5-I14 P14 38 项（binary +1、relation +30、
-    // arrow +1、misc +6）。
-    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 48 + 19 + 21);
+    // arrow +1、misc +6）+ 5-I16 T5-B2 1 项（relation +1，`\mid`）。
+    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 49 + 19 + 21);
     for (const group of symbolGroups) {
       for (const entry of group) {
         expect(SYMBOLS).toContain(entry);
