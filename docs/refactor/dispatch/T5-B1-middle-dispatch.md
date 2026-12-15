@@ -96,13 +96,15 @@
 
 逐包实现时按下列锚点改，`T5-A` 推送后即可开工。行号以 `e359e53` 为准，实现时以实际内容为准。
 
+**2026-12-15 10:0x 按 §7 冻结口径校正本表**（professor P4 GO 附言）：① 深度 `+=1` 改为「读完合法左定界符之后」，`\left` 缺参不增深度；② 第一遍算出的 `targetHeight` 同时用于左右与中缀，**不得**用第二遍 `body.height` 重算或再加 `0.2*fontSize`；③ 解析深度可穿透 `\frac`/矩阵，但 `containsMiddle` 搜集与 `middleHeight` 透传**止于** `\frac`/矩阵/嵌套 `delimiters`；④ 无中缀时保持原单遍路径。
+
 | 环节 | 文件:行 | 现状 | 本包改动 |
 | :--- | :--- | :--- | :--- |
 | 节点类型 | `src/kernel/types.ts:76`（`FormulaDelimiterSizeNode` 模板）、`:334`（`FormulaNode` 联合） | 无 `middle` | 新增 `FormulaMiddleNode { type:'middle'; id; delimiter: FormulaDelimiter }`；并入联合（穷举处会编译报错，逐一补） |
 | 工厂/序列化 | `src/kernel/nodes.ts:66`（`delimiters` case）、`createNodeId` | — | 序列化加 `case 'middle'`：`'\\middle' + node.delimiter`（原拼写，不反推 glyph） |
-| 解析 | `src/kernel/latex/parse.ts:202`（`case 'left'`）、`:205`/`:209`（`readDelimiterToken`）、`:211`（`case 'right'`）、`:359`（`readDelimiterToken`） | 无 `middle`、无深度计数 | 闭包加 `let leftRightDepth = 0`；`\left` 读**前** `+=1`、`\right` 读**后** `-=1`（`try/finally`）；新增 `case 'middle'`：`leftRightDepth===0` → `ParseError('unexpected-close', start, '\\middle without preceding \\left')`，否则造 `middle` 节点 |
-| 布局签名 | `src/layout/layout.ts:146`（`layoutNode` 5 参） | 无 `middleHeight` | 加可选参 `middleHeight?: number`；`layoutRow`/`\frac`/矩阵实参等递归调用一并透传（默认 `undefined`） |
-| 布局·定界符组 | `src/layout/layout.ts:~405`（`case 'delimiters'`）、`:412`（`isLegacyParenDelimiter` 存量分支）、`:511` | 单遍布局 | 先按现状排 `body`；`containsMiddle(body)` 时取 `targetHeight = node.stretchy ? body.height + fontSize*0.2 : undefined` **重排 body 一次**（传 `middleHeight=targetHeight`），再据重排后 `body.height` 重算 `height`/`openGlyph`/`closeGlyph`；**第二遍不再触发重排**（防循环）。`glyphHeight = max(open, close, middle)` |
+| 解析 | `src/kernel/latex/parse.ts:202`（`case 'left'`）、`:205`/`:209`（`readDelimiterToken`）、`:211`（`case 'right'`）、`:359`（`readDelimiterToken`） | 无 `middle`、无深度计数 | 闭包加 `let leftRightDepth = 0`；`\left` **读完合法定界符之后** `+=1`（`\left` 缺参不增深度，对齐 §7.3），`\right` 在其定界符读取后 `-=1`（`try/finally` 保证异常回滚）；新增 `case 'middle'`：`leftRightDepth===0` → `ParseError('unexpected-close', start, '\\middle without preceding \\left')`，否则造 `middle` 节点。深度计数**穿透** `\frac`/矩阵/嵌套组（合法），仅"外组伸缩高度传递与 `containsMiddle` 搜集"止于这些边界（见下行） |
+| 布局签名 | `src/layout/layout.ts:146`（`layoutNode` 5 参） | 无 `middleHeight` | 加可选参 `middleHeight?: number`；仅向**同一 delimiters 组内的 body 递归**透传；**传递止于** `\frac` 实参、矩阵单元格、嵌套 `delimiters`（其内部 `middle` 取 `middleHeight=undefined` → 自然高度、类间距 0em，见 §7.1） |
+| 布局·定界符组 | `src/layout/layout.ts:~405`（`case 'delimiters'`）、`:412`（`isLegacyParenDelimiter` 存量分支）、`:511` | 单遍布局 | 先按现状排 `body`；`containsMiddle(body)`（**搜集止于** `\frac`/矩阵/嵌套 `delimiters`，不穿透）时取 `targetHeight = node.stretchy ? body.height + fontSize*0.2 : undefined`，**重排 body 一次**（只给本组 body 传 `middleHeight=targetHeight`）；`targetHeight` **直接用作** open/close/middle 字形高度与最终 `height`，**不得**用第二遍 `body.height` 重算或再叠加 `0.2*fontSize`；**第二遍不再触发重排**（防循环）。`glyphHeight = max(open, close, middle)`（三者同取 `targetHeight` 时即该值） |
 | 布局·中缀 | 新增 `case 'middle'` | — | `getDelimiter`；`glyph===''`（`\middle.`）→ 零宽盒、无 `text`/`mark`、不进 0.05em；否则 `measureDelimiterGlyph(glyph, fontSize, middleHeight, metrics)`，`box.text=glyph`，与 `delimiterSize` 同口径 |
 | 行内间距 | `src/layout/layout.ts:116-130`（`layoutRow` 间距段）、`src/layout/spacing.ts:102/124`（左/右缘类）、`:150`（`interAtomGapEm`） | 按类间距 | 相邻含 `middle` 时**特判各 0.05em**（不扩 `MathClass` 表）；**显式 spacing 原子在场时让位**（沿用 `previous/current.type==='spacing'` 早退，`\middle.` 不叠加 0.05em） |
 | 间距穷举 | `src/layout/spacing.ts:50`（`mathClassOfNode` 穷举 switch） | — | 加 `middle` 分支：`'ord'`（默认类，不参与类间距；实际间距由上一行特判给） |
@@ -112,6 +114,6 @@
 **实现口径提醒**（源自 §7/§7.1/§7.2）：
 1. `\middle.` = 空定界符：无字形、不拉伸、**不加 0.05em**；序列化保留 `\middle.`。
 2. 非空 `\middle|` 与左右同高、各 0.05em。
-3. `\middle` 在 `\frac`/矩阵实参/花括号组内**合法**（同一闭包深度计数天然穿透），上下文类间距 0em（组内无相邻类间距）。
+3. `\middle` 在 `\frac`/矩阵实参/花括号组内**合法**（同一闭包深度计数天然穿透），但其高度**不跟外层组拉伸**（`middleHeight` 不透传、`containsMiddle` 不搜集），上下文类间距 0em。
 4. `\middle|^2` 可挂角标：`canAttachScript`（`nodes.ts:147`）`default: return true`，新 `middle` 类型天然落 default，**无需放行**（`parse.ts:130` 会照常并入 `scripts`），与 KaTeX 一致。
 5. 存量 `\left…\right`（无 `\middle`）必须**零几何 diff**：`containsMiddle` 为假时走原单遍路径，不得改变既有输出。
