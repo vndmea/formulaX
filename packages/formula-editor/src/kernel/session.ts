@@ -14,9 +14,10 @@ import {
   replaceSelection,
 } from './commands';
 import { FormulaHistory } from './history';
+import { createNodeId } from './ids';
 import { parseLatex } from './latex/parse';
 import { serializeFormulaDoc } from './latex/serialize';
-import { createSymbol } from './nodes';
+import { createSymbol, getChildRows } from './nodes';
 import {
   clampSelection,
   collectRequiredEmptyRows,
@@ -33,6 +34,7 @@ import type {
   FormulaDoc,
   FormulaHistoryReason,
   FormulaLoadResult,
+  FormulaRow,
   FormulaSaveResult,
   FormulaSelection,
   FormulaStructure,
@@ -223,8 +225,10 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       if (!range) {
         return { ok: false, reason: 'empty' };
       }
-      const fragment = { ...doc, root: { ...range.row, children: range.row.children.slice(range.start, range.end) } };
-      return saveDoc(fragment);
+      const slice: FormulaRow = { ...range.row, children: range.row.children.slice(range.start, range.end) };
+      // 片段里悬空的 `\middle` 补空定界符包裹，保证同编辑器（及外部）粘贴可解析。
+      const root = hasOrphanMiddle(slice) ? wrapOrphanMiddleRow(slice) : slice;
+      return saveDoc({ ...doc, root });
     },
     pasteLatex(source) {
       if (!source.trim()) {
@@ -303,6 +307,46 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
   };
 
   return session;
+}
+
+/**
+ * T5-B1 剪贴板修复：复制片段若含「失去所属 `\left`」的 `\middle`（例如在
+ * `\left(a\middle|b\right)` 内选 `a\middle|b`，或在 `\frac{a\middle|b}{c}` 的分子里选中），
+ * 直接序列化会得到裸 `\middle`，再粘贴会被 `parseLatex` 的顶层规则拒绝（诊断
+ * `\middle without preceding \left`）。仅此情形用空定界符 `\left. … \right.` 包住片段。
+ *
+ * 归属口径与解析一致：词法上最近的 `\left` 即归属，`\frac`/矩阵/花括号组不切断归属
+ * （与布局的透传边界是两回事），因此只在片段自带的**伸缩定界符**处停止下钻。
+ * 片段自身含完整定界符组、或不含 `\middle` 时输出保持现行行为。
+ */
+function hasOrphanMiddle(row: FormulaRow): boolean {
+  for (const node of row.children) {
+    if (node.type === 'middle') {
+      return true;
+    }
+    if (node.type === 'delimiters' && node.stretchy) {
+      continue;
+    }
+    if (getChildRows(node).some((child) => hasOrphanMiddle(child.row))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** 用 `\left. … \right.`（空定界符，与 `\middle.` 同表项）包住片段行。 */
+function wrapOrphanMiddleRow(row: FormulaRow): FormulaRow {
+  return {
+    ...row,
+    children: [{
+      type: 'delimiters',
+      id: createNodeId('delimiters'),
+      open: '.',
+      close: '.',
+      stretchy: true,
+      body: { ...row, id: createNodeId('row'), children: row.children },
+    }],
+  };
 }
 
 function saveDoc(doc: FormulaDoc): FormulaSaveResult {

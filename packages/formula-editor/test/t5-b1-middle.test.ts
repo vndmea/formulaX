@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLatex, serializeFormulaDoc } from '../src/index';
+import { createKernelSession, parseLatex, serializeFormulaDoc } from '../src/index';
 import { getDelimiter } from '../src/kernel/delimiters';
 import { layoutFormula } from '../src/layout/layout';
 import type { FormulaDoc, FormulaNode, FormulaRow } from '../src/index';
@@ -378,6 +378,91 @@ describe('T5-B1 layout', () => {
     expect(innerFrac).toBeDefined();
     expect(innerFrac?.height).toBe(expected.height);
     expect(innerFrac?.width).toBe(expected.width);
+  });
+});
+
+describe('T5-B1 clipboard: orphaned \\middle survives copy → paste → reopen', () => {
+  function firstDelimiters(session: ReturnType<typeof createKernelSession>) {
+    const node = session.getDoc().root.children[0];
+    if (node.type !== 'delimiters') {
+      throw new Error('expected a delimiters node, got ' + node.type);
+    }
+    return node;
+  }
+
+  it('wraps a copied fragment that lost its stretchy delimiter, then pastes and reopens', () => {
+    // professor 预审缺陷：片段按根序列化会得到裸 `a\middle|b`，同编辑器粘贴因
+    // `parseLatex` 顶层拒绝 `\middle` 而失败。修复后仅在悬空时补空定界符包裹。
+    const session = createKernelSession();
+    expect(session.loadLatex('\\left( a \\middle| b \\right)')).toMatchObject({ ok: true });
+    const bodyId = firstDelimiters(session).body.id;
+    session.setRange({ rowId: bodyId, offset: 0 }, { rowId: bodyId, offset: 3 });
+    const copied = session.copySelection();
+    expect(copied).toMatchObject({ ok: true, latex: '\\left.a\\middle|b\\right.' });
+    if (!copied.ok) {
+      throw new Error('copy failed');
+    }
+
+    // 同一编辑器原位粘贴：修复前裸 `a\middle|b` 在此处被拒。
+    expect(session.pasteLatex(copied.latex)).toEqual({ ok: true });
+    const saved = session.save();
+    expect(saved).toMatchObject({ ok: true });
+    if (!saved.ok) {
+      throw new Error('save failed');
+    }
+    expect(saved.latex).toBe('\\left(\\left.a\\middle|b\\right.\\right)');
+
+    // 保存 → 重开逐字一致。
+    const reopened = createKernelSession();
+    expect(reopened.loadLatex(saved.latex)).toMatchObject({ ok: true });
+    expect(reopened.save()).toMatchObject({ ok: true, latex: saved.latex });
+
+    // 另一个编辑器粘贴同一剪贴板文本同样可解析、可保存。
+    const other = createKernelSession();
+    expect(other.loadLatex('x')).toMatchObject({ ok: true });
+    other.selectAll();
+    expect(other.pasteLatex(copied.latex)).toEqual({ ok: true });
+    expect(other.save()).toMatchObject({ ok: true, latex: '\\left.a\\middle|b\\right.' });
+    expect(other.copySelection()).toMatchObject({ ok: false, reason: 'empty' });
+  });
+
+  it('wraps an orphaned \\middle in a fraction numerator (ownership crosses boundaries)', () => {
+    const session = createKernelSession();
+    expect(session.loadLatex('\\left( \\frac{a\\middle|b}{c} \\right)')).toMatchObject({ ok: true });
+    const fraction = firstDelimiters(session).body.children[0];
+    if (fraction.type !== 'frac') {
+      throw new Error('expected a fraction, got ' + fraction.type);
+    }
+    session.setRange({ rowId: fraction.numerator.id, offset: 0 }, { rowId: fraction.numerator.id, offset: 3 });
+    expect(session.copySelection()).toMatchObject({ ok: true, latex: '\\left.a\\middle|b\\right.' });
+  });
+
+  it('keeps complete delimiter groups and middle-free fragments unwrapped', () => {
+    const group = createKernelSession();
+    expect(group.loadLatex('\\left( a \\middle| b \\right)')).toMatchObject({ ok: true });
+    const rootId = group.getDoc().root.id;
+    group.setRange({ rowId: rootId, offset: 0 }, { rowId: rootId, offset: 1 });
+    expect(group.copySelection()).toMatchObject({ ok: true, latex: '\\left(a\\middle|b\\right)' });
+
+    const plain = createKernelSession();
+    expect(plain.loadLatex('a+bc')).toMatchObject({ ok: true });
+    const plainRootId = plain.getDoc().root.id;
+    plain.setRange({ rowId: plainRootId, offset: 2 }, { rowId: plainRootId, offset: 3 });
+    expect(plain.copySelection()).toMatchObject({ ok: true, latex: 'b' });
+  });
+
+  it('keeps the bare-command diagnostic strict for pasted \\middle', () => {
+    const session = createKernelSession();
+    expect(session.loadLatex('x')).toMatchObject({ ok: true });
+    session.selectAll();
+    const before = session.getDoc();
+    const pasted = session.pasteLatex('a\\middle|b');
+    expect(pasted).toMatchObject({ ok: false });
+    if (pasted.ok) {
+      throw new Error('expected bare \\middle to be rejected');
+    }
+    expect(pasted.diagnostics[0]).toMatchObject({ type: 'unexpected-close', position: 1 });
+    expect(session.getDoc()).toBe(before);
   });
 });
 
