@@ -22,14 +22,14 @@
    序列化补 `case` 后，`serializeNode` 的穷举 `never` 检查会强制其它模块补分支。
 2. **解析**（`parse.ts`）：
    - 解析器闭包内加 `let leftRightDepth = 0`；
-   - `case 'left'`：`readDelimiterToken('\\left', true)` 前 `leftRightDepth += 1`，`\right` 实参读完 `leftRightDepth -= 1`（用 `try/finally`，异常路径不泄漏）；
+   - `case 'left'`：`readDelimiterToken('\\left', true)` **读完之后** `leftRightDepth += 1`（缺参不增深度），`\right` 实参读完 `leftRightDepth -= 1`（用 `try/finally`，异常路径不泄漏）；以 §7.3 冻结口径为准，本节草案的「读前」表述作废；
    - 新增 `case 'middle'`：`leftRightDepth === 0` 时 `throw new ParseError('unexpected-close', start, '\\middle without preceding \\left')`；否则 `{ type:'middle', delimiter: readDelimiterToken('\\middle', true) }`。
    - 深度计数天然穿透花括号/`\frac` 实参/环境体（同一闭包）；`\middle` 在环境内、`\frac` 实参内的合法性以 KaTeX 实测为准，差异登记（见 §6）。
 3. **实参集合**：`\middle` 与 `\left`/`\right` 同集（B1 依赖 `T5-A` 的 `<>/.`），`\middle.` 空字形沿用 A1 机制；`readDelimiterToken` 复用，不另建表。
 4. **布局**（`layout.ts`）：
    - `layoutNode` 增加可选参 `middleHeight?: number`，`layoutRow`/递归实参一并透传（默认 `undefined`）。
    - `middle` 节点布局：`getDelimiter(delimiter)`；`glyph === ''` → 零宽盒（同 A1，无 `text`、无 mark）；否则 `measureDelimiterGlyph(glyph, fontSize, middleHeight, metrics)`，几何与 `delimiterSize` 同口径（字高中线对基线居半，`box.text = glyph`）。
-   - `delimiters` 分支：先按现状布局 `body`；若 `containsMiddle(node.body)`，取 `targetHeight = node.stretchy ? body.height + fontSize * 0.2 : undefined` **重排 body 一次**（`middleHeight = targetHeight`），随后再按重排后的 `body.height` 重算 `height`/`openGlyph`/`closeGlyph`（第二遍不递归重排同一层，避免循环）。
+   - `delimiters` 分支：先按现状布局 `body`；若 `containsMiddle(node.body)`（搜集止于 `\frac`/矩阵/嵌套 `delimiters`），取 `targetHeight = node.stretchy ? body.height + fontSize * 0.2 : undefined` **重排 body 一次**（`middleHeight = targetHeight`）；`targetHeight` 直接用于 open/close/middle 与最终 `height`，**不得**用第二遍 `body.height` 重算（第二遍不递归重排同一层，避免循环）。
    - 中缀与左右同高：`targetHeight` 与左右一致；`glyphHeight = max(open, close, middle)`；`box.height` 用三者最大值，`center` 对三者统一。
    - 行内间距：`\middle` 两侧各 0.05em（KaTeX `lspace/rspace="0.05em"`）。在 `layoutRow` 的相邻间距计算中按节点类型 `middle` 特判（不扩 `MathClass` 表），并与 `spacing.ts` 的类判定解耦。
 5. **渲染**：`box.text` 路径已支持字形（同 `delimiterSize`），`draw.ts` 无需新角色；若用 marks 则复用 `delimiter-open` 形态但**不新增 role**（默认取 `box.text` 方案）。
