@@ -43,8 +43,8 @@ oracle 已确认（§3.2）：`\Braket{a{b|c}d}` 中间符落在嵌套组内；`
 
 ## 4. 允许 / 禁止路径
 
-- 允许：`src/kernel/latex/gullet.ts`（PREDEFINED 表与专用助手）、`test/` 新增与本包用例、`docs/refactor/` 本文档/总派单/`EDITOR-008.md`/`STATUS.md`。
-- 禁止：解析/布局层改动（B1 已完成）、其它包与 `apps/`、`AGENTS.md`、任何未三签推送；不得改既有 5 个 bra/ket 宏的展开体。
+- 允许：`src/kernel/latex/gullet.ts`（PREDEFINED 表与专用助手）、`src/kernel/symbols.ts`（**仅新增** `symbolEntry('mid', '∣', 'rel')`，professor 2026-12-15 裁定放行，见 §7.3）、`test/` 新增与本包用例（含已随登记项调整条目的 `test/symbols.test.ts`、`test/symbols-extended.test.ts`）、`docs/refactor/` 本文档/总派单/`EDITOR-008.md`/`STATUS.md`。
+- 禁止：解析/布局层改动（B1 已完成）、其它包与 `apps/`、`AGENTS.md`、任何未三签推送；不得改既有 5 个 bra/ket 宏的展开体；`symbols.ts` 除 `mid` 一行外不得有任何改动。
 
 ## 5. 验收门
 
@@ -54,7 +54,7 @@ oracle 已确认（§3.2）：`\Braket{a{b|c}d}` 中间符落在嵌套组内；`
 
 1. 嵌套 `\Braket` 的外层替换是否穿透内层 arg（KaTeX 宏作用域行为）——实现前 oracle，按真值实现或登记差异。
 2. `\Braket` 实参非花括号单 token（`\Braket a`）按 KaTeX `consumeArg` 口径接受单 token；实现沿用 `readArg` 语义。
-3. `\bra@ket`/`\bra@set` 不暴露，用户直接调用仍为 `unsupported-command`。
+3. `\bra@ket`/`\bra@set` 不暴露：用户直接输入 `\bra@ket{…}` / `\bra@set{…}` 当场报 **`invalid-character`**（`@` 在实参内是普通字符）。本包用两条固定用例精确断言该类型（`\bra@ket{a|b}`、`\bra@set{a|b}`），不再接受 `unsupported-command` 的宽断言（professor 2026-12-15 裁定，见 §7.3）。
 4. 序列化不保宏拼写（与既有 `\R` 口径一致），EDITOR-008 登记。
 
 ## 7. P4 冻结记录与纠偏（2026-12-14 17:20，professor-fx）
@@ -87,3 +87,26 @@ oracle 已确认（§3.2）：`\Braket{a{b|c}d}` 中间符落在嵌套组内；`
 ### 7.2 professor 裁定（2026-12-14 18:05，回执 `32f03b4f`）
 
 **B2 守卫 (b)：同意并登记有意差异。** `\Braket{\left|x\right|}` 应正常渲染，内层两根字面竖线保留为左右定界符，**不生成 `\middle`**；验收建议用 `\Braket{\left|x\right| | y}`——只有外层分隔竖线被替换为 `\middle`，内层 `\left|x\right|` 原样保留。此差异（KaTeX ERR / FormulaX 接受）在 EDITOR-008 与 QA 对照矩阵登记。
+
+### 7.3 `\set` 的 `\mid` 缺口裁定（2026-12-15，professor-fx，回执 `58d5bfa4`）
+
+**结论：选方案 1。** 引擎此前只有 `nshortmid`，`\mid` 报 `unsupported-command`，而 `\set` 的展开目标是 `\mid`。裁定内容：
+
+1. **放行 `packages/formula-editor/src/kernel/symbols.ts`**，**仅新增** `symbolEntry('mid', '∣', 'rel')`（U+2223）；`\mid` 按关系符处理、**不可伸缩**（不是定界符表项，`\vert` 仍只在 `delimiters.ts` 里作可伸缩 ord）。
+2. **小写 `\set` 沿冻结规格**：仅首个字面 `|` 换 `\mid`，`||` 不合并、`\|` 不处理，外层为**普通花括号**（非 `\left/\right`）。
+3. **验收必覆盖**：直接输入 `\mid`；`\set` 展开后的保存重开；普通花括号（不可伸缩）；首个分隔符规则。
+4. **§6 第 3 条改为**：两个私有助手直接输入固定报 `invalid-character`，用两条固定用例精确断言该类型（不接受 `unsupported-command`）。
+5. 沿用现有词法，不新增解析机制。
+
+### 7.4 补跑 oracle（2026-12-15，coder-fx，KaTeX v0.19.1 dist，MathML 支）
+
+| 表达式 | KaTeX MathML 结构 |
+| :--- | :--- |
+| `\set{a|b|c}` | `{`(stretchy=false) 细空 `a` **`<mo>∣</mo>`** `b` **`<mi mathvariant="normal">∣</mi>`** `c` 细空 `}` → 首个是**关系符**、其后是普通 ord |
+| `\set{a\|\|b}` | `a` `<mo>∣</mo>` `<mi mathvariant="normal">∣</mi>` `b` → 首个关系符，第二个单独普通竖线（`\|\|` 未合并为双竖） |
+| `\set{a\|b}` | `a` `<mi mathvariant="normal">∥</mi>` `b` → `\|` 原样、**不**替换 |
+| `\set{\set{a|b}\|c}` | `{{a∣b}∣c}`，内外两处都是 `<mo>∣</mo>`（守卫 (a) 下外层只消费自己剩下的首个 `|`） |
+| `\Set{a\|\|b}` | 首个 `\|\|` → 单个 `<mo fence lspace="0.05em" rspace="0.05em">∥</mo>`；其后的 `\|` → `<mi ∥>` 普通 |
+| `a\mid b` | `<mo>∣</mo>`（关系符，与 `a\|b` 的 `<mi ∥>` 相对照） |
+
+结论：本引擎「首个换 `\mid`（rel）、其余保留字面 `|`（ord）」与 KaTeX 一致；两侧间距由关系符类自动给出，与 `\Set` 的 `\middle` 显式 `\,`/`\;` 不同源，无需额外拼 spacing。

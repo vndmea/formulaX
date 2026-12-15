@@ -140,7 +140,7 @@
 | 实现提交 | `59a791b`（9 文件 +648/−24：产品 7 文件、测试 2 文件） |
 | 修复提交 | `b155f29`（复用表限定单次 `layoutFormula`；2 文件 +43/−5）、`2195e85`（剪贴板悬空 `\middle` 包裹；2 文件 +133/−4）、`a71d875`（挂角标 `\middle` 的 0.05em 间距；2 文件 +49/−1） |
 | 产品树 | `a71d875:packages` = `43037c8233fd7216e249496c80719e3d9df515f8`（docs 回写提交不改 `packages/`，验收绑此树） |
-| 待推范围 | `2ad22218..a71d875` 共 7 笔（`7d8dcc4`、`1a56b8f`、`59a791b`、`b155f29`、`2195e85`、`58b3b10`、`a71d875`；其后 §10 回写 docs 再 +1），`git rev-list --count` 实测 |
+| 待推范围 | `2ad22218..HEAD` 共 9 笔（`7d8dcc4`、`1a56b8f`、`59a791b`、`b155f29`、`2195e85`、`58b3b10`、`a71d875`、`a4244ae`、本条 docs 订正），以 `git rev-list --count 2ad22218..HEAD` 实测为准；产品改动止于 `a71d875`，其后两条均 docs-only |
 
 文件哈希（SHA-256 前 16 位，绑 `a71d875`）：`kernel/types.ts` `62DFAE3CD8C0ADC6` · `kernel/nodes.ts` `E8C5E2B064EA92B4` · `kernel/session.ts` `3AC4DB9D03673CE5` · `kernel/latex/parse.ts` `1B5BE9037285EB4D` · `kernel/latex/serialize.ts` `70FB26A75D6D55AE` · `layout/layout.ts` `9A8796C6185CAAFF` · `layout/spacing.ts` `FCD2118D2BD5262C` · `view/draw.ts` `88B025DB5DA56BC4` · `test/t5-b1-middle.test.ts` `BB96DE98CEBBC5F3` · `test/t5-b1-middle.dom.test.ts` `3613E68EC960A6F2`。
 
@@ -157,7 +157,7 @@
 9. **作用域隔离（§7.3 要求，`b155f29`）**：`layoutFormula` 入口保存并清空复用表、出口 `finally` 恢复，保证 `metrics.measureText` 回调里重入布局（同一文档不同字号、或另一份文档）时内层从空表开始，不会按相同 `nodeId` 取到外层字号的盒。回归 `scopes the boundary reuse table to a single layoutFormula call`：第二遍度量 `\middle` 字形时以 16 号字重入，断言内层 `\frac` 盒与同字号独立布局逐值相同；去掉入口清空后该用例实测取到外层 32 号字盒（84.2 vs 42.6），确认断言有效。
 10. **有界性证据（不计墙钟）**：计数 `measureText` 调用，深度 2/4/6/8/10/12 → **8/14/20/26/32/38**（每层 +3，线性）；修前同用例 d8/d4 = **16.7**（≈2⁴）。用例 `keeps the measurement count bounded on deep nesting (no 2^depth)`。
 11. **剪贴板（在途预审缺陷，已修，`2195e85`）**：`copySelection` 原本把选区行片段当根序列化，选中 `\left(a\middle|b\right)` 里的 `a\middle|b` 复制得到裸命令，同一编辑器粘贴即被 `parseLatex` 顶层规则拒绝。现在仅当**片段内**存在没有自带伸缩定界符包裹的 `\middle` 时，用空定界符 `\left. … \right.` 包住整段（`\left.` 为与 `\middle.` 同表的空字形项）。归属口径与解析一致：词法上最近的 `\left` 即归属，`\frac`/矩阵/花括号组不切断归属，因此只在片段自带的伸缩定界符处停止下钻；完整定界符组与不含中缀的复制输出不变。裸命令诊断保持严格（`unexpected-close` @ `\middle` 起点），粘贴失败仍是原子操作。
-12. **挂角标中缀的间距（qa 复验缺陷，已修，`a71d875`）**：`\middle|^{2}`/`\middle|_2` 的角标把中缀包进 `scripts` 节点，行缝判定拿到的邻居是 `scripts` 而非 middle，两侧 0.05em 整体丢失（qa 探针 32 px 下两侧 1.6 px → 0）。现在 `middleGapEm` 经过 `isVisibleMiddleEdge`：裸 middle 或「底行恰为单个可见 middle」的 `scripts` 均算中缀边缘；`\middle.` 的空底、显式 `spacing` 让位、以及只在组第二遍生效（`\frac`/矩阵等边界不加）三条既有口径全部不变。三条新回归用「同式 `\middle.` 版本」比宽差：上标/下标差额 = 中缀字形宽 + 两侧各 0.05em，显式 `\,` 一侧只保留对侧 0.05em，`\frac` 内差额 = 纯字形宽；撤掉修复实测差额少 3.2 px / 1.6 px，与 qa 探针一致。
+12. **挂角标中缀的间距（qa 复验缺陷，已修，`a71d875`）**：`\middle|^{2}`/`\middle|_2` 的角标把中缀包进 `scripts` 节点，行缝判定拿到的邻居是 `scripts` 而非 middle，两侧 0.05em 整体丢失（qa 探针 32 px 下两侧 1.6 px → 0）。现在 `middleGapEm` 经过 `isVisibleMiddleEdge`：裸 middle 或「底行恰为单个可见 middle」的 `scripts` 均算中缀边缘；`\middle.` 的空底、显式 `spacing` 让位、以及只在组第二遍生效（`\frac`/矩阵等边界不加）三条既有口径全部不变。**四条**新回归均用「同式 `\middle.` 版本」比宽差：上标、下标各一条（差额 = 中缀字形宽 + 两侧各 0.05em）；显式 `\,` 一条（只保留对侧 0.05em）；`\frac` 内一条（差额 = 纯字形宽）；撤掉修复实测差额少 3.2 px / 1.6 px，与 qa 探针一致。
 
 ### 10.3 新增用例
 
@@ -174,7 +174,24 @@
 1. **已裁（§7.3 裁定 A）**：`\frac`/矩阵类与嵌套定界符内的 `\middle` 不跟随外层拉伸，取自然字号与现行间距规则。**登记差异**：KaTeX 内层竖线为固定 size 1（按项目度量口径 ≈`1.2em`），本项目取自然字号 `1em`；不追求逐像素对齐，交 QA 作为已知差异、不按缺陷处理。作废：coder 曾据 `pstrut 3.2em` 推断「KaTeX 内层跟随外层」（`pstrut` 是基线支柱）；由退化样例推出的「上下文间距 0em」通用断言同样撤回。
 2. **`\middle.`** 按 §7.2 裁定为空定界符（零宽、无 `<text>`、无 0.05em），与 KaTeX HTML 支路 `makeNullDelimiter` 一致；MathML 支路的可见点不作为视觉口径。
 3. **0.05em** 取值来自 KaTeX `mo` 的 `lspace/rspace` 属性（§7.1 MathML 实测），仅用于组 body 级相邻原子；qa 探针在 32 px 下量得裸中缀两侧各 **1.6 px**（=0.05em），修复后挂角标形态与之一致。
-4. `\middle` 挂在角标（`\middle|^2`/`\middle|_2`）按 `canAttachScript` 默认放行，两侧 0.05em 已由 `a71d875` 补齐并各有一条回归；未覆盖角标与显式 `spacing` 同时出现在两侧的叠加形态（守卫已按单侧验证）。
+4. `\middle` 挂在角标（`\middle|^2`/`\middle|_2`）按 `canAttachScript` 默认放行，两侧 0.05em 已由 `a71d875` 补齐并各有上标、下标一条回归。角标与显式 `spacing` 同时在两侧的叠加形态已由 qa 独立探针覆盖（模型与真实浏览器实测 0 叠加，显式间距全额保留），本条原「未覆盖」状态收口。
 5. 环境体（`\begin{align}` 等）内的 `\middle` 合法性未单独 oracle；深度计数天然穿透，布局口径同 `\frac`/矩阵边界。
 6. **`\middle` 在脚本/`\color`/`\sum` 角标内**沿用 `middleHeight` 透传（非边界节点），按本层目标高度拉伸；挂角标时的行缝间距已测，但未单独 oracle 对齐 KaTeX 的 size 阶梯。
 7. **剪贴板包裹的语义代价（登记，非缺陷）**：悬空 `\middle` 片段被 `\left. … \right.` 包裹后，粘贴回来会多出一层空定界符组——中缀归属与拉伸由该内层组承担，外层组的拉伸目标不再包含它，几何可能略窄于复制前。替代做法（保留选区层面的隐式上下文）会让剪贴板文本脱离编辑器后不可解析，故取显式包裹；跨编辑器粘贴优先。
+
+### 10.6 独立 QA 签核（`a4244ae`）
+
+qa-fx 报告：`.qa-dflash/acceptance-a4244ae/QA-VERDICT.md`，证据校验 `SHA256SUMS.txt` 34 项 `sha256sum -c` 通过。
+
+| 项 | 实测 |
+| :--- | :--- |
+| 候选 | `a4244ae05446efbf36083b88ca5f51f5fbc9a7a7`，树 `8493d0338006f62a675b87009d00bbd32a0d3f38`，产品树 `43037c8233fd7216e249496c80719e3d9df515f8`（= `a71d875:packages`） |
+| 六门 | typecheck 0 · lint 0 · vitest **61 文件 / 963 用例** · build Done · domfree PASS · 浏览器 **39 / 13 / 26** |
+| 旧入口 | 七路径 × 3 基线 = **21/21 零 numstat** |
+| 独立模型探针 | **29/29**（不可变副本 `git archive a4244ae`） |
+| 独立真实浏览器探针 | **1/1**：direct / sup / sub 父行两侧均 **1.6 px / 1.6 px**；`\middle.` 0/0；两侧显式 `\,` 不叠加 |
+| KaTeX oracle | v0.19.1 MathML：direct/sup/sub 均 `lspace=rspace=0.05em` |
+| 上轮阻断 | `B1-GAP-01`（挂角标中缀两侧 0）由 `a71d875` 修复，已闭环 |
+| 结论 | **PASS**，0 阻断；附 1 项文档计数订正建议 |
+
+本轮 docs 订正只回写上述两处计数/状态（第 12 条的「四条」、§10.5 第 4 条的覆盖状态）并补本节，`packages/` 逐字节不变，故六门与探针结论对产品树继续有效。推送仍待 professor-fx 明确 GO。
