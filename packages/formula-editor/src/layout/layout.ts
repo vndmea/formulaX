@@ -657,9 +657,25 @@ function isVisibleMiddle(node: FormulaNode): boolean {
   return node.type === 'middle' && (getDelimiter(node.delimiter)?.glyph ?? '') !== '';
 }
 
+/**
+ * T5-B1：以单一可见 `\middle` 为底的 `scripts` 节点（`\middle|^{2}`、`\middle|_2`）。
+ * 角标把中缀包进 `scripts`，行缝判定拿到的邻居是这个节点而不是 middle 本身；
+ * 不识别就会漏掉两侧 0.05em（qa 实测 32 px 下两侧皆 0）。
+ */
+function scriptsBaseIsVisibleMiddle(node: FormulaNode): boolean {
+  return node.type === 'scripts'
+    && node.base.children.length === 1
+    && isVisibleMiddle(node.base.children[0]);
+}
+
+/** 该原子在行缝上是否代表一个可见 `\middle`（裸中缀或挂角标的中缀）。 */
+function isVisibleMiddleEdge(node: FormulaNode): boolean {
+  return isVisibleMiddle(node) || scriptsBaseIsVisibleMiddle(node);
+}
+
 /** T5-B1：相邻原子含可见 `\middle` 时两侧各 0.05em；否则交回通用类间距表。 */
 function middleGapEm(previous: FormulaNode, current: FormulaNode): number | undefined {
-  return isVisibleMiddle(previous) || isVisibleMiddle(current) ? MIDDLE_GAP_EM : undefined;
+  return isVisibleMiddleEdge(previous) || isVisibleMiddleEdge(current) ? MIDDLE_GAP_EM : undefined;
 }
 
 /** 路径形状按开/闭对称归一：`)` 同 `(`，`]` 同 `[`（left 标志决定镜像）。 */

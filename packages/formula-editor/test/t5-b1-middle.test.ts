@@ -300,6 +300,38 @@ describe('T5-B1 layout', () => {
     expect(spaced.width).toBeCloseTo(plain.width + middle.width + FONT_SIZE * 0.1, 6);
   });
 
+  it('adds 0.05em on both sides of a scripted \\middle (superscript)', () => {
+    // qa 实测缺陷：`scripts` 包住中缀后行缝邻居是 scripts 而不是 middle，
+    // 两侧 0.05em 曾整体丢失（32 px 下两侧皆 0）。与 `\middle.` 版本比宽差，
+    // 差额须恰为中缀字形宽 + 两侧各 0.05em。
+    const spaced = groupAt(layoutOf('\\left( a \\middle|^{2} b \\right)'));
+    const empty = groupAt(layoutOf('\\left( a \\middle.^{2} b \\right)'));
+    const middle = findBox(spaced, 'middle')[0];
+    expect(spaced.width - empty.width).toBeCloseTo(middle.width + FONT_SIZE * 0.1, 6);
+  });
+
+  it('adds 0.05em on both sides of a scripted \\middle (subscript)', () => {
+    const spaced = groupAt(layoutOf('\\left( a \\middle|_2 b \\right)'));
+    const empty = groupAt(layoutOf('\\left( a \\middle._2 b \\right)'));
+    const middle = findBox(spaced, 'middle')[0];
+    expect(spaced.width - empty.width).toBeCloseTo(middle.width + FONT_SIZE * 0.1, 6);
+  });
+
+  it('yields the scripted \\middle gap to an explicit spacing atom', () => {
+    // 左侧显式 `\,` 在场：自动间距让位，只保留右侧 0.05em（不叠加）。
+    const spaced = groupAt(layoutOf('\\left( a\\, \\middle|^{2} b \\right)'));
+    const empty = groupAt(layoutOf('\\left( a\\, \\middle.^{2} b \\right)'));
+    const middle = findBox(spaced, 'middle')[0];
+    expect(spaced.width - empty.width).toBeCloseTo(middle.width + FONT_SIZE * 0.05, 6);
+  });
+
+  it('adds no 0.05em to a scripted \\middle inside \\frac (boundary)', () => {
+    const inside = layoutOf('\\left( \\frac{a\\middle|^{2}b}{c} \\right)');
+    const empty = layoutOf('\\left( \\frac{a\\middle.^{2}b}{c} \\right)');
+    const middle = findBox(inside, 'middle')[0];
+    expect(groupAt(inside).width - groupAt(empty).width).toBeCloseTo(middle.width, 6);
+  });
+
   it('keeps \\middle at natural height inside \\frac and matrix (boundary)', () => {
     const cases = [
       '\\left( \\middle| \\frac{\\middle|}{\\frac{a}{b}} \\right)',
