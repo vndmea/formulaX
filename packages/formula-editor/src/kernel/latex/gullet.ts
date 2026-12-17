@@ -310,6 +310,9 @@ interface ExpandContext {
   chunks: string[];
   /** 与 chunks 对齐的源位置。 */
   positions: number[];
+  /** Tokens introduced by the new builtin expansion, including saved definition bodies. */
+  builtinOutput: WeakSet<GulletToken>;
+  controlWordTail: 'original' | 'builtin-output' | undefined;
   stretchMap: Map<number, number>;
   /** 展开计数（守卫 macro-expansion-limit）。 */
   expansions: number;
@@ -322,7 +325,15 @@ interface ExpandContext {
 }
 
 /** 把一个 token 的 raw（源内连续切片）逐字符送入输出流，记录源位置 pos + j（钳制在源长度内）。 */
-function emit(raw: string, pos: number, ctx: ExpandContext): void {
+function emit(t: GulletToken, ctx: ExpandContext, pos = t.pos, fromBuiltin = false): void {
+  const { raw } = t;
+  const builtinOutput = fromBuiltin || ctx.builtinOutput.has(t);
+  if (ctx.controlWordTail !== undefined && (builtinOutput || ctx.controlWordTail === 'builtin-output')
+    && LETTER.test(raw[0] ?? '')) {
+    ctx.chunks.push(' ');
+    ctx.positions.push(Math.min(pos, ctx.end));
+  }
+  ctx.controlWordTail = isControlWord(t) ? (builtinOutput ? 'builtin-output' : 'original') : undefined;
   for (let j = 0; j < raw.length; j += 1) {
     ctx.chunks.push(raw[j]);
     ctx.positions.push(Math.min(pos + j, ctx.end));
@@ -339,6 +350,8 @@ export function expandLatex(source: string): ExpandResult {
     ns,
     chunks: [],
     positions: [],
+    builtinOutput: new WeakSet(),
+    controlWordTail: undefined,
     stretchMap: new Map(),
     expansions: 0,
     rootPos: null,
@@ -379,7 +392,7 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
     if (tok.kind === 'groupStart') {
       ctx.ns.beginGroup();
       ctx.groups.push('brace');
-      emit(tok.raw, tok.pos, ctx);
+      emit(tok, ctx);
       i += 1;
       continue;
     }
@@ -395,7 +408,7 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
       }
       ctx.ns.endGroup();
       ctx.groups.pop();
-      emit(tok.raw, tok.pos, ctx);
+      emit(tok, ctx);
       i += 1;
       continue;
     }
@@ -479,26 +492,26 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
         }
         for (const b of builtin.tokens) {
           // 内建宏体位置相对字面量，按调用 token 重定位；钳制在源长度内，避免越界。
-          emit(b.raw, Math.min(tok.pos + b.pos, ctx.end), ctx);
+          emit(b, ctx, tok.pos + b.pos);
         }
         i += 1;
         continue;
       }
       if (builtin && !builtin.builtin) {
         if (builtin.numArgs === 0) {
-          expandZeroArg(tok, builtin, tok.pos, ctx);
+          expandZeroArg(builtin, tok.pos, ctx, tok.pos);
           i += 1;
           continue;
         }
         i = expandWithArgs(tok, builtin, tok.pos, ctx, tokens, i);
         continue;
       }
-      emit(tok.raw, tok.pos, ctx);
+      emit(tok, ctx);
       i += 1;
       continue;
     }
 
-    emit(tok.raw, tok.pos, ctx);
+    emit(tok, ctx);
     i += 1;
   }
 
@@ -875,10 +888,12 @@ function readTargetName(tokens: GulletToken[], i: number, ctx: ExpandContext): {
 }
 
 /** 0 参宏展开：守卫 + 逐 token 输出；body 里的用户宏引用递归展开（架构裁定 4 守卫）。 */
-function expandZeroArg(refTok: GulletToken, def: MacroDef, guardPos: number, ctx: ExpandContext): void {
+function expandZeroArg(
+  def: MacroDef, guardPos: number, ctx: ExpandContext, sourceAnchor: number, fromBuiltin = false,
+): void {
   guardExpansion(guardPos, ctx);
   for (const b of def.tokens) {
-    emitExpandedToken(b, guardPos, ctx);
+    emitExpandedToken(b, guardPos, ctx, sourceAnchor, fromBuiltin);
   }
 }
 
@@ -1027,16 +1042,33 @@ function guardExpansion(guardPos: number, ctx: ExpandContext): void {
   }
 }
 
-/** 输出单个 token；body/实参里的 0 参用户宏递归展开。 */
-function emitExpandedToken(t: GulletToken, guardPos: number, ctx: ExpandContext): void {
+function builtinOutputToken(t: GulletToken, position: number, ctx: ExpandContext): GulletToken {
+  const relocated = { ...t, pos: Math.min(position, ctx.end) };
+  ctx.builtinOutput.add(relocated);
+  return relocated;
+}
+
+/** Emit a body or argument token, preserving its source anchor separately from the budget diagnostic. */
+function emitExpandedToken(
+  t: GulletToken, guardPos: number, ctx: ExpandContext, sourceAnchor = t.pos, fromBuiltin = false,
+): void {
+  const builtinOutput = fromBuiltin || ctx.builtinOutput.has(t);
   if (t.kind === 'command') {
     const nested = ctx.ns.get(commandName(t));
-    if (nested && !nested.builtin && nested.numArgs === 0) {
-      expandZeroArg(t, nested, guardPos, ctx);
+    if (nested && nested.numArgs === 0 && !nested.helper) {
+      if (nested.builtin) {
+        guardExpansion(guardPos, ctx);
+        for (const b of nested.tokens) {
+          const relocated = builtinOutputToken(b, sourceAnchor + b.pos, ctx);
+          emitExpandedToken(relocated, guardPos, ctx);
+        }
+      } else {
+        expandZeroArg(nested, guardPos, ctx, sourceAnchor, builtinOutput);
+      }
       return;
     }
   }
-  emit(t.raw, t.pos, ctx);
+  emit(t, ctx, t.pos, builtinOutput);
 }
 
 /** 读一个实参：单 token 或配对花括号组（解包）；跳前导空白；缺参返回空。 */
@@ -1098,7 +1130,7 @@ function expandWithArgs(
       }
       continue;
     }
-    emitExpandedToken(b, guardPos, ctx);
+    emitExpandedToken(b, guardPos, ctx, refTok.pos);
   }
   return j;
 }
@@ -1132,7 +1164,7 @@ function expandBuiltinWithArgs(
       }
       continue;
     }
-    emit(b.raw, refTok.pos + b.pos, ctx);
+    emit(b, ctx, refTok.pos + b.pos);
   }
   return j;
 }
@@ -1323,7 +1355,10 @@ function expandBraketHelper(
   return i;
 }
 
-/** 定义期展开（\edef/\xdef）：0 参宏引用就地展开为 token 列表，#N/字面 token 保留。计入守卫（D5）。 */function expandBodyTokens(tokens: GulletToken[], guardPos: number, ctx: ExpandContext): GulletToken[] {
+/** 定义期展开（\edef/\xdef）：0 参宏引用就地展开为 token 列表，#N/字面 token 保留。计入守卫（D5）。 */
+function expandBodyTokens(
+  tokens: GulletToken[], guardPos: number, ctx: ExpandContext, fromBuiltin = false,
+): GulletToken[] {
   const out: GulletToken[] = [];
   for (let i = 0; i < tokens.length; i += 1) {
     const t = tokens[i];
@@ -1343,15 +1378,19 @@ function expandBraketHelper(
     }
     if (t.kind === 'command') {
       const d = ctx.ns.get(commandName(t));
-      if (d && !d.builtin && d.numArgs === 0) {
+      if (d && d.numArgs === 0 && !d.helper) {
         guardExpansion(guardPos, ctx);
-        for (const e of expandBodyTokens(d.tokens, guardPos, ctx)) {
+        const body = d.builtin
+          ? d.tokens.map((b) => builtinOutputToken(b, t.pos + b.pos, ctx))
+          : d.tokens;
+        const builtinOutput = !d.builtin && (fromBuiltin || ctx.builtinOutput.has(t));
+        for (const e of expandBodyTokens(body, guardPos, ctx, builtinOutput)) {
           out.push(e);
         }
         continue;
       }
     }
-    out.push(t);
+    out.push(fromBuiltin ? builtinOutputToken(t, t.pos, ctx) : t);
   }
   return out;
 }
