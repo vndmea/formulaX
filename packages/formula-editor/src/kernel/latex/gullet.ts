@@ -1363,7 +1363,7 @@ function expandBodyTokens(
   for (let i = 0; i < tokens.length; i += 1) {
     const t = tokens[i];
     if (t.kind === 'command' && commandName(t) === 'noexpand') {
-      // M3①：抑制下一 token 的定义期展开，原样存回 body；调用期由 emitExpandedToken 再展开。
+      // M3①：抑制下一 token 的定义期展开，保留内建展开的边界标记以供调用期使用。
       let j = i + 1;
       while (isSpaceTok(tokens[j])) {
         j += 1;
@@ -1372,7 +1372,7 @@ function expandBodyTokens(
       if (next === undefined) {
         throw new ExpandError('invalid-macro-definition', guardPos, 'expected a token after \\noexpand');
       }
-      out.push(next);
+      out.push(fromBuiltin ? builtinOutputToken(next, next.pos, ctx) : next);
       i = j;
       continue;
     }

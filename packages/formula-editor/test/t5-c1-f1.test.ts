@@ -35,6 +35,21 @@ describe('T5-C1 zero-argument builtins in macro bodies and arguments', () => {
     expect(serializeFormulaDoc(parsed('\\' + definition + tex`\x{\noexpand\R}\def\R{1}\x`))).toBe('1');
   });
 
+  it.each(['edef', 'xdef'])('keeps the boundary after a command preserved by noexpand in %s', (definition) => {
+    const source = tex`\def\leftarrow{\noexpand\alpha}` + '\\' + definition + tex`\f#1{\larr#1}\f{x}`;
+    const { text, posMap } = expanded(source);
+    expect(text).toBe(tex`\alpha x`);
+    expect(posMap[0]).toBe(source.indexOf(tex`\alpha`));
+    expect(posMap[text.length - 1]).toBe(source.lastIndexOf('x'));
+    const doc = parsed(source);
+    const expectedSymbols = [
+      { type: 'symbol', command: 'alpha' },
+      { type: 'symbol', value: 'x' },
+    ];
+    expect(doc.root.children).toMatchObject(expectedSymbols);
+    expect(parsed(serializeFormulaDoc(doc)).root.children).toMatchObject(expectedSymbols);
+  });
+
   it('retains the global capture made by xdef inside a group', () => {
     const source = tex`{\xdef\x{\R}}\def\R{1}\x`;
     expect(expanded(source).text).toBe(tex`{}\mathbb{R}`);
@@ -136,4 +151,3 @@ describe('T5-C1 zero-argument builtins in macro bodies and arguments', () => {
     }
   });
 });
-
