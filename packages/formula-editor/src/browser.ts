@@ -63,6 +63,24 @@ interface ResolvedLayout {
 
 const liveEditors = new WeakMap<HTMLElement, FormulaEditorHandle>();
 
+const CARET_STYLES = `
+.formula-editor__svg [data-fx-role="caret"] {
+  visibility: hidden;
+}
+.formula-editor__input:focus + .formula-editor__svg [data-fx-role="caret"] {
+  visibility: visible;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .formula-editor__input:focus + .formula-editor__svg [data-fx-role="caret"] {
+    animation: formulax-caret-blink 1s step-end infinite;
+  }
+}
+@keyframes formulax-caret-blink {
+  0% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+`;
+
 export function createFormulaEditor(options: FormulaEditorOptions): FormulaEditorHandle {
   if (!options || typeof options !== 'object') {
     throw new TypeError('createFormulaEditor requires an options object with an el property.');
@@ -206,7 +224,9 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   }
   const view = createSvgView(document, metrics);
   surface.appendChild(view.getElement());
-  root.appendChild(feedback);
+  const caretStyle = document.createElement('style');
+  caretStyle.textContent = CARET_STYLES;
+  root.append(feedback, caretStyle);
   el.appendChild(root);
 
   function syncView(): void {
@@ -409,6 +429,10 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
       dragStart = event.shiftKey ? selection.anchor ?? selection : hit;
       dragPointer = event.pointerId;
       session.setRange(dragStart, hit);
+      // Clicking the same logical point can change its wrapped line and always restarts the caret.
+      if (!selection.anchor && selection.rowId === hit.rowId && selection.offset === hit.offset) {
+        syncView();
+      }
     }
     focus();
   }, eventOptions);
@@ -418,7 +442,10 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
       if (!surface.hasPointerCapture?.(event.pointerId)) {
         surface.setPointerCapture?.(event.pointerId);
       }
-      const hit = view.hitTest(event.clientX, event.clientY);
+      const bounds = surface.getBoundingClientRect();
+      const inside = event.clientX >= bounds.left && event.clientX <= bounds.right
+        && event.clientY >= bounds.top && event.clientY <= bounds.bottom;
+      const hit = view.hitTest(event.clientX, event.clientY, inside);
       if (hit) {
         session.setRange(dragStart, hit);
       }

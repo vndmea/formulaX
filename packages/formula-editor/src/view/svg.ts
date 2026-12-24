@@ -9,7 +9,7 @@ const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 export interface SvgView {
   getElement(): SVGSVGElement;
   sync(doc: FormulaDoc, selection: FormulaSelection, maxWidth?: number): void;
-  hitTest(clientX: number, clientY: number): FormulaCaretSelection | null;
+  hitTest(clientX: number, clientY: number, extendLineEnd?: boolean): FormulaCaretSelection | null;
   hitStructure(clientX: number, clientY: number): { start: FormulaCaretSelection; end: FormulaCaretSelection } | null;
   moveVisualLine(selection: FormulaCaretSelection, direction: -1 | 1): FormulaCaretSelection | null;
   destroy(): void;
@@ -106,7 +106,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     return pointer.matrixTransform(matrix.inverse());
   }
 
-  function hitTest(clientX: number, clientY: number): FormulaCaretSelection | null {
+  function hitTest(clientX: number, clientY: number, extendLineEnd = true): FormulaCaretSelection | null {
     const point = coordinates(clientX, clientY);
     if (!layout || !point) {
       return null;
@@ -125,7 +125,15 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
       return { rowId: best.nodeId, offset: offsetNearX(best, point.x) };
     }
     const lineIndex = nearestVisualLine(layout.lines, point.y);
-    const offset = offsetNearX(best, point.x, layout.lines[lineIndex]);
+    const line = layout.lines[lineIndex];
+    if (extendLineEnd && point.y >= line.y && point.y <= line.y + line.height) {
+      const lastCell = alignmentLineEnd(best, line, point);
+      if (lastCell) {
+        affinity = undefined;
+        return { rowId: lastCell.nodeId, offset: modelItems(lastCell).length };
+      }
+    }
+    const offset = offsetNearX(best, point.x, line);
     affinity = { offset, line: lineIndex };
     return { rowId: best.nodeId, offset };
   }
@@ -204,6 +212,30 @@ function* rows(box: FormulaLayoutBox): Generator<FormulaLayoutBox> {
 
 function modelItems(row: FormulaLayoutBox): FormulaLayoutBox[] {
   return (row.children ?? []).filter((child) => child.kind !== 'placeholder');
+}
+
+function alignmentLineEnd(
+  root: FormulaLayoutBox,
+  line: FormulaVisualLine,
+  point: DOMPoint,
+): FormulaLayoutBox | undefined {
+  const items = modelItems(root).slice(line.start, line.end);
+  const lastItem = items.at(-1);
+  if (lastItem?.kind !== 'multiline') return undefined;
+
+  const cells = lastItem.children ?? [];
+  const hit = cells.find((cell) => point.y >= cell.y && point.y <= cell.y + cell.height);
+  if (!hit) return undefined;
+
+  // The layout centers cells of one alignment row on the same vertical coordinate.
+  const center = hit.y + hit.height / 2;
+  for (let index = cells.length - 1; index >= 0; index -= 1) {
+    const cell = cells[index];
+    if (Math.abs(cell.y + cell.height / 2 - center) < 0.00001) {
+      return point.x >= cell.x + cell.width ? cell : undefined;
+    }
+  }
+  return undefined;
 }
 
 function offsetX(row: FormulaLayoutBox, offset: number, start: number): number {
