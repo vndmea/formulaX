@@ -200,6 +200,11 @@ export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('Longleftrightarrow', '⟺', 'rel'),
   symbolEntry('hookrightarrow', '↪', 'rel'),
   symbolEntry('hookleftarrow', '↩', 'rel'),
+  // T7-B1: KaTeX v0.19.1 curved and circular relation arrows.
+  symbolEntry('curvearrowleft', '\u21B6', 'rel'), // U+21B6
+  symbolEntry('curvearrowright', '\u21B7', 'rel'), // U+21B7
+  symbolEntry('circlearrowleft', '\u21BA', 'rel'), // U+21BA
+  symbolEntry('circlearrowright', '\u21BB', 'rel'), // U+21BB
 ]);
 
 export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([

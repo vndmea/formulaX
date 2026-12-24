@@ -63,6 +63,7 @@ describe('EDITOR-005 symbol tables', () => {
       'mapsto', 'mapsfrom', 'uparrow', 'downarrow', 'longrightarrow', 'longleftarrow',
       'longleftrightarrow', 'Longleftarrow', 'Longrightarrow', 'Longleftrightarrow',
       'hookrightarrow', 'hookleftarrow',
+      'curvearrowleft', 'curvearrowright', 'circlearrowleft', 'circlearrowright',
     ]);
     expect(miscSymbols.map((entry) => entry.command)).toEqual([
       'infty', 'partial', 'cdots', 'ldots',
@@ -74,7 +75,8 @@ describe('EDITOR-005 symbol tables', () => {
     // 阶段三 57 项 + S5-A 41 项（greekLowercase 27、greekUppercase 11、binary 9、
     // relation 18、arrow 18、misc 15）+ 5-I14 P14 38 项（binary +1、relation +30、
     // arrow +1、misc +6）+ 5-I16 T5-B2 1 项（relation +1，`\mid`）。
-    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 49 + 19 + 21);
+    // T7-B1 adds four relation arrows to the arrow group.
+    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 49 + 23 + 21);
     for (const group of symbolGroups) {
       for (const entry of group) {
         expect(SYMBOLS).toContain(entry);

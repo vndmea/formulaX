@@ -1,6 +1,8 @@
 import { createFormulaEditor } from '../../src/browser';
 import type { FormulaEditorHandle, FormulaEditorOptions } from '../../src/browser';
 import type { FormulaStructure } from '../../src/index';
+import { createBrowserMetrics } from '../../src/metrics/browser';
+import { renderFormula } from '../../src/readonly';
 
 const container = document.querySelector<HTMLElement>('#formula')!;
 const result = document.querySelector<HTMLOutputElement>('#result')!;
@@ -12,6 +14,7 @@ declare global {
     formulaDemo: {
       readonly editor: FormulaEditorHandle;
       mount(options: FormulaEditorOptions): FormulaEditorHandle;
+      renderReadonly(latex: string, target: HTMLElement, fontSize: number): void;
     };
   }
 }
@@ -21,6 +24,16 @@ window.formulaDemo = {
     return editor;
   },
   mount: createFormulaEditor,
+  renderReadonly(latex, target, fontSize) {
+    const metrics = createBrowserMetrics(target);
+    try {
+      const rendered = renderFormula(latex, { document, metrics, fontSize });
+      if (!rendered.ok) throw new Error(JSON.stringify(rendered.diagnostics));
+      target.appendChild(rendered.element);
+    } finally {
+      metrics.destroy();
+    }
+  },
 };
 
 document.querySelector('#insert')?.addEventListener('click', () => {
