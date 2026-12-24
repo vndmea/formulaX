@@ -198,6 +198,11 @@ export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('Longleftarrow', '⟸', 'rel'),
   symbolEntry('Longrightarrow', '⟹', 'rel'),
   symbolEntry('Longleftrightarrow', '⟺', 'rel'),
+  // T7-B2: KaTeX v0.19.1 AMS relation arrows.
+  symbolEntry('twoheadleftarrow', '\u219E', 'rel'), // U+219E
+  symbolEntry('twoheadrightarrow', '\u21A0', 'rel'), // U+21A0
+  symbolEntry('leftarrowtail', '\u21A2', 'rel'), // U+21A2
+  symbolEntry('rightarrowtail', '\u21A3', 'rel'), // U+21A3
   symbolEntry('hookrightarrow', '↪', 'rel'),
   symbolEntry('hookleftarrow', '↩', 'rel'),
   // T7-B1: KaTeX v0.19.1 curved and circular relation arrows.

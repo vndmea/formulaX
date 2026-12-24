@@ -124,6 +124,7 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'to', 'rightarrow', 'leftarrow', 'Rightarrow', 'Leftarrow', 'leftrightarrow', 'Leftrightarrow',
       'mapsto', 'mapsfrom', 'uparrow', 'downarrow', 'longrightarrow', 'longleftarrow',
       'longleftrightarrow', 'Longleftarrow', 'Longrightarrow', 'Longleftrightarrow',
+      'twoheadleftarrow', 'twoheadrightarrow', 'leftarrowtail', 'rightarrowtail',
       'hookrightarrow', 'hookleftarrow',
       'curvearrowleft', 'curvearrowright', 'circlearrowleft', 'circlearrowright',
     ]);
@@ -134,8 +135,8 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'imath', 'jmath', 'textregistered', 'TeX', 'LaTeX', 'KaTeX',
     ]);
 
-    // 27 + 11 + 10 + 49 + 23 + 21 = 141（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1 + T7-B1 4）。
-    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 49 + 23 + 21);
+    // 27 + 11 + 10 + 49 + 27 + 21 = 145（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1 + T7-B1 4 + T7-B2 4）。
+    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 49 + 27 + 21);
   });
 
   it('registers every new command with its glyph and math class in the table', () => {
