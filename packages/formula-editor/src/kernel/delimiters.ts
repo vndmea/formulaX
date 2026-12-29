@@ -48,6 +48,7 @@ export const DELIMITER_ENTRIES = [
   { command: '|', glyph: '∥', mathClass: 'ord', sizeable: true },
   // 开类（class mopen）
   { command: 'lBrace', glyph: '⦃', mathClass: 'open', sizeable: false },
+  { command: 'lt', glyph: '\u27E8', mathClass: 'open', sizeable: true }, // U+27E8 LEFT ANGLE BRACKET
   { command: 'lVert', glyph: '∥', mathClass: 'open', sizeable: true },
   { command: 'lang', glyph: '⟨', mathClass: 'open', sizeable: true },
   { command: 'langle', glyph: '⟨', mathClass: 'open', sizeable: true },
@@ -65,6 +66,7 @@ export const DELIMITER_ENTRIES = [
   // 闭类（class mclose）
   { command: 'lrcorner', glyph: '┘', mathClass: 'close', sizeable: false },
   { command: 'rBrace', glyph: '⦄', mathClass: 'close', sizeable: false },
+  { command: 'gt', glyph: '\u27E9', mathClass: 'close', sizeable: true }, // U+27E9 RIGHT ANGLE BRACKET
   { command: 'rVert', glyph: '∥', mathClass: 'close', sizeable: true },
   { command: 'rang', glyph: '⟩', mathClass: 'close', sizeable: true },
   { command: 'rangle', glyph: '⟩', mathClass: 'close', sizeable: true },

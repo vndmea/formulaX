@@ -73,7 +73,7 @@ export function tokenizeLatex(source: string): GulletToken[] {
         j += 1;
       }
       if (j === i + 1) {
-        // 单个 #（后不跟数字）：字面 #。D1 无 \# 编码 → 由 parse 层 invalid-character 拒绝。
+        // 裸 #（非 \#，后不跟数字）：由 parse 层 invalid-character 拒绝。
         tokens.push({ kind: 'hash', raw: '#', pos });
         i += 1;
       } else {

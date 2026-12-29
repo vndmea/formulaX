@@ -12,7 +12,7 @@ import { getDelimiter, getSizeCommand } from '../delimiters';
 import { getBigOperator, getFunctionAtom, getSymbol } from '../symbols';
 import { getSpacing } from '../spacing';
 import { getAccent, getOverUnder } from '../accents';
-import { getText, isTextCharacter, foldTextWhitespace } from '../text';
+import { createTextSymbol, foldTextWhitespace, getText, isEscapedTextCharacter, isTextCharacter } from '../text';
 import { getFontEntry, isPmbCommand } from '../font';
 import type { FormulaFontEntry } from '../font';
 import { parseColorValue } from '../color';
@@ -339,7 +339,7 @@ export function parseLatex(source: string): ParseLatexResult {
         }
         const text = getText(command);
         if (text) {
-          return { type: 'text', id: createNodeId('text'), command: text.command, content: parseTextContent() };
+          return { type: 'text', id: createNodeId('text'), command: text.command, content: parseTextContent(true) };
         }
         const spacing = getSpacing(command);
         if (spacing) {
@@ -358,13 +358,8 @@ export function parseLatex(source: string): ParseLatexResult {
           const delimiter = readDelimiterToken('\\' + command, true);
           return { type: 'delimiterSize', id: createNodeId('delimiterSize'), command: sizeCommand.command, level: sizeCommand.level, delimiter };
         }
-        // 5-I11 定界符命令（\langle 等 40 条）：独立原子，字形与类别取自定界符表
-        // （不入 symbols 表：类别查询由 spacing.ts 直接读定界符表）。
-        const delimiterEntry = getDelimiter('\\' + command);
-        if (delimiterEntry) {
-          return createCommandSymbol(delimiterEntry.glyph, command);
-        }
-        const symbol = getSymbol(command);
+        // In atom position \lt and \gt are relations. Delimiter arguments use readDelimiterToken.
+        const symbol = getSymbol(command) ?? getDelimiter('\\' + command);
         if (symbol) {
           return createCommandSymbol(symbol.glyph, command);
         }
@@ -828,7 +823,7 @@ export function parseLatex(source: string): ParseLatexResult {
    *  - 嵌套数学命令（反斜杠）→ unsupported-command（局限登记）；`{` → invalid-character。
    * 内容仅产生 symbol 节点（含值 ' ' 的空格），构成单一子行。
    */
-  function parseTextContent(): FormulaRow {
+  function parseTextContent(allowEscapes = false): FormulaRow {
     skipWhitespace();
     if (src[cursor] !== '{') {
       throw new ParseError('unclosed-group', cursor, 'expected a braced group');
@@ -848,7 +843,13 @@ export function parseLatex(source: string): ParseLatexResult {
         throw new ParseError('invalid-character', cursor, 'expected a supported text character');
       }
       if (ch === '\\') {
-        throw new ParseError('unsupported-command', cursor, 'text content does not support nested commands');
+        const escaped = src[cursor + 1] ?? '';
+        if (!allowEscapes || !isEscapedTextCharacter(escaped)) {
+          throw new ParseError('unsupported-command', cursor, 'text content does not support nested commands');
+        }
+        chars.push(escaped);
+        cursor += 2;
+        continue;
       }
       if (isTextCharacter(ch)) {
         chars.push(ch);
@@ -858,7 +859,7 @@ export function parseLatex(source: string): ParseLatexResult {
       }
     }
     const folded = foldTextWhitespace(chars.join(''));
-    return createRow(Array.from(folded).map(createSymbol));
+    return createRow(Array.from(folded, createTextSymbol));
   }
 
   /**

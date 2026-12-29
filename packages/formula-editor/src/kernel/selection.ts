@@ -108,6 +108,12 @@ export function getSelectionRange(doc: FormulaDoc, selection: FormulaSelection):
   };
 }
 
+export function isTextSelection(doc: FormulaDoc, selection: FormulaSelection): boolean {
+  const row = getSelectionRange(doc, selection)?.row;
+  const entry = findRowEntry(doc.root, row?.id ?? clampSelection(doc, selection).rowId);
+  return entry?.parent?.node.type === 'text' && entry.role === 'content';
+}
+
 export function samePoint(a: FormulaCaretSelection, b: FormulaCaretSelection): boolean {
   return a.rowId === b.rowId && a.offset === b.offset;
 }

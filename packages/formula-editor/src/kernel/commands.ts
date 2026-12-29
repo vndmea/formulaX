@@ -3,7 +3,6 @@ import {
   canAttachScript,
   closeDelimiterOf,
   createRow,
-  createSymbol,
   createTypedSymbol,
   getChildRows,
   isFormulaCharacter,
@@ -11,9 +10,9 @@ import {
 } from './nodes';
 import { getBigOperator, getFunctionAtom, getSymbol } from './symbols';
 import { getDelimiter, getSizeCommand } from './delimiters';
-import { isTextCharacter } from './text';
+import { createTextSymbol, isEscapedTextCharacter, isTextCharacter } from './text';
 import { isMatrixEnv } from './matrix-env';
-import { clampSelection, findRowEntry, getSelectionRange, updateRow } from './selection';
+import { clampSelection, findRowEntry, getSelectionRange, isTextSelection, updateRow } from './selection';
 import type {
   FormulaCaretSelection,
   FormulaCommandResult,
@@ -57,17 +56,17 @@ export function insertTextAtSelection(
   }
   // 文本模式内容行：光标在 text 节点的 content 槽内时，按文本字面集键入
   // （含空格、! ? , 等数学模式不可键入的字面），而非数学字面集（EDITOR-008 文本条目）。
-  const caret = clampSelection(doc, selection);
-  const entry = findRowEntry(doc.root, caret.rowId);
-  const textMode = entry !== undefined && entry.parent?.node.type === 'text' && entry.role === 'content';
-  const valid = textMode ? characters.every(isTextCharacter) : characters.every(isFormulaCharacter);
+  const textMode = isTextSelection(doc, selection);
+  const valid = textMode
+    ? characters.every((character) => isTextCharacter(character) || isEscapedTextCharacter(character))
+    : characters.every(isFormulaCharacter);
   if (!valid) {
     return { doc, selection, changed: false };
   }
   return replaceSelection(
     doc,
     selection,
-    characters.map((char) => (textMode ? createSymbol(char) : createTypedSymbol(char))),
+    characters.map(textMode ? createTextSymbol : createTypedSymbol),
   );
 }
 
@@ -86,7 +85,7 @@ export function insertStructureAtSelection(
   const caret = clampSelection(doc, selection);
   const range = getSelectionRange(doc, selection);
   const row = range?.row ?? findRowEntry(doc.root, caret.rowId)?.row;
-  if (!row) {
+  if (!row || isTextSelection(doc, { rowId: row.id, offset: 0 })) {
     return { doc, selection, changed: false };
   }
   const start = range?.start ?? caret.offset;

@@ -30,12 +30,13 @@ const SINGLE_LETTER = /^[A-Za-z]$/;
  * 为 0），因此按显式双行表实现，不做对称假设。
  */
 const INTER_ATOM_GAP_TABLE: Record<MathClass, Record<MathClass, number>> = {
-  ord: { ord: 0, op: THIN_EM, bin: MEDIUM_EM, rel: THICK_EM, open: 0, close: 0 },
-  op: { ord: THIN_EM, op: THIN_EM, bin: MEDIUM_EM, rel: THICK_EM, open: 0, close: THIN_EM },
-  bin: { ord: MEDIUM_EM, op: MEDIUM_EM, bin: MEDIUM_EM, rel: THICK_EM, open: MEDIUM_EM, close: 0 },
-  rel: { ord: THICK_EM, op: THICK_EM, bin: THICK_EM, rel: THICK_EM, open: 0, close: 0 },
-  open: { ord: 0, op: 0, bin: 0, rel: 0, open: 0, close: 0 },
-  close: { ord: 0, op: THIN_EM, bin: MEDIUM_EM, rel: THICK_EM, open: 0, close: 0 },
+  ord: { ord: 0, op: THIN_EM, bin: MEDIUM_EM, rel: THICK_EM, open: 0, close: 0, punct: 0 },
+  op: { ord: THIN_EM, op: THIN_EM, bin: MEDIUM_EM, rel: THICK_EM, open: 0, close: THIN_EM, punct: 0 },
+  bin: { ord: MEDIUM_EM, op: MEDIUM_EM, bin: MEDIUM_EM, rel: THICK_EM, open: MEDIUM_EM, close: 0, punct: 0 },
+  rel: { ord: THICK_EM, op: THICK_EM, bin: THICK_EM, rel: THICK_EM, open: 0, close: 0, punct: 0 },
+  open: { ord: 0, op: 0, bin: 0, rel: 0, open: 0, close: 0, punct: 0 },
+  close: { ord: 0, op: THIN_EM, bin: MEDIUM_EM, rel: THICK_EM, open: 0, close: 0, punct: 0 },
+  punct: { ord: THIN_EM, op: THIN_EM, bin: THIN_EM, rel: THICK_EM, open: THIN_EM, close: THIN_EM, punct: THIN_EM },
 };
 
 /** 希腊小写命令集合：命令式符号中唯一取斜体的一类。 */
@@ -56,11 +57,8 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
       }
       if (node.command !== undefined) {
         // 5-I11：定界符命令（\langle/\lVert 等）不在 symbols 表，类别读定界符表。
-        const delimiter = getDelimiter('\\' + node.command);
-        if (delimiter) {
-          return delimiter.mathClass;
-        }
-        return getSymbol(node.command)?.mathClass ?? 'ord';
+        const entry = getSymbol(node.command) ?? getDelimiter('\\' + node.command);
+        return entry?.mathClass ?? 'ord';
       }
       if (TYPED_BIN.test(node.value)) {
         return 'bin';
@@ -68,7 +66,21 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
       if (TYPED_REL.test(node.value)) {
         return 'rel';
       }
+      return node.value === '!' ? 'close' : 'ord';
+    case 'scripts': {
+      const base = node.base.children.length === 1 ? node.base.children[0] : undefined;
+      if (base?.type === 'symbol') {
+        // Preserve the classes introduced in T7-B14 without changing older scripted atoms.
+        if (base.value === '!' && base.command === undefined) {
+          return 'close';
+        }
+        const mathClass = mathClassOfNode(base);
+        if (mathClass === 'punct' || base.command === 'lt' || base.command === 'gt') {
+          return mathClass;
+        }
+      }
       return 'ord';
+    }
     case 'delimiterSize':
       // 尺寸定界符的间距类由命令族决定（l→open、r→close、m→rel、裸→ord）。
       return getSizeCommand(node.command)?.mathClass ?? 'ord';
@@ -151,7 +163,10 @@ function binrelClass(body: FormulaRow): MathClass {
 }
 
 /** 相邻原子间距（em 值）：返回 0 表示不加间距。 */
-export function interAtomGapEm(left: MathClass, right: MathClass): number {
+export function interAtomGapEm(left: MathClass, right: MathClass, scriptStyle = false): number {
+  if (scriptStyle && (left === 'punct' || right === 'punct')) {
+    return 0;
+  }
   return INTER_ATOM_GAP_TABLE[left][right];
 }
 

@@ -50,11 +50,11 @@ function boxAt(source: string, index = 0): FormulaLayoutBox {
   return layoutFormula(mustParse(source), metrics, { fontSize: FONT_SIZE }).root.children![index];
 }
 
-describe('P11 delimiter table (40 delimiters + 16 size commands)', () => {
-  it('registers 40 delimiter commands, 32 of them sizeable', () => {
-    expect(DELIMITER_ENTRIES).toHaveLength(40);
-    expect(DELIMITER_ENTRIES.filter((entry) => entry.sizeable)).toHaveLength(32);
-    expect(new Set(DELIMITER_ENTRIES.map((entry) => entry.command)).size).toBe(40);
+describe('delimiter table and P11 size commands', () => {
+  it('registers 42 delimiter commands, 34 of them sizeable', () => {
+    expect(DELIMITER_ENTRIES).toHaveLength(42);
+    expect(DELIMITER_ENTRIES.filter((entry) => entry.sizeable)).toHaveLength(34);
+    expect(new Set(DELIMITER_ENTRIES.map((entry) => entry.command)).size).toBe(42);
   });
 
   it('registers 16 size commands with KaTeX levels and classes', () => {
@@ -184,11 +184,13 @@ describe('P11 delimiter parse / serialize', () => {
     expect(serializeFormulaDoc(mustParse('\\{x\\}'))).toBe('\\{x\\}');
   });
 
-  it('roundtrips all 40 delimiter commands and the 32 sizeable pairs', () => {
+  it('roundtrips all 42 commands and the 34 sizeable pairs', () => {
     for (const entry of DELIMITER_ENTRIES) {
       const source = '\\' + entry.command;
       const doc = mustParse(source);
-      expect(doc.root.children[0]).toMatchObject({ type: 'symbol', command: entry.command, value: entry.glyph });
+      // T7-B14: the standalone relations use ASCII; in fence position they use angle glyphs.
+      const glyph = entry.command === 'lt' ? '\u003C' : entry.command === 'gt' ? '\u003E' : entry.glyph;
+      expect(doc.root.children[0]).toMatchObject({ type: 'symbol', command: entry.command, value: glyph });
       expect(serializeFormulaDoc(doc)).toBe(source);
       if (entry.sizeable) {
         const paired = mustParse('\\left' + source + ' x \\right' + source);

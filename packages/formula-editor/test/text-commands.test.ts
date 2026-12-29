@@ -170,13 +170,13 @@ describe('5-P5 文本模式命令（text node）', () => {
     expect(session.insertText('=')).toBe(false);
   });
 
-  it('rejects ! and space in math mode but accepts them in text mode', () => {
+  it('accepts ! in math mode and still rejects a typed space', () => {
     const session = createKernelSession();
     expect(session.loadLatex('a')).toEqual({ ok: true });
-    // 数学模式（root 行）拒收 ! 与空格。
     session.setCaret(session.getDoc().root.id, 1);
-    expect(session.insertText('!')).toBe(false);
+    expect(session.insertText('!')).toBe(true);
     expect(session.insertText(' ')).toBe(false);
+    expect(session.save()).toEqual({ ok: true, latex: 'a!' });
   });
 
   it('reports an empty text content as an incomplete save target', () => {

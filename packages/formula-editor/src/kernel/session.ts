@@ -17,17 +17,17 @@ import { FormulaHistory } from './history';
 import { createNodeId } from './ids';
 import { parseLatex } from './latex/parse';
 import { serializeFormulaDoc } from './latex/serialize';
-import { createSymbol, getChildRows } from './nodes';
+import { getChildRows } from './nodes';
 import {
   clampSelection,
   collectRequiredEmptyRows,
-  findRowEntry,
   getInitialSelection,
   getSelectionRange,
+  isTextSelection,
   samePoint,
   sameSelection,
 } from './selection';
-import { foldTextWhitespace, isTextCharacter } from './text';
+import { createTextSymbol, foldTextWhitespace, isEscapedTextCharacter, isTextCharacter } from './text';
 import type {
   FormulaCaretSelection,
   FormulaCommandResult,
@@ -238,24 +238,30 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       // 槽内时，粘贴内容按文本字面集校验并折叠空白，而非走数学模式 parse——否则 \frac、
       // `+` 等越集内容会落进 text 子行破坏保存往返，顶层空格也会被数学解析器当分隔丢弃
       // （F1 判修：pasteLatex 是唯一未做文本模式上下文检查的内容进入路径）。
-      const caret = clampSelection(doc, selection);
-      const entry = findRowEntry(doc.root, caret.rowId);
-      if (entry !== undefined && entry.parent?.node.type === 'text' && entry.role === 'content') {
+      if (isTextSelection(doc, selection)) {
         const folded = foldTextWhitespace(source);
-        const characters = Array.from(folded);
-        const invalidIndex = characters.findIndex((character) => !isTextCharacter(character));
-        if (invalidIndex >= 0) {
-          return {
-            ok: false,
-            diagnostics: [{
-              type: 'invalid-character',
-              position: invalidIndex,
-              message: 'cannot paste this content in text mode',
-            }],
-          };
+        const characters: string[] = [];
+        for (let index = 0; index < folded.length; index += 1) {
+          const character = folded[index];
+          const escaped = folded[index + 1] ?? '';
+          if (character === '\\' && isEscapedTextCharacter(escaped)) {
+            characters.push(escaped);
+            index += 1;
+          } else if (isTextCharacter(character) || isEscapedTextCharacter(character)) {
+            characters.push(character);
+          } else {
+            return {
+              ok: false,
+              diagnostics: [{
+                type: 'invalid-character',
+                position: index,
+                message: 'cannot paste this content in text mode',
+              }],
+            };
+          }
         }
         applyCommand(
-          replaceSelection(doc, selection, characters.map(createSymbol)),
+          replaceSelection(doc, selection, characters.map(createTextSymbol)),
           selection.anchor ? 'structure' : 'insert',
         );
         return { ok: true };

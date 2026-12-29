@@ -138,8 +138,11 @@ describe('5-P6 颜色命令解析（parse）', () => {
     }
   });
 
-  it('rejects a math-literal ! in textcolor body and a nested command in colorbox body', () => {
-    expect(mustFail('\\textcolor{red}{a!b}')).toMatchObject({ type: 'invalid-character', position: 17 });
+  it('accepts ! in the math body of textcolor and still rejects nested commands in colorbox', () => {
+    expect(mustParse('\\textcolor{red}{a!b}').root.children[0]).toMatchObject({
+      type: 'color',
+      body: { children: [{ value: 'a' }, { type: 'symbol', value: '!' }, { value: 'b' }] },
+    });
     expect(mustFail('\\colorbox{red}{\\textbf{x}}')).toMatchObject({ type: 'unsupported-command', position: 15 });
   });
 

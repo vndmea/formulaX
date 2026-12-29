@@ -9,7 +9,7 @@
  * while keeping their own command spelling for serialization.
  */
 
-export type MathClass = 'ord' | 'op' | 'bin' | 'rel' | 'open' | 'close';
+export type MathClass = 'ord' | 'op' | 'bin' | 'rel' | 'open' | 'close' | 'punct';
 
 export interface FormulaSymbolEntry {
   readonly command: string;
@@ -181,6 +181,8 @@ export const binarySymbols: readonly FormulaSymbolEntry[] = Object.freeze([
 ]);
 
 export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
+  symbolEntry('lt', '\u003C', 'rel'), // U+003C LESS-THAN SIGN
+  symbolEntry('gt', '\u003E', 'rel'), // U+003E GREATER-THAN SIGN
   symbolEntry('leq', '≤', 'rel'),
   symbolEntry('geq', '≥', 'rel'),
   symbolEntry('neq', '≠', 'rel'),
@@ -454,6 +456,13 @@ export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
 ]);
 
 export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
+  symbolEntry('#', '\u0023', 'ord'), // U+0023 NUMBER SIGN
+  symbolEntry('$', '\u0024', 'ord'), // U+0024 DOLLAR SIGN
+  symbolEntry('%', '\u0025', 'ord'), // U+0025 PERCENT SIGN
+  symbolEntry('&', '\u0026', 'ord'), // U+0026 AMPERSAND
+  symbolEntry('_', '\u005F', 'ord'), // U+005F LOW LINE
+  symbolEntry('cdotp', '\u22C5', 'punct'), // U+22C5 DOT OPERATOR
+  symbolEntry('ldotp', '\u002E', 'punct'), // U+002E FULL STOP
   symbolEntry('infty', '∞', 'ord'),
   symbolEntry('partial', '∂', 'ord'),
   symbolEntry('cdots', '⋯', 'ord'),

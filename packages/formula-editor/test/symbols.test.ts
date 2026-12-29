@@ -14,7 +14,7 @@ import {
   SYMBOLS,
 } from '../src/kernel/symbols';
 
-const mathClasses = new Set(['ord', 'op', 'bin', 'rel', 'open', 'close']);
+const mathClasses = new Set(['ord', 'op', 'bin', 'rel', 'open', 'close', 'punct']);
 
 const symbolGroups = [
   greekLowercaseSymbols,
@@ -51,6 +51,7 @@ describe('EDITOR-005 symbol tables', () => {
       'star', 'triangleleft', 'triangleright',
     ]);
     expect(relationSymbols.map((entry) => entry.command)).toEqual([
+      'lt', 'gt',
       'leq', 'geq', 'neq', 'approx', 'equiv', 'll', 'gg',
       'in', 'ni', 'subset', 'subseteq', 'sim', 'cong', 'propto', 'perp',
       'parallel',
@@ -111,6 +112,7 @@ describe('EDITOR-005 symbol tables', () => {
       'gets',
     ]);
     expect(miscSymbols.map((entry) => entry.command)).toEqual([
+      '#', '$', '%', '&', '_', 'cdotp', 'ldotp',
       'infty', 'partial', 'cdots', 'ldots',
       'varnothing', 'emptyset', 'forall', 'exists', 'neg', 'nabla', 'hbar',
       'ell', 'aleph', 'Re', 'Im',
@@ -130,7 +132,8 @@ describe('EDITOR-005 symbol tables', () => {
     // arrow +1、misc +6）+ 5-I16 T5-B2 1 项（relation +1，`\mid`）。
     // T7-B1 and T7-B2 add four relation arrows each. T7-B3 adds fourteen and T7-B4 adds twenty-five.
     // T7-B7 and T7-B8 each add 43 relations. T7-B9 adds 46 logic, letter, and geometry symbols.
-    expect(SYMBOLS).toHaveLength(30 + 11 + 67 + 180 + 67 + 77);
+    // T7-B14 adds two relations and seven miscellaneous symbols.
+    expect(SYMBOLS).toHaveLength(30 + 11 + 67 + 182 + 67 + 84);
     for (const group of symbolGroups) {
       for (const entry of group) {
         expect(SYMBOLS).toContain(entry);

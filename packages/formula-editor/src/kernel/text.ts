@@ -1,3 +1,4 @@
+import { createCommandSymbol, createSymbol } from './nodes';
 import type { TextFontCommand } from './types';
 
 /**
@@ -63,6 +64,15 @@ const TEXT_LITERAL = /^[A-Za-z0-9 ,.;:!?()'"-]$/;
 /** 是否为文本字面集内的合法字符（含空格）。 */
 export function isTextCharacter(value: string): boolean {
   return TEXT_LITERAL.test(value);
+}
+
+/** Text font commands accept these as control symbols in LaTeX and as literals in the editor. */
+export function isEscapedTextCharacter(value: string): boolean {
+  return /^[#$%&_]$/.test(value);
+}
+
+export function createTextSymbol(value: string) {
+  return isEscapedTextCharacter(value) ? createCommandSymbol(value, value) : createSymbol(value);
 }
 
 /**
