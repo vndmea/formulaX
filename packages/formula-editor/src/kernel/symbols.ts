@@ -225,6 +225,32 @@ export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('nwarrow', '\u2196', 'rel'),
   symbolEntry('searrow', '\u2198', 'rel'),
   symbolEntry('swarrow', '\u2199', 'rel'),
+  // T7-B4: KaTeX v0.19.1 single-code-point relation arrows.
+  symbolEntry('nleftarrow', '\u219A', 'rel'), // U+219A
+  symbolEntry('nrightarrow', '\u219B', 'rel'), // U+219B
+  symbolEntry('nLeftarrow', '\u21CD', 'rel'), // U+21CD
+  symbolEntry('nRightarrow', '\u21CF', 'rel'), // U+21CF
+  symbolEntry('nleftrightarrow', '\u21AE', 'rel'), // U+21AE
+  symbolEntry('nLeftrightarrow', '\u21CE', 'rel'), // U+21CE
+  symbolEntry('leftleftarrows', '\u21C7', 'rel'), // U+21C7
+  symbolEntry('rightrightarrows', '\u21C9', 'rel'), // U+21C9
+  symbolEntry('upuparrows', '\u21C8', 'rel'), // U+21C8
+  symbolEntry('downdownarrows', '\u21CA', 'rel'), // U+21CA
+  symbolEntry('leftrightarrows', '\u21C6', 'rel'), // U+21C6
+  symbolEntry('rightleftarrows', '\u21C4', 'rel'), // U+21C4
+  symbolEntry('dashleftarrow', '\u21E0', 'rel'), // U+21E0
+  symbolEntry('dashrightarrow', '\u21E2', 'rel'), // U+21E2
+  symbolEntry('Lleftarrow', '\u21DA', 'rel'), // U+21DA
+  symbolEntry('Rrightarrow', '\u21DB', 'rel'), // U+21DB
+  symbolEntry('looparrowleft', '\u21AB', 'rel'), // U+21AB
+  symbolEntry('looparrowright', '\u21AC', 'rel'), // U+21AC
+  symbolEntry('Lsh', '\u21B0', 'rel'), // U+21B0
+  symbolEntry('Rsh', '\u21B1', 'rel'), // U+21B1
+  symbolEntry('leftrightsquigarrow', '\u21AD', 'rel'), // U+21AD
+  symbolEntry('rightsquigarrow', '\u21DD', 'rel'), // U+21DD
+  symbolEntry('leadsto', '\u21DD', 'rel'), // U+21DD
+  symbolEntry('restriction', '\u21BE', 'rel'), // U+21BE
+  symbolEntry('longmapsto', '\u27FC', 'rel'), // U+27FC
 ]);
 
 export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([

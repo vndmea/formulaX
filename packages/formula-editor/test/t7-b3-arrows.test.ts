@@ -3,6 +3,9 @@ import { createKernelSession, parseLatex } from '../src/index';
 import { layoutFormula } from '../src/layout/layout';
 import { mathClassOfNode } from '../src/layout/spacing';
 import { t7b3Arrows } from './t7-b3-arrows.cases';
+import { t7b4Arrows } from './t7-b4-arrows.cases';
+
+const arrowCases = [...t7b3Arrows, ...t7b4Arrows] as const;
 
 function relationGaps(source: string): [number, number] {
   const parsed = parseLatex(source);
@@ -17,7 +20,7 @@ function relationGaps(source: string): [number, number] {
   return [relation.x - left.x - left.width, right.x - relation.x - relation.width];
 }
 
-it.each(t7b3Arrows)('imports \\%s as one relation and preserves its spelling', (command, glyph) => {
+it.each(arrowCases)('imports \\%s as one relation and preserves its spelling', (command, glyph) => {
   const source = 'a\\' + command + ' b';
   const parsed = parseLatex(source);
   if (!parsed.ok) {
@@ -47,7 +50,7 @@ it.each(t7b3Arrows)('imports \\%s as one relation and preserves its spelling', (
   expect(reopened.save()).toEqual(saved);
 });
 
-it.each(t7b3Arrows)('rejects the literal for \\%s and preserves the selection', (_command, glyph) => {
+it.each(arrowCases)('rejects the literal for \\%s and preserves the selection', (_command, glyph) => {
   const session = createKernelSession();
   expect(session.loadLatex('ab')).toEqual({ ok: true });
   session.setCaret(session.getDoc().root.id, 0);

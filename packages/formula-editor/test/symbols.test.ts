@@ -69,6 +69,13 @@ describe('EDITOR-005 symbol tables', () => {
       'upharpoonleft', 'upharpoonright', 'downharpoonleft', 'downharpoonright',
       'leftrightharpoons', 'rightleftharpoons', 'nearrow', 'nwarrow',
       'searrow', 'swarrow',
+      'nleftarrow', 'nrightarrow', 'nLeftarrow', 'nRightarrow',
+      'nleftrightarrow', 'nLeftrightarrow', 'leftleftarrows', 'rightrightarrows',
+      'upuparrows', 'downdownarrows', 'leftrightarrows', 'rightleftarrows',
+      'dashleftarrow', 'dashrightarrow', 'Lleftarrow', 'Rrightarrow',
+      'looparrowleft', 'looparrowright', 'Lsh', 'Rsh',
+      'leftrightsquigarrow', 'rightsquigarrow', 'leadsto', 'restriction',
+      'longmapsto',
     ]);
     expect(miscSymbols.map((entry) => entry.command)).toEqual([
       'infty', 'partial', 'cdots', 'ldots',
@@ -80,8 +87,8 @@ describe('EDITOR-005 symbol tables', () => {
     // 阶段三 57 项 + S5-A 41 项（greekLowercase 27、greekUppercase 11、binary 9、
     // relation 18、arrow 18、misc 15）+ 5-I14 P14 38 项（binary +1、relation +30、
     // arrow +1、misc +6）+ 5-I16 T5-B2 1 项（relation +1，`\mid`）。
-    // T7-B1 and T7-B2 add four relation arrows each. T7-B3 adds fourteen.
-    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 49 + 41 + 21);
+    // T7-B1 and T7-B2 add four relation arrows each. T7-B3 adds fourteen and T7-B4 adds twenty-five.
+    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 49 + 66 + 21);
     for (const group of symbolGroups) {
       for (const entry of group) {
         expect(SYMBOLS).toContain(entry);
