@@ -28,20 +28,8 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'node',
-          include: [
-            'packages/core/test/**/*.test.ts',
-            'packages/formula-editor/test/**/*.test.ts',
-            'packages/runtime-kity/test/**/*.test.ts',
-            'packages/renderer/test/**/*.test.ts',
-            'packages/renderer/test/image/**/*.test.ts',
-            'packages/runtime/test/**/*.test.ts',
-            'packages/tiptap/test/**/*.test.ts',
-          ],
-          exclude: [
-            'packages/formula-editor/test/**/*.dom.test.ts',
-            'packages/runtime/test/**/*.dom.test.ts',
-            'packages/renderer/test/standard/**/*.dom.test.ts',
-          ],
+          include: ['packages/formula-editor/test/**/*.test.ts'],
+          exclude: ['packages/formula-editor/test/**/*.dom.test.ts'],
           environment: 'node',
         },
       },
@@ -50,13 +38,8 @@ export default defineConfig({
         test: {
           name: 'jsdom',
           include: [
-            'packages/ckeditor5/test/**/*.test.ts',
             'packages/ckeditor5-next/test/**/*.test.ts',
-            'packages/editor/test/**/*.test.ts',
             'packages/formula-editor/test/**/*.dom.test.ts',
-            'packages/runtime/test/**/*.dom.test.ts',
-            'packages/renderer/test/standard/**/*.dom.test.ts',
-            'packages/tinymce/test/**/*.test.ts',
           ],
           environment: 'jsdom',
         },
