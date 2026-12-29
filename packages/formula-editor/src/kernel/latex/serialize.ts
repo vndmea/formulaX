@@ -2,7 +2,7 @@ import type { FormulaDoc, FormulaNode, FormulaRow } from '../types';
 import { canAttachScript } from '../nodes';
 import { getFunctionAtom } from '../symbols';
 import { getOverUnder } from '../accents';
-import { foldTextWhitespace } from '../text';
+import { foldTextAtoms, foldTextWhitespace, isOrdinaryTextSpace } from '../text';
 
 const LETTER = /^[A-Za-z]$/;
 
@@ -38,6 +38,19 @@ export function serializeRow(row: FormulaRow): string {
     }
   });
   return out;
+}
+
+export function serializeTextRow(row: FormulaRow, keepEdges = false): string {
+  const nodes = foldTextAtoms(row.children, keepEdges);
+  const children = nodes.map((node, index) => {
+    if (node.type !== 'symbol' || !isOrdinaryTextSpace(node)) return node;
+    const previous = nodes[index - 1];
+    // A raw space after a control word is consumed by the text lexer.
+    const followsControlWord = previous?.type === 'symbol' && /^[A-Za-z]+$/.test(previous.command ?? '');
+    const atEdge = index === 0 || index === nodes.length - 1;
+    return followsControlWord || atEdge ? { ...node, command: 'space' } : node;
+  });
+  return serializeRow({ ...row, children });
 }
 
 function braced(row: FormulaRow): string {
@@ -166,7 +179,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
     case 'text': {
       // 文本命令 self-delimiting，以 } 收尾 → 不触发 d1 分隔空格（\text{a}b 无粘连同错误）。
       // 内容按空格语义折叠后输出，保证保存往返稳定（连续空格折一个、首尾去除）。
-      const content = foldTextWhitespace(serializeRow(node.content));
+      const content = serializeTextRow(node.content);
       return '\\' + node.command + '{' + content + '}';
     }
     case 'overunder': {

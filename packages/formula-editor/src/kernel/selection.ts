@@ -108,10 +108,17 @@ export function getSelectionRange(doc: FormulaDoc, selection: FormulaSelection):
   };
 }
 
-export function isTextSelection(doc: FormulaDoc, selection: FormulaSelection): boolean {
+export function textSelectionMode(doc: FormulaDoc, selection: FormulaSelection): 'text' | 'colorBox' | undefined {
   const row = getSelectionRange(doc, selection)?.row;
   const entry = findRowEntry(doc.root, row?.id ?? clampSelection(doc, selection).rowId);
-  return entry?.parent?.node.type === 'text' && entry.role === 'content';
+  const parentType = entry?.parent?.node.type;
+  if (parentType === 'text' && entry?.role === 'content') return 'text';
+  if (parentType === 'colorBox' && entry?.role === 'body') return 'colorBox';
+  return undefined;
+}
+
+export function isTextSelection(doc: FormulaDoc, selection: FormulaSelection): boolean {
+  return textSelectionMode(doc, selection) === 'text';
 }
 
 export function samePoint(a: FormulaCaretSelection, b: FormulaCaretSelection): boolean {

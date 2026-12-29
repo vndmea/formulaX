@@ -1,5 +1,5 @@
 import { createCommandSymbol, createSymbol } from './nodes';
-import type { TextFontCommand } from './types';
+import type { FormulaNode, FormulaSymbolNode, TextFontCommand } from './types';
 
 /**
  * 文本模式命令注册表（7 条）。
@@ -71,13 +71,87 @@ export function isEscapedTextCharacter(value: string): boolean {
   return /^[#$%&_]$/.test(value);
 }
 
-export function createTextSymbol(value: string) {
-  return isEscapedTextCharacter(value) ? createCommandSymbol(value, value) : createSymbol(value);
+const TEXT_WORDS: ReadonlyMap<string, string> = new Map([
+  ['AE', '\u00C6'], // U+00C6 LATIN CAPITAL LETTER AE
+  ['ae', '\u00E6'], // U+00E6 LATIN SMALL LETTER AE
+  ['i', '\u0131'], // U+0131 LATIN SMALL LETTER DOTLESS I
+  ['j', '\u0237'], // U+0237 LATIN SMALL LETTER DOTLESS J
+  ['O', '\u00D8'], // U+00D8 LATIN CAPITAL LETTER O WITH STROKE
+  ['o', '\u00F8'], // U+00F8 LATIN SMALL LETTER O WITH STROKE
+  ['OE', '\u0152'], // U+0152 LATIN CAPITAL LIGATURE OE
+  ['oe', '\u0153'], // U+0153 LATIN SMALL LIGATURE OE
+  ['ss', '\u00DF'], // U+00DF LATIN SMALL LETTER SHARP S
+  ['AA', '\u00C5'], // U+00C5 LATIN CAPITAL LETTER A WITH RING ABOVE
+  ['aa', '\u00E5'], // U+00E5 LATIN SMALL LETTER A WITH RING ABOVE
+  ['copyright', '\u00A9'], // U+00A9 COPYRIGHT SIGN
+  ['space', ' '],
+]);
+const TEXT_WORD_BY_GLYPH: ReadonlyMap<string, string> = new Map(
+  Array.from(TEXT_WORDS, ([command, glyph]) => [glyph, command] as const).filter(([glyph]) => glyph !== ' '),
+);
+const TEXT_CONTROL_WORD = /^\\([A-Za-z]+)[ \t\r\n]*/;
+
+export function isTextInputCharacter(value: string): boolean {
+  return isTextCharacter(value) || isEscapedTextCharacter(value) || TEXT_WORD_BY_GLYPH.has(value);
+}
+
+export function createTextSymbol(value: string): FormulaSymbolNode {
+  const command = TEXT_WORD_BY_GLYPH.get(value) ?? (isEscapedTextCharacter(value) ? value : undefined);
+  return command === undefined ? createSymbol(value) : createCommandSymbol(value, command);
+}
+
+/** Read one text atom at its original offset, preserving explicit spaces as command atoms. */
+export function readTextAtom(
+  source: string,
+  offset: number,
+  mode: 'literal' | 'latex' | 'paste',
+): { node: FormulaSymbolNode; end: number } | undefined {
+  const glyph = source[offset];
+  if (isTextCharacter(glyph)) {
+    return { node: createSymbol(glyph), end: offset + 1 };
+  }
+  if (mode === 'literal') return undefined;
+  if (glyph === '\\') {
+    const escaped = source[offset + 1] ?? '';
+    if (isEscapedTextCharacter(escaped)) {
+      return { node: createTextSymbol(escaped), end: offset + 2 };
+    }
+    const match = TEXT_CONTROL_WORD.exec(source.slice(offset));
+    const value = match ? TEXT_WORDS.get(match[1]) : undefined;
+    if (match && value !== undefined) {
+      return { node: createCommandSymbol(value, match[1]), end: offset + match[0].length };
+    }
+    return undefined;
+  }
+  if (TEXT_WORD_BY_GLYPH.has(glyph) || (mode === 'paste' && isEscapedTextCharacter(glyph))) {
+    return { node: createTextSymbol(glyph), end: offset + 1 };
+  }
+  return undefined;
+}
+
+export function isOrdinaryTextSpace(node: FormulaNode | undefined): boolean {
+  return node?.type === 'symbol' && node.command === undefined && node.value === ' ';
+}
+
+/** Fold ordinary spaces without trimming or coalescing \space atoms. */
+export function foldTextAtoms<T extends FormulaNode>(nodes: readonly T[], keepEdges = false): T[] {
+  const result: T[] = [];
+  let pendingSpace: T | undefined;
+  for (const node of nodes) {
+    if (isOrdinaryTextSpace(node)) {
+      pendingSpace ??= node;
+      continue;
+    }
+    if (pendingSpace && (keepEdges || result.length > 0)) result.push(pendingSpace);
+    pendingSpace = undefined;
+    result.push(node);
+  }
+  if (keepEdges && pendingSpace) result.push(pendingSpace);
+  return result;
 }
 
 /**
- * 折叠文本空白（空格语义口径）：首尾去除 + 连续空白折叠为一个空格。
- * 载入（parse）与保存（serialize）共用，保证“保存往返按折叠后形态稳定”。
+ * 色盒序列化沿用字面文本空白规则：首尾去除，连续空格折成一个。
  */
 export function foldTextWhitespace(value: string): string {
   return value.trim().replace(/ +/g, ' ');

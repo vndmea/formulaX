@@ -16,18 +16,18 @@ import {
 import { FormulaHistory } from './history';
 import { createNodeId } from './ids';
 import { parseLatex } from './latex/parse';
-import { serializeFormulaDoc } from './latex/serialize';
+import { serializeFormulaDoc, serializeTextRow } from './latex/serialize';
 import { getChildRows } from './nodes';
 import {
   clampSelection,
   collectRequiredEmptyRows,
   getInitialSelection,
   getSelectionRange,
-  isTextSelection,
   samePoint,
   sameSelection,
+  textSelectionMode,
 } from './selection';
-import { createTextSymbol, foldTextWhitespace, isEscapedTextCharacter, isTextCharacter } from './text';
+import { foldTextAtoms, readTextAtom } from './text';
 import type {
   FormulaCaretSelection,
   FormulaCommandResult,
@@ -36,6 +36,7 @@ import type {
   FormulaLoadResult,
   FormulaRow,
   FormulaSaveResult,
+  FormulaSymbolNode,
   FormulaSelection,
   FormulaStructure,
 } from './types';
@@ -226,6 +227,9 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
         return { ok: false, reason: 'empty' };
       }
       const slice: FormulaRow = { ...range.row, children: range.row.children.slice(range.start, range.end) };
+      if (textSelectionMode(doc, selection) === 'text') {
+        return { ok: true, latex: serializeTextRow(slice, true) };
+      }
       // 片段里悬空的 `\middle` 补空定界符包裹，保证同编辑器（及外部）粘贴可解析。
       const root = hasOrphanMiddle(slice) ? wrapOrphanMiddleRow(slice) : slice;
       return saveDoc({ ...doc, root });
@@ -234,22 +238,15 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       if (!source.trim()) {
         return { ok: true };
       }
-      // 文本模式上下文（与 insertTextAtSelection 同法）：光标在 text 节点的 content
-      // 槽内时，粘贴内容按文本字面集校验并折叠空白，而非走数学模式 parse——否则 \frac、
-      // `+` 等越集内容会落进 text 子行破坏保存往返，顶层空格也会被数学解析器当分隔丢弃
-      // （F1 判修：pasteLatex 是唯一未做文本模式上下文检查的内容进入路径）。
-      if (isTextSelection(doc, selection)) {
-        const folded = foldTextWhitespace(source);
-        const characters: string[] = [];
-        for (let index = 0; index < folded.length; index += 1) {
-          const character = folded[index];
-          const escaped = folded[index + 1] ?? '';
-          if (character === '\\' && isEscapedTextCharacter(escaped)) {
-            characters.push(escaped);
-            index += 1;
-          } else if (isTextCharacter(character) || isEscapedTextCharacter(character)) {
-            characters.push(character);
-          } else {
+      const mode = textSelectionMode(doc, selection);
+      if (mode !== undefined) {
+        const nodes: FormulaSymbolNode[] = [];
+        // Skip edge whitespace without changing the source offsets used by diagnostics.
+        const end = source.trimEnd().length;
+        let index = source.length - source.trimStart().length;
+        while (index < end) {
+          const atom = readTextAtom(source, index, mode === 'text' ? 'paste' : 'literal');
+          if (!atom) {
             return {
               ok: false,
               diagnostics: [{
@@ -259,9 +256,11 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
               }],
             };
           }
+          nodes.push(atom.node);
+          index = atom.end;
         }
         applyCommand(
-          replaceSelection(doc, selection, characters.map(createTextSymbol)),
+          replaceSelection(doc, selection, foldTextAtoms(nodes)),
           selection.anchor ? 'structure' : 'insert',
         );
         return { ok: true };

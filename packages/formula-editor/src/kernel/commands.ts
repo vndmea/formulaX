@@ -10,7 +10,7 @@ import {
 } from './nodes';
 import { getBigOperator, getFunctionAtom, getSymbol } from './symbols';
 import { getDelimiter, getSizeCommand } from './delimiters';
-import { createTextSymbol, isEscapedTextCharacter, isTextCharacter } from './text';
+import { createTextSymbol, isTextInputCharacter } from './text';
 import { isMatrixEnv } from './matrix-env';
 import { clampSelection, findRowEntry, getSelectionRange, isTextSelection, updateRow } from './selection';
 import type {
@@ -58,7 +58,7 @@ export function insertTextAtSelection(
   // （含空格、! ? , 等数学模式不可键入的字面），而非数学字面集（EDITOR-008 文本条目）。
   const textMode = isTextSelection(doc, selection);
   const valid = textMode
-    ? characters.every((character) => isTextCharacter(character) || isEscapedTextCharacter(character))
+    ? characters.every(isTextInputCharacter)
     : characters.every(isFormulaCharacter);
   if (!valid) {
     return { doc, selection, changed: false };

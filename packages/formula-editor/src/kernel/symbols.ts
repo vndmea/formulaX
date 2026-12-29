@@ -463,6 +463,7 @@ export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('_', '\u005F', 'ord'), // U+005F LOW LINE
   symbolEntry('cdotp', '\u22C5', 'punct'), // U+22C5 DOT OPERATOR
   symbolEntry('ldotp', '\u002E', 'punct'), // U+002E FULL STOP
+  symbolEntry('copyright', '\u00A9', 'ord'), // U+00A9 COPYRIGHT SIGN
   symbolEntry('infty', '∞', 'ord'),
   symbolEntry('partial', '∂', 'ord'),
   symbolEntry('cdots', '⋯', 'ord'),

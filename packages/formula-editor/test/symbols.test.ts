@@ -112,7 +112,7 @@ describe('EDITOR-005 symbol tables', () => {
       'gets',
     ]);
     expect(miscSymbols.map((entry) => entry.command)).toEqual([
-      '#', '$', '%', '&', '_', 'cdotp', 'ldotp',
+      '#', '$', '%', '&', '_', 'cdotp', 'ldotp', 'copyright',
       'infty', 'partial', 'cdots', 'ldots',
       'varnothing', 'emptyset', 'forall', 'exists', 'neg', 'nabla', 'hbar',
       'ell', 'aleph', 'Re', 'Im',
@@ -133,7 +133,7 @@ describe('EDITOR-005 symbol tables', () => {
     // T7-B1 and T7-B2 add four relation arrows each. T7-B3 adds fourteen and T7-B4 adds twenty-five.
     // T7-B7 and T7-B8 each add 43 relations. T7-B9 adds 46 logic, letter, and geometry symbols.
     // T7-B14 adds two relations and seven miscellaneous symbols.
-    expect(SYMBOLS).toHaveLength(30 + 11 + 67 + 182 + 67 + 84);
+    expect(SYMBOLS).toHaveLength(30 + 11 + 67 + 182 + 67 + 85);
     for (const group of symbolGroups) {
       for (const entry of group) {
         expect(SYMBOLS).toContain(entry);

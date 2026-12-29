@@ -12,7 +12,7 @@ import { getDelimiter, getSizeCommand } from '../delimiters';
 import { getBigOperator, getFunctionAtom, getSymbol } from '../symbols';
 import { getSpacing } from '../spacing';
 import { getAccent, getOverUnder } from '../accents';
-import { createTextSymbol, foldTextWhitespace, getText, isEscapedTextCharacter, isTextCharacter } from '../text';
+import { foldTextAtoms, getText, readTextAtom } from '../text';
 import { getFontEntry, isPmbCommand } from '../font';
 import type { FormulaFontEntry } from '../font';
 import { parseColorValue } from '../color';
@@ -816,50 +816,30 @@ export function parseLatex(source: string): ParseLatexResult {
     return parseRow(['}']);
   }
 
-  /**
-   * 文本模式内容（\text{...} 等 7 条命令共用的花括号体）：
-   *  - 逐字读取文本字面集 [A-Za-z0-9] + 空格 + `, . ; : ! ? ( ) ' " -`（见 isTextCharacter）。
-   *  - 空白显著但按空格语义折叠：连续空白折为一个空格、首尾去除。
-   *  - 嵌套数学命令（反斜杠）→ unsupported-command（局限登记）；`{` → invalid-character。
-   * 内容仅产生 symbol 节点（含值 ' ' 的空格），构成单一子行。
-   */
-  function parseTextContent(allowEscapes = false): FormulaRow {
+  /** Parse one braced text row. Color boxes use the original literal-only language. */
+  function parseTextContent(allowTextCommands = false): FormulaRow {
     skipWhitespace();
     if (src[cursor] !== '{') {
       throw new ParseError('unclosed-group', cursor, 'expected a braced group');
     }
     cursor += 1;
-    const chars: string[] = [];
-    for (;;) {
+    const nodes: FormulaNode[] = [];
+    while (src[cursor] !== '}') {
       if (cursor === src.length) {
         throw new ParseError('unclosed-group', cursor, 'expected } to close the text group');
       }
-      const ch = src[cursor];
-      if (ch === '}') {
-        cursor += 1;
-        break;
-      }
-      if (ch === '{') {
-        throw new ParseError('invalid-character', cursor, 'expected a supported text character');
-      }
-      if (ch === '\\') {
-        const escaped = src[cursor + 1] ?? '';
-        if (!allowEscapes || !isEscapedTextCharacter(escaped)) {
-          throw new ParseError('unsupported-command', cursor, 'text content does not support nested commands');
+      const atom = readTextAtom(src, cursor, allowTextCommands ? 'latex' : 'literal');
+      if (!atom) {
+        if (src[cursor] === '\\') {
+          throw new ParseError('unsupported-command', cursor, 'unsupported command in text content');
         }
-        chars.push(escaped);
-        cursor += 2;
-        continue;
-      }
-      if (isTextCharacter(ch)) {
-        chars.push(ch);
-        cursor += 1;
-      } else {
         throw new ParseError('invalid-character', cursor, 'expected a supported text character');
       }
+      nodes.push(atom.node);
+      cursor = atom.end;
     }
-    const folded = foldTextWhitespace(chars.join(''));
-    return createRow(Array.from(folded, createTextSymbol));
+    cursor += 1;
+    return createRow(foldTextAtoms(nodes));
   }
 
   /**
