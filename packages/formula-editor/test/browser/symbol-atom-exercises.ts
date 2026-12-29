@@ -23,8 +23,9 @@ export async function assertSymbolAtomEditing(page: Page, command: string, glyph
   await assertCommandAtomEditing(page, command, glyph);
 }
 
-export async function assertCommandAtomEditing(page: Page, command: string, glyph: string) {
+export async function assertCommandAtomEditing(page: Page, command: string, glyph: string, canonicalCommand = command) {
   const latex = 'a\\' + command + ' b';
+  const canonical = 'a\\' + canonicalCommand + ' b';
   const glyphs = page.locator('#formula .formula-editor__svg text');
   expect(await page.evaluate((source) => {
     const handle = window.formulaDemo.editor;
@@ -51,10 +52,10 @@ export async function assertCommandAtomEditing(page: Page, command: string, glyp
   expect(await page.evaluate(() => window.formulaDemo.editor.getSelection())).toEqual(range);
 
   await page.getByRole('button', { name: 'Save LaTeX' }).click();
-  await expect(page.locator('#result')).toHaveText(latex);
+  await expect(page.locator('#result')).toHaveText(canonical);
   await page.getByRole('button', { name: 'Reopen saved formula' }).click();
   await expect(glyphs).toHaveText(['a', glyph, 'b']);
-  expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual({ ok: true, latex });
+  expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual({ ok: true, latex: canonical });
 
   await page.evaluate(() => {
     const saved = window.formulaDemo.editor.save();
