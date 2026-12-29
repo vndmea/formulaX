@@ -265,7 +265,7 @@ describe('phase 3: insertStructure payloads', () => {
       { type: 'function', name: 7 } as unknown as FormulaStructure,
       { type: 'symbol', command: 'htmlClass' },
       { type: 'symbol', command: 42 } as unknown as FormulaStructure,
-      { type: 'operator', command: 'oiint' } as unknown as FormulaStructure,
+      { type: 'operator', command: 'oiintt' } as unknown as FormulaStructure,
       { type: 'operator' } as unknown as FormulaStructure,
       { type: 'bogus' } as unknown as FormulaStructure,
       // 窄字面量并集的运行时守卫（pro0813 §10.3 观察的对称补齐）：

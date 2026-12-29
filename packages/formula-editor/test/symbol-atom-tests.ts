@@ -51,6 +51,10 @@ export function registerSymbolAtomTests(
     expect(reopened.save()).toEqual(saved);
   });
 
+  registerLiteralRejectionTests(cases);
+}
+
+export function registerLiteralRejectionTests(cases: readonly (readonly [string, string])[]): void {
   it.each(cases)('rejects the literal for \\%s and preserves the selection', (_command, glyph) => {
     const session = createKernelSession();
     expect(session.loadLatex('ab')).toEqual({ ok: true });

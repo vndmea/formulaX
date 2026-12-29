@@ -614,6 +614,23 @@ const BIG_OPERATOR_ENTRIES = [
   operatorEntry('inf', 'inf', 'under-over', 1),
   operatorEntry('Pr', 'Pr', 'under-over', 1),
   operatorEntry('sup', 'sup', 'under-over', 1),
+  operatorEntry('bigcap', '\u22C2', 'under-over', 1.4), // U+22C2
+  operatorEntry('bigcup', '\u22C3', 'under-over', 1.4), // U+22C3
+  operatorEntry('bigodot', '\u2A00', 'under-over', 1.4), // U+2A00
+  operatorEntry('bigoplus', '\u2A01', 'under-over', 1.4), // U+2A01
+  operatorEntry('bigotimes', '\u2A02', 'under-over', 1.4), // U+2A02
+  operatorEntry('bigsqcup', '\u2A06', 'under-over', 1.4), // U+2A06
+  operatorEntry('biguplus', '\u2A04', 'under-over', 1.4), // U+2A04
+  operatorEntry('bigvee', '\u22C1', 'under-over', 1.4), // U+22C1
+  operatorEntry('bigwedge', '\u22C0', 'under-over', 1.4), // U+22C0
+  operatorEntry('coprod', '\u2210', 'under-over', 1.4), // U+2210
+  operatorEntry('intop', '\u222B', 'under-over', 1), // U+222B
+  operatorEntry('smallint', '\u222B', 'under-over', 0.85), // U+222B
+  operatorEntry('iint', '\u222C', 'sub-sup', 1), // U+222C
+  operatorEntry('iiint', '\u222D', 'sub-sup', 1), // U+222D
+  operatorEntry('oint', '\u222E', 'sub-sup', 1), // U+222E
+  operatorEntry('oiint', '\u222F', 'sub-sup', 1), // U+222F
+  operatorEntry('oiiint', '\u2230', 'sub-sup', 1), // U+2230
 ] as const;
 
 /** 运算符命令联合类型：由本表推导（types.ts 的 FormulaOperatorCommand 复用）。 */
