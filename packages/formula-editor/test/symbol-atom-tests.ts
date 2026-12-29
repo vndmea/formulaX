@@ -3,7 +3,7 @@ import { createKernelSession, parseLatex } from '../src/index';
 import { layoutFormula } from '../src/layout/layout';
 import { mathClassOfNode } from '../src/layout/spacing';
 
-function relationGaps(source: string): [number, number] {
+function symbolGaps(source: string): [number, number] {
   const parsed = parseLatex(source);
   if (!parsed.ok) {
     throw new Error(JSON.stringify(parsed.diagnostics));
@@ -12,24 +12,28 @@ function relationGaps(source: string): [number, number] {
     measureText: () => ({ width: 16, height: 32 }),
   }, { fontSize: 32 });
   expect(root.children).toHaveLength(3);
-  const [left, relation, right] = root.children!;
-  return [relation.x - left.x - left.width, right.x - relation.x - relation.width];
+  const [left, symbol, right] = root.children!;
+  return [symbol.x - left.x - left.width, right.x - symbol.x - symbol.width];
 }
 
-export function registerRelationSymbolTests(cases: readonly (readonly [string, string])[]): void {
-  it.each(cases)('imports \\%s as one relation and preserves its spelling', (command, glyph) => {
+export function registerSymbolAtomTests(
+  cases: readonly (readonly [string, string])[],
+  mathClass: 'rel' | 'bin',
+  reference: string,
+): void {
+  it.each(cases)('imports \\%s as one symbol and preserves its spelling', (command, glyph) => {
     const source = 'a\\' + command + ' b';
     const parsed = parseLatex(source);
     if (!parsed.ok) {
       throw new Error(JSON.stringify(parsed.diagnostics));
     }
     expect(parsed.doc.root.children).toHaveLength(3);
-    const relation = parsed.doc.root.children[1];
-    expect(relation).toMatchObject({ type: 'symbol', command, value: glyph });
-    expect(mathClassOfNode(relation)).toBe('rel');
+    const symbol = parsed.doc.root.children[1];
+    expect(symbol).toMatchObject({ type: 'symbol', command, value: glyph });
+    expect(mathClassOfNode(symbol)).toBe(mathClass);
 
-    const [left, right] = relationGaps(source);
-    const [referenceLeft, referenceRight] = relationGaps('a=b');
+    const [left, right] = symbolGaps(source);
+    const [referenceLeft, referenceRight] = symbolGaps(reference);
     expect(Math.abs(left - referenceLeft)).toBeLessThanOrEqual(0.01);
     expect(Math.abs(right - referenceRight)).toBeLessThanOrEqual(0.01);
 
@@ -38,7 +42,7 @@ export function registerRelationSymbolTests(cases: readonly (readonly [string, s
     const saved = first.save();
     expect(saved).toEqual({ ok: true, latex: source });
     if (!saved.ok) {
-      throw new Error('Unable to save the imported relation');
+      throw new Error('Unable to save the imported symbol');
     }
     const reopened = createKernelSession();
     expect(reopened.loadLatex(saved.latex)).toEqual({ ok: true });

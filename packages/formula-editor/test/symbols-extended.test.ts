@@ -102,6 +102,12 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
     expect(binarySymbols.map((entry) => entry.command)).toEqual([
       'times', 'div', 'cdot', 'pm', 'mp', 'cap', 'cup', 'wedge', 'vee',
       'minuso',
+      'ast', 'bullet', 'circ', 'bigcirc', 'centerdot', 'dotplus', 'odot', 'ominus',
+      'oplus', 'oslash', 'otimes', 'circledast', 'circledcirc', 'circleddash', 'boxdot', 'boxminus',
+      'boxplus', 'boxtimes', 'divideontimes', 'ltimes', 'rtimes', 'leftthreetimes', 'rightthreetimes', 'amalg',
+      'Cap', 'doublecap', 'Cup', 'doublecup', 'sqcap', 'sqcup', 'uplus', 'setminus',
+      'smallsetminus', 'barwedge', 'doublebarwedge', 'veebar', 'curlywedge', 'curlyvee', 'lhd', 'rhd',
+      'unlhd', 'unrhd', 'lessdot', 'gtrdot', 'intercal', 'wr', 'And',
     ]);
     expect(relationSymbols.map((entry) => entry.command)).toEqual([
       'leq', 'geq', 'neq', 'approx', 'equiv', 'll', 'gg',
@@ -154,8 +160,8 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'imath', 'jmath', 'textregistered', 'TeX', 'LaTeX', 'KaTeX',
     ]);
 
-    // 27 + 11 + 10 + 89 + 66 + 21 = 224（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1 + T7-B1 4 + T7-B2 4 + T7-B3 14 + T7-B4 25 + T7-B5 40）。
-    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 89 + 66 + 21);
+    // 27 + 11 + 57 + 89 + 66 + 21 = 271（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1 + T7-B1 4 + T7-B2 4 + T7-B3 14 + T7-B4 25 + T7-B5 40 + T7-B6 47）。
+    expect(SYMBOLS).toHaveLength(27 + 11 + 57 + 89 + 66 + 21);
   });
 
   it('registers every new command with its glyph and math class in the table', () => {

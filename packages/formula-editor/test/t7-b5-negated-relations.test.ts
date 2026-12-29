@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import { createKernelSession } from '../src/index';
-import { registerRelationSymbolTests } from './relation-symbol-tests';
+import { registerSymbolAtomTests } from './symbol-atom-tests';
 import { t7b5NegatedRelations } from './t7-b5-negated-relations.cases';
 
-registerRelationSymbolTests(t7b5NegatedRelations);
+registerSymbolAtomTests(t7b5NegatedRelations, 'rel', 'a=b');
 
 const sharedGlyphs = [
   ['nleqq', 'nleq', '\u2270'],

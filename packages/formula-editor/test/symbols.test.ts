@@ -40,6 +40,12 @@ describe('EDITOR-005 symbol tables', () => {
     expect(binarySymbols.map((entry) => entry.command)).toEqual([
       'times', 'div', 'cdot', 'pm', 'mp', 'cap', 'cup', 'wedge', 'vee',
       'minuso',
+      'ast', 'bullet', 'circ', 'bigcirc', 'centerdot', 'dotplus', 'odot', 'ominus',
+      'oplus', 'oslash', 'otimes', 'circledast', 'circledcirc', 'circleddash', 'boxdot', 'boxminus',
+      'boxplus', 'boxtimes', 'divideontimes', 'ltimes', 'rtimes', 'leftthreetimes', 'rightthreetimes', 'amalg',
+      'Cap', 'doublecap', 'Cup', 'doublecup', 'sqcap', 'sqcup', 'uplus', 'setminus',
+      'smallsetminus', 'barwedge', 'doublebarwedge', 'veebar', 'curlywedge', 'curlyvee', 'lhd', 'rhd',
+      'unlhd', 'unrhd', 'lessdot', 'gtrdot', 'intercal', 'wr', 'And',
     ]);
     expect(relationSymbols.map((entry) => entry.command)).toEqual([
       'leq', 'geq', 'neq', 'approx', 'equiv', 'll', 'gg',
@@ -96,8 +102,8 @@ describe('EDITOR-005 symbol tables', () => {
     // relation 18、arrow 18、misc 15）+ 5-I14 P14 38 项（binary +1、relation +30、
     // arrow +1、misc +6）+ 5-I16 T5-B2 1 项（relation +1，`\mid`）。
     // T7-B1 and T7-B2 add four relation arrows each. T7-B3 adds fourteen and T7-B4 adds twenty-five.
-    // T7-B5 adds forty negated relations.
-    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 89 + 66 + 21);
+    // T7-B6 adds 47 binary symbols.
+    expect(SYMBOLS).toHaveLength(27 + 11 + 57 + 89 + 66 + 21);
     for (const group of symbolGroups) {
       for (const entry of group) {
         expect(SYMBOLS).toContain(entry);

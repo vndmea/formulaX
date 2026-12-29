@@ -115,6 +115,54 @@ export const binarySymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('vee', '∨', 'bin'),
   // 5-I14（P14）：\minuso —— KaTeX MathML 支 `\char`⦵`（U+29B5 PLIMSOLL，macros.ts:828），类 bin。
   symbolEntry('minuso', '⦵', 'bin'),
+  // T7-B6: KaTeX 0.19.1 binary symbols.
+  symbolEntry('ast', '\u2217', 'bin'), // U+2217
+  symbolEntry('bullet', '\u2219', 'bin'), // U+2219
+  symbolEntry('circ', '\u2218', 'bin'), // U+2218
+  symbolEntry('bigcirc', '\u25EF', 'bin'), // U+25EF
+  symbolEntry('centerdot', '\u22C5', 'bin'), // U+22C5
+  symbolEntry('dotplus', '\u2214', 'bin'), // U+2214
+  symbolEntry('odot', '\u2299', 'bin'), // U+2299
+  symbolEntry('ominus', '\u2296', 'bin'), // U+2296
+  symbolEntry('oplus', '\u2295', 'bin'), // U+2295
+  symbolEntry('oslash', '\u2298', 'bin'), // U+2298
+  symbolEntry('otimes', '\u2297', 'bin'), // U+2297
+  symbolEntry('circledast', '\u229B', 'bin'), // U+229B
+  symbolEntry('circledcirc', '\u229A', 'bin'), // U+229A
+  symbolEntry('circleddash', '\u229D', 'bin'), // U+229D
+  symbolEntry('boxdot', '\u22A1', 'bin'), // U+22A1
+  symbolEntry('boxminus', '\u229F', 'bin'), // U+229F
+  symbolEntry('boxplus', '\u229E', 'bin'), // U+229E
+  symbolEntry('boxtimes', '\u22A0', 'bin'), // U+22A0
+  symbolEntry('divideontimes', '\u22C7', 'bin'), // U+22C7
+  symbolEntry('ltimes', '\u22C9', 'bin'), // U+22C9
+  symbolEntry('rtimes', '\u22CA', 'bin'), // U+22CA
+  symbolEntry('leftthreetimes', '\u22CB', 'bin'), // U+22CB
+  symbolEntry('rightthreetimes', '\u22CC', 'bin'), // U+22CC
+  symbolEntry('amalg', '\u2A3F', 'bin'), // U+2A3F
+  symbolEntry('Cap', '\u22D2', 'bin'), // U+22D2
+  symbolEntry('doublecap', '\u22D2', 'bin'), // U+22D2
+  symbolEntry('Cup', '\u22D3', 'bin'), // U+22D3
+  symbolEntry('doublecup', '\u22D3', 'bin'), // U+22D3
+  symbolEntry('sqcap', '\u2293', 'bin'), // U+2293
+  symbolEntry('sqcup', '\u2294', 'bin'), // U+2294
+  symbolEntry('uplus', '\u228E', 'bin'), // U+228E
+  symbolEntry('setminus', '\u2216', 'bin'), // U+2216
+  symbolEntry('smallsetminus', '\u2216', 'bin'), // U+2216
+  symbolEntry('barwedge', '\u22BC', 'bin'), // U+22BC
+  symbolEntry('doublebarwedge', '\u2A5E', 'bin'), // U+2A5E
+  symbolEntry('veebar', '\u22BB', 'bin'), // U+22BB
+  symbolEntry('curlywedge', '\u22CF', 'bin'), // U+22CF
+  symbolEntry('curlyvee', '\u22CE', 'bin'), // U+22CE
+  symbolEntry('lhd', '\u22B2', 'bin'), // U+22B2
+  symbolEntry('rhd', '\u22B3', 'bin'), // U+22B3
+  symbolEntry('unlhd', '\u22B4', 'bin'), // U+22B4
+  symbolEntry('unrhd', '\u22B5', 'bin'), // U+22B5
+  symbolEntry('lessdot', '\u22D6', 'bin'), // U+22D6
+  symbolEntry('gtrdot', '\u22D7', 'bin'), // U+22D7
+  symbolEntry('intercal', '\u22BA', 'bin'), // U+22BA
+  symbolEntry('wr', '\u2240', 'bin'), // U+2240
+  symbolEntry('And', '\u0026', 'bin'), // U+0026
 ]);
 
 export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([

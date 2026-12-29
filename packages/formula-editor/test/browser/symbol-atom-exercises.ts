@@ -1,7 +1,7 @@
 import { platform, release } from 'node:os';
 import { expect, type Browser, type Page, type TestInfo } from '@playwright/test';
 
-export async function assertRelationSymbolEditing(page: Page, command: string, glyph: string) {
+export async function assertSymbolAtomEditing(page: Page, command: string, glyph: string) {
   const latex = 'a\\' + command + ' b';
   const editor = page.locator('#formula');
   const glyphs = editor.locator('.formula-editor__svg text');
@@ -51,15 +51,15 @@ export async function assertRelationSymbolEditing(page: Page, command: string, g
     const saved = window.formulaDemo.editor.save();
     if (!saved.ok) throw new Error('Unable to save the reopened formula');
     const output = document.createElement('div');
-    output.id = 'reopened-relation-readonly';
+    output.id = 'reopened-symbol-readonly';
     document.querySelector('main')!.appendChild(output);
     window.formulaDemo.renderReadonly(saved.latex, output, 56);
   });
-  await expect(page.locator('#reopened-relation-readonly .formula-readonly__svg text')).toHaveText(['a', glyph, 'b']);
-  await page.locator('#reopened-relation-readonly').evaluate((output) => output.remove());
+  await expect(page.locator('#reopened-symbol-readonly .formula-readonly__svg text')).toHaveText(['a', glyph, 'b']);
+  await page.locator('#reopened-symbol-readonly').evaluate((output) => output.remove());
 }
 
-export async function captureReadonlyRelations(
+export async function captureReadonlySymbolAtoms(
   page: Page,
   browser: Browser,
   testInfo: TestInfo,
@@ -73,7 +73,7 @@ export async function captureReadonlyRelations(
   const fontSize = 56;
   await page.evaluate(({ cases, fontSize, columns }) => {
     const sheet = document.createElement('section');
-    sheet.id = 'relation-glyphs';
+    sheet.id = 'symbol-glyphs';
     sheet.style.cssText = 'width:max-content;background:white;color:black;padding:12px';
     if (columns > 1) {
       sheet.style.display = 'grid';
@@ -93,7 +93,7 @@ export async function captureReadonlyRelations(
     }
   }, { cases, fontSize, columns });
 
-  const sheet = page.locator('#relation-glyphs');
+  const sheet = page.locator('#symbol-glyphs');
   const rendered = sheet.locator('.formula-readonly__svg');
   for (const [index, [, glyph]] of cases.entries()) {
     const svg = rendered.nth(index);
