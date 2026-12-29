@@ -33,9 +33,20 @@ export function isRaisedColon(command: string | undefined): boolean {
   return command !== undefined && RAISED_COLON_COMMANDS.has(command);
 }
 
+/** A declaration carries style state without contributing a math atom. */
+export function onlyMathAtom(row: FormulaRow): FormulaNode | undefined {
+  let atom: FormulaNode | undefined;
+  for (const node of row.children) {
+    if (node.type === 'declaration') continue;
+    if (atom !== undefined) return undefined;
+    atom = node;
+  }
+  return atom;
+}
+
 /** Script wrappers can preserve the math class of their single base atom. */
 function baseAtom(node: FormulaNode): FormulaNode {
-  return node.type === 'scripts' && node.base.children.length === 1 ? node.base.children[0] : node;
+  return node.type === 'scripts' ? onlyMathAtom(node.base) ?? node : node;
 }
 
 function isColonRelation(node: FormulaNode): boolean {
@@ -64,13 +75,13 @@ export function demotedBinaryIndices(nodes: readonly FormulaNode[]): ReadonlySet
   for (let index = nodes.length - 1; index >= 0; index -= 1) {
     const node = nodes[index];
     following[index] = next;
-    if (node.type === 'spacing') continue;
+    if (node.type === 'spacing' || node.type === 'declaration') continue;
     next = node.type === 'cr' ? undefined : leftMathClassOfNode(node);
   }
 
   let previous: MathClass | undefined;
   for (const [index, node] of nodes.entries()) {
-    if (node.type === 'spacing') continue;
+    if (node.type === 'spacing' || node.type === 'declaration') continue;
     if (node.type === 'cr') {
       previous = undefined;
       continue;
@@ -152,7 +163,7 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
       }
       return node.value === '!' ? 'close' : 'ord';
     case 'scripts': {
-      const base = node.base.children.length === 1 ? node.base.children[0] : undefined;
+      const base = onlyMathAtom(node.base);
       if (base?.type === 'stretchyArrow' || (base?.type === 'overunder' && base.command === 'stackrel')) return 'rel';
       if (base?.type === 'mathClass') return wrappedMathClass(base.command);
       if (base?.type === 'symbol') {
@@ -187,7 +198,7 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
       return 'op';
     case 'delimiters':
       return 'open';
-    case 'font':
+    case 'font': {
       if (node.form === 'switch') {
         // 开关形：整体 Ord（KaTeX ordgroup 包裹）。
         return 'ord';
@@ -197,9 +208,9 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
         return binrelClass(node.body);
       }
       // 参数形：体有效类透传——解包后单原子 → 其类（\mathrm{+}=bin），多元素/空 = Ord。
-      return node.body.children.length === 1
-        ? mathClassOfNode(node.body.children[0])
-        : 'ord';
+      const atom = onlyMathAtom(node.body);
+      return atom ? mathClassOfNode(atom) : 'ord';
+    }
     case 'pmb':
       // \pmb：binrelClass 间距（pmb.ts 口径）。
       return binrelClass(node.body);
@@ -216,15 +227,14 @@ export function leftMathClassOfNode(node: FormulaNode): MathClass {
   // 参数形 font 单原子透传：左缘取体内单元素的左缘类（含定界符组的开符号）。
   // 多元素组 = Ord（落到 mathClassOfNode 的 font argument 分支）。
   if (node.type === 'font' && node.form === 'argument') {
-    return node.body.children.length === 1
-      ? leftMathClassOfNode(node.body.children[0])
-      : 'ord';
+    const atom = onlyMathAtom(node.body);
+    return atom ? leftMathClassOfNode(atom) : 'ord';
   }
   // 裁定 6（修订）：\color 隐式体节点间距类透传（KaTeX makeFragment 语义），
   // 对外前边界取体内首元素的有效左缘间距类，`\color{red} 2 + 3` 与 `2 + 3`
   // 间距同行为；\textcolor（显式体）与 colorBox 保持 Ord（落到默认）。
   if (node.type === 'color' && node.command === 'color') {
-    const first = node.body.children[0];
+    const first = node.body.children.find((child) => child.type !== 'declaration');
     return first === undefined ? 'ord' : leftMathClassOfNode(first);
   }
   return mathClassOfNode(node);
@@ -236,14 +246,15 @@ export function rightMathClassOfNode(node: FormulaNode): MathClass {
     return 'close';
   }
   if (node.type === 'font' && node.form === 'argument') {
-    const last = node.body.children[node.body.children.length - 1];
-    return node.body.children.length === 1 && last !== undefined
-      ? rightMathClassOfNode(last)
-      : 'ord';
+    const atom = onlyMathAtom(node.body);
+    return atom ? rightMathClassOfNode(atom) : 'ord';
   }
   if (node.type === 'color' && node.command === 'color') {
-    const last = node.body.children[node.body.children.length - 1];
-    return last === undefined ? 'ord' : rightMathClassOfNode(last);
+    for (let index = node.body.children.length - 1; index >= 0; index -= 1) {
+      const child = node.body.children[index];
+      if (child.type !== 'declaration') return rightMathClassOfNode(child);
+    }
+    return 'ord';
   }
   return mathClassOfNode(node);
 }
@@ -251,7 +262,7 @@ export function rightMathClassOfNode(node: FormulaNode): MathClass {
 /** binrelClass（mclass.ts 口径）：体首元素类——bin/rel 取该类，否则 Ord。
  * 参数括号已由 parseArgument 消费，无需再解 group 层（A3 更正：\boldsymbol{{+}} = Ord）。 */
 function binrelClass(body: FormulaRow): MathClass {
-  const node = body.children[0];
+  const node = body.children.find((child) => child.type !== 'declaration');
   const cls = node === undefined ? 'ord' : mathClassOfNode(node);
   return cls === 'bin' || cls === 'rel' ? cls : 'ord';
 }

@@ -4,8 +4,18 @@ import { getHorizontalSpacing } from '../kernel/horizontal-spacing';
 import { getSpacing } from '../kernel/spacing';
 import { getDelimiter, getSizeCommand, SIZE_TO_MAX_HEIGHT_EM } from '../kernel/delimiters';
 import { getText } from '../kernel/text';
-import type { FormulaDoc, FormulaFractionVariant, FormulaNode, FormulaRow, FormulaRowRole, MathFontFamily } from '../kernel/types';
+import type { FormulaDoc, FormulaFractionNode, FormulaFractionVariant, FormulaNode, FormulaRow, FormulaRowRole, MathFontFamily } from '../kernel/types';
 import { layoutAccentNode } from './accent';
+import {
+  applyDeclaration,
+  fontSizeForStyle,
+  forFraction,
+  forScript,
+  rootSizeForDeclarations,
+  scriptMathStyle,
+  withStyle,
+} from './declarations';
+import type { DeclarationStyle, MathStyle } from './declarations';
 import { resolveFunctionFont, resolveSymbolGlyph } from './font';
 import { layoutMatrixNode } from './matrix';
 import { layoutMultilineNode, layoutSubstackNode } from './multiline';
@@ -20,6 +30,7 @@ import {
   isRaisedColon,
   leftMathClassOfNode,
   mathRowGapEm,
+  onlyMathAtom,
   rightMathClassOfNode,
 } from './spacing';
 import type {
@@ -78,7 +89,7 @@ export function layoutFormula(
   metrics: FormulaMetrics,
   options: FormulaLayoutOptions = {},
 ): FormulaLayout {
-  const fontSize = options.fontSize ?? DEFAULT_FONT_SIZE;
+  const fontSize = rootSizeForDeclarations(doc.root, options.fontSize ?? DEFAULT_FONT_SIZE, DEFAULT_FONT_SIZE);
   const maxWidth = options.maxWidth && options.maxWidth > 0 ? options.maxWidth : Number.POSITIVE_INFINITY;
   // T5-B1：边界复用表只在本次顶层布局内有效。`measureText` 若重入本函数
   // （同文档不同字号、或另一份文档），内层调用必须从空表开始，不能继承外层的盒。
@@ -99,7 +110,7 @@ export function layoutFormula(
 function layoutRow(
   row: FormulaRow,
   role: FormulaRowRole,
-  fontSize: number,
+  legacyFontSize: number,
   metrics: FormulaMetrics,
   rootFontSize: number,
   maxWidth = Number.POSITIVE_INFINITY,
@@ -110,19 +121,49 @@ function layoutRow(
   scriptStyle = false,
   hasClosingDelimiter = false,
   displayMode = true,
+  declarationStyle?: DeclarationStyle,
 ): { box: MeasuredBox; lines: FormulaVisualLine[] } {
+  const fontSize = fontSizeForStyle(declarationStyle, rootFontSize, legacyFontSize);
   const box: MeasuredBox = { kind: 'row', nodeId: row.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
   const nodes = row.children;
-  const items = nodes.map((node, index) =>
-    layoutNode(node, fontSize, metrics, rootFontSize, textStyle, mathFamily, middleHeight, scriptStyle, nodes[index + 1], displayMode));
-  const demotedBinaries = textStyle ? new Set<number>() : demotedBinaryIndices(nodes);
-  if (items.length === 0) {
+  const followingIndices: number[] = [];
+  let following = nodes.length;
+  for (let index = nodes.length - 1; index >= 0; index -= 1) {
+    followingIndices[index] = following;
+    if (nodes[index].type !== 'declaration') following = index;
+  }
+  const firstIndex = following;
+  let previous = -1;
+  const previousIndices: number[] = [];
+  const sizes: number[] = [];
+  const tightStyles: boolean[] = [];
+  let active = declarationStyle;
+  const legacyStyle = scriptStyle ? 'script' : displayMode ? 'display' : 'text';
+  const items = nodes.map((node, index) => {
+    previousIndices[index] = previous;
+    if (node.type === 'declaration') active = applyDeclaration(node.command, active, legacyStyle);
+    else previous = index;
+    const localSize = fontSizeForStyle(active, rootFontSize, fontSize);
+    const localScript = active ? scriptMathStyle(active.style) : scriptStyle;
+    const localDisplay = active ? active.style === 'display' : displayMode;
+    sizes.push(localSize);
+    tightStyles.push(localScript);
+    return layoutNode(
+      node, localSize, metrics, rootFontSize, textStyle, mathFamily, middleHeight,
+      localScript, nodes[followingIndices[index]], localDisplay, active,
+    );
+  });
+
+  if (firstIndex === nodes.length) {
     box.width = fontSize * (role === 'root' ? 2.5 : 0.875);
     box.height = fontSize * 1.25;
     box.ascent = box.height / 2;
-    box.children = [{ ...box, kind: 'placeholder', placeholderRole: role }];
-    return { box, lines: [{ start: 0, end: 0, y: 0, height: box.height }] };
+    const placeholder = { ...box, kind: 'placeholder' as const, placeholderRole: role };
+    for (const item of items) item.y = box.ascent;
+    box.children = [...items, placeholder];
+    return { box, lines: [{ start: 0, end: items.length, y: 0, height: box.height }] };
   }
+  const demotedBinaries = textStyle ? new Set<number>() : demotedBinaryIndices(nodes);
 
   const lines: FormulaVisualLine[] = [];
   let start = 0;
@@ -130,11 +171,12 @@ function layoutRow(
   // 左边间距（KaTeX 在每个 & 单元首 bin/rel 前置空 Ord 组同义）——探针 `a&=b`
   // 的 `=` 两侧间距与行内 `a=b` 同值。仅多行对齐单元启用（matrix 网格单元不受影响）。
   let width = 0;
-  if (leadingBinrel && !demotedBinaries.has(0)) {
-    const first = nodes[0];
+  if (leadingBinrel && !demotedBinaries.has(firstIndex)) {
+    const first = nodes[firstIndex];
     const firstClass = leftMathClassOfNode(first);
     if (firstClass === 'bin' || firstClass === 'rel') {
-      width += mathRowGapEm(undefined, first, 'ord', firstClass, scriptStyle) * fontSize;
+      width += mathRowGapEm(undefined, first, 'ord', firstClass, tightStyles[firstIndex])
+        * sizes[firstIndex];
     }
   }
   let ascent = 0;
@@ -147,26 +189,33 @@ function layoutRow(
   const lineGap = fontSize * 0.25;
 
   function gapBefore(index: number): number {
-    const previous = nodes[index - 1];
+    const previousIndex = previousIndices[index];
+    const previous = nodes[previousIndex];
     const current = nodes[index];
-    if (textStyle || previous.type === 'spacing' || current.type === 'spacing') return 0;
+    if (textStyle || previous === undefined || previous.type === 'spacing'
+      || current.type === 'spacing' || current.type === 'declaration') return 0;
     const middleGap = middleHeight === undefined ? undefined : middleGapEm(previous, current);
-    const leftClass = demotedBinaries.has(index - 1) ? 'ord' : rightMathClassOfNode(previous);
+    const leftClass = demotedBinaries.has(previousIndex) ? 'ord' : rightMathClassOfNode(previous);
     const rightClass = demotedBinaries.has(index) ? 'ord' : leftMathClassOfNode(current);
-    return (middleGap ?? mathRowGapEm(previous, current, leftClass, rightClass, scriptStyle)) * fontSize;
+    return (middleGap ?? mathRowGapEm(previous, current, leftClass, rightClass, tightStyles[index]))
+      * sizes[index];
   }
 
   function trailingGap(index: number): number {
     const current = nodes[index];
     if (textStyle || current.type !== 'symbol' || !isLowEllipsisCommand(current.command)) return 0;
-    const next = nodes[index + 1];
-    return (next === undefined ? hasClosingDelimiter : closesLowEllipsis(next)) ? fontSize / 6 : 0;
+    const next = nodes[followingIndices[index]];
+    return (next === undefined ? hasClosingDelimiter : closesLowEllipsis(next)) ? sizes[index] / 6 : 0;
   }
 
   function groupEnd(index: number): number {
     let end = index;
-    while (end + 1 < nodes.length && nodes[end + 1].type !== 'cr'
-      && (isNoBreakSpace(nodes[end]) || isNoBreakSpace(nodes[end + 1]))) end += 1;
+    let next = followingIndices[end];
+    while (next < nodes.length && nodes[next].type !== 'cr'
+      && (isNoBreakSpace(nodes[end]) || isNoBreakSpace(nodes[next]))) {
+      end = next;
+      next = followingIndices[end];
+    }
     return end;
   }
 
@@ -185,7 +234,8 @@ function layoutRow(
   }
 
   function finishLine(end: number): void {
-    if (ascent + descent === 0 && items.slice(start, end).some((item) => item.horizontalSpacing)) {
+    if (ascent + descent === 0
+      && items.slice(start, end).some((item) => item.horizontalSpacing || item.kind === 'declaration')) {
       ascent = Math.min(Number.MAX_SAFE_INTEGER, fontSize * 1.25) / 2;
       descent = ascent;
     }
@@ -226,12 +276,12 @@ function layoutRow(
       start = index + 1;
       continue;
     }
-    if (index > start) width += gapBefore(index);
+    if (previousIndices[index] >= start) width += gapBefore(index);
     const negativeGlue = item.horizontalSpacing === true && item.width < 0;
-    if (index > noBreakEnd) {
+    if (current.type !== 'declaration' && index > noBreakEnd) {
       noBreakEnd = maxWidth === Number.POSITIVE_INFINITY ? index : groupEnd(index);
       const measureBounds = hasNegativeGlue || negativeGlue || noBreakEnd > index;
-      if (index > start && (measureBounds
+      if (previousIndices[index] >= start && (measureBounds
         ? !fits(index, noBreakEnd)
         : width + item.width > maxWidth)) {
         finishLine(index);
@@ -302,7 +352,7 @@ function measureRaisedColon(
 
 function layoutNode(
   node: FormulaNode,
-  fontSize: number,
+  inheritedFontSize: number,
   metrics: FormulaMetrics,
   rootFontSize: number,
   textStyle?: TextStyle,
@@ -311,6 +361,7 @@ function layoutNode(
   scriptStyle = false,
   next?: FormulaNode,
   displayMode = true,
+  declarationStyle?: DeclarationStyle,
 ): MeasuredBox {
   // T5-B1：第二遍布局时，边界节点（见 {@link isMiddleBoundary}）的子树不受本组
   // 目标高度影响，直接复用第一遍量好的盒，避免逐层重入内层组的两遍布局（指数级）。
@@ -321,7 +372,12 @@ function layoutNode(
   if (reused) {
     return { ...reused, x: 0, y: 0 };
   }
+  const activeStyle = node.type === 'frac' ? fractionStyle(node, declarationStyle) : declarationStyle;
+  const fontSize = activeStyle === declarationStyle
+    ? inheritedFontSize
+    : fontSizeForStyle(activeStyle, rootFontSize, inheritedFontSize);
   const box: MeasuredBox = { kind: node.type, nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
+  if (node.type === 'declaration') return box;
   // T5-B1：`middleHeight`（外层 `\left` 组的目标高度）只在同一 delimiters 组内
   // 向 body 递归透传；止于 `\frac` 实参、矩阵类（matrix/multiline/substack）与
   // 嵌套 `delimiters`——那些上下文里的 `\middle` 取自然高度、不加 0.05em（§7.1）。
@@ -403,15 +459,22 @@ function layoutNode(
   }
   if (node.type === 'operator' || node.type === 'customOperator') {
     // 限位按上下标字号规则布好，字形与定位由 operators 模块完成。
-    const subBox = node.sub ? layoutRow(node.sub, 'sub', fontSize * 0.68, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box : undefined;
-    const supBox = node.sup ? layoutRow(node.sup, 'sup', fontSize * 0.68, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box : undefined;
-    if (node.type === 'operator') return layoutOperatorNode(node, subBox, supBox, fontSize, metrics);
+    const limitStyle = forScript(activeStyle);
+    const subBox = node.sub ? layoutRow(
+      node.sub, 'sub', fontSize * 0.68, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily,
+      false, innerMiddleHeight, true, false, displayMode, limitStyle,
+    ).box : undefined;
+    const supBox = node.sup ? layoutRow(
+      node.sup, 'sup', fontSize * 0.68, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily,
+      false, innerMiddleHeight, true, false, displayMode, limitStyle,
+    ).box : undefined;
+    if (node.type === 'operator') return layoutOperatorNode(node, subBox, supBox, fontSize, metrics, activeStyle?.style);
     const nameStyle: TextStyle | undefined = node.command === 'mathop'
       ? undefined
       : { fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' };
     const body = layoutRow(
       node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, nameStyle, mathFamily,
-      false, innerMiddleHeight, scriptStyle, false, displayMode,
+      false, innerMiddleHeight, scriptStyle, false, displayMode, activeStyle,
     ).box;
     if (!subBox && !supBox) {
       return { ...box, children: [body], width: body.width, height: body.height, ascent: body.ascent };
@@ -431,8 +494,13 @@ function layoutNode(
   if (node.type === 'matrix') {
     // 单元格按整字号布好（空单元格走 placeholder 宽度规则）；smallmatrix 单元格字号
     // ×0.7（R1）。网格与标记由 matrix 模块完成——列距随单元格字号、行距随外框字号。
-    const cellFontSize = node.env === 'smallmatrix' ? fontSize * 0.7 : fontSize;
-    const cellBoxes = node.cells.map((cell) => layoutRow(cell, 'cell', cellFontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle || node.env === 'smallmatrix', false, displayMode).box);
+    const small = node.env === 'smallmatrix';
+    const localStyle = small ? withStyle(activeStyle, 'script') : activeStyle;
+    const cellFontSize = fontSizeForStyle(localStyle, rootFontSize, small ? fontSize * 0.7 : fontSize);
+    const cellBoxes = node.cells.map((cell) => layoutRow(
+      cell, 'cell', cellFontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily,
+      false, innerMiddleHeight, scriptStyle || small, false, displayMode, localStyle,
+    ).box);
     return layoutMatrixNode(node, cellBoxes, cellFontSize, fontSize);
   }
   if (node.type === 'multiline') {
@@ -441,7 +509,7 @@ function layoutNode(
     const leadingBinrel = !isCenteredEnv(node.env);
     const rowBoxes = node.rows.map((rowCells) =>
       rowCells.map((cell) =>
-        layoutRow(cell, 'cell', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, leadingBinrel, innerMiddleHeight, scriptStyle, false, displayMode).box,
+        layoutRow(cell, 'cell', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, leadingBinrel, innerMiddleHeight, scriptStyle, false, displayMode, activeStyle).box,
       ),
     );
     return layoutMultilineNode(node, rowBoxes, fontSize);
@@ -449,7 +517,7 @@ function layoutNode(
   if (node.type === 'substack') {
     // \substack：脚本尺寸（×0.7）单元格，单列居中、行距 0.05em。
     const cellBoxes = node.rows.map((row) =>
-      layoutRow(row, 'cell', fontSize * SUBSTACK_FONT_SCALE, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box,
+      layoutRow(row, 'cell', fontSize * SUBSTACK_FONT_SCALE, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode, withStyle(activeStyle, 'script')).box,
     );
     return layoutSubstackNode(node, cellBoxes, fontSize);
   }
@@ -473,14 +541,14 @@ function layoutNode(
   }
   if (node.type === 'accent') {
     // 重音：base 整字号布好，字形与定位由 accent 模块完成（宽体字形随 base 拉满）。
-    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode).box;
+    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode, activeStyle).box;
     return layoutAccentNode(node, baseBox, fontSize, metrics);
   }
   if (node.type === 'overunder') {
     // over/under：base 整字号、注记槽 0.68 倍字号布好，定位由 overunder 模块完成。
-    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode).box;
+    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode, activeStyle).box;
     const noteBox = node.note
-      ? layoutRow(node.note, 'note', fontSize * 0.68, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box
+      ? layoutRow(node.note, 'note', fontSize * 0.68, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode, forScript(activeStyle)).box
       : undefined;
     return layoutOverUnderNode(node, baseBox, noteBox, fontSize, metrics);
   }
@@ -491,8 +559,11 @@ function layoutNode(
     if (!entry) {
       throw new Error('unknown text command: ' + node.command);
     }
-    const textStyle = textStyleOf(entry);
-    const contentBox = layoutRow(node.content, 'content', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, textStyle).box;
+    const contentStyle = textStyleOf(entry, textStyle);
+    const contentBox = layoutRow(
+      node.content, 'content', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, contentStyle, undefined,
+      false, undefined, scriptStyle, false, displayMode, activeStyle,
+    ).box;
     box.width = contentBox.width;
     box.height = contentBox.height;
     box.ascent = contentBox.ascent;
@@ -504,7 +575,7 @@ function layoutNode(
     // 整体包一层 'color' 盒、fill 记录前景色——后代 glyph/记号 fill 继承此色。
     // 间距类透传（\color 隐式体对外首/末边缘）由 spacing.ts 边缘函数处理。
     // 数学字族语境穿过 color 节点继续向体传播（ink 与字体两管道彼此独立）。
-    const bodyBox = layoutRow(node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode).box;
+    const bodyBox = layoutRow(node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode, activeStyle).box;
     box.width = bodyBox.width;
     box.height = bodyBox.height;
     box.ascent = bodyBox.ascent;
@@ -517,7 +588,10 @@ function layoutNode(
     // 几何：fboxsep 0.3em、fboxrule 0.04em（fcolorbox）；padding = fboxsep + fboxrule。
     // 背景/边框矩形先绘、内容按 padding 偏移（draw.ts 负责矩形）。
     const textStyle: TextStyle = { fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' };
-    const contentBox = layoutRow(node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, textStyle).box;
+    const contentBox = layoutRow(
+      node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, textStyle, undefined,
+      false, undefined, scriptStyle, false, displayMode, activeStyle,
+    ).box;
     const sep = fontSize * 0.3;
     const rule = node.border !== undefined ? fontSize * 0.04 : 0;
     const padding = sep + rule;
@@ -572,7 +646,7 @@ function layoutNode(
     const tight = forceScript || (scriptStyle && !forceDisplay && !forceText);
     box.children = getChildRows(node).map(({ row, role }) => layoutRow(
       row, role, fontSize * scale, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily,
-      false, innerMiddleHeight, tight, false, forceDisplay,
+      false, innerMiddleHeight, tight, false, forceDisplay, forFraction(activeStyle),
     ).box);
     return layoutGeneralFraction(box, variant, fontSize, rootFontSize, metrics);
   }
@@ -584,9 +658,13 @@ function layoutNode(
     const childScriptStyle = scriptStyle || role === 'index' || role === 'sub' || role === 'sup'
       || role === 'above' || role === 'below';
     const hasClosingDelimiter = node.type === 'delimiters' && getDelimiter(node.close)?.glyph !== '';
+    const childStyle = node.type === 'frac' ? forFraction(activeStyle)
+      : role === 'index' ? withStyle(activeStyle, 'scriptscript')
+      : role === 'sub' || role === 'sup' || role === 'above' || role === 'below' ? forScript(activeStyle)
+      : activeStyle;
     return layoutRow(
-      row, role, size, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false,
-      innerMiddleHeight, childScriptStyle, hasClosingDelimiter, displayMode && node.type !== 'frac',
+      row, role, size, metrics, rootFontSize, Number.POSITIVE_INFINITY, textStyle, mathFamily, false,
+      innerMiddleHeight, childScriptStyle, hasClosingDelimiter, displayMode && node.type !== 'frac', childStyle,
     ).box;
   });
   box.children = slots;
@@ -629,8 +707,9 @@ function layoutNode(
       const measured = metrics.measureText('mod', {
         fontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal',
       });
+      const preGap = scriptStyle && activeStyle ? 1 / 3 : displayMode && !scriptStyle ? 1 : 2 / 3;
       const label: MeasuredBox = {
-        kind: 'function', nodeId: node.id, x: fontSize * (displayMode && !scriptStyle ? 1 : 2 / 3),
+        kind: 'function', nodeId: node.id, x: fontSize * preGap,
         y: 0, width: measured.width, height: measured.height, ascent: measured.height / 2,
         fontSize, text: 'mod', fontStyle: 'normal',
       };
@@ -673,7 +752,7 @@ function layoutNode(
         try {
           body = layoutRow(
             node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false,
-            middleTarget, scriptStyle, closeEntry.glyph !== '', displayMode,
+            middleTarget, scriptStyle, closeEntry.glyph !== '', displayMode, activeStyle,
           ).box;
         } finally {
           boundaryReuse = previousReuse;
@@ -803,6 +882,24 @@ function layoutNode(
   return box;
 }
 
+const EXPLICIT_FRACTION_STYLES: Readonly<Record<'0' | '1' | '2' | '3', MathStyle>> = {
+  0: 'display',
+  1: 'text',
+  2: 'script',
+  3: 'scriptscript',
+};
+
+function fractionStyle(node: FormulaFractionNode, style: DeclarationStyle | undefined): DeclarationStyle | undefined {
+  if (!style) return undefined;
+  const variant = node.variant;
+  if (variant?.command === 'dbinom' || variant?.command === 'cfrac') return withStyle(style, 'display');
+  if (variant?.command === 'tbinom') return withStyle(style, 'text');
+  if (variant?.command === 'genfrac' && variant.style !== undefined) {
+    return withStyle(style, EXPLICIT_FRACTION_STYLES[variant.style]);
+  }
+  return node.style ? withStyle(style, node.style) : style;
+}
+
 /** 旧路径可绘制的 4 个字面定界符（`(`/`)`/`[`/`]`）。 */
 function isLegacyParenDelimiter(delimiter: string): delimiter is '(' | ')' | '[' | ']' {
   return delimiter === '(' || delimiter === ')' || delimiter === '[' || delimiter === ']';
@@ -856,9 +953,8 @@ function isVisibleMiddle(node: FormulaNode): boolean {
  * 不识别就会漏掉两侧 0.05em（qa 实测 32 px 下两侧皆 0）。
  */
 function scriptsBaseIsVisibleMiddle(node: FormulaNode): boolean {
-  return node.type === 'scripts'
-    && node.base.children.length === 1
-    && isVisibleMiddle(node.base.children[0]);
+  const base = node.type === 'scripts' ? onlyMathAtom(node.base) : undefined;
+  return base !== undefined && isVisibleMiddle(base);
 }
 
 /** 该原子在行缝上是否代表一个可见 `\middle`（裸中缀或挂角标的中缀）。 */

@@ -114,7 +114,7 @@ describe('T7-B15 whitespace, macros and diagnostics', () => {
     ['\\text{\\aeb}', 'unsupported-command', 6],
     ['\\text{x\\spaceb}', 'unsupported-command', 7],
     ['\\text{x\\frac{1}{2}}', 'unsupported-command', 7],
-    ['\\text{x{a}}', 'invalid-character', 7],
+    ['\\text{x{+}}', 'invalid-character', 8],
     ['\\text{A\u030A}', 'invalid-character', 7], // U+030A combining ring
     ['\\text{a\u030A}', 'invalid-character', 7],
     ['\\text{\\textcopyright}', 'unsupported-command', 6],
@@ -143,7 +143,7 @@ describe('T7-B15 whitespace, macros and diagnostics', () => {
     const doc = session.getDoc();
     const range = session.getSelection();
     for (const [bad, position] of [
-      ['  \\aeb', 2], ['\\ae \t\r\n\\frac{1}{2}', 7], [' a   {x}', 5], ['A\u030A', 1],
+      ['  \\aeb', 2], ['\\ae \t\r\n\\frac{1}{2}', 7], [' a   {+}', 6], ['A\u030A', 1],
       ['\\newcommand{\\ae}{X}', 0], ['\\>', 0],
     ] as const) {
       expect(session.pasteLatex(bad)).toMatchObject({

@@ -11,6 +11,7 @@ import { getBigOperator, getFunctionAtom } from '../symbols';
 import { getAccent, getOverUnder } from '../accents';
 import { getFontEntry, isPmbCommand } from '../font';
 import { getText } from '../text';
+import { getDeclaration } from '../declarations';
 import { getSpacing } from '../spacing';
 import { FRACTION_INFIX_COMMANDS } from '../fraction';
 
@@ -338,7 +339,7 @@ interface ExpandContext {
   positions: number[];
   /** Tokens introduced by the new builtin expansion, including saved definition bodies. */
   builtinOutput: WeakSet<GulletToken>;
-  controlWordTail: 'original' | 'builtin-output' | undefined;
+  controlWordTail: 'original' | 'separated-output' | undefined;
   stretchMap: Map<number, number>;
   /** 展开计数（守卫 macro-expansion-limit）。 */
   expansions: number;
@@ -354,12 +355,16 @@ interface ExpandContext {
 function emit(t: GulletToken, ctx: ExpandContext, pos = t.pos, fromBuiltin = false): void {
   const { raw } = t;
   const builtinOutput = fromBuiltin || ctx.builtinOutput.has(t);
-  if (ctx.controlWordTail !== undefined && (builtinOutput || ctx.controlWordTail === 'builtin-output')
+  if (ctx.controlWordTail !== undefined && (builtinOutput || ctx.controlWordTail === 'separated-output')
     && LETTER.test(raw[0] ?? '')) {
     ctx.chunks.push(' ');
     ctx.positions.push(Math.min(pos, ctx.end));
   }
-  ctx.controlWordTail = isControlWord(t) ? (builtinOutput ? 'builtin-output' : 'original') : undefined;
+  if (isControlWord(t)) {
+    ctx.controlWordTail = builtinOutput || isStyleOrTextResetCommand(t) ? 'separated-output' : 'original';
+  } else {
+    ctx.controlWordTail = undefined;
+  }
   for (let j = 0; j < raw.length; j += 1) {
     ctx.chunks.push(raw[j]);
     ctx.positions.push(Math.min(pos + j, ctx.end));
@@ -603,6 +608,7 @@ function isExpandableToken(tok: GulletToken, ctx: ExpandContext): boolean {
     || getFontEntry(name) !== undefined
     || isPmbCommand(name)
     || getText(name) !== undefined
+    || getDeclaration(name)?.kind === 'size'
   );
 }
 
@@ -1075,6 +1081,12 @@ function builtinOutputToken(t: GulletToken, position: number, ctx: ExpandContext
   return relocated;
 }
 
+function isStyleOrTextResetCommand(token: GulletToken): boolean {
+  if (token.kind !== 'command') return false;
+  const name = commandName(token);
+  return getDeclaration(name) !== undefined || name === 'textmd' || name === 'textup';
+}
+
 /** Emit a body or argument token, preserving its source anchor separately from the budget diagnostic. */
 function emitExpandedToken(
   t: GulletToken, guardPos: number, ctx: ExpandContext, sourceAnchor = t.pos, fromBuiltin = false,
@@ -1095,7 +1107,9 @@ function emitExpandedToken(
       return;
     }
   }
-  emit(t, ctx, t.pos, builtinOutput);
+  // The new style and font commands report an illegal expansion at the macro call.
+  // Argument tokens reach here with their own position as the source anchor.
+  emit(t, ctx, isStyleOrTextResetCommand(t) ? sourceAnchor : t.pos, builtinOutput);
 }
 
 /** 读一个实参：单 token 或配对花括号组（解包）；跳前导空白；缺参返回空。 */

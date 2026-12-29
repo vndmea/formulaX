@@ -4,53 +4,31 @@ import { readHorizontalSpacing } from './horizontal-spacing';
 import { createCommandSymbol, createSymbol } from './nodes';
 import type { FormulaNode, FormulaSpacingNode, FormulaSymbolNode, TextFontCommand } from './types';
 
-/**
- * 文本模式命令注册表（7 条）。
- *
- * 语义裁定（批次三第一包，glm）：
- * - 字面集（可键入 + 可解析）：[A-Za-z0-9] + 空格 + `, . ; : ! ? ( ) ' " -`。
- * - 文本内容空白显著：连续空白折叠为一个空格、首尾空白去除（见 foldTextWhitespace）。
- * - 保拼写：语义不同的命令不折叠（\textbf{a} 与 \text{a} 不同；\text 与 \textrm 不同）。
- * - 字体族为逻辑档（serif/sans/mono），具体字形栈在 layout/text.ts 映射（sans/mono 为草案拟值，待 QA 核准）。
- */
 export type TextFontFamily = 'serif' | 'sans' | 'mono';
 
+/** Omitted font properties inherit from the enclosing text node. */
 export interface FormulaTextCommandEntry {
   command: TextFontCommand;
-  /** 逻辑字体族：serif（正文默认，\text \textbf \textit \textnormal \textrm）、sans（草案）、mono（草案）。 */
-  fontFamily: TextFontFamily;
-  /** 体式：textnormal 显式正体默认；textit 斜体；其余正体。 */
-  fontStyle: 'italic' | 'normal';
-  /** 字重：textbf 为 700（粗体），其余缺省（继承默认 400）。 */
+  fontFamily?: TextFontFamily;
+  fontStyle?: 'italic' | 'normal';
   fontWeight?: number;
 }
 
-const entry = (
-  command: TextFontCommand,
-  fontFamily: TextFontFamily,
-  fontStyle: 'italic' | 'normal',
-  fontWeight?: number,
-): FormulaTextCommandEntry => Object.freeze({ command, fontFamily, fontStyle, fontWeight });
+const textCommands = [
+  { command: 'text' },
+  { command: 'textbf', fontWeight: 700 },
+  { command: 'textit', fontStyle: 'italic' },
+  { command: 'textnormal', fontFamily: 'serif' },
+  { command: 'textrm', fontFamily: 'serif' },
+  { command: 'textsf', fontFamily: 'sans' },
+  { command: 'texttt', fontFamily: 'mono' },
+  { command: 'textmd', fontWeight: 400 },
+  { command: 'textup', fontStyle: 'normal' },
+] as const satisfies readonly FormulaTextCommandEntry[];
 
-/**
- * 逐命令台账（7 条）：
- * - \text       正体默认（renders 同 \textnormal，但命令拼写保留 → 不折叠）
- * - \textbf     粗体（字重 700）
- * - \textit     斜体
- * - \textnormal 正体默认
- * - \textrm     衬线（沿用公式正文 Cambria/Georgia/Times 栈）
- * - \textsf     无衬线（草案 Arial/Helvetica/sans-serif，待 QA 核准）
- * - \texttt     等宽（草案 Consolas/Menlo/monospace，待 QA 核准）
- */
-export const TEXT_COMMANDS: readonly FormulaTextCommandEntry[] = Object.freeze([
-  entry('text', 'serif', 'normal'),
-  entry('textbf', 'serif', 'normal', 700),
-  entry('textit', 'serif', 'italic'),
-  entry('textnormal', 'serif', 'normal'),
-  entry('textrm', 'serif', 'normal'),
-  entry('textsf', 'sans', 'normal'),
-  entry('texttt', 'mono', 'normal'),
-]);
+export const TEXT_COMMANDS: readonly FormulaTextCommandEntry[] = Object.freeze(
+  textCommands.map((entry) => Object.freeze(entry)),
+);
 
 const TEXT_COMMAND_MAP: ReadonlyMap<TextFontCommand, FormulaTextCommandEntry> = new Map(
   TEXT_COMMANDS.map((item) => [item.command, item]),

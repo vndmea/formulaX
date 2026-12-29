@@ -15,7 +15,7 @@ import {
 } from './commands';
 import { FormulaHistory } from './history';
 import { createNodeId } from './ids';
-import { parseLatex } from './latex/parse';
+import { parseLatex, parseTextFragment } from './latex/parse';
 import { serializeFormulaDoc, serializeTextRow } from './latex/serialize';
 import { getChildRows, isOperatorNameCharacter } from './nodes';
 import {
@@ -254,13 +254,21 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       if (!source.trim()) {
         return { ok: true };
       }
-      if (mode !== undefined) {
+      if (mode === 'text') {
+        const parsed = parseTextFragment(source);
+        if (!parsed.ok) return parsed;
+        const nodes = parsed.row.children;
+        const structural = nodes.some((node) => node.type === 'declaration' || node.type === 'text' || node.type === 'group');
+        applyCommand(replaceSelection(doc, selection, nodes), selection.anchor || structural ? 'structure' : 'insert');
+        return { ok: true };
+      }
+      if (mode === 'colorBox') {
         const nodes: FormulaNode[] = [];
         // Skip edge whitespace without changing the source offsets used by diagnostics.
         const end = source.trimEnd().length;
         let index = source.length - source.trimStart().length;
         while (index < end) {
-          const atom = readTextAtom(source, index, mode === 'text' ? 'paste' : 'literal');
+          const atom = readTextAtom(source, index, 'literal');
           if (!atom) {
             return {
               ok: false,

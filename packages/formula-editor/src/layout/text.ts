@@ -19,9 +19,14 @@ export interface TextStyle {
 }
 
 /** 把文本命令注册项映射为具体样式（字体族/字重/体式）。 */
-export function textStyleOf(entry: FormulaTextCommandEntry): TextStyle {
+export function textStyleOf(entry: FormulaTextCommandEntry, parent?: TextStyle): TextStyle {
   const fontFamily = entry.fontFamily === 'sans' ? SANS_FAMILY
     : entry.fontFamily === 'mono' ? MONO_FAMILY
-    : FORMULA_FONT_FAMILY;
-  return { fontFamily, fontWeight: entry.fontWeight, fontStyle: entry.fontStyle };
+    : entry.fontFamily === 'serif' ? FORMULA_FONT_FAMILY
+    : parent?.fontFamily ?? FORMULA_FONT_FAMILY;
+  return {
+    fontFamily,
+    fontWeight: entry.fontWeight ?? parent?.fontWeight,
+    fontStyle: entry.fontStyle ?? parent?.fontStyle ?? 'normal',
+  };
 }

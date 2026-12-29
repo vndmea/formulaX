@@ -222,12 +222,12 @@ export interface FormulaOverUnderNode {
 }
 
 /**
- * 文本模式命令（\text \textbf \textit \textnormal \textrm \textsf \texttt）。
+ * 文本模式命令（\text 及显式字体变体）。
  * content 为单一子行，按文本模式语义处理（空格显著、文本字面集独立于数学模式）。
  */
 export type TextFontCommand =
   | 'text' | 'textbf' | 'textit' | 'textnormal'
-  | 'textrm' | 'textsf' | 'texttt';
+  | 'textrm' | 'textsf' | 'texttt' | 'textmd' | 'textup';
 
 /** 文本模式节点：内容为单一子行，整体按 Ord 参与六类间距。 */
 export interface FormulaTextNode {
@@ -390,7 +390,20 @@ export interface FormulaStretchyArrowNode {
   below?: FormulaRow;
 }
 
+export type FormulaDeclarationCommand =
+  | 'displaystyle' | 'textstyle' | 'scriptstyle' | 'scriptscriptstyle'
+  | 'tiny' | 'sixptsize' | 'scriptsize' | 'footnotesize' | 'small' | 'normalsize'
+  | 'large' | 'Large' | 'LARGE' | 'huge' | 'Huge';
+
+/** A layout-state switch for the remainder of its row. */
+export interface FormulaDeclarationNode {
+  type: 'declaration';
+  id: FormulaNodeId;
+  command: FormulaDeclarationCommand;
+}
+
 export type FormulaNode =
+  | FormulaDeclarationNode
   | FormulaSymbolNode
   | FormulaFunctionNode
   | FormulaFractionNode

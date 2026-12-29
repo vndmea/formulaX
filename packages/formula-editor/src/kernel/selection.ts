@@ -40,10 +40,17 @@ export function findRowById(row: FormulaRow, rowId: string): FormulaRow | null {
   return findRowEntry(row, rowId)?.row ?? null;
 }
 
+function* visitEmptySlots(doc: FormulaDoc): Generator<FormulaRowEntry> {
+  for (const entry of visitRows(doc.root)) {
+    if (slotRequired(entry.role) && entry.row.children.length === 0) yield entry;
+  }
+}
+
 export function collectRequiredEmptyRows(doc: FormulaDoc): FormulaRow[] {
   const slots: FormulaRow[] = [];
-  for (const { row, role } of visitRows(doc.root)) {
-    if (slotRequired(role) && row.children.length === 0) {
+  for (const { row, parent } of visitEmptySlots(doc)) {
+    // An explicitly braced group may be empty. Required arguments of commands still need content.
+    if (parent?.node.type !== 'group') {
       slots.push(row);
     }
   }
@@ -51,9 +58,9 @@ export function collectRequiredEmptyRows(doc: FormulaDoc): FormulaRow[] {
 }
 
 export function getInitialSelection(doc: FormulaDoc): FormulaCaretSelection {
-  const firstEmptyRequired = collectRequiredEmptyRows(doc)[0];
-  if (firstEmptyRequired) {
-    return { rowId: firstEmptyRequired.id, offset: 0 };
+  // Keep an initial insertion point inside explicit empty groups as well as required slots.
+  for (const { row } of visitEmptySlots(doc)) {
+    return { rowId: row.id, offset: 0 };
   }
   return { rowId: doc.root.id, offset: doc.root.children.length };
 }
@@ -110,7 +117,10 @@ export function getSelectionRange(doc: FormulaDoc, selection: FormulaSelection):
 
 export function textSelectionMode(doc: FormulaDoc, selection: FormulaSelection): 'text' | 'colorBox' | 'operatorName' | undefined {
   const row = getSelectionRange(doc, selection)?.row;
-  const entry = findRowEntry(doc.root, row?.id ?? clampSelection(doc, selection).rowId);
+  let entry = findRowEntry(doc.root, row?.id ?? clampSelection(doc, selection).rowId);
+  while (entry?.parent?.node.type === 'group') {
+    entry = findRowEntry(doc.root, entry.parent.row.id);
+  }
   const parentType = entry?.parent?.node.type;
   if (parentType === 'text' && entry?.role === 'content') return 'text';
   if (parentType === 'colorBox' && entry?.role === 'body') return 'colorBox';

@@ -56,7 +56,7 @@ export function insertTextAtSelection(
   if (characters.length === 0) {
     return { doc, selection, changed: false };
   }
-  // 文本模式内容行：光标在 text 节点的 content 槽内时，按文本字面集键入
+  // 文本模式内容行：光标在 text 节点的 content 槽内或其局部组时，按文本字面集键入
   // （含空格、! ? , 等数学模式不可键入的字面），而非数学字面集（EDITOR-008 文本条目）。
   const mode = textSelectionMode(doc, selection);
   const isCharacter = mode === 'text' ? isTextInputCharacter
@@ -159,7 +159,8 @@ export function insertStructureAtSelection(
       const baseItems = range ? chosen : row.children.slice(Math.max(0, baseStart), start);
       const item = baseItems.length === 1 ? baseItems[0] : undefined;
       const existing = item?.type === 'customOperator' || (!range && item?.type === 'scripts') ? item : undefined;
-      if (baseItems.length === 0 || (!range && !existing && !canAttachScript(item)) || existing?.[structure.role]) {
+      const hasBase = baseItems.some((node) => node.type !== 'declaration');
+      if (!hasBase || (!range && !existing && !canAttachScript(item)) || existing?.[structure.role]) {
         return { doc, selection, changed: false };
       }
       const script = createRow();
@@ -289,7 +290,7 @@ function deleteAtSelection(
     return { doc, selection: moveHorizontally(doc, caret, direction), changed: false };
   }
   const start = { rowId: row.id, offset: index };
-  if (item.type !== 'symbol') {
+  if (item.type !== 'symbol' && item.type !== 'declaration') {
     const end = { rowId: row.id, offset: index + 1 };
     return { doc, changed: false, selection: direction === -1 ? { ...start, anchor: end } : { ...end, anchor: start } };
   }
@@ -315,7 +316,7 @@ function moveHorizontally(
     return caret;
   }
   const sibling = entry.row.children[caret.offset - Number(direction === -1)];
-  const siblingSlots = editableCommandRows(sibling);
+  const siblingSlots = editableCommandRows(doc, entry.row, sibling);
   const inside = direction === 1 ? siblingSlots?.[0]?.row : siblingSlots?.at(-1)?.row;
   if (inside) return { rowId: inside.id, offset: direction === 1 ? 0 : inside.children.length };
   const offset = caret.offset + direction;
@@ -422,7 +423,7 @@ function moveVertically(
 export function moveNextPlaceholderTarget(doc: FormulaDoc, selection: FormulaCaretSelection): FormulaCaretSelection | null {
   const caret = clampSelection(doc, selection);
   const entry = findRowEntry(doc.root, caret.rowId);
-  const commandTarget = moveCommandTab(entry, caret.offset, true);
+  const commandTarget = moveCommandTab(doc, entry, caret.offset, true);
   if (commandTarget) return commandTarget;
   const parent = entry?.parent;
   if (parent) {
@@ -474,28 +475,44 @@ export function moveNextPlaceholderTarget(doc: FormulaDoc, selection: FormulaCar
 export function movePreviousPlaceholderTarget(doc: FormulaDoc, selection: FormulaCaretSelection): FormulaCaretSelection | null {
   const caret = clampSelection(doc, selection);
   const entry = findRowEntry(doc.root, caret.rowId);
-  return moveCommandTab(entry, caret.offset, false) ?? findAdjacentPlaceholder(doc, selection, false);
+  return moveCommandTab(doc, entry, caret.offset, false) ?? findAdjacentPlaceholder(doc, selection, false);
 }
 
-function editableCommandRows(node: FormulaNode | undefined) {
+function editableCommandRows(doc: FormulaDoc, row: FormulaRow, node: FormulaNode | undefined) {
   if (node?.type === 'mathClass' || node?.type === 'mod' || node?.type === 'customOperator'
     || (node?.type === 'overunder' && node.command === 'stackrel')
     || (node?.type === 'frac' && node.variant)) {
+    return getChildRows(node);
+  }
+  if (node?.type === 'text' && (node.command === 'textmd' || node.command === 'textup'
+    || node.content.children.some((child) => child.type === 'declaration' || child.type === 'group' || child.type === 'text'))) {
+    return getChildRows(node);
+  }
+  if ((node?.type === 'text' || node?.type === 'group') && textSelectionMode(doc, { rowId: row.id, offset: 0 }) === 'text') {
     return getChildRows(node);
   }
   return undefined;
 }
 
 function moveCommandTab(
+  doc: FormulaDoc,
   entry: FormulaRowEntry | undefined,
   offset: number,
   forward: boolean,
 ): FormulaCaretSelection | null {
   if (!entry) return null;
+  const nodeAtCaret = entry.row.children[offset - Number(!forward)];
+  const childSlots = editableCommandRows(doc, entry.row, nodeAtCaret);
+  const childTarget = forward ? childSlots?.[0]?.row : childSlots?.at(-1)?.row;
   const parent = entry.parent;
+  // Within a text scope, enter an adjacent nested wrapper or group before leaving the parent.
+  if (childTarget && (parent?.node.type === 'text' || parent?.node.type === 'group')
+    && (nodeAtCaret?.type === 'text' || nodeAtCaret?.type === 'group')) {
+    return { rowId: childTarget.id, offset: 0 };
+  }
   if (parent) {
     const { node, row, index } = parent;
-    const slots = node.type === 'stretchyArrow' ? getChildRows(node) : editableCommandRows(node);
+    const slots = node.type === 'stretchyArrow' ? getChildRows(node) : editableCommandRows(doc, row, node);
     if (slots) {
       const current = slots.findIndex((slot) => slot.row.id === entry.row.id);
       const adjacent = slots[current + (forward ? 1 : -1)]?.row;
@@ -504,9 +521,7 @@ function moveCommandTab(
         : { rowId: row.id, offset: index + Number(forward) };
     }
   }
-  const slots = editableCommandRows(entry.row.children[offset - Number(!forward)]);
-  const target = forward ? slots?.[0]?.row : slots?.at(-1)?.row;
-  return target ? { rowId: target.id, offset: 0 } : null;
+  return childTarget ? { rowId: childTarget.id, offset: 0 } : null;
 }
 
 function findAdjacentPlaceholder(

@@ -1,4 +1,5 @@
 import { createNodeId } from '../ids';
+import { getDeclaration } from '../declarations';
 import { readCharCode } from '../char-code';
 import { FRACTION_INFIX_COMMANDS, readFractionLength, ZERO_FRACTION_LENGTH } from '../fraction';
 import type { FractionLength } from '../fraction';
@@ -69,6 +70,93 @@ class ParseError extends Error {
 const LETTER = /^[A-Za-z]$/;
 const WHITESPACE = /\s/;
 const DIGIT = /^[0-9]$/;
+const TEXT_CONTROL_WORD = /^\\([A-Za-z]+)[ \t\r\n]*/;
+
+type TextReadMode = 'latex' | 'literal' | 'paste';
+type TextReadResult = { row: FormulaRow; end: number };
+type ParseTextFragmentResult =
+  | { ok: true; row: FormulaRow }
+  | { ok: false; diagnostics: FormulaDiagnostic[] };
+
+export function parseTextFragment(source: string): ParseTextFragmentResult {
+  try {
+    const { row } = readTextRow(source, source.length - source.trimStart().length, 'paste', false);
+    return { ok: true, row };
+  } catch (error) {
+    if (error instanceof ParseError) {
+      const { type, position, message } = error;
+      return { ok: false, diagnostics: [{ type, position, message }] };
+    }
+    throw error;
+  }
+}
+
+function readBracedTextRow(source: string, offset: number, mode: TextReadMode): TextReadResult {
+  let cursor = offset;
+  while (cursor < source.length && WHITESPACE.test(source[cursor])) cursor += 1;
+  if (source[cursor] !== '{') {
+    throw new ParseError('unclosed-group', cursor, 'expected a braced group');
+  }
+  return readTextRow(source, cursor + 1, mode, true);
+}
+
+function readTextRow(source: string, offset: number, mode: TextReadMode, braced: boolean): TextReadResult {
+  const nodes: FormulaNode[] = [];
+  const end = mode === 'paste' && !braced ? source.trimEnd().length : source.length;
+  let cursor = offset;
+  while (cursor < end) {
+    const glyph = source[cursor];
+    if (braced && glyph === '}') {
+      return { row: createRow(foldTextAtoms(nodes)), end: cursor + 1 };
+    }
+    if (mode !== 'literal' && glyph === '{') {
+      const group = readTextRow(source, cursor + 1, mode, true);
+      nodes.push({ type: 'group', id: createNodeId('group'), body: group.row });
+      cursor = group.end;
+      continue;
+    }
+    if (mode !== 'literal' && glyph === '\\') {
+      const word = TEXT_CONTROL_WORD.exec(source.slice(cursor));
+      if (word) {
+        const commandEnd = cursor + word[0].length;
+        const declaration = getDeclaration(word[1]);
+        const text = getText(word[1]);
+        if (declaration) {
+          nodes.push({ type: 'declaration', id: createNodeId('declaration'), command: declaration.command });
+          cursor = commandEnd;
+          continue;
+        }
+        if (text) {
+          const group = readBracedTextRow(source, commandEnd, mode);
+          nodes.push({ type: 'text', id: createNodeId('text'), command: text.command, content: group.row });
+          cursor = group.end;
+          continue;
+        }
+      }
+    }
+    const atom = readTextAtom(source, cursor, mode);
+    if (atom && 'diagnostic' in atom) {
+      const { type, position, message } = atom.diagnostic;
+      throw new ParseError(type, position, message);
+    }
+    if (atom) {
+      nodes.push(atom.node);
+      cursor = atom.end;
+      continue;
+    }
+    if (mode === 'paste') {
+      throw new ParseError('invalid-character', cursor, 'cannot paste this content in text mode');
+    }
+    if (glyph === '\\') {
+      throw new ParseError('unsupported-command', cursor, 'unsupported command in text content');
+    }
+    throw new ParseError('invalid-character', cursor, 'expected a supported text character');
+  }
+  if (braced) {
+    throw new ParseError('unclosed-group', cursor, 'expected } to close the text group');
+  }
+  return { row: createRow(foldTextAtoms(nodes)), end: cursor };
+}
 
 export function parseLatex(source: string): ParseLatexResult {
   const expansion = expandLatex(source ?? '');
@@ -256,6 +344,10 @@ export function parseLatex(source: string): ParseLatexResult {
       return { type: 'cr', id: createNodeId('cr') };
     }
     const command = readCommandName();
+    const declaration = getDeclaration(command);
+    if (declaration) {
+      return { type: 'declaration', id: createNodeId('declaration'), command: declaration.command };
+    }
     const implicitStops = topLevel && afterInfix ? [...stops, '\\\\'] : stops;
     switch (command) {
       case 'binom':
@@ -272,7 +364,7 @@ export function parseLatex(source: string): ParseLatexResult {
         const field = readFractionField();
         const length = field.text ? parseLength(field.text, field.start, field.end).length : undefined;
         const style = readFractionStyle();
-        return makeFraction({ command, open, close, length, style }, parseBracedRow(), parseBracedRow());
+        return makeFraction({ command, open, close, length, style }, parseBracedRow(true), parseBracedRow(true));
       }
       case 'over':
       case 'atop':
@@ -309,11 +401,11 @@ export function parseLatex(source: string): ParseLatexResult {
       case 'rq':
         throw new ParseError('missing-base', start, 'a prime requires a base');
       case 'frac':
-        return { type: 'frac', id: createNodeId('frac'), numerator: parseBracedRow(), denominator: parseBracedRow() };
+        return { type: 'frac', id: createNodeId('frac'), numerator: parseBracedRow(true), denominator: parseBracedRow(true) };
       case 'dfrac':
-        return { type: 'frac', id: createNodeId('frac'), style: 'display', numerator: parseBracedRow(), denominator: parseBracedRow() };
+        return { type: 'frac', id: createNodeId('frac'), style: 'display', numerator: parseBracedRow(true), denominator: parseBracedRow(true) };
       case 'tfrac':
-        return { type: 'frac', id: createNodeId('frac'), style: 'text', numerator: parseBracedRow(), denominator: parseBracedRow() };
+        return { type: 'frac', id: createNodeId('frac'), style: 'text', numerator: parseBracedRow(true), denominator: parseBracedRow(true) };
       case 'sqrt': {
         skipWhitespace();
         const index = src[cursor] === '[' ? parseOptionalIndex() : undefined;
@@ -949,7 +1041,13 @@ export function parseLatex(source: string): ParseLatexResult {
 
   function parseArgument(stops: readonly string[]): FormulaRow {
     skipWhitespace();
-    return src[cursor] === '{' ? parseBracedRow() : createRow([parseAtom(stops)]);
+    if (src[cursor] === '{') return parseBracedRow();
+    const position = cursor;
+    const atom = parseAtom(stops);
+    if (atom.type === 'declaration') {
+      throw new ParseError('invalid-character', position, 'a declaration requires a braced argument');
+    }
+    return createRow([atom]);
   }
 
   /** 数学字族命令（font 节点）解析：开关形隐式体 / 参数形与 binrel 形显式体。 */
@@ -1065,43 +1163,23 @@ export function parseLatex(source: string): ParseLatexResult {
     return result.length;
   }
 
-  function parseBracedRow(): FormulaRow {
+  function parseBracedRow(fractionArgument = false): FormulaRow {
     skipWhitespace();
     if (src[cursor] !== '{') {
+      const command = fractionArgument ? TEXT_CONTROL_WORD.exec(src.slice(cursor))?.[1] : undefined;
+      if (command && getDeclaration(command)) {
+        throw new ParseError('invalid-character', cursor, 'a declaration requires a braced argument');
+      }
       throw new ParseError('unclosed-group', cursor, 'expected a braced group');
     }
     cursor += 1;
     return parseRow(['}']);
   }
 
-  /** Parse one braced text row. Color boxes use the original literal-only language. */
   function parseTextContent(allowTextCommands = false): FormulaRow {
-    skipWhitespace();
-    if (src[cursor] !== '{') {
-      throw new ParseError('unclosed-group', cursor, 'expected a braced group');
-    }
-    cursor += 1;
-    const nodes: FormulaNode[] = [];
-    while (src[cursor] !== '}') {
-      if (cursor === src.length) {
-        throw new ParseError('unclosed-group', cursor, 'expected } to close the text group');
-      }
-      const atom = readTextAtom(src, cursor, allowTextCommands ? 'latex' : 'literal');
-      if (!atom) {
-        if (src[cursor] === '\\') {
-          throw new ParseError('unsupported-command', cursor, 'unsupported command in text content');
-        }
-        throw new ParseError('invalid-character', cursor, 'expected a supported text character');
-      }
-      if ('diagnostic' in atom) {
-        const { type, position, message } = atom.diagnostic;
-        throw new ParseError(type, position, message);
-      }
-      nodes.push(atom.node);
-      cursor = atom.end;
-    }
-    cursor += 1;
-    return createRow(foldTextAtoms(nodes));
+    const { row, end } = readBracedTextRow(src, cursor, allowTextCommands ? 'latex' : 'literal');
+    cursor = end;
+    return row;
   }
 
   /**

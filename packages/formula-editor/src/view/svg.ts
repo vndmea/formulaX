@@ -44,9 +44,9 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
       layout = layoutFormula(doc, metrics, { fontSize, maxWidth, displayMode: options.displayMode });
       renderedDoc = doc;
       renderedWidth = maxWidth;
-      const hasSpacing = [...rows(layout.root)].some((row) => row.children?.some((item) => item.horizontalSpacing));
-      svg.style.overflow = hasSpacing ? 'visible' : '';
-      applyFormulaSvgSize(svg, hasSpacing && layout.width < 2 ? { ...layout, width: 2 } : layout);
+      const hasInvisibleItems = [...rows(layout.root)].some((row) => row.children?.some(isInvisibleItem));
+      svg.style.overflow = hasInvisibleItems ? 'visible' : '';
+      applyFormulaSvgSize(svg, hasInvisibleItems && layout.width < 2 ? { ...layout, width: 2 } : layout);
       const drawn = drawFormulaContent(document, layout, fontSize);
       placeholders = drawn.placeholders;
       activePlaceholder = undefined;
@@ -69,14 +69,15 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
       for (const [index, item] of selected.entries()) {
         const rect = document.createElementNS(SVG_NAMESPACE, 'rect');
         const offset = range.start + index;
-        const line = item.horizontalSpacing && row === layout.root
+        const invisible = isInvisibleItem(item);
+        const line = invisible && row === layout.root
           ? layout.lines.find((candidate) => offset >= candidate.start && offset < candidate.end) : undefined;
         const spacingY = line?.y ?? row?.y ?? item.y;
         const spacingHeight = line?.height ?? row?.height ?? item.height;
-        rect.setAttribute('x', String(item.horizontalSpacing ? Math.min(item.x, item.x + item.width) : item.x));
-        rect.setAttribute('y', String(item.horizontalSpacing ? spacingY : item.y));
-        rect.setAttribute('width', String(item.horizontalSpacing ? Math.abs(item.width) || 1 : item.width));
-        rect.setAttribute('height', String(item.horizontalSpacing ? spacingHeight : item.height));
+        rect.setAttribute('x', String(invisible ? Math.min(item.x, item.x + item.width) : item.x));
+        rect.setAttribute('y', String(invisible ? spacingY : item.y));
+        rect.setAttribute('width', String(invisible ? Math.abs(item.width) || 1 : item.width));
+        rect.setAttribute('height', String(invisible ? spacingHeight : item.height));
         rect.setAttribute('fill', 'rgba(37, 99, 235, 0.18)');
         rect.setAttribute('data-fx-role', 'selection');
         highlights.appendChild(rect);
@@ -156,7 +157,8 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
       for (const [index, node] of modelItems(row).entries()) {
         // symbol/function 是文字原子（无子行）：不作为结构命中目标；
         // operator 的字形盒是 symbol kind，但 operator 盒本身带子行，仍可命中。
-        if (node.kind !== 'symbol' && node.kind !== 'function' && contains(node, point) && !node.children?.some((child) => contains(child, point))) {
+        if (node.kind !== 'symbol' && node.kind !== 'function' && node.kind !== 'declaration'
+          && contains(node, point) && !node.children?.some((child) => contains(child, point))) {
           return {
             start: { rowId: row.nodeId, offset: index },
             end: { rowId: row.nodeId, offset: index + 1 },
@@ -223,12 +225,16 @@ function modelItems(row: FormulaLayoutBox): FormulaLayoutBox[] {
   return (row.children ?? []).filter((child) => child.kind !== 'placeholder');
 }
 
+function isInvisibleItem(box: FormulaLayoutBox): boolean {
+  return box.kind === 'declaration' || box.horizontalSpacing === true;
+}
+
 function alignmentLineEnd(
   root: FormulaLayoutBox,
   line: FormulaVisualLine,
   point: DOMPoint,
 ): FormulaLayoutBox | undefined {
-  const items = modelItems(root).slice(line.start, line.end);
+  const items = modelItems(root).slice(line.start, line.end).filter((item) => item.kind !== 'declaration');
   const lastItem = items.at(-1);
   if (lastItem?.kind !== 'multiline') return undefined;
 
@@ -263,10 +269,10 @@ function offsetNearX(row: FormulaLayoutBox, x: number, visualLine?: FormulaVisua
   const items = modelItems(row);
   const start = visualLine?.start ?? 0;
   const end = visualLine?.end ?? items.length;
-  if (items.slice(start, end).some((item) => item.horizontalSpacing)) {
+  if (items.slice(start, end).some(isInvisibleItem)) {
     for (let index = end - 1; index >= start; index -= 1) {
       const item = items[index];
-      if (item.height > 0 && !item.horizontalSpacing && x >= item.x && x <= item.x + item.width
+      if (item.height > 0 && !isInvisibleItem(item) && x >= item.x && x <= item.x + item.width
         && (y === undefined || (y >= item.y && y <= item.y + item.height))) {
         return x <= item.x + item.width / 2 ? index : index + 1;
       }

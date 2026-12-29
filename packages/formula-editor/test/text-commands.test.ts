@@ -14,7 +14,7 @@ import type { FormulaTextNode } from '../src/kernel/types';
  *  - 文本字面集 = [A-Za-z0-9] + 空格 + `, . ; : ! ? ( ) ' " -`。
  *  - 空白显著但按空格语义折叠：连续空白折一个空格、首尾去除（保存往返稳定）。
  *  - 保拼写：语义不同命令不折叠（\textbf{a} ≠ \text{a}；\text ≠ \textrm）。
- *  - 嵌套数学命令 → unsupported-command（局限登记）；`{` → invalid-character。
+ *  - 嵌套数学命令 → unsupported-command。T7-B21 允许花括号局部文本作用域。
  * 契约要点：内容为单一子行、整体按 Ord；文本字符正体（非数学变量斜体）、
  * 无自动间距（连字符 `-` 不得套 bin 间距）；内容逐字符成盒供光标按字符定位。
  * 字体族 sans/mono 栈已由 QA 核准（5-Q4 §16 转正），本文件锁定核准值。
@@ -44,7 +44,7 @@ const metrics = {
   }),
 };
 
-const COMMANDS = ['text', 'textbf', 'textit', 'textnormal', 'textrm', 'textsf', 'texttt'];
+const COMMANDS = ['text', 'textbf', 'textit', 'textnormal', 'textrm', 'textsf', 'texttt', 'textmd', 'textup'];
 
 /** 取文本内容行的字符子盒（root.children[0] 为 text 盒，其 [0] 为内容行）。 */
 function contentChars(source: string) {
@@ -54,11 +54,11 @@ function contentChars(source: string) {
 }
 
 describe('5-P5 文本模式命令（text node）', () => {
-  it('registers 7 text commands with distinct metadata', () => {
+  it('registers 9 text commands with distinct metadata', () => {
     expect(TEXT_COMMANDS.map((entry) => entry.command)).toEqual(COMMANDS);
     expect(getText('textbf')?.fontWeight).toBe(700);
     expect(getText('textit')?.fontStyle).toBe('italic');
-    expect(getText('text')?.fontStyle).toBe('normal');
+    expect(getText('text')).toEqual({ command: 'text' });
     // 语义不同命令不折叠：\textnormal 与 \text 是不同命令（保拼写）。
     expect(getText('textnormal')?.command).toBe('textnormal');
     expect(getText('textsf')?.fontFamily).toBe('sans');
@@ -107,12 +107,13 @@ describe('5-P5 文本模式命令（text node）', () => {
     expect(serializeFormulaDoc(doc)).toBe('\\text{a}b');
   });
 
-  it('rejects a nested command and an out-of-set character inside text', () => {
+  it('rejects nested math commands and out-of-set characters inside text', () => {
     expect(mustFail('\\text{a\\frac{b}{c}}').type).toBe('unsupported-command');
     // `+` 不在文本字面集（[A-Za-z0-9 ,.;:!?()'\"-] 无 +）。
     expect(mustFail('\\text{a+b}').type).toBe('invalid-character');
-    // `{` 也不在文本字面集。
-    expect(mustFail('\\text{a{b}}').type).toBe('invalid-character');
+    // T7-B21 局部组保留正文文本字面规则。
+    expect(serializeFormulaDoc(mustParse('\\text{a{b}}'))).toBe('\\text{a{b}}');
+    expect(mustFail('\\text{a{+}}').type).toBe('invalid-character');
   });
 
   it('participates in auto-spacing as an Ord atom', () => {

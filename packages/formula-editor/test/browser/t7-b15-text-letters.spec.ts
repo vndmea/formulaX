@@ -92,7 +92,7 @@ test('T7-B15 moves, deletes, copies and re-pastes independent text atoms', async
   const before = await selection(page);
   expect(before).toMatchObject({ offset: 4, anchor: { offset: 1 } });
   expect(await copy(page)).toBe(fragment);
-  for (const source of ['  \\aeb', '\\frac{1}{2}', 'A\u030A', '{x}']) {
+  for (const source of ['  \\aeb', '\\frac{1}{2}', 'A\u030A', '{+}']) {
     await paste(page, source);
     expect(await selection(page)).toEqual(before);
     await expect(glyphs).toHaveText(['a', '\u00E6', '', 'b']);

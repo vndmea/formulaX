@@ -2,6 +2,8 @@ import { getBigOperator } from '../kernel/symbols';
 import type { OperatorLimitsMode } from '../kernel/symbols';
 import type { FormulaOperatorNode } from '../kernel/types';
 import { FORMULA_FONT_FAMILY } from './layout';
+import { clampFontSize } from './declarations';
+import type { MathStyle } from './declarations';
 import type { FormulaMetrics, FormulaLayoutMark, MeasuredLayoutBox } from './types';
 
 /** Position editable side scripts with the regular script geometry. */
@@ -50,7 +52,7 @@ export function placeOperatorLimits(
 }
 
 /**
- * 布局大运算符节点。限位由调用方按 0.68 倍字号布好，本函数负责字形与定位。
+ * 布局大运算符节点。限位已由调用方按当前数学样式布好，本函数负责字形与定位。
  */
 export function layoutOperatorNode(
   node: FormulaOperatorNode,
@@ -58,9 +60,12 @@ export function layoutOperatorNode(
   supBox: MeasuredLayoutBox | undefined,
   fontSize: number,
   metrics: FormulaMetrics,
+  declaredStyle?: MathStyle,
 ): MeasuredLayoutBox {
   const spec = getBigOperator(node.command)!;
-  const glyphFontSize = fontSize * spec.glyphScale;
+  const inline = declaredStyle !== undefined && declaredStyle !== 'display';
+  const glyphScale = inline ? Math.min(1, spec.glyphScale) : spec.glyphScale;
+  const glyphFontSize = declaredStyle ? clampFontSize(fontSize * glyphScale) : fontSize * glyphScale;
   const measured = metrics.measureText(spec.glyph, {
     fontSize: glyphFontSize,
     fontFamily: FORMULA_FONT_FAMILY,
@@ -85,7 +90,7 @@ export function layoutOperatorNode(
   // \limits → under-over（上下堆叠）、\nolimits → sub-sup（右侧）。
   const effectiveMode: OperatorLimitsMode = node.limits === 'nolimits' ? 'sub-sup'
     : node.limits === 'limits' ? 'under-over'
-    : spec.limitsMode;
+    : inline ? 'sub-sup' : spec.limitsMode;
   // \lim 仅有下限位：即使调用方传入 supBox 也按缺席处理。
   const upperBox = effectiveMode === 'under' ? undefined : supBox;
   if (effectiveMode !== 'sub-sup' && spec.mark === undefined) {

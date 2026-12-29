@@ -331,7 +331,7 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   function insertInput(text: string): void {
     feedback.textContent = '';
     const mode = textSelectionMode(session.getDoc(), session.getSelection());
-    if (mode === 'operatorName' || mode === 'colorBox' || (mode === 'text' && text === '_')) {
+    if (mode !== undefined) {
       commitText(text, true);
     } else if (text === '(' || text === '[') {
       session.insertStructure({ type: 'delimiters', open: text });

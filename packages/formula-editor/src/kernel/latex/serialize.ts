@@ -25,12 +25,15 @@ export function serializeFormulaDoc(doc: FormulaDoc): string {
 }
 
 export function serializeRow(row: FormulaRow): string {
+  return joinSerializedNodes(row.children.map((node, index) => serializeNode(node, index === row.children.length - 1)));
+}
+
+function joinSerializedNodes(chunks: readonly string[]): string {
   // 单一分隔规则（替代原函数表特例）：某节点输出的尾段是控制字、且后继节点输出
   // 的首字符是字母时，补一个空格，避免两者粘连成未知命令（\quadb、\limitsx 等）。
   // 覆盖 spacing 节点、带命令 symbol、operator 命令、operator 的 \limits/\nolimits
   // 后缀、后继 scripts 的裸字母基座；后继为数字、反斜杠、{、^、_ 或标点时以字母
   // 判定天然不加；\operatorname{...} 以 } 自界定不加；行尾不加。
-  const chunks = row.children.map((node, index) => serializeNode(node, index === row.children.length - 1));
   let out = '';
   chunks.forEach((chunk, index) => {
     out += chunk;
@@ -51,12 +54,18 @@ export function serializeTextRow(row: FormulaRow, keepEdges = false): string {
     if (node.type !== 'symbol' || !isOrdinaryTextSpace(node)) return node;
     const previous = nodes[index - 1];
     // A raw space after a control word is consumed by the text lexer.
-    const followsControlWord = (previous?.type === 'symbol' || (previous?.type === 'spacing' && !previous.length))
+    const followsControlWord = (
+      previous?.type === 'symbol'
+      || previous?.type === 'declaration'
+      || (previous?.type === 'spacing' && !previous.length)
+    )
       && /^[A-Za-z]+$/.test(previous.command ?? '');
     const atEdge = index === 0 || index === nodes.length - 1;
     return followsControlWord || atEdge ? { ...node, command: 'space' } : node;
   });
-  return serializeRow({ ...row, children });
+  return joinSerializedNodes(children.map((node, index) => node.type === 'group'
+    ? '{' + serializeTextRow(node.body) + '}'
+    : serializeNode(node, index === children.length - 1)));
 }
 
 function braced(row: FormulaRow): string {
@@ -112,6 +121,8 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       // 原子）按 \operatorname{name} 输出——序列化按表成员身份判定，不记录
       // 导入拼写（\operatorname{sin} 保存为 \sin，语义等价）。
       return getFunctionAtom(node.name) ? '\\' + node.name : '\\operatorname{' + node.name + '}';
+    case 'declaration':
+      return '\\' + node.command;
     case 'mathClass':
       return '\\' + node.command + braced(node.body);
     case 'mod':
