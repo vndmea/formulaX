@@ -404,7 +404,7 @@ function moveVertically(
   }
   if (node.type === 'frac' && entry.role === (up ? 'denominator' : 'numerator')) {
     target = up ? node.numerator : node.denominator;
-    return { rowId: target.id, offset: up ? target.children.length : 0 };
+    if (!node.variant) return { rowId: target.id, offset: up ? target.children.length : 0 };
   }
   if (node.type === 'radical' && entry.role === (up ? 'body' : 'index')) {
     target = up ? node.index : node.body;
@@ -479,7 +479,8 @@ export function movePreviousPlaceholderTarget(doc: FormulaDoc, selection: Formul
 
 function editableCommandRows(node: FormulaNode | undefined) {
   if (node?.type === 'mathClass' || node?.type === 'mod' || node?.type === 'customOperator'
-    || (node?.type === 'overunder' && node.command === 'stackrel')) {
+    || (node?.type === 'overunder' && node.command === 'stackrel')
+    || (node?.type === 'frac' && node.variant)) {
     return getChildRows(node);
   }
   return undefined;

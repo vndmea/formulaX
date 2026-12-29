@@ -1,0 +1,33 @@
+const tex = String.raw;
+const continued = tex`\cfrac{1}{1+x}`;
+
+export const visualSamples = [
+  ['binom display', tex`\binom{n}{k}`, '', true],
+  ['binom inline', tex`\binom{n}{k}`, '', false],
+  ['dbinom inline', tex`\dbinom{n}{k}`, '', false],
+  ['tbinom display', tex`\tbinom{n}{k}`, '', true],
+  ['cfrac default', continued, '', true],
+  ['cfrac left', tex`\cfrac[l]{1}{1+x}`, continued, true],
+  ['cfrac right', tex`\cfrac[r]{1}{1+x}`, continued, true],
+  ['cfrac explicit center', tex`\cfrac[c]{1}{1+x}`, continued, true],
+  ['cfrac nested', tex`\cfrac{1}{1+\cfrac{1}{1+x}}`, '', false],
+  ['genfrac display', tex`\genfrac{(}{)}{}{0}{a+b}{c}`, '', false],
+  ['genfrac inline', tex`\genfrac{[}{]}{0pt}{1}{a}{b}`, '', true],
+  ['genfrac script', tex`\genfrac{\langle}{\rangle}{1pt}{2}{a}{b}`, '', true],
+  ['genfrac scriptscript', tex`\genfrac{\{}{\}}{.1em}{3}{a}{b}`, '', true],
+  ['genfrac single fence', tex`\genfrac{}{]}{1pt}{}{a}{b}`, '', true],
+  ['genfrac no fences', tex`\genfrac{}{}{-1pt}{}{a}{b}`, '', false],
+  ['over operands', tex`a+b \over c+d`, '', true],
+  ['atop inline', tex`a \atop b`, '', false],
+  ['choose tall', tex`{\frac{a}{b} \choose c}`, '', true],
+  ['brace', tex`a \brace b`, '', true],
+  ['brack', tex`a \brack b`, '', true],
+  ['above positive', tex`a \above .10em b`, '', true],
+  ['above zero', tex`a \above{} b`, '', true],
+  ['outer indices', tex`{a\over b}_i^j`, '', true],
+  ['color before infix', tex`\color{red}a \over b`, '', true],
+  ['middle in denominator', tex`\left(a\over b\middle|c\right)`, '', true],
+  ['matrix boundaries', tex`\begin{matrix}a\over b&c\\d&e\atop f\end{matrix}`, '', true],
+  ['macro-generated length', tex`\newcommand{\fxsize}{1pt}a \above\fxsize b`, '', true],
+  ['new fraction inside old', tex`\frac{a\over b}{c}`, '', true],
+] as const;

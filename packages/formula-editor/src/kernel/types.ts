@@ -1,3 +1,4 @@
+import type { FractionInfixCommand, FractionLength } from './fraction';
 import type { FormulaDelimiter, SizeCommandLevel } from './delimiters';
 import type { BigOperatorCommand } from './symbols';
 
@@ -35,7 +36,15 @@ export interface FormulaFunctionNode {
   name: string;
 }
 
+export type FormulaFractionVariant =
+  | { command: 'binom' | 'dbinom' | 'tbinom' }
+  | { command: 'cfrac'; alignment?: 'l' | 'r' | 'c' }
+  | { command: 'genfrac'; open?: FormulaDelimiter; close?: FormulaDelimiter; length?: FractionLength; style?: '0' | '1' | '2' | '3' }
+  | { command: Exclude<FractionInfixCommand, 'above'> }
+  | { command: 'above'; length: FractionLength };
+
 export interface FormulaFractionNode {
+  variant?: FormulaFractionVariant;
   type: 'frac';
   id: FormulaNodeId;
   numerator: FormulaRow;

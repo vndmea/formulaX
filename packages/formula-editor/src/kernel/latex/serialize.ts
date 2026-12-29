@@ -1,4 +1,5 @@
-import type { FormulaDoc, FormulaNode, FormulaRow } from '../types';
+import type { FormulaDoc, FormulaFractionNode, FormulaNode, FormulaRow } from '../types';
+import type { FractionLength } from '../fraction';
 import { canAttachScript, isPostfixPrime } from '../nodes';
 import { getFunctionAtom } from '../symbols';
 import { getOverUnder } from '../accents';
@@ -59,6 +60,38 @@ export function serializeTextRow(row: FormulaRow, keepEdges = false): string {
 
 function braced(row: FormulaRow): string {
   return '{' + serializeRow(row) + '}';
+}
+
+function serializeFraction(node: FormulaFractionNode): string {
+  const { variant } = node;
+  const argumentsText = braced(node.numerator) + braced(node.denominator);
+  if (!variant) {
+    const command = node.style === 'display' ? 'dfrac' : node.style === 'text' ? 'tfrac' : 'frac';
+    return '\\' + command + argumentsText;
+  }
+  const command = '\\' + variant.command;
+  switch (variant.command) {
+    case 'binom':
+    case 'dbinom':
+    case 'tbinom':
+      return command + argumentsText;
+    case 'cfrac':
+      return command + (variant.alignment ? '[' + variant.alignment + ']' : '') + argumentsText;
+    case 'genfrac':
+      return command + '{' + (variant.open ?? '') + '}{' + (variant.close ?? '') + '}'
+        + lengthArgument(variant.length) + '{' + (variant.style ?? '') + '}' + argumentsText;
+    case 'above':
+      return '{' + serializeRow(node.numerator) + command + lengthArgument(variant.length) + serializeRow(node.denominator) + '}';
+    default: {
+      const denominator = serializeRow(node.denominator);
+      const space = startsWithAsciiLetter(denominator) ? ' ' : '';
+      return '{' + serializeRow(node.numerator) + command + space + denominator + '}';
+    }
+  }
+}
+
+function lengthArgument(length: FractionLength | undefined): string {
+  return '{' + (length ? length.decimal + length.unit : '') + '}';
 }
 
 function serializeNode(node: FormulaNode, isLast: boolean): string {
@@ -155,11 +188,8 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       return '\\\\';
     case 'spacing':
       return '\\' + node.command;
-    case 'frac': {
-      // 显式变体按导入拼写保存：\dfrac/\tfrac 不折叠为 \frac（EDITOR-008）。
-      const command = node.style === 'display' ? 'dfrac' : node.style === 'text' ? 'tfrac' : 'frac';
-      return '\\' + command + braced(node.numerator) + braced(node.denominator);
-    }
+    case 'frac':
+      return serializeFraction(node);
     case 'radical':
       return '\\sqrt' + (node.index ? '[' + serializeRow(node.index) + ']' : '') + braced(node.body);
     case 'scripts': {

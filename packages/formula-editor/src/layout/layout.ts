@@ -1,8 +1,9 @@
 import { getChildRows } from '../kernel/nodes';
+import { fractionRuleWidth } from '../kernel/fraction';
 import { getSpacing } from '../kernel/spacing';
 import { getDelimiter, getSizeCommand, SIZE_TO_MAX_HEIGHT_EM } from '../kernel/delimiters';
 import { getText } from '../kernel/text';
-import type { FormulaDoc, FormulaNode, FormulaRow, FormulaRowRole, MathFontFamily } from '../kernel/types';
+import type { FormulaDoc, FormulaFractionVariant, FormulaNode, FormulaRow, FormulaRowRole, MathFontFamily } from '../kernel/types';
 import { layoutAccentNode } from './accent';
 import { resolveFunctionFont, resolveSymbolGlyph } from './font';
 import { layoutMatrixNode } from './matrix';
@@ -23,6 +24,7 @@ import {
 import type {
   FormulaLayout,
   FormulaLayoutBox,
+  FormulaLayoutMark,
   FormulaLayoutOptions,
   FormulaMetrics,
   FormulaMetricsStyle,
@@ -83,7 +85,7 @@ export function layoutFormula(
   boundaryReuse = undefined;
   try {
     const { box, lines } = layoutRow(
-      doc.root, 'root', fontSize, metrics, maxWidth, undefined, undefined, false,
+      doc.root, 'root', fontSize, metrics, fontSize, maxWidth, undefined, undefined, false,
       undefined, false, false, options.displayMode ?? true,
     );
     const root = absoluteBox(box, 0, 0);
@@ -98,6 +100,7 @@ function layoutRow(
   role: FormulaRowRole,
   fontSize: number,
   metrics: FormulaMetrics,
+  rootFontSize: number,
   maxWidth = Number.POSITIVE_INFINITY,
   textStyle?: TextStyle,
   mathFamily?: MathFontFamily,
@@ -110,7 +113,7 @@ function layoutRow(
   const box: MeasuredBox = { kind: 'row', nodeId: row.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
   const nodes = row.children;
   const items = nodes.map((node, index) =>
-    layoutNode(node, fontSize, metrics, textStyle, mathFamily, middleHeight, scriptStyle, nodes[index + 1], displayMode));
+    layoutNode(node, fontSize, metrics, rootFontSize, textStyle, mathFamily, middleHeight, scriptStyle, nodes[index + 1], displayMode));
   const demotedBinaries = textStyle ? new Set<number>() : demotedBinaryIndices(nodes);
   if (items.length === 0) {
     box.width = fontSize * (role === 'root' ? 2.5 : 0.875);
@@ -257,6 +260,7 @@ function layoutNode(
   node: FormulaNode,
   fontSize: number,
   metrics: FormulaMetrics,
+  rootFontSize: number,
   textStyle?: TextStyle,
   mathFamily?: MathFontFamily,
   middleHeight?: number,
@@ -355,14 +359,14 @@ function layoutNode(
   }
   if (node.type === 'operator' || node.type === 'customOperator') {
     // 限位按上下标字号规则布好，字形与定位由 operators 模块完成。
-    const subBox = node.sub ? layoutRow(node.sub, 'sub', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box : undefined;
-    const supBox = node.sup ? layoutRow(node.sup, 'sup', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box : undefined;
+    const subBox = node.sub ? layoutRow(node.sub, 'sub', fontSize * 0.68, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box : undefined;
+    const supBox = node.sup ? layoutRow(node.sup, 'sup', fontSize * 0.68, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box : undefined;
     if (node.type === 'operator') return layoutOperatorNode(node, subBox, supBox, fontSize, metrics);
     const nameStyle: TextStyle | undefined = node.command === 'mathop'
       ? undefined
       : { fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' };
     const body = layoutRow(
-      node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, nameStyle, mathFamily,
+      node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, nameStyle, mathFamily,
       false, innerMiddleHeight, scriptStyle, false, displayMode,
     ).box;
     if (!subBox && !supBox) {
@@ -384,7 +388,7 @@ function layoutNode(
     // 单元格按整字号布好（空单元格走 placeholder 宽度规则）；smallmatrix 单元格字号
     // ×0.7（R1）。网格与标记由 matrix 模块完成——列距随单元格字号、行距随外框字号。
     const cellFontSize = node.env === 'smallmatrix' ? fontSize * 0.7 : fontSize;
-    const cellBoxes = node.cells.map((cell) => layoutRow(cell, 'cell', cellFontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle || node.env === 'smallmatrix', false, displayMode).box);
+    const cellBoxes = node.cells.map((cell) => layoutRow(cell, 'cell', cellFontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle || node.env === 'smallmatrix', false, displayMode).box);
     return layoutMatrixNode(node, cellBoxes, cellFontSize, fontSize);
   }
   if (node.type === 'multiline') {
@@ -393,7 +397,7 @@ function layoutNode(
     const leadingBinrel = !isCenteredEnv(node.env);
     const rowBoxes = node.rows.map((rowCells) =>
       rowCells.map((cell) =>
-        layoutRow(cell, 'cell', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, leadingBinrel, innerMiddleHeight, scriptStyle, false, displayMode).box,
+        layoutRow(cell, 'cell', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, leadingBinrel, innerMiddleHeight, scriptStyle, false, displayMode).box,
       ),
     );
     return layoutMultilineNode(node, rowBoxes, fontSize);
@@ -401,7 +405,7 @@ function layoutNode(
   if (node.type === 'substack') {
     // \substack：脚本尺寸（×0.7）单元格，单列居中、行距 0.05em。
     const cellBoxes = node.rows.map((row) =>
-      layoutRow(row, 'cell', fontSize * SUBSTACK_FONT_SCALE, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box,
+      layoutRow(row, 'cell', fontSize * SUBSTACK_FONT_SCALE, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box,
     );
     return layoutSubstackNode(node, cellBoxes, fontSize);
   }
@@ -416,14 +420,14 @@ function layoutNode(
   }
   if (node.type === 'accent') {
     // 重音：base 整字号布好，字形与定位由 accent 模块完成（宽体字形随 base 拉满）。
-    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode).box;
+    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode).box;
     return layoutAccentNode(node, baseBox, fontSize, metrics);
   }
   if (node.type === 'overunder') {
     // over/under：base 整字号、注记槽 0.68 倍字号布好，定位由 overunder 模块完成。
-    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode).box;
+    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode).box;
     const noteBox = node.note
-      ? layoutRow(node.note, 'note', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box
+      ? layoutRow(node.note, 'note', fontSize * 0.68, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box
       : undefined;
     return layoutOverUnderNode(node, baseBox, noteBox, fontSize, metrics);
   }
@@ -435,7 +439,7 @@ function layoutNode(
       throw new Error('unknown text command: ' + node.command);
     }
     const textStyle = textStyleOf(entry);
-    const contentBox = layoutRow(node.content, 'content', fontSize, metrics, Number.POSITIVE_INFINITY, textStyle).box;
+    const contentBox = layoutRow(node.content, 'content', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, textStyle).box;
     box.width = contentBox.width;
     box.height = contentBox.height;
     box.ascent = contentBox.ascent;
@@ -447,7 +451,7 @@ function layoutNode(
     // 整体包一层 'color' 盒、fill 记录前景色——后代 glyph/记号 fill 继承此色。
     // 间距类透传（\color 隐式体对外首/末边缘）由 spacing.ts 边缘函数处理。
     // 数学字族语境穿过 color 节点继续向体传播（ink 与字体两管道彼此独立）。
-    const bodyBox = layoutRow(node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode).box;
+    const bodyBox = layoutRow(node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode).box;
     box.width = bodyBox.width;
     box.height = bodyBox.height;
     box.ascent = bodyBox.ascent;
@@ -460,7 +464,7 @@ function layoutNode(
     // 几何：fboxsep 0.3em、fboxrule 0.04em（fcolorbox）；padding = fboxsep + fboxrule。
     // 背景/边框矩形先绘、内容按 padding 偏移（draw.ts 负责矩形）。
     const textStyle: TextStyle = { fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' };
-    const contentBox = layoutRow(node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, textStyle).box;
+    const contentBox = layoutRow(node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, textStyle).box;
     const sep = fontSize * 0.3;
     const rule = node.border !== undefined ? fontSize * 0.04 : 0;
     const padding = sep + rule;
@@ -481,7 +485,7 @@ function layoutNode(
     // body 数学模式整字号布好（体内部保留自动间距），整体包一层 'font' 盒。
     // 字形解析在 symbol/function 叶处按 mathFamily 完成（体现族/字重/体式/映射）。
     const bodyBox = layoutRow(
-      node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, node.family, false, innerMiddleHeight, scriptStyle, false, displayMode,
+      node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, node.family, false, innerMiddleHeight, scriptStyle, false, displayMode,
     ).box;
     box.width = bodyBox.width;
     box.height = bodyBox.height;
@@ -494,7 +498,7 @@ function layoutNode(
     // 整体包一层 'pmb' 盒、textShadow 记录叠影参数——后代 glyph 继承此叠影；
     // 体盒度量不变（shadow 不参与布局）。字体语境穿过 pmb 继续向体传播。
     const bodyBox = layoutRow(
-      node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode,
+      node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode,
     ).box;
     box.width = bodyBox.width;
     box.height = bodyBox.height;
@@ -502,6 +506,22 @@ function layoutNode(
     box.children = [bodyBox];
     box.textShadow = '0.02em 0.01em 0.04px';
     return box;
+  }
+  if (node.type === 'frac' && node.variant) {
+    const variant = node.variant;
+    const style = variant.command === 'genfrac' ? variant.style : undefined;
+    const forceDisplay = variant.command === 'cfrac' || variant.command === 'dbinom' || style === '0';
+    const forceText = variant.command === 'tbinom' || style === '1';
+    const forceScript = style === '2' || style === '3';
+    const scale = forceDisplay ? 1
+      : forceScript ? 0.5
+      : forceText || !displayMode || scriptStyle ? FRAC_TEXT_SCALE : 1;
+    const tight = forceScript || (scriptStyle && !forceDisplay && !forceText);
+    box.children = getChildRows(node).map(({ row, role }) => layoutRow(
+      row, role, fontSize * scale, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily,
+      false, innerMiddleHeight, tight, false, forceDisplay,
+    ).box);
+    return layoutGeneralFraction(box, variant, fontSize, rootFontSize, metrics);
   }
   const slots = getChildRows(node).map(({ role, row }) => {
     const size = role === 'index' ? fontSize * 0.55
@@ -512,7 +532,7 @@ function layoutNode(
       || role === 'above' || role === 'below';
     const hasClosingDelimiter = node.type === 'delimiters' && getDelimiter(node.close)?.glyph !== '';
     return layoutRow(
-      row, role, size, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false,
+      row, role, size, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false,
       innerMiddleHeight, childScriptStyle, hasClosingDelimiter, displayMode && node.type !== 'frac',
     ).box;
   });
@@ -599,7 +619,7 @@ function layoutNode(
         boundaryReuse = collectBoundaryBoxes(first);
         try {
           body = layoutRow(
-            node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false,
+            node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false,
             middleTarget, scriptStyle, closeEntry.glyph !== '', displayMode,
           ).box;
         } finally {
@@ -822,6 +842,106 @@ function measureDelimiterGlyph(
   const scaledFontSize = baseFontSize * (targetHeight / natural.height);
   const scaled = metrics.measureText(glyph, { ...style, fontSize: scaledFontSize });
   return { width: scaled.width, height: scaled.height, fontSize: scaledFontSize };
+}
+
+function layoutGeneralFraction(
+  box: MeasuredBox,
+  variant: FormulaFractionVariant,
+  fontSize: number,
+  rootFontSize: number,
+  metrics: FormulaMetrics,
+): MeasuredBox {
+  const [numerator, denominator] = box.children!;
+  const { open, close, ruleWidth } = fractionDecoration(variant, fontSize, rootFontSize);
+  const padding = fontSize * 0.25;
+  const gap = fontSize * 0.30;
+  const bodyWidth = Math.max(numerator.width, denominator.width) + padding * 2;
+  const alignment = variant.command === 'cfrac' ? variant.alignment : undefined;
+  const numeratorAscent = variant.command === 'cfrac'
+    ? Math.max(numerator.ascent, fontSize * 0.85) : numerator.ascent;
+  const numeratorDescent = variant.command === 'cfrac'
+    ? Math.max(numerator.height - numerator.ascent, fontSize * 0.35) : numerator.height - numerator.ascent;
+  numerator.y = numeratorAscent - numerator.ascent;
+  const ruleCenter = numeratorAscent + numeratorDescent + gap + ruleWidth / 2;
+  denominator.y = ruleCenter + ruleWidth / 2 + gap;
+  const bodyHeight = denominator.y + denominator.height;
+  const targetHeight = bodyHeight + fontSize * 0.2;
+  const left = fractionDelimiter(open, true, fontSize, targetHeight, metrics);
+  const right = fractionDelimiter(close, false, fontSize, targetHeight, metrics);
+  const halfDelimiter = Math.max(left?.height ?? 0, right?.height ?? 0) / 2;
+  const bodyCenter = bodyHeight / 2;
+  const top = Math.max(0, halfDelimiter - bodyCenter);
+  const leftWidth = left?.width ?? 0;
+  const center = bodyCenter + top;
+  numerator.x = leftWidth + (alignment === 'l' ? padding
+    : alignment === 'r' ? bodyWidth - padding - numerator.width : (bodyWidth - numerator.width) / 2);
+  denominator.x = leftWidth + (bodyWidth - denominator.width) / 2;
+  numerator.y += top;
+  denominator.y += top;
+  box.width = leftWidth + bodyWidth + (right?.width ?? 0);
+  box.height = Math.max(bodyHeight + top, center + halfDelimiter);
+  box.ascent = ruleCenter + top;
+  const marks: FormulaLayoutMark[] = [];
+  if (left) marks.push(left.mark(0, center));
+  if (right) marks.push(right.mark(leftWidth + bodyWidth, center));
+  if (ruleWidth > 0) {
+    marks.push({
+      role: 'frac-rule',
+      path: 'M ' + leftWidth + ' ' + box.ascent + ' H ' + (leftWidth + bodyWidth),
+      strokeWidth: ruleWidth,
+    });
+  }
+  if (marks.length) box.marks = marks;
+  return box;
+}
+
+function fractionDecoration(variant: FormulaFractionVariant, fontSize: number, rootFontSize: number): {
+  open?: string; close?: string; ruleWidth: number;
+} {
+  switch (variant.command) {
+    case 'binom':
+    case 'dbinom':
+    case 'tbinom':
+    case 'choose':
+      return { open: '(', close: ')', ruleWidth: 0 };
+    case 'brace':
+      return { open: '\\{', close: '\\}', ruleWidth: 0 };
+    case 'brack':
+      return { open: '[', close: ']', ruleWidth: 0 };
+    case 'atop':
+      return { ruleWidth: 0 };
+    case 'above':
+      return { ruleWidth: fractionRuleWidth(variant.length, rootFontSize, fontSize) };
+    case 'genfrac':
+      return {
+        open: variant.open, close: variant.close,
+        ruleWidth: variant.length ? fractionRuleWidth(variant.length, rootFontSize, fontSize) : 1,
+      };
+    default:
+      return { ruleWidth: 1 };
+  }
+}
+
+function fractionDelimiter(
+  delimiter: string | undefined, left: boolean, fontSize: number, height: number, metrics: FormulaMetrics,
+): { width: number; height: number; mark(x: number, center: number): FormulaLayoutMark } | undefined {
+  if (!delimiter) return undefined;
+  const role = left ? 'delimiter-open' : 'delimiter-close';
+  if (isLegacyParenDelimiter(delimiter)) {
+    const width = fontSize * 0.3;
+    return {
+      width, height,
+      mark: (x, center) => ({ role, path: delimiterPath(parenShape(delimiter), x, width, center - height / 2, height, left) }),
+    };
+  }
+  const glyph = getDelimiter(delimiter)!.glyph;
+  const measured = measureDelimiterGlyph(glyph, fontSize, height, metrics);
+  return {
+    width: measured.width, height: Math.max(height, measured.height),
+    mark: (x, center) => ({
+      role, path: '', glyph, glyphX: x + measured.width / 2, glyphY: center, glyphFontSize: measured.fontSize,
+    }),
+  };
 }
 
 function delimiterPath(open: '(' | '[', x: number, width: number, y: number, height: number, left: boolean): string {

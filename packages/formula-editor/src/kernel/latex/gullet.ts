@@ -12,6 +12,7 @@ import { getAccent, getOverUnder } from '../accents';
 import { getFontEntry, isPmbCommand } from '../font';
 import { getText } from '../text';
 import { getSpacing } from '../spacing';
+import { FRACTION_INFIX_COMMANDS } from '../fraction';
 
 export type GulletTokenKind =
   | 'command'     // \ + 字母串（控制字）或 \ + 单个非字母（控制符号，含 \\）
@@ -567,7 +568,8 @@ const NON_EXPANDABLE_COMMANDS: ReadonlySet<string> = new Set([
  * 分式族/根式/上下标组/函数名/颜色族，以及 `\begin`/`\end`（KaTeX environment 函数，非 primitive）。
  */
 const EXPANDABLE_FUNCTION_COMMANDS: ReadonlySet<string> = new Set([
-  'frac', 'dfrac', 'tfrac', 'sqrt', 'substack', 'operatorname', 'operatornamewithlimits', 'mod',
+  'frac', 'dfrac', 'tfrac', 'binom', 'dbinom', 'tbinom', 'cfrac', 'genfrac', ...FRACTION_INFIX_COMMANDS,
+  'sqrt', 'substack', 'operatorname', 'operatornamewithlimits', 'mod',
   'textcolor', 'color', 'colorbox', 'fcolorbox',
   'begin', 'end',
 ]);

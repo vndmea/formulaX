@@ -1,5 +1,7 @@
 import { createNodeId } from '../ids';
 import { readCharCode } from '../char-code';
+import { FRACTION_INFIX_COMMANDS, readFractionLength, ZERO_FRACTION_LENGTH } from '../fraction';
+import type { FractionLength } from '../fraction';
 import {
   canAttachScript,
   closeDelimiterOf,
@@ -34,6 +36,8 @@ import type {
   FormulaDelimiter,
   FormulaDoc,
   FormulaFontNode,
+  FormulaFractionNode,
+  FormulaFractionVariant,
   FormulaMatrixEnv,
   FormulaMultilineNode,
   FormulaNode,
@@ -75,6 +79,7 @@ export function parseLatex(source: string): ParseLatexResult {
   const stretchMap = expansion.stretchMap;
   const sourceEnd = (source ?? '').length;
   let cursor = 0;
+  const infixRows = new WeakSet<FormulaRow>();
   // T5-B1：未闭合 `\left` 的深度计数（KaTeX delimsizing.ts 同口径）。
   // 深度在同一闭包内天然穿透花括号组、`\frac`/矩阵实参与环境体——`\middle`
   // 在这些位置合法（§7.1 oracle），仅布局层的伸缩传递止于它们。
@@ -110,10 +115,25 @@ export function parseLatex(source: string): ParseLatexResult {
 
   function parseRow(
     stops: readonly string[] = [],
-    options: { consume?: boolean; eofReturns?: boolean } = {},
+    options: { consume?: boolean; eofReturns?: boolean; stopAtInfix?: boolean } = {},
     topLevel = false,
   ): FormulaRow {
-    const children: FormulaNode[] = [];
+    let children: FormulaNode[] = [];
+    const completed: FormulaNode[] = [];
+    let numerator: FormulaRow | undefined;
+    let variant: FormulaFractionVariant | undefined;
+
+    function finishSegment(): FormulaNode[] {
+      return numerator && variant ? [makeFraction(variant, numerator, createRow(children))] : children;
+    }
+
+    function finishRow(): FormulaRow {
+      const segment = finishSegment();
+      const row = createRow(completed.length ? [...completed, ...segment] : segment);
+      if (variant && completed.length === 0) infixRows.add(row);
+      return row;
+    }
+
     for (;;) {
       skipWhitespace();
       const stop = stops.find(matchStop);
@@ -121,15 +141,25 @@ export function parseLatex(source: string): ParseLatexResult {
         if (options.consume ?? true) {
           cursor += stop.length;
         }
-        return createRow(children);
+        return finishRow();
       }
       if (cursor === src.length) {
         if (stops.length > 0 && !options.eofReturns) {
           throw new ParseError('unclosed-group', cursor, 'expected ' + stops.join(' or ') + ' to close the group');
         }
-        return createRow(children);
+        return finishRow();
       }
       const token = src[cursor];
+      const infix = token === '\\' && FRACTION_INFIX_COMMANDS.find((name) => matches('\\' + name));
+      if (infix) {
+        if (options.stopAtInfix) return finishRow();
+        if (variant) throw new ParseError('invalid-character', cursor, 'only one infix fraction per math row');
+        cursor += infix.length + 1;
+        variant = infix === 'above' ? { command: infix, length: readAboveLength(stops) } : { command: infix };
+        numerator = createRow(children);
+        children = [];
+        continue;
+      }
       if (matches('\\rq')) {
         const previous = children.at(-1);
         if (!canAttachScript(previous)) {
@@ -167,12 +197,20 @@ export function parseLatex(source: string): ParseLatexResult {
           ? { ...previous, [role]: script }
           : { type: 'scripts', id: createNodeId('scripts'), base: previous.type === 'group' ? previous.body : createRow([previous]), [role]: script };
       } else {
-        children.push(parseAtom(stops, topLevel));
+        const atom = parseAtom(stops, topLevel, variant !== undefined);
+        if (atom.type === 'cr' && topLevel) {
+          completed.push(...finishSegment(), atom);
+          numerator = undefined;
+          variant = undefined;
+          children = [];
+        } else {
+          children.push(atom);
+        }
       }
     }
   }
 
-  function parseAtom(stops: readonly string[], topLevel = false): FormulaNode {
+  function parseAtom(stops: readonly string[], topLevel = false, afterInfix = false): FormulaNode {
     const start = cursor;
     const char = src[cursor];
     // 5-I12：字面竖线 `|` 是可直接键入的定界符原子（KaTeX math textord U+2223，
@@ -191,7 +229,8 @@ export function parseLatex(source: string): ParseLatexResult {
       return createSymbol(char);
     }
     if (char === '{') {
-      return { type: 'group', id: createNodeId('group'), body: parseBracedRow() };
+      const body = parseBracedRow();
+      return infixRows.has(body) ? body.children[0] : { type: 'group', id: createNodeId('group'), body };
     }
     if (char === '(' || char === '[') {
       cursor += 1;
@@ -216,7 +255,31 @@ export function parseLatex(source: string): ParseLatexResult {
       return { type: 'cr', id: createNodeId('cr') };
     }
     const command = readCommandName();
+    const implicitStops = topLevel && afterInfix ? [...stops, '\\\\'] : stops;
     switch (command) {
+      case 'binom':
+      case 'dbinom':
+      case 'tbinom':
+        return makeFraction({ command }, parseRequiredArgument(stops), parseRequiredArgument(stops));
+      case 'cfrac': {
+        const alignment = readContinuedAlignment();
+        return makeFraction({ command, alignment }, parseRequiredArgument(stops), parseRequiredArgument(stops));
+      }
+      case 'genfrac': {
+        const open = readFractionDelimiter('open');
+        const close = readFractionDelimiter('close');
+        const field = readFractionField();
+        const length = field.text ? parseLength(field.text, field.start, field.end).length : undefined;
+        const style = readFractionStyle();
+        return makeFraction({ command, open, close, length, style }, parseBracedRow(), parseBracedRow());
+      }
+      case 'over':
+      case 'atop':
+      case 'choose':
+      case 'brace':
+      case 'brack':
+      case 'above':
+        throw new ParseError('invalid-character', start, 'infix fraction requires a math row');
       case 'char': {
         const atom = readCharCode(src, cursor);
         if ('diagnostic' in atom) {
@@ -336,7 +399,7 @@ export function parseLatex(source: string): ParseLatexResult {
         // 体不消费停止记号（consume:false）——`}`/`&`/`\end`/`\\` 归外层解析器所有；
         // 到达 EOF 时返回（eofReturns:true）由外层判定未闭合组/环境。
         const color = readColorParam();
-        return { type: 'color', id: createNodeId('color'), command: 'color', color, body: parseRow(stops, { consume: false, eofReturns: true }) };
+        return { type: 'color', id: createNodeId('color'), command: 'color', color, body: parseRow(implicitStops, { consume: false, eofReturns: true, stopAtInfix: true }) };
       }
       case 'colorbox': {
         // 裁定 4：体 = 文本模式行（KaTeX hbox 同口径）。
@@ -367,7 +430,7 @@ export function parseLatex(source: string): ParseLatexResult {
         }
         const fontEntry = getFontEntry(command);
         if (fontEntry) {
-          return parseFont(fontEntry, stops);
+          return parseFont(fontEntry, stops, implicitStops);
         }
         if (isPmbCommand(command)) {
           // \pmb 伪粗体：体 = 显式参数（不 normalize；间距 binrelClass 在 spacing.ts
@@ -880,10 +943,10 @@ export function parseLatex(source: string): ParseLatexResult {
   }
 
   /** 数学字族命令（font 节点）解析：开关形隐式体 / 参数形与 binrel 形显式体。 */
-  function parseFont(entry: FormulaFontEntry, stops: readonly string[]): FormulaFontNode {
+  function parseFont(entry: FormulaFontEntry, stops: readonly string[], implicitStops: readonly string[]): FormulaFontNode {
     const body = entry.form === 'switch'
       // 开关形（\rm 系）：隐式体到组边界——\color 机制复用（不消费停止记号、EOF 返回）。
-      ? parseRow(stops, { consume: false, eofReturns: true })
+      ? parseRow(implicitStops, { consume: false, eofReturns: true, stopAtInfix: true })
       // 参数形 + binrel 形：显式体 = parseArgument 行原样入存（A3 更正——参数括号已由
       // parseArgument 消费，不再叠 normalizeArgument；\mathrm{{+}} = Ord、\mathrm{{x}} 保持原结构）。
       : parseArgument(stops);
@@ -895,6 +958,101 @@ export function parseLatex(source: string): ParseLatexResult {
       form: entry.form,
       body,
     };
+  }
+
+  function makeFraction(variant: FormulaFractionVariant, numerator: FormulaRow, denominator: FormulaRow): FormulaFractionNode {
+    return { type: 'frac', id: createNodeId('frac'), variant, numerator, denominator };
+  }
+
+  function trimFractionField(text: string, start: number): { text: string; start: number } {
+    const leading = /^[ \t\n\r\f\v]*/.exec(text)![0].length;
+    return { text: text.slice(leading).replace(/[ \t\n\r\f\v]+$/, ''), start: start + leading };
+  }
+
+  function readFractionField(): { text: string; start: number; end: number } {
+    skipWhitespace();
+    if (src[cursor] !== '{') {
+      throw new ParseError('unclosed-group', cursor, 'expected a braced fraction parameter');
+    }
+    const start = ++cursor;
+    let depth = 1;
+    while (cursor < src.length) {
+      const token = src[cursor];
+      if (token === '\\') {
+        readCommandName();
+        continue;
+      }
+      if (token === '{') depth += 1;
+      if (token === '}' && --depth === 0) {
+        const end = cursor++;
+        return { ...trimFractionField(src.slice(start, end), start), end };
+      }
+      cursor += 1;
+    }
+    throw new ParseError('unclosed-group', cursor, 'expected } to close the fraction parameter');
+  }
+
+  function readContinuedAlignment(): 'l' | 'r' | 'c' | undefined {
+    skipWhitespace();
+    if (src[cursor] !== '[') return undefined;
+    const start = ++cursor;
+    const end = src.indexOf(']', start);
+    if (end === -1) throw new ParseError('unclosed-group', src.length, 'expected ] to close fraction alignment');
+    const field = trimFractionField(src.slice(start, end), start);
+    const value = field.text[0];
+    if (value !== 'l' && value !== 'r' && value !== 'c') {
+      throw new ParseError('invalid-character', field.start, 'expected fraction alignment l, r or c');
+    }
+    if (field.text.length !== 1) throw new ParseError('invalid-character', field.start + 1, 'expected one alignment letter');
+    cursor = end + 1;
+    return value;
+  }
+
+  function readFractionDelimiter(side: 'open' | 'close'): FormulaDelimiter | undefined {
+    const field = readFractionField();
+    if (!field.text || field.text === '.') return undefined;
+    const token = /^\\(?:[A-Za-z]+|[\s\S])/.exec(field.text)?.[0] ?? field.text[0];
+    const entry = getDelimiter(token);
+    if (!entry?.sizeable || entry.mathClass !== side) {
+      throw new ParseError('invalid-character', field.start, 'expected a sizeable ' + side + ' delimiter');
+    }
+    const rest = trimFractionField(field.text.slice(token.length), field.start + token.length);
+    if (rest.text) throw new ParseError('invalid-character', rest.start, 'expected one fraction delimiter');
+    return token as FormulaDelimiter;
+  }
+
+  function readFractionStyle(): '0' | '1' | '2' | '3' | undefined {
+    const field = readFractionField();
+    if (!field.text) return undefined;
+    const value = field.text[0];
+    if (value !== '0' && value !== '1' && value !== '2' && value !== '3') {
+      throw new ParseError('invalid-character', field.start, 'expected fraction style 0, 1, 2 or 3');
+    }
+    if (field.text.length !== 1) throw new ParseError('invalid-character', field.start + 1, 'expected one style digit');
+    return value;
+  }
+
+  function parseLength(text: string, start: number, end?: number): { length: FractionLength; consumed: number } {
+    const result = readFractionLength(text, end !== undefined);
+    if ('error' in result) {
+      const position = result.error === text.length && end !== undefined ? end : start + result.error;
+      throw new ParseError('invalid-character', position, result.message);
+    }
+    return result;
+  }
+
+  function readAboveLength(stops: readonly string[]): FractionLength {
+    skipWhitespace();
+    if (cursor === src.length || stops.some(matchStop) || matchStop('\\\\')) {
+      throw new ParseError('unclosed-group', cursor, 'expected a fraction length');
+    }
+    if (src[cursor] === '{') {
+      const field = readFractionField();
+      return field.text ? parseLength(field.text, field.start, field.end).length : ZERO_FRACTION_LENGTH;
+    }
+    const result = parseLength(src.slice(cursor), cursor);
+    cursor += result.consumed;
+    return result.length;
   }
 
   function parseBracedRow(): FormulaRow {
