@@ -140,6 +140,13 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'precsim', 'succsim', 'precapprox', 'succapprox', 'approxeq', 'asymp', 'backsim',
       'backsimeq', 'Bumpeq', 'bumpeq', 'circeq', 'doteq', 'Doteq', 'doteqdot',
       'eqcirc',
+      'eqsim', 'fallingdotseq', 'risingdotseq', 'simeq', 'thickapprox', 'thicksim', 'triangleq',
+      'backepsilon', 'owns', 'sqsubset', 'sqsubseteq', 'sqsupset', 'sqsupseteq', 'Subset',
+      'Supset', 'subseteqq', 'supseteq', 'supseteqq', 'frown', 'smallfrown', 'smile',
+      'smallsmile', 'bowtie', 'Join', 'between', 'pitchfork', 'varpropto', 'vartriangle',
+      'vartriangleleft', 'vartriangleright', 'trianglelefteq', 'trianglerighteq', 'dashv', 'vdash', 'vDash',
+      'Vdash', 'Vvdash', 'models', 'shortmid', 'shortparallel', 'origof', 'imageof',
+      'multimap',
     ]);
     expect(arrowSymbols.map((entry) => entry.command)).toEqual([
       'to', 'rightarrow', 'leftarrow', 'Rightarrow', 'Leftarrow', 'leftrightarrow', 'Leftrightarrow',
@@ -167,8 +174,8 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'imath', 'jmath', 'textregistered', 'TeX', 'LaTeX', 'KaTeX',
     ]);
 
-    // 27 + 11 + 57 + 132 + 66 + 21 = 314（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1 + T7-B1 4 + T7-B2 4 + T7-B3 14 + T7-B4 25 + T7-B5 40 + T7-B6 47 + T7-B7 43）。
-    expect(SYMBOLS).toHaveLength(27 + 11 + 57 + 132 + 66 + 21);
+    // 27 + 11 + 57 + 175 + 66 + 21 = 357（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1 + T7-B1 4 + T7-B2 4 + T7-B3 14 + T7-B4 25 + T7-B5 40 + T7-B6 47 + T7-B7 43 + T7-B8 43）。
+    expect(SYMBOLS).toHaveLength(27 + 11 + 57 + 175 + 66 + 21);
   });
 
   it('registers every new command with its glyph and math class in the table', () => {
@@ -226,6 +233,5 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
     expect(getSymbol('htmlClass')).toBeUndefined();
     expect(getSymbol('land')).toBeUndefined();
     expect(getSymbol('lor')).toBeUndefined();
-    expect(getSymbol('varpropto')).toBeUndefined();
   });
 });

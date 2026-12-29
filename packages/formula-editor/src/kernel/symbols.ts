@@ -308,6 +308,50 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('Doteq', '\u2251', 'rel'), // U+2251
   symbolEntry('doteqdot', '\u2251', 'rel'), // U+2251
   symbolEntry('eqcirc', '\u2256', 'rel'), // U+2256
+  // T7-B8: collection, geometry, and logic relations.
+  symbolEntry('eqsim', '\u2242', 'rel'), // U+2242
+  symbolEntry('fallingdotseq', '\u2252', 'rel'), // U+2252
+  symbolEntry('risingdotseq', '\u2253', 'rel'), // U+2253
+  symbolEntry('simeq', '\u2243', 'rel'), // U+2243
+  symbolEntry('thickapprox', '\u2248', 'rel'), // U+2248
+  symbolEntry('thicksim', '\u223C', 'rel'), // U+223C
+  symbolEntry('triangleq', '\u225C', 'rel'), // U+225C
+  symbolEntry('backepsilon', '\u220D', 'rel'), // U+220D
+  symbolEntry('owns', '\u220B', 'rel'), // U+220B
+  symbolEntry('sqsubset', '\u228F', 'rel'), // U+228F
+  symbolEntry('sqsubseteq', '\u2291', 'rel'), // U+2291
+  symbolEntry('sqsupset', '\u2290', 'rel'), // U+2290
+  symbolEntry('sqsupseteq', '\u2292', 'rel'), // U+2292
+  symbolEntry('Subset', '\u22D0', 'rel'), // U+22D0
+  symbolEntry('Supset', '\u22D1', 'rel'), // U+22D1
+  symbolEntry('subseteqq', '\u2AC5', 'rel'), // U+2AC5
+  symbolEntry('supseteq', '\u2287', 'rel'), // U+2287
+  symbolEntry('supseteqq', '\u2AC6', 'rel'), // U+2AC6
+  symbolEntry('frown', '\u2322', 'rel'), // U+2322
+  symbolEntry('smallfrown', '\u2322', 'rel'), // U+2322
+  symbolEntry('smile', '\u2323', 'rel'), // U+2323
+  symbolEntry('smallsmile', '\u2323', 'rel'), // U+2323
+  symbolEntry('bowtie', '\u22C8', 'rel'), // U+22C8
+  symbolEntry('Join', '\u22C8', 'rel'), // U+22C8
+  symbolEntry('between', '\u226C', 'rel'), // U+226C
+  symbolEntry('pitchfork', '\u22D4', 'rel'), // U+22D4
+  symbolEntry('varpropto', '\u221D', 'rel'), // U+221D
+  symbolEntry('vartriangle', '\u25B3', 'rel'), // U+25B3
+  symbolEntry('vartriangleleft', '\u22B2', 'rel'), // U+22B2
+  symbolEntry('vartriangleright', '\u22B3', 'rel'), // U+22B3
+  symbolEntry('trianglelefteq', '\u22B4', 'rel'), // U+22B4
+  symbolEntry('trianglerighteq', '\u22B5', 'rel'), // U+22B5
+  symbolEntry('dashv', '\u22A3', 'rel'), // U+22A3
+  symbolEntry('vdash', '\u22A2', 'rel'), // U+22A2
+  symbolEntry('vDash', '\u22A8', 'rel'), // U+22A8
+  symbolEntry('Vdash', '\u22A9', 'rel'), // U+22A9
+  symbolEntry('Vvdash', '\u22AA', 'rel'), // U+22AA
+  symbolEntry('models', '\u22A8', 'rel'), // U+22A8
+  symbolEntry('shortmid', '\u2223', 'rel'), // U+2223
+  symbolEntry('shortparallel', '\u2225', 'rel'), // U+2225
+  symbolEntry('origof', '\u22B6', 'rel'), // U+22B6
+  symbolEntry('imageof', '\u22B7', 'rel'), // U+22B7
+  symbolEntry('multimap', '\u22B8', 'rel'), // U+22B8
 ]);
 
 export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([

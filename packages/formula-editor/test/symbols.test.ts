@@ -78,6 +78,13 @@ describe('EDITOR-005 symbol tables', () => {
       'precsim', 'succsim', 'precapprox', 'succapprox', 'approxeq', 'asymp', 'backsim',
       'backsimeq', 'Bumpeq', 'bumpeq', 'circeq', 'doteq', 'Doteq', 'doteqdot',
       'eqcirc',
+      'eqsim', 'fallingdotseq', 'risingdotseq', 'simeq', 'thickapprox', 'thicksim', 'triangleq',
+      'backepsilon', 'owns', 'sqsubset', 'sqsubseteq', 'sqsupset', 'sqsupseteq', 'Subset',
+      'Supset', 'subseteqq', 'supseteq', 'supseteqq', 'frown', 'smallfrown', 'smile',
+      'smallsmile', 'bowtie', 'Join', 'between', 'pitchfork', 'varpropto', 'vartriangle',
+      'vartriangleleft', 'vartriangleright', 'trianglelefteq', 'trianglerighteq', 'dashv', 'vdash', 'vDash',
+      'Vdash', 'Vvdash', 'models', 'shortmid', 'shortparallel', 'origof', 'imageof',
+      'multimap',
     ]);
     expect(arrowSymbols.map((entry) => entry.command)).toEqual([
       'to', 'rightarrow', 'leftarrow', 'Rightarrow', 'Leftarrow', 'leftrightarrow', 'Leftrightarrow',
@@ -110,7 +117,7 @@ describe('EDITOR-005 symbol tables', () => {
     // arrow +1、misc +6）+ 5-I16 T5-B2 1 项（relation +1，`\mid`）。
     // T7-B1 and T7-B2 add four relation arrows each. T7-B3 adds fourteen and T7-B4 adds twenty-five.
     // T7-B7 adds 43 order and comparison relations.
-    expect(SYMBOLS).toHaveLength(27 + 11 + 57 + 132 + 66 + 21);
+    expect(SYMBOLS).toHaveLength(27 + 11 + 57 + 175 + 66 + 21);
     for (const group of symbolGroups) {
       for (const entry of group) {
         expect(SYMBOLS).toContain(entry);
