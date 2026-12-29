@@ -108,12 +108,14 @@ export function getSelectionRange(doc: FormulaDoc, selection: FormulaSelection):
   };
 }
 
-export function textSelectionMode(doc: FormulaDoc, selection: FormulaSelection): 'text' | 'colorBox' | undefined {
+export function textSelectionMode(doc: FormulaDoc, selection: FormulaSelection): 'text' | 'colorBox' | 'operatorName' | undefined {
   const row = getSelectionRange(doc, selection)?.row;
   const entry = findRowEntry(doc.root, row?.id ?? clampSelection(doc, selection).rowId);
   const parentType = entry?.parent?.node.type;
   if (parentType === 'text' && entry?.role === 'content') return 'text';
   if (parentType === 'colorBox' && entry?.role === 'body') return 'colorBox';
+  const node = entry?.parent?.node;
+  if (node?.type === 'customOperator' && node.command !== 'mathop' && entry?.role === 'body') return 'operatorName';
   return undefined;
 }
 

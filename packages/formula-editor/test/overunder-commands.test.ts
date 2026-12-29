@@ -35,13 +35,14 @@ const metrics = {
 };
 
 describe('5-P4 over/under 族（overunder node）', () => {
-  it('registers 6 commands with the expected structure kind and direction', () => {
+  it('registers 7 commands with the expected structure kind and direction', () => {
     expect(OVERUNDER_COMMANDS.map((entry) => [entry.command, entry.kind, entry.above])).toEqual([
       ['overline', 'line', true],
       ['underline', 'line', false],
       ['overbrace', 'brace', true],
       ['underbrace', 'brace', false],
       ['overset', 'stack', true],
+      ['stackrel', 'stack', true],
       ['underset', 'stack', false],
     ]);
     expect(getOverUnder('overline')?.glyph).toBeNull();

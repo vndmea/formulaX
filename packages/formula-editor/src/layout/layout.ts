@@ -8,13 +8,13 @@ import { resolveFunctionFont, resolveSymbolGlyph } from './font';
 import { layoutMatrixNode } from './matrix';
 import { layoutMultilineNode, layoutSubstackNode } from './multiline';
 import { SUBSTACK_FONT_SCALE, isCenteredEnv } from '../kernel/multiline-env';
-import { layoutOperatorNode } from './operators';
+import { layoutOperatorNode, placeOperatorLimits, placeSideScripts } from './operators';
 import { layoutOverUnderNode } from './overunder';
 import { layoutStretchyArrow } from './stretchy-arrow';
 import { textStyleOf } from './text';
 import type { TextStyle } from './text';
 import {
-  demotedBinaryModIndices,
+  demotedBinaryIndices,
   isRaisedColon,
   leftMathClassOfNode,
   mathRowGapEm,
@@ -82,7 +82,10 @@ export function layoutFormula(
   const outerReuse = boundaryReuse;
   boundaryReuse = undefined;
   try {
-    const { box, lines } = layoutRow(doc.root, 'root', fontSize, metrics, maxWidth);
+    const { box, lines } = layoutRow(
+      doc.root, 'root', fontSize, metrics, maxWidth, undefined, undefined, false,
+      undefined, false, false, options.displayMode ?? true,
+    );
     const root = absoluteBox(box, 0, 0);
     return { root, width: root.width, height: root.height, lines };
   } finally {
@@ -102,12 +105,13 @@ function layoutRow(
   middleHeight?: number,
   scriptStyle = false,
   hasClosingDelimiter = false,
+  displayMode = true,
 ): { box: MeasuredBox; lines: FormulaVisualLine[] } {
   const box: MeasuredBox = { kind: 'row', nodeId: row.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
   const nodes = row.children;
   const items = nodes.map((node, index) =>
-    layoutNode(node, fontSize, metrics, textStyle, mathFamily, middleHeight, scriptStyle, nodes[index + 1]));
-  const demotedMods = textStyle ? new Set<number>() : demotedBinaryModIndices(nodes);
+    layoutNode(node, fontSize, metrics, textStyle, mathFamily, middleHeight, scriptStyle, nodes[index + 1], displayMode));
+  const demotedBinaries = textStyle ? new Set<number>() : demotedBinaryIndices(nodes);
   if (items.length === 0) {
     box.width = fontSize * (role === 'root' ? 2.5 : 0.875);
     box.height = fontSize * 1.25;
@@ -122,7 +126,7 @@ function layoutRow(
   // 左边间距（KaTeX 在每个 & 单元首 bin/rel 前置空 Ord 组同义）——探针 `a&=b`
   // 的 `=` 两侧间距与行内 `a=b` 同值。仅多行对齐单元启用（matrix 网格单元不受影响）。
   let width = 0;
-  if (leadingBinrel && !demotedMods.has(0)) {
+  if (leadingBinrel && !demotedBinaries.has(0)) {
     const first = nodes[0];
     const firstClass = leftMathClassOfNode(first);
     if (firstClass === 'bin' || firstClass === 'rel') {
@@ -180,8 +184,8 @@ function layoutRow(
         // 边界内（\frac/矩阵/嵌套组）与 `\middle.` 不加（KaTeX 0em），
         // 显式 spacing 原子已由上面的守卫让位（防叠加）。
         const middleGap = middleHeight === undefined ? undefined : middleGapEm(previous, current);
-        const leftClass = demotedMods.has(index - 1) ? 'ord' : rightMathClassOfNode(previous);
-        const rightClass = demotedMods.has(index) ? 'ord' : leftMathClassOfNode(current);
+        const leftClass = demotedBinaries.has(index - 1) ? 'ord' : rightMathClassOfNode(previous);
+        const rightClass = demotedBinaries.has(index) ? 'ord' : leftMathClassOfNode(current);
         width += (middleGap ?? mathRowGapEm(previous, current, leftClass, rightClass, scriptStyle)) * fontSize;
       }
     }
@@ -258,6 +262,7 @@ function layoutNode(
   middleHeight?: number,
   scriptStyle = false,
   next?: FormulaNode,
+  displayMode = true,
 ): MeasuredBox {
   // T5-B1：第二遍布局时，边界节点（见 {@link isMiddleBoundary}）的子树不受本组
   // 目标高度影响，直接复用第一遍量好的盒，避免逐层重入内层组的两遍布局（指数级）。
@@ -348,17 +353,38 @@ function layoutNode(
       ...(resolved.fontWeight !== undefined ? { fontWeight: resolved.fontWeight } : {}),
     };
   }
-  if (node.type === 'operator') {
+  if (node.type === 'operator' || node.type === 'customOperator') {
     // 限位按上下标字号规则布好，字形与定位由 operators 模块完成。
-    const subBox = node.sub ? layoutRow(node.sub, 'sub', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true).box : undefined;
-    const supBox = node.sup ? layoutRow(node.sup, 'sup', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true).box : undefined;
-    return layoutOperatorNode(node, subBox, supBox, fontSize, metrics);
+    const subBox = node.sub ? layoutRow(node.sub, 'sub', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box : undefined;
+    const supBox = node.sup ? layoutRow(node.sup, 'sup', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box : undefined;
+    if (node.type === 'operator') return layoutOperatorNode(node, subBox, supBox, fontSize, metrics);
+    const nameStyle: TextStyle | undefined = node.command === 'mathop'
+      ? undefined
+      : { fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' };
+    const body = layoutRow(
+      node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, nameStyle, mathFamily,
+      false, innerMiddleHeight, scriptStyle, false, displayMode,
+    ).box;
+    if (!subBox && !supBox) {
+      return { ...box, children: [body], width: body.width, height: body.height, ascent: body.ascent };
+    }
+    const stacked = node.limits === 'limits'
+      || (node.limits === undefined && node.command !== 'mathop' && displayMode && !scriptStyle);
+    box.children = [body];
+    if (subBox) box.children.push(subBox);
+    if (supBox) box.children.push(supBox);
+    if (stacked) {
+      placeOperatorLimits(box, body, subBox, supBox, fontSize);
+    } else {
+      placeSideScripts(box, body, subBox, supBox, fontSize);
+    }
+    return box;
   }
   if (node.type === 'matrix') {
     // 单元格按整字号布好（空单元格走 placeholder 宽度规则）；smallmatrix 单元格字号
     // ×0.7（R1）。网格与标记由 matrix 模块完成——列距随单元格字号、行距随外框字号。
     const cellFontSize = node.env === 'smallmatrix' ? fontSize * 0.7 : fontSize;
-    const cellBoxes = node.cells.map((cell) => layoutRow(cell, 'cell', cellFontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle || node.env === 'smallmatrix').box);
+    const cellBoxes = node.cells.map((cell) => layoutRow(cell, 'cell', cellFontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle || node.env === 'smallmatrix', false, displayMode).box);
     return layoutMatrixNode(node, cellBoxes, cellFontSize, fontSize);
   }
   if (node.type === 'multiline') {
@@ -367,7 +393,7 @@ function layoutNode(
     const leadingBinrel = !isCenteredEnv(node.env);
     const rowBoxes = node.rows.map((rowCells) =>
       rowCells.map((cell) =>
-        layoutRow(cell, 'cell', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, leadingBinrel, innerMiddleHeight, scriptStyle).box,
+        layoutRow(cell, 'cell', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, leadingBinrel, innerMiddleHeight, scriptStyle, false, displayMode).box,
       ),
     );
     return layoutMultilineNode(node, rowBoxes, fontSize);
@@ -375,7 +401,7 @@ function layoutNode(
   if (node.type === 'substack') {
     // \substack：脚本尺寸（×0.7）单元格，单列居中、行距 0.05em。
     const cellBoxes = node.rows.map((row) =>
-      layoutRow(row, 'cell', fontSize * SUBSTACK_FONT_SCALE, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true).box,
+      layoutRow(row, 'cell', fontSize * SUBSTACK_FONT_SCALE, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box,
     );
     return layoutSubstackNode(node, cellBoxes, fontSize);
   }
@@ -390,14 +416,14 @@ function layoutNode(
   }
   if (node.type === 'accent') {
     // 重音：base 整字号布好，字形与定位由 accent 模块完成（宽体字形随 base 拉满）。
-    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle).box;
+    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode).box;
     return layoutAccentNode(node, baseBox, fontSize, metrics);
   }
   if (node.type === 'overunder') {
     // over/under：base 整字号、注记槽 0.68 倍字号布好，定位由 overunder 模块完成。
-    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle).box;
+    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode).box;
     const noteBox = node.note
-      ? layoutRow(node.note, 'note', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true).box
+      ? layoutRow(node.note, 'note', fontSize * 0.68, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode).box
       : undefined;
     return layoutOverUnderNode(node, baseBox, noteBox, fontSize, metrics);
   }
@@ -421,7 +447,7 @@ function layoutNode(
     // 整体包一层 'color' 盒、fill 记录前景色——后代 glyph/记号 fill 继承此色。
     // 间距类透传（\color 隐式体对外首/末边缘）由 spacing.ts 边缘函数处理。
     // 数学字族语境穿过 color 节点继续向体传播（ink 与字体两管道彼此独立）。
-    const bodyBox = layoutRow(node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle).box;
+    const bodyBox = layoutRow(node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode).box;
     box.width = bodyBox.width;
     box.height = bodyBox.height;
     box.ascent = bodyBox.ascent;
@@ -455,7 +481,7 @@ function layoutNode(
     // body 数学模式整字号布好（体内部保留自动间距），整体包一层 'font' 盒。
     // 字形解析在 symbol/function 叶处按 mathFamily 完成（体现族/字重/体式/映射）。
     const bodyBox = layoutRow(
-      node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, node.family, false, innerMiddleHeight, scriptStyle,
+      node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, node.family, false, innerMiddleHeight, scriptStyle, false, displayMode,
     ).box;
     box.width = bodyBox.width;
     box.height = bodyBox.height;
@@ -468,7 +494,7 @@ function layoutNode(
     // 整体包一层 'pmb' 盒、textShadow 记录叠影参数——后代 glyph 继承此叠影；
     // 体盒度量不变（shadow 不参与布局）。字体语境穿过 pmb 继续向体传播。
     const bodyBox = layoutRow(
-      node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle,
+      node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode,
     ).box;
     box.width = bodyBox.width;
     box.height = bodyBox.height;
@@ -487,7 +513,7 @@ function layoutNode(
     const hasClosingDelimiter = node.type === 'delimiters' && getDelimiter(node.close)?.glyph !== '';
     return layoutRow(
       row, role, size, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false,
-      innerMiddleHeight, childScriptStyle, hasClosingDelimiter,
+      innerMiddleHeight, childScriptStyle, hasClosingDelimiter, displayMode && node.type !== 'frac',
     ).box;
   });
   box.children = slots;
@@ -526,25 +552,29 @@ function layoutNode(
       box.marks = [{ role: 'radical-sign', path }];
       break;
     }
+    case 'mod': {
+      const measured = metrics.measureText('mod', {
+        fontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal',
+      });
+      const label: MeasuredBox = {
+        kind: 'function', nodeId: node.id, x: fontSize * (displayMode && !scriptStyle ? 1 : 2 / 3),
+        y: 0, width: measured.width, height: measured.height, ascent: measured.height / 2,
+        fontSize, text: 'mod', fontStyle: 'normal',
+      };
+      box.ascent = Math.max(label.ascent, first.ascent);
+      label.y = box.ascent - label.ascent;
+      first.x = label.x + label.width + fontSize / 3;
+      first.y = box.ascent - first.ascent;
+      box.width = first.x + first.width;
+      box.height = Math.max(label.y + label.height, first.y + first.height);
+      box.children = [label, first];
+      break;
+    }
     case 'scripts': {
       const base = first;
       const sub = node.sub ? slots[1] : undefined;
       const sup = node.sup ? slots.at(-1) : undefined;
-      const gap = fontSize * 0.07;
-      const subTop = base.ascent + gap;
-      const supTop = base.ascent - gap - (sup?.height ?? 0);
-      base.y = sup ? Math.max(0, -supTop) : 0;
-      if (sup) {
-        sup.x = base.width + gap;
-        sup.y = supTop + base.y;
-      }
-      if (sub) {
-        sub.x = base.width + gap;
-        sub.y = subTop + base.y;
-      }
-      box.width = base.width + gap + Math.max(sub?.width ?? 0, sup?.width ?? 0);
-      box.height = Math.max(base.y + base.height, sub ? sub.y + sub.height : 0);
-      box.ascent = base.y + base.ascent;
+      placeSideScripts(box, base, sub, sup, fontSize);
       break;
     }
     case 'delimiters': {
@@ -570,7 +600,7 @@ function layoutNode(
         try {
           body = layoutRow(
             node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false,
-            middleTarget, scriptStyle, closeEntry.glyph !== '',
+            middleTarget, scriptStyle, closeEntry.glyph !== '', displayMode,
           ).box;
         } finally {
           boundaryReuse = previousReuse;
@@ -684,6 +714,7 @@ function layoutNode(
       box.fontFamily = FORMULA_FONT_FAMILY;
       break;
     }
+    case 'mathClass':
     case 'group':
       box.width = first.width;
       box.height = first.height;

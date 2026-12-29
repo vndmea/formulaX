@@ -54,8 +54,9 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
       }
       return rows;
     }
-    case 'operator': {
-      const rows: FormulaChildRow[] = [];
+    case 'operator':
+    case 'customOperator': {
+      const rows: FormulaChildRow[] = node.type === 'customOperator' ? [{ role: 'body', row: node.body }] : [];
       if (node.sub) {
         rows.push({ role: 'sub', row: node.sub });
       }
@@ -67,11 +68,16 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
     case 'delimiters':
       return [{ role: 'body', row: node.body }];
     case 'group':
+    case 'mathClass':
+    case 'mod':
       return [{ role: 'body', row: node.body }];
     case 'accent':
       return [{ role: 'base', row: node.base }];
     case 'overunder': {
       const rows: FormulaChildRow[] = [{ role: 'base', row: node.base }];
+      if (node.command === 'stackrel' && node.note) {
+        return [{ role: 'note', row: node.note }, ...rows];
+      }
       if (node.note) {
         rows.push({ role: 'note', row: node.note });
       }
@@ -145,6 +151,10 @@ export function createTypedSymbol(value: string): FormulaSymbolNode {
   return createSymbol(value);
 }
 
+export function isOperatorNameCharacter(value: string): boolean {
+  return /^[A-Za-z]$/.test(value);
+}
+
 /** 可直接键入的字符：字母数字、四则运算符、关系符、竖线与 T5-A 的 `/` `.`。 */
 export function isFormulaCharacter(value: string): boolean {
   return /^[A-Za-z0-9=+\-<>|\/.!:]$/.test(value);
@@ -165,6 +175,7 @@ export function canAttachScript(node: FormulaNode | undefined): node is FormulaN
       // 5-I12：字面竖线（literal='|'）可作底数（KaTeX 允许 |x|^2 形式）。
       return node.literal !== undefined || /^[A-Za-z0-9!:]$/.test(node.value) || node.command !== undefined;
     case 'operator':
+    case 'customOperator':
       // 运算符的上下限是节点自身字段，不允许再包 scripts。
       return false;
     case 'spacing':

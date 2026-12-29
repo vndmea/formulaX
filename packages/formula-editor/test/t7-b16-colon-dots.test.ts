@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createKernelSession, parseLatex, serializeFormulaDoc } from '../src/index';
 import { layoutFormula } from '../src/layout/layout';
 import type { FormulaLayoutBox } from '../src/layout/types';
-import { demotedBinaryModIndices, mathClassOfNode } from '../src/layout/spacing';
+import { demotedBinaryIndices, mathClassOfNode } from '../src/layout/spacing';
 import { textFontCommands } from './t7-b15-text-letters.cases';
 import { mathCommands, textGlyphs } from './t7-b16-colon-dots.cases';
 
@@ -246,7 +246,7 @@ describe('T7-B16 math layout', () => {
     [String.raw`a\bmod=b`, ['ord', 'ord', 'rel', 'ord'], [0, 5 / 18, 5 / 18], [1 / 18, 1 / 3, 5 / 18]],
   ])('keeps effective classes and both kinds of gap in %s', (source, classes, outer, total) => {
     const nodes = parse(source).root.children;
-    const demoted = demotedBinaryModIndices(nodes);
+    const demoted = demotedBinaryIndices(nodes);
     expect(nodes.map((node, index) => demoted.has(index) ? 'ord' : mathClassOfNode(node))).toEqual(classes);
     const items = boxes(source);
     closeTo(gaps(items), outer);
@@ -264,9 +264,9 @@ describe('T7-B16 math layout', () => {
     const [a, mod, b] = boxes(String.raw`a\bmod_i^2 b`);
     closeTo(gaps([a, mod, b]), [2 / 9, 2 / 9]);
     expect(rowContents(mod)[0].width).toBeCloseTo(16 + 2 * fontSize / 18, 4);
-    expect([...demotedBinaryModIndices(parse(String.raw`a\,\bmod\,b`).root.children)]).toEqual([]);
-    expect([...demotedBinaryModIndices(parse(String.raw`a\,\bmod\,=b`).root.children)]).toEqual([2]);
-    expect([...demotedBinaryModIndices(parse(String.raw`a\\\bmod b`).root.children)]).toEqual([2]);
+    expect([...demotedBinaryIndices(parse(String.raw`a\,\bmod\,b`).root.children)]).toEqual([]);
+    expect([...demotedBinaryIndices(parse(String.raw`a\,\bmod\,=b`).root.children)]).toEqual([2]);
+    expect([...demotedBinaryIndices(parse(String.raw`a\\\bmod b`).root.children)]).toEqual([2]);
     closeTo(gaps(boxes(String.raw`a\operatorname{mod} b`)), [1 / 6, 1 / 6]);
     closeTo(gaps(rowContents(boxes(String.raw`x_{a:b\colon c}`)[0], 1), em), [0, 0, 0, 0]);
   });

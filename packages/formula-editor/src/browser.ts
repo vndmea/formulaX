@@ -35,6 +35,7 @@ export interface FormulaEditorToolbarLayout {
 }
 
 export interface FormulaEditorLayoutOptions {
+  displayMode?: boolean;
   toolbar?: FormulaEditorToolbarLayout;
   className?: string;
 }
@@ -57,6 +58,7 @@ export interface FormulaEditorHandle extends FormulaEditorPluginCommands {
 }
 
 interface ResolvedLayout {
+  displayMode: boolean;
   toolbarVisible: boolean;
   toolbarPosition: 'top' | 'bottom';
   className?: string;
@@ -223,7 +225,7 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   } else {
     metrics = injectedMetrics;
   }
-  const view = createSvgView(document, metrics);
+  const view = createSvgView(document, metrics, { displayMode: resolvedLayout.displayMode });
   surface.appendChild(view.getElement());
   const caretStyle = document.createElement('style');
   caretStyle.textContent = CARET_STYLES;
@@ -329,7 +331,7 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   function insertInput(text: string): void {
     feedback.textContent = '';
     const mode = textSelectionMode(session.getDoc(), session.getSelection());
-    if (mode === 'colorBox' || (mode === 'text' && text === '_')) {
+    if (mode === 'operatorName' || mode === 'colorBox' || (mode === 'text' && text === '_')) {
       commitText(text, true);
     } else if (text === '(' || text === '[') {
       session.insertStructure({ type: 'delimiters', open: text });
@@ -580,7 +582,7 @@ function normalizeMathCharacter(char: string): string {
 
 function validateLayout(layout?: FormulaEditorLayoutOptions): ResolvedLayout {
   if (layout === undefined) {
-    return { toolbarVisible: true, toolbarPosition: 'top' };
+    return { toolbarVisible: true, toolbarPosition: 'top', displayMode: true };
   }
   if (!layout || typeof layout !== 'object') {
     throw new TypeError('formula editor layout options must be an object.');
@@ -602,7 +604,13 @@ function validateLayout(layout?: FormulaEditorLayoutOptions): ResolvedLayout {
   if (layout.className !== undefined && typeof layout.className !== 'string') {
     throw new TypeError('formula editor layout className must be a string.');
   }
-  return { toolbarVisible: visible, toolbarPosition: position, className: layout.className };
+  if (layout.displayMode !== undefined && typeof layout.displayMode !== 'boolean') {
+    throw new TypeError('formula editor layout displayMode must be a boolean.');
+  }
+  return {
+    toolbarVisible: visible, toolbarPosition: position, className: layout.className,
+    displayMode: layout.displayMode ?? true,
+  };
 }
 
 function validatePlugins(plugins?: FormulaEditorPlugin[]): FormulaEditorPlugin[] {

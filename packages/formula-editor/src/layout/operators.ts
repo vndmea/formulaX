@@ -4,9 +4,53 @@ import type { FormulaOperatorNode } from '../kernel/types';
 import { FORMULA_FONT_FAMILY } from './layout';
 import type { FormulaMetrics, FormulaLayoutMark, MeasuredLayoutBox } from './types';
 
+/** Position editable side scripts with the regular script geometry. */
+export function placeSideScripts(
+  box: MeasuredLayoutBox,
+  base: MeasuredLayoutBox,
+  sub: MeasuredLayoutBox | undefined,
+  sup: MeasuredLayoutBox | undefined,
+  fontSize: number,
+): void {
+  const gap = fontSize * 0.07;
+  const subTop = base.ascent + gap;
+  const supTop = base.ascent - gap - (sup?.height ?? 0);
+  base.y = sup ? Math.max(0, -supTop) : 0;
+  if (sup) {
+    sup.x = base.width + gap;
+    sup.y = supTop + base.y;
+  }
+  if (sub) {
+    sub.x = base.width + gap;
+    sub.y = subTop + base.y;
+  }
+  box.width = base.width + gap + Math.max(sub?.width ?? 0, sup?.width ?? 0);
+  box.height = Math.max(base.y + base.height, sub ? sub.y + sub.height : 0);
+  box.ascent = base.y + base.ascent;
+}
+
+/** Stack limits around an unadorned operator body without shifting its baseline. */
+export function placeOperatorLimits(
+  box: MeasuredLayoutBox,
+  body: MeasuredLayoutBox,
+  sub: MeasuredLayoutBox | undefined,
+  sup: MeasuredLayoutBox | undefined,
+  fontSize: number,
+): void {
+  const gap = fontSize * 0.1;
+  body.y = sup ? sup.height + gap : 0;
+  const bottom = body.y + body.height;
+  if (sub) sub.y = bottom + gap;
+  box.width = Math.max(body.width, sub?.width ?? 0, sup?.width ?? 0);
+  for (const child of [body, sub, sup]) {
+    if (child) child.x = (box.width - child.width) / 2;
+  }
+  box.height = sub ? sub.y + sub.height : bottom;
+  box.ascent = body.y + body.ascent;
+}
+
 /**
- * 布局大运算符节点。subBox/supBox 由调用方按 0.68 倍字号布好（可为 undefined），
- * 本函数负责字形盒的测量与全部定位，返回完整 operator 盒。
+ * 布局大运算符节点。限位由调用方按 0.68 倍字号布好，本函数负责字形与定位。
  */
 export function layoutOperatorNode(
   node: FormulaOperatorNode,
@@ -44,6 +88,13 @@ export function layoutOperatorNode(
     : spec.limitsMode;
   // \lim 仅有下限位：即使调用方传入 supBox 也按缺席处理。
   const upperBox = effectiveMode === 'under' ? undefined : supBox;
+  if (effectiveMode !== 'sub-sup' && spec.mark === undefined) {
+    placeOperatorLimits(box, glyph, subBox, upperBox, fontSize);
+    box.children = [glyph];
+    if (subBox) box.children.push(subBox);
+    if (upperBox) box.children.push(upperBox);
+    return box;
+  }
 
   if (effectiveMode === 'sub-sup') {
     // 积分类：限位按上下标规则放在字形右侧，字形坐底于基线。

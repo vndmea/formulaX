@@ -80,6 +80,7 @@ export const OVERUNDER_COMMANDS: readonly FormulaOverUnderEntry[] = Object.freez
   overUnderEntry('overbrace', 'brace', true, '⏞'),
   overUnderEntry('underbrace', 'brace', false, '⏟'),
   overUnderEntry('overset', 'stack', true),
+  overUnderEntry('stackrel', 'stack', true),
   overUnderEntry('underset', 'stack', false),
 ]);
 

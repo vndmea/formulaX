@@ -10,6 +10,7 @@ export interface RenderFormulaOptions {
   metrics: FormulaMetrics;
   fontSize?: number;
   maxWidth?: number;
+  displayMode?: boolean;
 }
 
 export type RenderFormulaResult =
@@ -37,7 +38,7 @@ export function renderFormula(latex: string, options: RenderFormulaOptions): Ren
     return { ok: false, diagnostics: parsed.diagnostics };
   }
   const fontSize = options.fontSize ?? DEFAULT_FONT_SIZE;
-  const layout = layoutFormula(parsed.doc, metrics, { fontSize, maxWidth: options.maxWidth });
+  const layout = layoutFormula(parsed.doc, metrics, { fontSize, maxWidth: options.maxWidth, displayMode: options.displayMode });
   const svg = createFormulaSvgRoot(document, layout);
   svg.setAttribute('class', 'formula-readonly__svg');
   svg.setAttribute('role', 'img');

@@ -12,6 +12,7 @@ import {
 import { getDelimiter, getSizeCommand } from '../delimiters';
 import { getBigOperator, getFunctionAtom, getSymbol } from '../symbols';
 import { getSpacing } from '../spacing';
+import { isMathClassCommand } from '../math-class';
 import { getAccent, getOverUnder } from '../accents';
 import { foldTextAtoms, getText, readTextAtom } from '../text';
 import { getFontEntry, isPmbCommand } from '../font';
@@ -27,6 +28,7 @@ import {
 import { expandLatex } from './gullet';
 import type { FormulaOverUnderEntry } from '../accents';
 import type {
+  FormulaCustomOperatorNode,
   FormulaDiagnostic,
   FormulaDiagnosticType,
   FormulaDelimiter,
@@ -294,7 +296,17 @@ export function parseLatex(source: string): ParseLatexResult {
         return parseSubstack();
       case 'end':
         throw new ParseError('unexpected-close', start, 'unexpected \\end');
+      case 'mathop':
+        return parseCustomOperator(command, parseRequiredArgument(stops), stops);
+      case 'mod':
+        return { type: 'mod', id: createNodeId('mod'), body: parseRequiredArgument(stops) };
+      case 'operatornamewithlimits':
       case 'operatorname': {
+        // A star is a suffix of the built-in command, after macro expansion.
+        const afterCommand = cursor;
+        while (/[ \t\n\r\f\v]/.test(src[cursor] ?? '')) cursor += 1;
+        const starred = command === 'operatorname' && src[cursor] === '*';
+        cursor = starred ? cursor + 1 : afterCommand;
         // S5-B（EDITOR-005 §27 预留路径）：\operatorname{arg} → 函数原子，
         // 与 \sin 复用同一布局（正立 + op 间距）与序列化机制。
         // 名字只接受非空连续字母：空/含空格或数字等按 invalid-character 拒绝。
@@ -307,6 +319,10 @@ export function parseLatex(source: string): ParseLatexResult {
             contentStart + Math.max(invalidIndex, 0),
             'expected a non-empty run of letters for \\operatorname',
           );
+        }
+        if (starred || command === 'operatornamewithlimits') {
+          const body = createRow(Array.from(name, createSymbol));
+          return parseCustomOperator(starred ? 'operatorname*' : 'operatornamewithlimits', body, stops);
         }
         return { type: 'function', id: createNodeId('func'), name };
       }
@@ -334,6 +350,9 @@ export function parseLatex(source: string): ParseLatexResult {
         return { type: 'colorBox', id: createNodeId('colorBox'), background, border, body: parseTextContent() };
       }
       default: {
+        if (isMathClassCommand(command)) {
+          return { type: 'mathClass', id: createNodeId('mathClass'), command, body: parseRequiredArgument(stops) };
+        }
         // 5-I14（M4）：大运算符统一查表分派（\int/\sum/\prod/\lim 与 P14 新增 11 条），
         // 不再逐条硬编码 case。紧随其后的 _/^（任意顺序）是节点自身的限位，而非包一层
         // scripts；显式 \limits/\nolimits 后缀先于限位，覆盖该运算符默认限位模式。
@@ -344,31 +363,7 @@ export function parseLatex(source: string): ParseLatexResult {
             id: createNodeId('op'),
             command: bigOperator.command,
           };
-          skipWhitespace();
-          if (matches('\\limits')) {
-            cursor += '\\limits'.length;
-            node.limits = 'limits';
-          } else if (matches('\\nolimits')) {
-            cursor += '\\nolimits'.length;
-            node.limits = 'nolimits';
-          }
-          for (;;) {
-            skipWhitespace();
-            const token = src[cursor];
-            if (token !== '_' && token !== '^') {
-              break;
-            }
-            const position = cursor++;
-            const role: FormulaScriptRole = token === '^' ? 'sup' : 'sub';
-            if (node[role]) {
-              throw new ParseError('duplicate-script', position, 'the operator already has this limit');
-            }
-            if (bigOperator.command === 'lim' && role === 'sup') {
-              throw new ParseError('duplicate-script', position, '\\lim only supports a lower limit');
-            }
-            node[role] = parseArgument(stops);
-          }
-          return node;
+          return parseOperatorLimits(node, stops);
         }
         const fontEntry = getFontEntry(command);
         if (fontEntry) {
@@ -834,6 +829,51 @@ export function parseLatex(source: string): ParseLatexResult {
     return parseRow([']']);
   }
 
+  function parseCustomOperator(
+    command: FormulaCustomOperatorNode['command'],
+    body: FormulaRow,
+    stops: readonly string[],
+  ): FormulaCustomOperatorNode {
+    return parseOperatorLimits({ type: 'customOperator', id: createNodeId('op'), command, body }, stops);
+  }
+
+  function parseOperatorLimits<T extends FormulaOperatorNode | FormulaCustomOperatorNode>(
+    node: T,
+    stops: readonly string[],
+  ): T {
+    skipWhitespace();
+    if (matches('\\limits')) {
+      cursor += '\\limits'.length;
+      node.limits = 'limits';
+    } else if (matches('\\nolimits')) {
+      cursor += '\\nolimits'.length;
+      node.limits = 'nolimits';
+    }
+    for (;;) {
+      skipWhitespace();
+      const token = src[cursor];
+      if (token !== '_' && token !== '^') return node;
+      const position = cursor++;
+      const role: FormulaScriptRole = token === '^' ? 'sup' : 'sub';
+      if (node[role]) {
+        throw new ParseError('duplicate-script', position, 'the operator already has this limit');
+      }
+      if (node.command === 'lim' && role === 'sup') {
+        throw new ParseError('duplicate-script', position, '\\lim only supports a lower limit');
+      }
+      node[role] = node.type === 'customOperator' ? parseRequiredArgument(stops) : parseArgument(stops);
+    }
+  }
+
+  function parseRequiredArgument(stops: readonly string[]): FormulaRow {
+    skipWhitespace();
+    if (cursor === src.length || '})]'.includes(src[cursor]) || stops.some(matchStop)
+      || matches('\\right') || matches('\\end')) {
+      throw new ParseError('unclosed-group', cursor, 'expected a mathematical argument');
+    }
+    return parseArgument(stops);
+  }
+
   function parseArgument(stops: readonly string[]): FormulaRow {
     skipWhitespace();
     return src[cursor] === '{' ? parseBracedRow() : createRow([parseAtom(stops)]);
@@ -923,8 +963,9 @@ export function parseLatex(source: string): ParseLatexResult {
       }
       return { type: 'overunder', id: createNodeId('overunder'), command, base };
     }
-    const note = parseArgument(stops);
-    const base = parseArgument(stops);
+    const read = command === 'stackrel' ? parseRequiredArgument : parseArgument;
+    const note = read(stops);
+    const base = read(stops);
     return { type: 'overunder', id: createNodeId('overunder'), command, note, base };
   }
 

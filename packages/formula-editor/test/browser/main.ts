@@ -14,7 +14,7 @@ declare global {
     formulaDemo: {
       readonly editor: FormulaEditorHandle;
       mount(options: FormulaEditorOptions): FormulaEditorHandle;
-      renderReadonly(latex: string, target: HTMLElement, fontSize: number): void;
+      renderReadonly(latex: string, target: HTMLElement, fontSize: number, displayMode?: boolean): void;
     };
   }
 }
@@ -24,10 +24,10 @@ window.formulaDemo = {
     return editor;
   },
   mount: createFormulaEditor,
-  renderReadonly(latex, target, fontSize) {
+  renderReadonly(latex, target, fontSize, displayMode) {
     const metrics = createBrowserMetrics(target);
     try {
-      const rendered = renderFormula(latex, { document, metrics, fontSize });
+      const rendered = renderFormula(latex, { document, metrics, fontSize, displayMode });
       if (!rendered.ok) throw new Error(JSON.stringify(rendered.diagnostics));
       target.appendChild(rendered.element);
     } finally {

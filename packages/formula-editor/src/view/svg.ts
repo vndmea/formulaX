@@ -16,6 +16,7 @@ export interface SvgView {
 }
 
 export interface SvgViewOptions {
+  displayMode?: boolean;
   fontSize?: number;
 }
 
@@ -40,7 +41,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
 
   function sync(doc: FormulaDoc, selection: FormulaSelection, maxWidth?: number): void {
     if (!layout || renderedDoc !== doc || renderedWidth !== maxWidth) {
-      layout = layoutFormula(doc, metrics, { fontSize, maxWidth });
+      layout = layoutFormula(doc, metrics, { fontSize, maxWidth, displayMode: options.displayMode });
       renderedDoc = doc;
       renderedWidth = maxWidth;
       applyFormulaSvgSize(svg, layout);

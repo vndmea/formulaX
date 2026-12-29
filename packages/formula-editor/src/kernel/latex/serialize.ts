@@ -78,8 +78,16 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       // 原子）按 \operatorname{name} 输出——序列化按表成员身份判定，不记录
       // 导入拼写（\operatorname{sin} 保存为 \sin，语义等价）。
       return getFunctionAtom(node.name) ? '\\' + node.name : '\\operatorname{' + node.name + '}';
-    case 'operator': {
+    case 'mathClass':
+      return '\\' + node.command + braced(node.body);
+    case 'mod':
+      return '\\mod' + braced(node.body);
+    case 'operator':
+    case 'customOperator': {
       let out = '\\' + node.command;
+      if (node.type === 'customOperator') {
+        out += braced(node.body);
+      }
       if (node.limits) {
         out += '\\' + node.limits;
       }

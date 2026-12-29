@@ -6,6 +6,7 @@
  */
 
 import type { FormulaNode, FormulaRow } from '../kernel/types';
+import { wrappedMathClass } from '../kernel/math-class';
 import { getSymbol, greekLowercaseSymbols } from '../kernel/symbols';
 import { getDelimiter, getSizeCommand } from '../kernel/delimiters';
 import type { MathClass } from '../kernel/symbols';
@@ -48,10 +49,15 @@ function isBinaryMod(node: FormulaNode): boolean {
   return base.type === 'symbol' && base.command === 'bmod';
 }
 
-/** Resolve bmod against the previous effective and the next initial class on this row. */
-export function demotedBinaryModIndices(nodes: readonly FormulaNode[]): ReadonlySet<number> {
+function isBinaryWrapper(node: FormulaNode): boolean {
+  const base = baseAtom(node);
+  return base.type === 'mathClass' && base.command === 'mathbin';
+}
+
+/** Resolve eligible binary atoms against their previous effective and next initial class. */
+export function demotedBinaryIndices(nodes: readonly FormulaNode[]): ReadonlySet<number> {
   const ord = new Set<number>();
-  if (!nodes.some(isBinaryMod)) return ord;
+  if (!nodes.some((node) => isBinaryMod(node) || isBinaryWrapper(node))) return ord;
 
   const following: (MathClass | undefined)[] = [];
   let next: MathClass | undefined;
@@ -72,7 +78,12 @@ export function demotedBinaryModIndices(nodes: readonly FormulaNode[]): Readonly
     next = following[index];
     const canFollow = previous === 'ord' || previous === 'close';
     const canPrecede = next !== undefined && next !== 'rel' && next !== 'close' && next !== 'punct';
-    if (isBinaryMod(node) && (!canFollow || !canPrecede)) {
+    const isWrapper = isBinaryWrapper(node);
+    const demote = isWrapper
+      ? (!previous || previous === 'bin' || previous === 'rel' || previous === 'open'
+        || previous === 'op' || previous === 'punct' || !canPrecede)
+      : (isBinaryMod(node) && (!canFollow || !canPrecede));
+    if (demote) {
       ord.add(index);
       previous = 'ord';
     } else {
@@ -102,13 +113,14 @@ export function mathRowGapEm(
  * 为 0），因此按显式双行表实现，不做对称假设。
  */
 const INTER_ATOM_GAP_TABLE: Record<MathClass, Record<MathClass, number>> = {
-  ord: { ord: 0, op: THIN_EM, bin: MEDIUM_EM, rel: THICK_EM, open: 0, close: 0, punct: 0 },
-  op: { ord: THIN_EM, op: THIN_EM, bin: MEDIUM_EM, rel: THICK_EM, open: 0, close: THIN_EM, punct: 0 },
-  bin: { ord: MEDIUM_EM, op: MEDIUM_EM, bin: MEDIUM_EM, rel: THICK_EM, open: MEDIUM_EM, close: 0, punct: 0 },
-  rel: { ord: THICK_EM, op: THICK_EM, bin: THICK_EM, rel: THICK_EM, open: 0, close: 0, punct: 0 },
-  open: { ord: 0, op: 0, bin: 0, rel: 0, open: 0, close: 0, punct: 0 },
-  close: { ord: 0, op: THIN_EM, bin: MEDIUM_EM, rel: THICK_EM, open: 0, close: 0, punct: 0 },
-  punct: { ord: THIN_EM, op: THIN_EM, bin: THIN_EM, rel: THICK_EM, open: THIN_EM, close: THIN_EM, punct: THIN_EM },
+  ord: { ord: 0, op: THIN_EM, bin: MEDIUM_EM, rel: THICK_EM, open: 0, close: 0, punct: 0, inner: THIN_EM },
+  op: { ord: THIN_EM, op: THIN_EM, bin: MEDIUM_EM, rel: THICK_EM, open: 0, close: THIN_EM, punct: 0, inner: THIN_EM },
+  bin: { ord: MEDIUM_EM, op: MEDIUM_EM, bin: MEDIUM_EM, rel: THICK_EM, open: MEDIUM_EM, close: 0, punct: 0, inner: MEDIUM_EM },
+  rel: { ord: THICK_EM, op: THICK_EM, bin: THICK_EM, rel: THICK_EM, open: 0, close: 0, punct: 0, inner: THICK_EM },
+  open: { ord: 0, op: 0, bin: 0, rel: 0, open: 0, close: 0, punct: 0, inner: 0 },
+  close: { ord: 0, op: THIN_EM, bin: MEDIUM_EM, rel: THICK_EM, open: 0, close: 0, punct: 0, inner: THIN_EM },
+  punct: { ord: THIN_EM, op: THIN_EM, bin: THIN_EM, rel: THICK_EM, open: THIN_EM, close: THIN_EM, punct: THIN_EM, inner: THIN_EM },
+  inner: { ord: THIN_EM, op: THIN_EM, bin: MEDIUM_EM, rel: THICK_EM, open: THIN_EM, close: 0, punct: THIN_EM, inner: THIN_EM },
 };
 
 /** 希腊小写命令集合：命令式符号中唯一取斜体的一类。 */
@@ -141,7 +153,8 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
       return node.value === '!' ? 'close' : 'ord';
     case 'scripts': {
       const base = node.base.children.length === 1 ? node.base.children[0] : undefined;
-      if (base?.type === 'stretchyArrow') return 'rel';
+      if (base?.type === 'stretchyArrow' || (base?.type === 'overunder' && base.command === 'stackrel')) return 'rel';
+      if (base?.type === 'mathClass') return wrappedMathClass(base.command);
       if (base?.type === 'symbol') {
         // Preserve the classes introduced in T7-B14 without changing older scripted atoms.
         if (base.value === '!' && base.command === undefined) {
@@ -157,6 +170,10 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
     }
     case 'stretchyArrow':
       return 'rel';
+    case 'overunder':
+      return node.command === 'stackrel' ? 'rel' : 'ord';
+    case 'mathClass':
+      return wrappedMathClass(node.command);
     case 'delimiterSize':
       // 尺寸定界符的间距类由命令族决定（l→open、r→close、m→rel、裸→ord）。
       return getSizeCommand(node.command)?.mathClass ?? 'ord';
@@ -166,6 +183,7 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
       return 'ord';
     case 'function':
     case 'operator':
+    case 'customOperator':
       return 'op';
     case 'delimiters':
       return 'open';
@@ -240,8 +258,9 @@ function binrelClass(body: FormulaRow): MathClass {
 
 /** 相邻原子间距（em 值）：返回 0 表示不加间距。 */
 export function interAtomGapEm(left: MathClass, right: MathClass, scriptStyle = false): number {
-  if (scriptStyle && (left === 'punct' || right === 'punct')) {
-    return 0;
+  if (scriptStyle) {
+    if (left === 'inner') return right === 'op' ? THIN_EM : 0;
+    if (right === 'inner' || left === 'punct' || right === 'punct') return 0;
   }
   return INTER_ATOM_GAP_TABLE[left][right];
 }

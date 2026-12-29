@@ -103,6 +103,7 @@ export interface FormulaLayout {
 }
 
 export interface FormulaLayoutOptions {
+  displayMode?: boolean;
   fontSize?: number;
   maxWidth?: number;
 }

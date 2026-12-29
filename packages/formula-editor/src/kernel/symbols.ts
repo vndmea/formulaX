@@ -9,7 +9,7 @@
  * while keeping their own command spelling for serialization.
  */
 
-export type MathClass = 'ord' | 'op' | 'bin' | 'rel' | 'open' | 'close' | 'punct';
+export type MathClass = 'ord' | 'op' | 'bin' | 'rel' | 'open' | 'close' | 'punct' | 'inner';
 
 export interface FormulaSymbolEntry {
   readonly command: string;

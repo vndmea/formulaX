@@ -119,6 +119,32 @@ export interface FormulaOperatorNode {
   sup?: FormulaRow;
 }
 
+export type MathClassCommand =
+  | 'mathord' | 'mathbin' | 'mathrel' | 'mathopen' | 'mathclose' | 'mathpunct' | 'mathinner';
+
+export interface FormulaMathClassNode {
+  type: 'mathClass';
+  id: FormulaNodeId;
+  command: MathClassCommand;
+  body: FormulaRow;
+}
+
+export interface FormulaCustomOperatorNode {
+  type: 'customOperator';
+  id: FormulaNodeId;
+  command: 'mathop' | 'operatorname*' | 'operatornamewithlimits';
+  body: FormulaRow;
+  limits?: FormulaLimitsOverride;
+  sub?: FormulaRow;
+  sup?: FormulaRow;
+}
+
+export interface FormulaModNode {
+  type: 'mod';
+  id: FormulaNodeId;
+  body: FormulaRow;
+}
+
 export type FormulaMatrixEnv =
   | 'matrix' | 'pmatrix' | 'bmatrix' | 'cases'
   | 'Bmatrix' | 'vmatrix' | 'Vmatrix'
@@ -171,7 +197,7 @@ export interface FormulaAccentNode {
 export type OverUnderCommand =
   | 'overline' | 'underline'
   | 'overbrace' | 'underbrace'
-  | 'overset' | 'underset';
+  | 'overset' | 'underset' | 'stackrel';
 
 export interface FormulaOverUnderNode {
   type: 'overunder';
@@ -362,6 +388,9 @@ export type FormulaNode =
   | FormulaMiddleNode
   | FormulaGroupNode
   | FormulaOperatorNode
+  | FormulaMathClassNode
+  | FormulaCustomOperatorNode
+  | FormulaModNode
   | FormulaMatrixNode
   | FormulaSpacingNode
   | FormulaAccentNode

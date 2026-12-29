@@ -17,7 +17,7 @@ import { FormulaHistory } from './history';
 import { createNodeId } from './ids';
 import { parseLatex } from './latex/parse';
 import { serializeFormulaDoc, serializeTextRow } from './latex/serialize';
-import { getChildRows } from './nodes';
+import { getChildRows, isOperatorNameCharacter } from './nodes';
 import {
   clampSelection,
   collectRequiredEmptyRows,
@@ -235,10 +235,25 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       return saveDoc({ ...doc, root });
     },
     pasteLatex(source) {
+      const mode = textSelectionMode(doc, selection);
+      if (mode === 'operatorName') {
+        const invalid = Array.from(source).findIndex((character) => !isOperatorNameCharacter(character));
+        if (invalid !== -1) {
+          return {
+            ok: false,
+            diagnostics: [{
+              type: 'invalid-character',
+              position: invalid,
+              message: 'an operator name only accepts ASCII letters',
+            }],
+          };
+        }
+        applyCommand(insertTextAtSelection(doc, selection, source), 'structure');
+        return { ok: true };
+      }
       if (!source.trim()) {
         return { ok: true };
       }
-      const mode = textSelectionMode(doc, selection);
       if (mode !== undefined) {
         const nodes: FormulaSymbolNode[] = [];
         // Skip edge whitespace without changing the source offsets used by diagnostics.
