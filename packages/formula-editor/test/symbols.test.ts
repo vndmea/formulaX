@@ -57,6 +57,14 @@ describe('EDITOR-005 symbol tables', () => {
       'nleqslant', 'nshortmid', 'nshortparallel', 'nsubseteqq', 'nsupseteqq',
       'varsubsetneq', 'varsubsetneqq', 'varsupsetneq', 'varsupsetneqq',
       'not', 'notin',
+      'nless', 'ngtr', 'nleq', 'ngeq', 'lneq',
+      'gneq', 'lneqq', 'gneqq', 'lnsim', 'gnsim',
+      'lnapprox', 'gnapprox', 'nprec', 'nsucc', 'npreceq',
+      'nsucceq', 'precneqq', 'succneqq', 'precnsim', 'succnsim',
+      'precnapprox', 'succnapprox', 'nsubseteq', 'nsupseteq', 'subsetneq',
+      'supsetneq', 'subsetneqq', 'supsetneqq', 'nsim', 'ncong',
+      'nmid', 'nparallel', 'ntriangleleft', 'ntriangleright', 'ntrianglelefteq',
+      'ntrianglerighteq', 'nvdash', 'nvDash', 'nVdash', 'nVDash',
     ]);
     expect(arrowSymbols.map((entry) => entry.command)).toEqual([
       'to', 'rightarrow', 'leftarrow', 'Rightarrow', 'Leftarrow', 'leftrightarrow', 'Leftrightarrow',
@@ -88,7 +96,8 @@ describe('EDITOR-005 symbol tables', () => {
     // relation 18、arrow 18、misc 15）+ 5-I14 P14 38 项（binary +1、relation +30、
     // arrow +1、misc +6）+ 5-I16 T5-B2 1 项（relation +1，`\mid`）。
     // T7-B1 and T7-B2 add four relation arrows each. T7-B3 adds fourteen and T7-B4 adds twenty-five.
-    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 49 + 66 + 21);
+    // T7-B5 adds forty negated relations.
+    expect(SYMBOLS).toHaveLength(27 + 11 + 10 + 89 + 66 + 21);
     for (const group of symbolGroups) {
       for (const entry of group) {
         expect(SYMBOLS).toContain(entry);

@@ -175,6 +175,47 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   // 按 L3 登记为独立组合符，不实现「叠加后一符号」；\not= 的叠加视觉不复刻。
   symbolEntry('not', '̸', 'rel'),
   symbolEntry('notin', '∉', 'rel'), // U+2209
+  // T7-B5: KaTeX v0.19.1 negated relation symbols.
+  symbolEntry('nless', '\u226E', 'rel'), // U+226E
+  symbolEntry('ngtr', '\u226F', 'rel'), // U+226F
+  symbolEntry('nleq', '\u2270', 'rel'), // U+2270
+  symbolEntry('ngeq', '\u2271', 'rel'), // U+2271
+  symbolEntry('lneq', '\u2A87', 'rel'), // U+2A87
+  symbolEntry('gneq', '\u2A88', 'rel'), // U+2A88
+  symbolEntry('lneqq', '\u2268', 'rel'), // U+2268
+  symbolEntry('gneqq', '\u2269', 'rel'), // U+2269
+  symbolEntry('lnsim', '\u22E6', 'rel'), // U+22E6
+  symbolEntry('gnsim', '\u22E7', 'rel'), // U+22E7
+  symbolEntry('lnapprox', '\u2A89', 'rel'), // U+2A89
+  symbolEntry('gnapprox', '\u2A8A', 'rel'), // U+2A8A
+  symbolEntry('nprec', '\u2280', 'rel'), // U+2280
+  symbolEntry('nsucc', '\u2281', 'rel'), // U+2281
+  symbolEntry('npreceq', '\u22E0', 'rel'), // U+22E0
+  symbolEntry('nsucceq', '\u22E1', 'rel'), // U+22E1
+  symbolEntry('precneqq', '\u2AB5', 'rel'), // U+2AB5
+  symbolEntry('succneqq', '\u2AB6', 'rel'), // U+2AB6
+  symbolEntry('precnsim', '\u22E8', 'rel'), // U+22E8
+  symbolEntry('succnsim', '\u22E9', 'rel'), // U+22E9
+  symbolEntry('precnapprox', '\u2AB9', 'rel'), // U+2AB9
+  symbolEntry('succnapprox', '\u2ABA', 'rel'), // U+2ABA
+  symbolEntry('nsubseteq', '\u2288', 'rel'), // U+2288
+  symbolEntry('nsupseteq', '\u2289', 'rel'), // U+2289
+  symbolEntry('subsetneq', '\u228A', 'rel'), // U+228A
+  symbolEntry('supsetneq', '\u228B', 'rel'), // U+228B
+  symbolEntry('subsetneqq', '\u2ACB', 'rel'), // U+2ACB
+  symbolEntry('supsetneqq', '\u2ACC', 'rel'), // U+2ACC
+  symbolEntry('nsim', '\u2241', 'rel'), // U+2241
+  symbolEntry('ncong', '\u2246', 'rel'), // U+2246
+  symbolEntry('nmid', '\u2224', 'rel'), // U+2224
+  symbolEntry('nparallel', '\u2226', 'rel'), // U+2226
+  symbolEntry('ntriangleleft', '\u22EA', 'rel'), // U+22EA
+  symbolEntry('ntriangleright', '\u22EB', 'rel'), // U+22EB
+  symbolEntry('ntrianglelefteq', '\u22EC', 'rel'), // U+22EC
+  symbolEntry('ntrianglerighteq', '\u22ED', 'rel'), // U+22ED
+  symbolEntry('nvdash', '\u22AC', 'rel'), // U+22AC
+  symbolEntry('nvDash', '\u22AD', 'rel'), // U+22AD
+  symbolEntry('nVdash', '\u22AE', 'rel'), // U+22AE
+  symbolEntry('nVDash', '\u22AF', 'rel'), // U+22AF
 ]);
 
 export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
