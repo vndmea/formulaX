@@ -2,9 +2,7 @@ import { platform, release } from 'node:os';
 import { expect, type Browser, type Page, type TestInfo } from '@playwright/test';
 
 export async function assertSymbolAtomEditing(page: Page, command: string, glyph: string) {
-  const latex = 'a\\' + command + ' b';
-  const editor = page.locator('#formula');
-  const glyphs = editor.locator('.formula-editor__svg text');
+  const glyphs = page.locator('#formula .formula-editor__svg text');
 
   expect(await page.evaluate(() => {
     const handle = window.formulaDemo.editor;
@@ -22,7 +20,18 @@ export async function assertSymbolAtomEditing(page: Page, command: string, glyph
   expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual({ ok: true, latex: 'ab' });
   await expect(glyphs).toHaveText(['a', 'b']);
 
-  expect(await page.evaluate((source) => window.formulaDemo.editor.loadLatex(source), latex)).toEqual({ ok: true });
+  await assertCommandAtomEditing(page, command, glyph);
+}
+
+export async function assertCommandAtomEditing(page: Page, command: string, glyph: string) {
+  const latex = 'a\\' + command + ' b';
+  const glyphs = page.locator('#formula .formula-editor__svg text');
+  expect(await page.evaluate((source) => {
+    const handle = window.formulaDemo.editor;
+    const result = handle.loadLatex(source);
+    handle.focus();
+    return result;
+  }, latex)).toEqual({ ok: true });
   await expect(glyphs).toHaveText(['a', glyph, 'b']);
   await page.keyboard.press('ArrowLeft');
   expect(await page.evaluate(() => window.formulaDemo.editor.getSelection()?.offset)).toBe(2);

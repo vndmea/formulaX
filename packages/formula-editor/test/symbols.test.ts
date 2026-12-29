@@ -164,9 +164,12 @@ describe('EDITOR-005 symbol tables', () => {
     }
   });
 
-  it('lists the eight function atoms with upright text and math class op', () => {
+  it('lists the 34 function atoms with upright text and math class op', () => {
     expect(FUNCTION_ATOMS.map((entry) => entry.name)).toEqual([
       'sin', 'cos', 'tan', 'log', 'ln', 'exp', 'max', 'min',
+      'arccos', 'arcctg', 'arcsin', 'arctan', 'arctg', 'arg', 'ch', 'cosec', 'cosh',
+      'cot', 'cotg', 'coth', 'csc', 'ctg', 'cth', 'deg', 'dim', 'hom', 'ker', 'lg',
+      'sec', 'sh', 'sinh', 'tanh', 'tg', 'th',
     ]);
     for (const entry of FUNCTION_ATOMS) {
       expect(entry.text).toBe(entry.name);
@@ -192,6 +195,11 @@ describe('EDITOR-005 symbol tables', () => {
       ['varliminf', 'lim', 'under-over', 1],
       ['varinjlim', 'lim', 'under-over', 1],
       ['varprojlim', 'lim', 'under-over', 1],
+      ['det', 'det', 'under-over', 1],
+      ['gcd', 'gcd', 'under-over', 1],
+      ['inf', 'inf', 'under-over', 1],
+      ['Pr', 'Pr', 'under-over', 1],
+      ['sup', 'sup', 'under-over', 1],
     ]);
   });
 
