@@ -94,6 +94,7 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'iota', 'kappa', 'lambda', 'mu', 'nu', 'xi', 'pi', 'rho', 'sigma', 'tau',
       'upsilon', 'phi', 'chi', 'psi', 'omega',
       'varepsilon', 'vartheta', 'varphi', 'varsigma',
+      'omicron', 'varpi', 'varrho',
     ]);
     expect(greekUppercaseSymbols.map((entry) => entry.command)).toEqual([
       'Gamma', 'Delta', 'Theta', 'Lambda', 'Xi', 'Pi', 'Sigma', 'Upsilon',
@@ -108,6 +109,8 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'Cap', 'doublecap', 'Cup', 'doublecup', 'sqcap', 'sqcup', 'uplus', 'setminus',
       'smallsetminus', 'barwedge', 'doublebarwedge', 'veebar', 'curlywedge', 'curlyvee', 'lhd', 'rhd',
       'unlhd', 'unrhd', 'lessdot', 'gtrdot', 'intercal', 'wr', 'And',
+      'land', 'lor', 'bigtriangledown', 'bigtriangleup', 'dagger', 'ddagger', 'diamond',
+      'star', 'triangleleft', 'triangleright',
     ]);
     expect(relationSymbols.map((entry) => entry.command)).toEqual([
       'leq', 'geq', 'neq', 'approx', 'equiv', 'll', 'gg',
@@ -147,6 +150,7 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'vartriangleleft', 'vartriangleright', 'trianglelefteq', 'trianglerighteq', 'dashv', 'vdash', 'vDash',
       'Vdash', 'Vvdash', 'models', 'shortmid', 'shortparallel', 'origof', 'imageof',
       'multimap',
+      'because', 'therefore', 'supset', 'blacktriangleleft', 'blacktriangleright',
     ]);
     expect(arrowSymbols.map((entry) => entry.command)).toEqual([
       'to', 'rightarrow', 'leftarrow', 'Rightarrow', 'Leftarrow', 'leftrightarrow', 'Leftrightarrow',
@@ -166,16 +170,21 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'looparrowleft', 'looparrowright', 'Lsh', 'Rsh',
       'leftrightsquigarrow', 'rightsquigarrow', 'leadsto', 'restriction',
       'longmapsto',
+      'gets',
     ]);
     expect(miscSymbols.map((entry) => entry.command)).toEqual([
       'infty', 'partial', 'cdots', 'ldots',
       'varnothing', 'emptyset', 'forall', 'exists', 'neg', 'nabla', 'hbar',
       'ell', 'aleph', 'Re', 'Im',
       'imath', 'jmath', 'textregistered', 'TeX', 'LaTeX', 'KaTeX',
+      'complement', 'lnot', 'nexists', 'varkappa', 'digamma', 'beth', 'daleth',
+      'gimel', 'eth', 'Finv', 'Game', 'hslash', 'wp', 'angle',
+      'measuredangle', 'sphericalangle', 'Box', 'square', 'blacksquare', 'Diamond', 'lozenge',
+      'blacklozenge', 'triangle', 'triangledown', 'blacktriangle', 'blacktriangledown', 'bigstar',
     ]);
 
-    // 27 + 11 + 57 + 175 + 66 + 21 = 357（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1 + T7-B1 4 + T7-B2 4 + T7-B3 14 + T7-B4 25 + T7-B5 40 + T7-B6 47 + T7-B7 43 + T7-B8 43）。
-    expect(SYMBOLS).toHaveLength(27 + 11 + 57 + 175 + 66 + 21);
+    // 30 + 11 + 67 + 180 + 67 + 48 = 403（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1 + T7-B1 4 + T7-B2 4 + T7-B3 14 + T7-B4 25 + T7-B5 40 + T7-B6 47 + T7-B7 43 + T7-B8 43 + T7-B9 46）。
+    expect(SYMBOLS).toHaveLength(30 + 11 + 67 + 180 + 67 + 48);
   });
 
   it('registers every new command with its glyph and math class in the table', () => {
@@ -231,7 +240,5 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       expect(result.diagnostics[0]).toMatchObject({ type: 'unsupported-command', position: 0 });
     }
     expect(getSymbol('htmlClass')).toBeUndefined();
-    expect(getSymbol('land')).toBeUndefined();
-    expect(getSymbol('lor')).toBeUndefined();
   });
 });

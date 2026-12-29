@@ -86,6 +86,10 @@ export const greekLowercaseSymbols: readonly FormulaSymbolEntry[] = Object.freez
   symbolEntry('vartheta', 'ϑ', 'ord'),
   symbolEntry('varphi', '\u03C6', 'ord'), // φ U+03C6，勿与 \phi 的 ϕ U+03D5 对调
   symbolEntry('varsigma', 'ς', 'ord'),
+  // T7-B9: logic, mathematical letters, and geometry.
+  symbolEntry('omicron', '\u03BF', 'ord'), // U+03BF
+  symbolEntry('varpi', '\u03D6', 'ord'), // U+03D6
+  symbolEntry('varrho', '\u03F1', 'ord'), // U+03F1
 ]);
 
 export const greekUppercaseSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
@@ -163,6 +167,17 @@ export const binarySymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('intercal', '\u22BA', 'bin'), // U+22BA
   symbolEntry('wr', '\u2240', 'bin'), // U+2240
   symbolEntry('And', '\u0026', 'bin'), // U+0026
+  // T7-B9: logic, mathematical letters, and geometry.
+  symbolEntry('land', '\u2227', 'bin'), // U+2227
+  symbolEntry('lor', '\u2228', 'bin'), // U+2228
+  symbolEntry('bigtriangledown', '\u25BD', 'bin'), // U+25BD
+  symbolEntry('bigtriangleup', '\u25B3', 'bin'), // U+25B3
+  symbolEntry('dagger', '\u2020', 'bin'), // U+2020
+  symbolEntry('ddagger', '\u2021', 'bin'), // U+2021
+  symbolEntry('diamond', '\u22C4', 'bin'), // U+22C4
+  symbolEntry('star', '\u22C6', 'bin'), // U+22C6
+  symbolEntry('triangleleft', '\u25C3', 'bin'), // U+25C3
+  symbolEntry('triangleright', '\u25B9', 'bin'), // U+25B9
 ]);
 
 export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
@@ -352,6 +367,12 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('origof', '\u22B6', 'rel'), // U+22B6
   symbolEntry('imageof', '\u22B7', 'rel'), // U+22B7
   symbolEntry('multimap', '\u22B8', 'rel'), // U+22B8
+  // T7-B9: logic, mathematical letters, and geometry.
+  symbolEntry('because', '\u2235', 'rel'), // U+2235
+  symbolEntry('therefore', '\u2234', 'rel'), // U+2234
+  symbolEntry('supset', '\u2283', 'rel'), // U+2283
+  symbolEntry('blacktriangleleft', '\u25C0', 'rel'), // U+25C0
+  symbolEntry('blacktriangleright', '\u25B6', 'rel'), // U+25B6
 ]);
 
 export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
@@ -428,6 +449,8 @@ export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('leadsto', '\u21DD', 'rel'), // U+21DD
   symbolEntry('restriction', '\u21BE', 'rel'), // U+21BE
   symbolEntry('longmapsto', '\u27FC', 'rel'), // U+27FC
+  // T7-B9: logic, mathematical letters, and geometry.
+  symbolEntry('gets', '\u2190', 'rel'), // U+2190
 ]);
 
 export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
@@ -457,6 +480,34 @@ export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('TeX', 'TeX', 'ord'),
   symbolEntry('LaTeX', 'LaTeX', 'ord'),
   symbolEntry('KaTeX', 'KaTeX', 'ord'),
+  // T7-B9: logic, mathematical letters, and geometry.
+  symbolEntry('complement', '\u2201', 'ord'), // U+2201
+  symbolEntry('lnot', '\u00AC', 'ord'), // U+00AC
+  symbolEntry('nexists', '\u2204', 'ord'), // U+2204
+  symbolEntry('varkappa', '\u03F0', 'ord'), // U+03F0
+  symbolEntry('digamma', '\u03DD', 'ord'), // U+03DD
+  symbolEntry('beth', '\u2136', 'ord'), // U+2136
+  symbolEntry('daleth', '\u2138', 'ord'), // U+2138
+  symbolEntry('gimel', '\u2137', 'ord'), // U+2137
+  symbolEntry('eth', '\u00F0', 'ord'), // U+00F0
+  symbolEntry('Finv', '\u2132', 'ord'), // U+2132
+  symbolEntry('Game', '\u2141', 'ord'), // U+2141
+  symbolEntry('hslash', '\u210F', 'ord'), // U+210F
+  symbolEntry('wp', '\u2118', 'ord'), // U+2118
+  symbolEntry('angle', '\u2220', 'ord'), // U+2220
+  symbolEntry('measuredangle', '\u2221', 'ord'), // U+2221
+  symbolEntry('sphericalangle', '\u2222', 'ord'), // U+2222
+  symbolEntry('Box', '\u25A1', 'ord'), // U+25A1
+  symbolEntry('square', '\u25A1', 'ord'), // U+25A1
+  symbolEntry('blacksquare', '\u25A0', 'ord'), // U+25A0
+  symbolEntry('Diamond', '\u25CA', 'ord'), // U+25CA
+  symbolEntry('lozenge', '\u25CA', 'ord'), // U+25CA
+  symbolEntry('blacklozenge', '\u29EB', 'ord'), // U+29EB
+  symbolEntry('triangle', '\u25B3', 'ord'), // U+25B3
+  symbolEntry('triangledown', '\u25BD', 'ord'), // U+25BD
+  symbolEntry('blacktriangle', '\u25B2', 'ord'), // U+25B2
+  symbolEntry('blacktriangledown', '\u25BC', 'ord'), // U+25BC
+  symbolEntry('bigstar', '\u2605', 'ord'), // U+2605
 ]);
 
 export const SYMBOLS: readonly FormulaSymbolEntry[] = Object.freeze([

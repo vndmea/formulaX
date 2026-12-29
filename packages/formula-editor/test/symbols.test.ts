@@ -32,6 +32,7 @@ describe('EDITOR-005 symbol tables', () => {
       'iota', 'kappa', 'lambda', 'mu', 'nu', 'xi', 'pi', 'rho', 'sigma', 'tau',
       'upsilon', 'phi', 'chi', 'psi', 'omega',
       'varepsilon', 'vartheta', 'varphi', 'varsigma',
+      'omicron', 'varpi', 'varrho',
     ]);
     expect(greekUppercaseSymbols.map((entry) => entry.command)).toEqual([
       'Gamma', 'Delta', 'Theta', 'Lambda', 'Xi', 'Pi', 'Sigma', 'Upsilon',
@@ -46,6 +47,8 @@ describe('EDITOR-005 symbol tables', () => {
       'Cap', 'doublecap', 'Cup', 'doublecup', 'sqcap', 'sqcup', 'uplus', 'setminus',
       'smallsetminus', 'barwedge', 'doublebarwedge', 'veebar', 'curlywedge', 'curlyvee', 'lhd', 'rhd',
       'unlhd', 'unrhd', 'lessdot', 'gtrdot', 'intercal', 'wr', 'And',
+      'land', 'lor', 'bigtriangledown', 'bigtriangleup', 'dagger', 'ddagger', 'diamond',
+      'star', 'triangleleft', 'triangleright',
     ]);
     expect(relationSymbols.map((entry) => entry.command)).toEqual([
       'leq', 'geq', 'neq', 'approx', 'equiv', 'll', 'gg',
@@ -85,6 +88,7 @@ describe('EDITOR-005 symbol tables', () => {
       'vartriangleleft', 'vartriangleright', 'trianglelefteq', 'trianglerighteq', 'dashv', 'vdash', 'vDash',
       'Vdash', 'Vvdash', 'models', 'shortmid', 'shortparallel', 'origof', 'imageof',
       'multimap',
+      'because', 'therefore', 'supset', 'blacktriangleleft', 'blacktriangleright',
     ]);
     expect(arrowSymbols.map((entry) => entry.command)).toEqual([
       'to', 'rightarrow', 'leftarrow', 'Rightarrow', 'Leftarrow', 'leftrightarrow', 'Leftrightarrow',
@@ -104,20 +108,25 @@ describe('EDITOR-005 symbol tables', () => {
       'looparrowleft', 'looparrowright', 'Lsh', 'Rsh',
       'leftrightsquigarrow', 'rightsquigarrow', 'leadsto', 'restriction',
       'longmapsto',
+      'gets',
     ]);
     expect(miscSymbols.map((entry) => entry.command)).toEqual([
       'infty', 'partial', 'cdots', 'ldots',
       'varnothing', 'emptyset', 'forall', 'exists', 'neg', 'nabla', 'hbar',
       'ell', 'aleph', 'Re', 'Im',
       'imath', 'jmath', 'textregistered', 'TeX', 'LaTeX', 'KaTeX',
+      'complement', 'lnot', 'nexists', 'varkappa', 'digamma', 'beth', 'daleth',
+      'gimel', 'eth', 'Finv', 'Game', 'hslash', 'wp', 'angle',
+      'measuredangle', 'sphericalangle', 'Box', 'square', 'blacksquare', 'Diamond', 'lozenge',
+      'blacklozenge', 'triangle', 'triangledown', 'blacktriangle', 'blacktriangledown', 'bigstar',
     ]);
 
     // 阶段三 57 项 + S5-A 41 项（greekLowercase 27、greekUppercase 11、binary 9、
     // relation 18、arrow 18、misc 15）+ 5-I14 P14 38 项（binary +1、relation +30、
     // arrow +1、misc +6）+ 5-I16 T5-B2 1 项（relation +1，`\mid`）。
     // T7-B1 and T7-B2 add four relation arrows each. T7-B3 adds fourteen and T7-B4 adds twenty-five.
-    // T7-B7 adds 43 order and comparison relations.
-    expect(SYMBOLS).toHaveLength(27 + 11 + 57 + 175 + 66 + 21);
+    // T7-B7 and T7-B8 each add 43 relations. T7-B9 adds 46 logic, letter, and geometry symbols.
+    expect(SYMBOLS).toHaveLength(30 + 11 + 67 + 180 + 67 + 48);
     for (const group of symbolGroups) {
       for (const entry of group) {
         expect(SYMBOLS).toContain(entry);
@@ -197,7 +206,6 @@ describe('EDITOR-005 symbol tables', () => {
     expect(getBigOperator('sum')?.glyphScale).toBe(1.4);
     expect(getBigOperator('int')?.limitsMode).toBe('sub-sup');
 
-    expect(getSymbol('omicron')).toBeUndefined();
     expect(getSymbol('limits')).toBeUndefined();
     expect(getSymbol('nolimits')).toBeUndefined();
     expect(getSymbol('operatorname')).toBeUndefined();

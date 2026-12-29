@@ -18,7 +18,7 @@ function symbolGaps(source: string): [number, number] {
 
 export function registerSymbolAtomTests(
   cases: readonly (readonly [string, string])[],
-  mathClass: 'rel' | 'bin',
+  mathClass: 'rel' | 'bin' | 'ord',
   reference: string,
 ): void {
   it.each(cases)('imports \\%s as one symbol and preserves its spelling', (command, glyph) => {
