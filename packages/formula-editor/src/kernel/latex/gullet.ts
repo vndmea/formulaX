@@ -571,7 +571,7 @@ const EXPANDABLE_FUNCTION_COMMANDS: ReadonlySet<string> = new Set([
   'frac', 'dfrac', 'tfrac', 'binom', 'dbinom', 'tbinom', 'cfrac', 'genfrac', ...FRACTION_INFIX_COMMANDS,
   'sqrt', 'substack', 'operatorname', 'operatornamewithlimits', 'mod',
   'textcolor', 'color', 'colorbox', 'fcolorbox',
-  'begin', 'end',
+  'begin', 'end', '>', 'negmedspace', 'negthickspace', 'hspace',
 ]);
 
 /**

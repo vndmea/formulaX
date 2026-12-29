@@ -75,6 +75,8 @@ export interface FormulaLayoutBox {
   fontWeight?: number;
   children?: FormulaLayoutBox[];
   placeholderRole?: FormulaRowRole;
+  /** Editable horizontal glue may have a signed advance and no glyph. */
+  horizontalSpacing?: boolean;
   ruleY?: number;
   marks?: FormulaLayoutMark[];
   /** 宽体重音/花括号：字形按盒宽伸缩（draw 用 textLength 拉满）。 */

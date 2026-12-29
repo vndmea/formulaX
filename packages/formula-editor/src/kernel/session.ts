@@ -36,7 +36,7 @@ import type {
   FormulaLoadResult,
   FormulaRow,
   FormulaSaveResult,
-  FormulaSymbolNode,
+  FormulaNode,
   FormulaSelection,
   FormulaStructure,
 } from './types';
@@ -255,7 +255,7 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
         return { ok: true };
       }
       if (mode !== undefined) {
-        const nodes: FormulaSymbolNode[] = [];
+        const nodes: FormulaNode[] = [];
         // Skip edge whitespace without changing the source offsets used by diagnostics.
         const end = source.trimEnd().length;
         let index = source.length - source.trimStart().length;

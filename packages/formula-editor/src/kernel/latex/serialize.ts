@@ -51,7 +51,8 @@ export function serializeTextRow(row: FormulaRow, keepEdges = false): string {
     if (node.type !== 'symbol' || !isOrdinaryTextSpace(node)) return node;
     const previous = nodes[index - 1];
     // A raw space after a control word is consumed by the text lexer.
-    const followsControlWord = previous?.type === 'symbol' && /^[A-Za-z]+$/.test(previous.command ?? '');
+    const followsControlWord = (previous?.type === 'symbol' || (previous?.type === 'spacing' && !previous.length))
+      && /^[A-Za-z]+$/.test(previous.command ?? '');
     const atEdge = index === 0 || index === nodes.length - 1;
     return followsControlWord || atEdge ? { ...node, command: 'space' } : node;
   });
@@ -187,7 +188,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
     case 'cr':
       return '\\\\';
     case 'spacing':
-      return '\\' + node.command;
+      return '\\' + node.command + (node.length ? lengthArgument(node.length) : '');
     case 'frac':
       return serializeFraction(node);
     case 'radical':

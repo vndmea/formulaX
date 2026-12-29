@@ -44,7 +44,9 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
       layout = layoutFormula(doc, metrics, { fontSize, maxWidth, displayMode: options.displayMode });
       renderedDoc = doc;
       renderedWidth = maxWidth;
-      applyFormulaSvgSize(svg, layout);
+      const hasSpacing = [...rows(layout.root)].some((row) => row.children?.some((item) => item.horizontalSpacing));
+      svg.style.overflow = hasSpacing ? 'visible' : '';
+      applyFormulaSvgSize(svg, hasSpacing && layout.width < 2 ? { ...layout, width: 2 } : layout);
       const drawn = drawFormulaContent(document, layout, fontSize);
       placeholders = drawn.placeholders;
       activePlaceholder = undefined;
@@ -63,12 +65,18 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     }
     if (range) {
       const row = [...rows(layout.root)].find((box) => box.nodeId === range.row.id);
-      for (const item of row ? modelItems(row).slice(range.start, range.end) : []) {
+      const selected = row ? modelItems(row).slice(range.start, range.end) : [];
+      for (const [index, item] of selected.entries()) {
         const rect = document.createElementNS(SVG_NAMESPACE, 'rect');
-        rect.setAttribute('x', String(item.x));
-        rect.setAttribute('y', String(item.y));
-        rect.setAttribute('width', String(item.width));
-        rect.setAttribute('height', String(item.height));
+        const offset = range.start + index;
+        const line = item.horizontalSpacing && row === layout.root
+          ? layout.lines.find((candidate) => offset >= candidate.start && offset < candidate.end) : undefined;
+        const spacingY = line?.y ?? row?.y ?? item.y;
+        const spacingHeight = line?.height ?? row?.height ?? item.height;
+        rect.setAttribute('x', String(item.horizontalSpacing ? Math.min(item.x, item.x + item.width) : item.x));
+        rect.setAttribute('y', String(item.horizontalSpacing ? spacingY : item.y));
+        rect.setAttribute('width', String(item.horizontalSpacing ? Math.abs(item.width) || 1 : item.width));
+        rect.setAttribute('height', String(item.horizontalSpacing ? spacingHeight : item.height));
         rect.setAttribute('fill', 'rgba(37, 99, 235, 0.18)');
         rect.setAttribute('data-fx-role', 'selection');
         highlights.appendChild(rect);
@@ -88,7 +96,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     }
     const lineIndex = row === current.root ? lineForOffset(current, selection.offset) : -1;
     const visualLine = current.lines[lineIndex];
-    const x = offsetX(row, selection.offset, visualLine?.start ?? 0);
+    const x = offsetX(row, selection.offset, visualLine);
     const y = visualLine?.y ?? row.y;
     return createSvgLine(document, x, y, x, y + (visualLine?.height ?? row.height), '#2563eb', 'caret');
   }
@@ -123,7 +131,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     }
     if (best !== layout.root) {
       affinity = undefined;
-      return { rowId: best.nodeId, offset: offsetNearX(best, point.x) };
+      return { rowId: best.nodeId, offset: offsetNearX(best, point.x, undefined, point.y) };
     }
     const lineIndex = nearestVisualLine(layout.lines, point.y);
     const line = layout.lines[lineIndex];
@@ -134,7 +142,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
         return { rowId: lastCell.nodeId, offset: modelItems(lastCell).length };
       }
     }
-    const offset = offsetNearX(best, point.x, line);
+    const offset = offsetNearX(best, point.x, line, point.y);
     affinity = { offset, line: lineIndex };
     return { rowId: best.nodeId, offset };
   }
@@ -169,7 +177,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     if (!target) {
       return null;
     }
-    const x = offsetX(layout.root, selection.offset, layout.lines[currentLine].start);
+    const x = offsetX(layout.root, selection.offset, layout.lines[currentLine]);
     const offset = offsetNearX(layout.root, x, target);
     affinity = { offset, line: index };
     return { rowId: selection.rowId, offset };
@@ -239,18 +247,41 @@ function alignmentLineEnd(
   return undefined;
 }
 
-function offsetX(row: FormulaLayoutBox, offset: number, start: number): number {
-  if (offset <= start) {
-    return row.x;
-  }
-  const item = modelItems(row)[offset - 1];
-  return item ? item.x + item.width : row.x;
+function offsetX(row: FormulaLayoutBox, offset: number, line?: FormulaVisualLine): number {
+  const items = modelItems(row);
+  const start = line?.start ?? 0;
+  const item = items[offset - 1];
+  if (offset > start && item) return item.x + item.width;
+  return lineOriginX(row, items, start, line?.end ?? items.length);
 }
 
-function offsetNearX(row: FormulaLayoutBox, x: number, visualLine?: FormulaVisualLine): number {
+function lineOriginX(row: FormulaLayoutBox, items: FormulaLayoutBox[], start: number, end: number): number {
+  return items.slice(start, end).some((item) => item.horizontalSpacing && item.width < 0) ? items[start].x : row.x;
+}
+
+function offsetNearX(row: FormulaLayoutBox, x: number, visualLine?: FormulaVisualLine, y?: number): number {
   const items = modelItems(row);
   const start = visualLine?.start ?? 0;
   const end = visualLine?.end ?? items.length;
+  if (items.slice(start, end).some((item) => item.horizontalSpacing)) {
+    for (let index = end - 1; index >= start; index -= 1) {
+      const item = items[index];
+      if (item.height > 0 && !item.horizontalSpacing && x >= item.x && x <= item.x + item.width
+        && (y === undefined || (y >= item.y && y <= item.y + item.height))) {
+        return x <= item.x + item.width / 2 ? index : index + 1;
+      }
+    }
+    let nearest = start;
+    let distance = Math.abs(lineOriginX(row, items, start, end) - x);
+    for (let index = start; index < end; index += 1) {
+      const nextDistance = Math.abs(items[index].x + items[index].width - x);
+      if (nextDistance < distance) {
+        distance = nextDistance;
+        nearest = index + 1;
+      }
+    }
+    return nearest;
+  }
   for (let index = start; index < end; index += 1) {
     if (x < items[index].x + items[index].width / 2) {
       return index;

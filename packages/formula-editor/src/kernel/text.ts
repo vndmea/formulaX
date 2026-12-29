@@ -1,7 +1,8 @@
 import { readCharCode } from './char-code';
 import type { SymbolScanResult } from './char-code';
+import { readHorizontalSpacing } from './horizontal-spacing';
 import { createCommandSymbol, createSymbol } from './nodes';
-import type { FormulaNode, FormulaSymbolNode, TextFontCommand } from './types';
+import type { FormulaNode, FormulaSpacingNode, FormulaSymbolNode, TextFontCommand } from './types';
 
 /**
  * 文本模式命令注册表（7 条）。
@@ -114,12 +115,14 @@ export function readTextAtom(
   source: string,
   offset: number,
   mode: 'literal' | 'latex' | 'paste',
-): SymbolScanResult | undefined {
+): SymbolScanResult | { node: FormulaSpacingNode; end: number } | undefined {
   const glyph = source[offset];
   if (isTextCharacter(glyph)) {
     return { node: createSymbol(glyph), end: offset + 1 };
   }
   if (mode === 'literal') return undefined;
+  const spacing = readHorizontalSpacing(source, offset, mode);
+  if (spacing) return spacing;
   if (glyph === '\\') {
     const escaped = source[offset + 1] ?? '';
     if (isEscapedTextCharacter(escaped)) {

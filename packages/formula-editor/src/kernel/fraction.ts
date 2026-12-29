@@ -51,17 +51,28 @@ type ReadLength =
   | { error: number; message: string };
 
 export function readFractionLength(text: string, complete: boolean): ReadLength {
+  return readTexLength(text, complete, 'fraction');
+}
+
+export function readTexLength(
+  text: string,
+  complete: boolean,
+  kind: 'fraction' | 'spacing',
+  units?: 'mu' | 'non-mu',
+): ReadLength {
   const number = DECIMAL.exec(text);
-  if (!number) return { error: 0, message: 'expected a decimal fraction length' };
+  if (!number) return { error: 0, message: 'expected a decimal ' + kind + ' length' };
 
   const trailing = text.slice(number[0].length);
   const unitStart = number[0].length + ASCII_SPACE.exec(trailing)![0].length;
   const unit = text.slice(unitStart, unitStart + 2);
-  if (!isLengthUnit(unit)) return { error: unitStart, message: 'expected a supported fraction length unit' };
+  if (!isLengthUnit(unit) || (units && (unit === 'mu') !== (units === 'mu'))) {
+    return { error: unitStart, message: 'expected a supported ' + kind + ' length unit' };
+  }
 
   const consumed = unitStart + 2;
   const end = consumed + ASCII_SPACE.exec(text.slice(consumed))![0].length;
-  if (complete && end < text.length) return { error: end, message: 'unexpected text after fraction length' };
+  if (complete && end < text.length) return { error: end, message: 'unexpected text after ' + kind + ' length' };
 
   const [, sign, magnitude] = number;
   const [whole, fraction = ''] = magnitude.split('.');
@@ -72,16 +83,23 @@ export function readFractionLength(text: string, complete: boolean): ReadLength 
   const value = Number(decimal);
   const coefficient = normalizeLength(value, unit);
   if (!Number.isFinite(coefficient) || Math.abs(coefficient) > MAX_LENGTH_COEFFICIENT || (!zero && coefficient === 0)) {
-    return { error: 0, message: 'fraction length is outside the supported range' };
+    return { error: 0, message: kind + ' length is outside the supported range' };
   }
   return { length: { decimal, unit, coefficient }, consumed };
 }
 
 export function fractionRuleWidth(length: FractionLength, rootSize: number, localSize: number): number {
-  const { coefficient, unit } = length;
-  if (coefficient <= 0) return 0;
-  const size = isAbsoluteUnit(unit) ? rootSize : localSize;
+  return length.coefficient <= 0 ? 0 : texLengthPixels(length, rootSize, localSize);
+}
+
+export function texLengthPixels(length: FractionLength, rootSize: number, localSize: number): number {
+  return scaleSpacingEm(length.coefficient, isAbsoluteUnit(length.unit) ? rootSize : localSize);
+}
+
+export function scaleSpacingEm(coefficient: number, size: number): number {
+  if (coefficient === 0) return 0;
+  const magnitude = Math.abs(coefficient);
   const limit = Number.MAX_SAFE_INTEGER;
-  if (size >= limit / coefficient) return limit;
-  return Math.max(Number.MIN_VALUE, coefficient * size);
+  const pixels = size >= limit / magnitude ? limit : Math.max(Number.MIN_VALUE, magnitude * size);
+  return Math.sign(coefficient) * pixels;
 }

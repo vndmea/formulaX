@@ -172,13 +172,17 @@ export type MatrixHline = 'hline' | 'hdashline';
 export type MatrixRowSeparator = 'linebreak' | 'cr';
 
 /** 显式间距命令：\, \: \; \! \quad \qquad \enspace（单字符为 ',', ':', ';', '!'）。 */
-export type SpacingCommand = ',' | ':' | ';' | '!' | 'quad' | 'qquad' | 'enspace';
+export type SpacingCommand =
+  | ',' | ':' | ';' | '!' | 'quad' | 'qquad' | 'enspace'
+  | ' ' | '>' | 'space' | 'nobreakspace' | 'negmedspace' | 'negthickspace'
+  | 'kern' | 'mkern' | 'mskip' | 'hskip' | 'hspace';
 
 /** 显式间距原子：无字形、宽度为显式间距，占用位置但优先于六类自动间距。 */
 export interface FormulaSpacingNode {
   type: 'spacing';
   id: FormulaNodeId;
   command: SpacingCommand;
+  length?: FractionLength;
 }
 
 /**

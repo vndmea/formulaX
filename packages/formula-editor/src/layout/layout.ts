@@ -1,5 +1,6 @@
 import { getChildRows } from '../kernel/nodes';
-import { fractionRuleWidth } from '../kernel/fraction';
+import { fractionRuleWidth, scaleSpacingEm, texLengthPixels } from '../kernel/fraction';
+import { getHorizontalSpacing } from '../kernel/horizontal-spacing';
 import { getSpacing } from '../kernel/spacing';
 import { getDelimiter, getSizeCommand, SIZE_TO_MAX_HEIGHT_EM } from '../kernel/delimiters';
 import { getText } from '../kernel/text';
@@ -139,22 +140,74 @@ function layoutRow(
   let ascent = 0;
   let descent = 0;
   let y = 0;
+  let left = 0;
+  let right = width;
+  let hasNegativeGlue = false;
+  let noBreakEnd = -1;
   const lineGap = fontSize * 0.25;
 
+  function gapBefore(index: number): number {
+    const previous = nodes[index - 1];
+    const current = nodes[index];
+    if (textStyle || previous.type === 'spacing' || current.type === 'spacing') return 0;
+    const middleGap = middleHeight === undefined ? undefined : middleGapEm(previous, current);
+    const leftClass = demotedBinaries.has(index - 1) ? 'ord' : rightMathClassOfNode(previous);
+    const rightClass = demotedBinaries.has(index) ? 'ord' : leftMathClassOfNode(current);
+    return (middleGap ?? mathRowGapEm(previous, current, leftClass, rightClass, scriptStyle)) * fontSize;
+  }
+
+  function trailingGap(index: number): number {
+    const current = nodes[index];
+    if (textStyle || current.type !== 'symbol' || !isLowEllipsisCommand(current.command)) return 0;
+    const next = nodes[index + 1];
+    return (next === undefined ? hasClosingDelimiter : closesLowEllipsis(next)) ? fontSize / 6 : 0;
+  }
+
+  function groupEnd(index: number): number {
+    let end = index;
+    while (end + 1 < nodes.length && nodes[end + 1].type !== 'cr'
+      && (isNoBreakSpace(nodes[end]) || isNoBreakSpace(nodes[end + 1]))) end += 1;
+    return end;
+  }
+
+  function fits(index: number, end: number): boolean {
+    let cursor = width;
+    let min = left;
+    let max = right;
+    for (let itemIndex = index; itemIndex <= end; itemIndex += 1) {
+      const item = items[itemIndex];
+      if (itemIndex > index) cursor += gapBefore(itemIndex);
+      min = Math.min(min, cursor, cursor + item.width);
+      max = Math.max(max, cursor, cursor + item.width);
+      cursor += item.width + trailingGap(itemIndex);
+    }
+    return Math.max(max, cursor) - min <= maxWidth;
+  }
+
   function finishLine(end: number): void {
+    if (ascent + descent === 0 && items.slice(start, end).some((item) => item.horizontalSpacing)) {
+      ascent = Math.min(Number.MAX_SAFE_INTEGER, fontSize * 1.25) / 2;
+      descent = ascent;
+    }
     const height = ascent + descent;
+    const shift = hasNegativeGlue ? -Math.min(left, width) : 0;
     for (let index = start; index < end; index += 1) {
+      items[index].x += shift;
       items[index].y = y + ascent - items[index].ascent;
     }
+    if (items[end]?.kind === 'cr') items[end].x += shift;
     lines.push({ start, end, y, height });
     if (start === 0) {
       box.ascent = ascent;
     }
-    box.width = Math.max(box.width, width);
+    box.width = Math.max(box.width, hasNegativeGlue ? Math.max(right, width) + shift : width);
     box.height = y + height;
     y = box.height + lineGap;
     start = end;
     width = 0;
+    left = 0;
+    right = 0;
+    hasNegativeGlue = false;
     ascent = 0;
     descent = 0;
   }
@@ -173,42 +226,33 @@ function layoutRow(
       start = index + 1;
       continue;
     }
-    if (index > start) {
-      // 原子间距（EDITOR-005）：行首不加，换行后的行首同样不加。
-      // 间距按「前项右缘类 × 后项左缘类」取值：定界符组左缘是开符号
-      // （op|open=0，如 `\sin(x)` 紧贴）、右缘是闭符号（close|bin=2/9）。
-      // 显式间距原子自带间距：任一侧为 spacing 时禁用自动间距（EDITOR-008）。
-      // 文本模式（textStyle 在场）不加任何自动间距——空格为字面空白，
-      // 连字符等标点也不得套用 bin 类间距（\text{a-b} 无间隙）。
-      const previous = nodes[index - 1];
-      if (!textStyle && previous.type !== 'spacing' && current.type !== 'spacing') {
-        // T5-B1：`\middle` 两侧各 0.05em（KaTeX lspace/rspace="0.05em"）。
-        // 仅在两遍布局的第二遍（middleHeight 在场 = 本 \left 组 body）生效：
-        // 边界内（\frac/矩阵/嵌套组）与 `\middle.` 不加（KaTeX 0em），
-        // 显式 spacing 原子已由上面的守卫让位（防叠加）。
-        const middleGap = middleHeight === undefined ? undefined : middleGapEm(previous, current);
-        const leftClass = demotedBinaries.has(index - 1) ? 'ord' : rightMathClassOfNode(previous);
-        const rightClass = demotedBinaries.has(index) ? 'ord' : leftMathClassOfNode(current);
-        width += (middleGap ?? mathRowGapEm(previous, current, leftClass, rightClass, scriptStyle)) * fontSize;
+    if (index > start) width += gapBefore(index);
+    const negativeGlue = item.horizontalSpacing === true && item.width < 0;
+    if (index > noBreakEnd) {
+      noBreakEnd = maxWidth === Number.POSITIVE_INFINITY ? index : groupEnd(index);
+      const measureBounds = hasNegativeGlue || negativeGlue || noBreakEnd > index;
+      if (index > start && (measureBounds
+        ? !fits(index, noBreakEnd)
+        : width + item.width > maxWidth)) {
+        finishLine(index);
       }
-    }
-    if (index > start && width + item.width > maxWidth) {
-      finishLine(index);
     }
     item.x = width;
     width += item.width;
-    if (!textStyle && current.type === 'symbol' && isLowEllipsisCommand(current.command)) {
-      const next = nodes[index + 1];
-      if (next === undefined ? hasClosingDelimiter : closesLowEllipsis(next)) {
-        width += fontSize / 6;
-      }
-    }
+    hasNegativeGlue ||= negativeGlue;
+    left = Math.min(left, item.x, width);
+    right = Math.max(right, item.x, width);
+    width += trailingGap(index);
     ascent = Math.max(ascent, item.ascent);
     descent = Math.max(descent, item.height - item.ascent);
   }
   finishLine(items.length);
   box.children = items;
   return { box, lines };
+}
+
+function isNoBreakSpace(node: FormulaNode): boolean {
+  return node.type === 'spacing' && node.command === 'nobreakspace';
 }
 
 function isLowEllipsisCommand(command: string | undefined): boolean {
@@ -415,8 +459,17 @@ function layoutNode(
   }
   if (node.type === 'spacing') {
     // 显式间距原子：无字形、零高度，宽度 = 显式间距 em × 字号。
-    const em = getSpacing(node.command)?.em ?? 0;
-    return { ...box, width: em * fontSize };
+    const horizontal = getHorizontalSpacing(node.command);
+    if (!horizontal) return { ...box, width: (getSpacing(node.command)?.em ?? 0) * fontSize };
+    if (node.length) {
+      return { ...box, horizontalSpacing: true, width: texLengthPixels(node.length, rootFontSize, fontSize) };
+    }
+    if (textStyle && horizontal.text === 'space') {
+      const text = metrics.measureText(' ', { fontSize, ...textStyle });
+      return { ...box, horizontalSpacing: true, ...text, ascent: text.height / 2 };
+    }
+    const em = textStyle && typeof horizontal.text === 'number' ? horizontal.text : horizontal.em ?? 0;
+    return { ...box, horizontalSpacing: true, width: scaleSpacingEm(em, fontSize) };
   }
   if (node.type === 'accent') {
     // 重音：base 整字号布好，字形与定位由 accent 模块完成（宽体字形随 base 拉满）。

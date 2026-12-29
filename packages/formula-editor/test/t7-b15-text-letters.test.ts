@@ -117,13 +117,18 @@ describe('T7-B15 whitespace, macros and diagnostics', () => {
     ['\\text{x{a}}', 'invalid-character', 7],
     ['\\text{A\u030A}', 'invalid-character', 7], // U+030A combining ring
     ['\\text{a\u030A}', 'invalid-character', 7],
-    ['\\text{\\ }', 'unsupported-command', 6],
     ['\\text{\\textcopyright}', 'unsupported-command', 6],
     ['\\TextOrMath{a}{b}', 'unsupported-command', 0],
-    ['\\space', 'unsupported-command', 0],
     ['\\colorbox{red}{\\space}', 'unsupported-command', 15],
   ])('keeps the first original offset for %s', (source, type, position) => {
     expect(parseLatex(source)).toMatchObject({ ok: false, diagnostics: [{ type, position }] });
+  });
+
+  // T7-B20 enables control space in text and \space in math. The color box still uses literal text.
+  it.each(['\\text{\\ }', '\\space'])('preserves the explicit space enabled by T7-B20 in %s', (source) => {
+    const result = parseLatex(source);
+    if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
+    expect(serializeFormulaDoc(result.doc)).toBe(source);
   });
 
   it('copies and re-pastes visible whitespace, and rejects invalid paste or import atomically', () => {
@@ -139,7 +144,7 @@ describe('T7-B15 whitespace, macros and diagnostics', () => {
     const range = session.getSelection();
     for (const [bad, position] of [
       ['  \\aeb', 2], ['\\ae \t\r\n\\frac{1}{2}', 7], [' a   {x}', 5], ['A\u030A', 1],
-      ['\\newcommand{\\ae}{X}', 0], ['\\ ', 0],
+      ['\\newcommand{\\ae}{X}', 0], ['\\>', 0],
     ] as const) {
       expect(session.pasteLatex(bad)).toMatchObject({
         ok: false, diagnostics: [{ type: 'invalid-character', position }],

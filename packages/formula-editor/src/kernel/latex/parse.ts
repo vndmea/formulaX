@@ -14,6 +14,7 @@ import {
 import { getDelimiter, getSizeCommand } from '../delimiters';
 import { getBigOperator, getFunctionAtom, getSymbol } from '../symbols';
 import { getSpacing } from '../spacing';
+import { readHorizontalSpacing } from '../horizontal-spacing';
 import { isMathClassCommand } from '../math-class';
 import { getAccent, getOverUnder } from '../accents';
 import { foldTextAtoms, getText, readTextAtom } from '../text';
@@ -448,6 +449,15 @@ export function parseLatex(source: string): ParseLatexResult {
         const text = getText(command);
         if (text) {
           return { type: 'text', id: createNodeId('text'), command: text.command, content: parseTextContent(true) };
+        }
+        const horizontal = readHorizontalSpacing(src, start, 'math');
+        if (horizontal) {
+          if ('diagnostic' in horizontal) {
+            const { type, position, message } = horizontal.diagnostic;
+            throw new ParseError(type, position, message);
+          }
+          cursor = horizontal.end;
+          return horizontal.node;
         }
         const spacing = getSpacing(command);
         if (spacing) {
