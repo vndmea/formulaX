@@ -39,6 +39,7 @@ describe('EDITOR-005 symbol tables', () => {
       'Phi', 'Psi', 'Omega',
     ]);
     expect(binarySymbols.map((entry) => entry.command)).toEqual([
+      'bmod',
       'times', 'div', 'cdot', 'pm', 'mp', 'cap', 'cup', 'wedge', 'vee',
       'minuso',
       'ast', 'bullet', 'circ', 'bigcirc', 'centerdot', 'dotplus', 'odot', 'ominus',
@@ -59,6 +60,7 @@ describe('EDITOR-005 symbol tables', () => {
       'mid',
       'prec', 'succ',
       // 5-I14（P14）冒号关系族 13 条
+      'ratio', 'vcentcolon', 'approxcolon', 'approxcoloncolon', 'simcolon', 'simcoloncolon',
       'dblcolon', 'coloneqq', 'coloneq', 'eqqcolon', 'eqcolon',
       'colonapprox', 'colonsim', 'Coloneqq', 'Coloneq', 'Eqqcolon',
       'Eqcolon', 'Colonapprox', 'Colonsim',
@@ -112,7 +114,7 @@ describe('EDITOR-005 symbol tables', () => {
       'gets',
     ]);
     expect(miscSymbols.map((entry) => entry.command)).toEqual([
-      '#', '$', '%', '&', '_', 'cdotp', 'ldotp', 'copyright',
+      '#', '$', '%', '&', '_', 'cdotp', 'ldotp', 'colon', 'dots', 'dotsc', 'dotso', 'vdots', 'lq', 'copyright',
       'infty', 'partial', 'cdots', 'ldots',
       'varnothing', 'emptyset', 'forall', 'exists', 'neg', 'nabla', 'hbar',
       'ell', 'aleph', 'Re', 'Im',
@@ -133,7 +135,8 @@ describe('EDITOR-005 symbol tables', () => {
     // T7-B1 and T7-B2 add four relation arrows each. T7-B3 adds fourteen and T7-B4 adds twenty-five.
     // T7-B7 and T7-B8 each add 43 relations. T7-B9 adds 46 logic, letter, and geometry symbols.
     // T7-B14 adds two relations and seven miscellaneous symbols.
-    expect(SYMBOLS).toHaveLength(30 + 11 + 67 + 182 + 67 + 85);
+    // T7-B16 adds one binary, six relation and six miscellaneous symbols.
+    expect(SYMBOLS).toHaveLength(30 + 11 + 68 + 188 + 67 + 91);
     for (const group of symbolGroups) {
       for (const entry of group) {
         expect(SYMBOLS).toContain(entry);
@@ -156,6 +159,7 @@ describe('EDITOR-005 symbol tables', () => {
     const multiCodepointAllowlist = new Set([
       ':−', ':≈', ':∼', '∷=', '∷−', '=∷', '−∷', '∷≈', '∷∼',
       'TeX', 'LaTeX', 'KaTeX',
+      '\u2248\u003A', '\u2248\u003A\u003A', '\u223C\u003A', '\u223C\u003A\u003A', 'mod',
     ]);
     for (const entry of SYMBOLS) {
       const codepoints = [...entry.glyph];

@@ -10,9 +10,9 @@ import {
 } from './nodes';
 import { getBigOperator, getFunctionAtom, getSymbol } from './symbols';
 import { getDelimiter, getSizeCommand } from './delimiters';
-import { createTextSymbol, isTextInputCharacter } from './text';
+import { createTextSymbol, isTextCharacter, isTextInputCharacter } from './text';
 import { isMatrixEnv } from './matrix-env';
-import { clampSelection, findRowEntry, getSelectionRange, isTextSelection, updateRow } from './selection';
+import { clampSelection, findRowEntry, getSelectionRange, textSelectionMode, updateRow } from './selection';
 import type {
   FormulaCaretSelection,
   FormulaCommandResult,
@@ -56,17 +56,16 @@ export function insertTextAtSelection(
   }
   // 文本模式内容行：光标在 text 节点的 content 槽内时，按文本字面集键入
   // （含空格、! ? , 等数学模式不可键入的字面），而非数学字面集（EDITOR-008 文本条目）。
-  const textMode = isTextSelection(doc, selection);
-  const valid = textMode
-    ? characters.every(isTextInputCharacter)
-    : characters.every(isFormulaCharacter);
-  if (!valid) {
+  const mode = textSelectionMode(doc, selection);
+  const isCharacter = mode === 'text' ? isTextInputCharacter
+    : mode === 'colorBox' ? isTextCharacter : isFormulaCharacter;
+  if (!characters.every(isCharacter)) {
     return { doc, selection, changed: false };
   }
   return replaceSelection(
     doc,
     selection,
-    characters.map(textMode ? createTextSymbol : createTypedSymbol),
+    characters.map(mode ? createTextSymbol : createTypedSymbol),
   );
 }
 
@@ -85,7 +84,7 @@ export function insertStructureAtSelection(
   const caret = clampSelection(doc, selection);
   const range = getSelectionRange(doc, selection);
   const row = range?.row ?? findRowEntry(doc.root, caret.rowId)?.row;
-  if (!row || isTextSelection(doc, { rowId: row.id, offset: 0 })) {
+  if (!row || textSelectionMode(doc, { rowId: row.id, offset: 0 })) {
     return { doc, selection, changed: false };
   }
   const start = range?.start ?? caret.offset;

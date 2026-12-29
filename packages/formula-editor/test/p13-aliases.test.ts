@@ -184,9 +184,12 @@ describe('P13 aliases: font family', () => {
 });
 
 describe('P13 aliases: boundaries', () => {
-  it('keeps \\lq and \\rq unsupported (not aliases)', () => {
-    expect(parseLatex('\\lq').ok).toBe(false);
-    expect(parseLatex('\\rq').ok).toBe(false);
+  it('preserves T7-B16 quote spelling instead of expanding the commands as aliases', () => {
+    expect(save('\\lq')).toBe('\\lq');
+    expect(save('x\\rq')).toBe('x\\rq');
+    expect(parseLatex('\\rq')).toMatchObject({
+      ok: false, diagnostics: [{ type: 'missing-base', position: 0 }],
+    });
   });
 
   it('keeps the existing zero-arg builtins working', () => {

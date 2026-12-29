@@ -62,6 +62,10 @@ export interface FormulaLayoutBox {
   width: number;
   height: number;
   text?: string;
+  /** Vertical glyph center in box coordinates when the box reserves extra ascent. */
+  textY?: number;
+  /** Centers of the individually positioned glyphs in one text atom. */
+  glyphs?: readonly { text: string; x: number; y: number }[];
   fontSize?: number;
   fontStyle?: 'italic' | 'normal';
   /** 字体族覆盖（文本模式），缺省时 draw 用公式正文 FORMULA_FONT_FAMILY。 */

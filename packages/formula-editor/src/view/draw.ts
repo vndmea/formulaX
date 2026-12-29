@@ -91,8 +91,7 @@ function appendBox(
     // T5-A：`\big.` 等空字形定界符的 box.text 保持 undefined，不产出空 `<text>`。
     const text = document.createElementNS(SVG_NAMESPACE, 'text');
     text.setAttribute('x', String(box.width / 2));
-    text.setAttribute('y', String(box.height / 2));
-    text.setAttribute('dy', '0.1em');
+    text.setAttribute('y', String(box.textY ?? box.height / 2));
     text.setAttribute('text-anchor', 'middle');
     text.setAttribute('dominant-baseline', 'middle');
     text.setAttribute('font-size', String(box.fontSize ?? fontSize));
@@ -110,7 +109,19 @@ function appendBox(
       text.setAttribute('style', 'text-shadow: ' + shadow);
     }
     text.setAttribute('fill', ink);
-    text.textContent = box.text ?? '';
+    if (box.glyphs) {
+      for (const glyph of box.glyphs) {
+        const part = document.createElementNS(SVG_NAMESPACE, 'tspan');
+        part.setAttribute('x', String(glyph.x));
+        part.setAttribute('y', String(glyph.y));
+        part.setAttribute('dy', '0.1em');
+        part.textContent = glyph.text;
+        text.appendChild(part);
+      }
+    } else {
+      text.setAttribute('dy', '0.1em');
+      text.textContent = box.text;
+    }
     if (box.stretch) {
       // 宽体重音/花括号：按盒宽拉伸字形（spacingAndGlyphs 使单字形也可拉满）。
       text.setAttribute('textLength', String(box.width));

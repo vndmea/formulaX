@@ -1,5 +1,5 @@
 import { createKernelSession } from './kernel/session';
-import { isTextSelection } from './kernel/selection';
+import { textSelectionMode } from './kernel/selection';
 import { serializeFormulaDoc } from './kernel/latex/serialize';
 import type {
   FormulaCaretSelection,
@@ -328,7 +328,8 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
 
   function insertInput(text: string): void {
     feedback.textContent = '';
-    if (text === '_' && isTextSelection(session.getDoc(), session.getSelection())) {
+    const mode = textSelectionMode(session.getDoc(), session.getSelection());
+    if (mode === 'colorBox' || (mode === 'text' && text === '_')) {
       commitText(text, true);
     } else if (text === '(' || text === '[') {
       session.insertStructure({ type: 'delimiters', open: text });

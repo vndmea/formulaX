@@ -101,6 +101,7 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'Phi', 'Psi', 'Omega',
     ]);
     expect(binarySymbols.map((entry) => entry.command)).toEqual([
+      'bmod',
       'times', 'div', 'cdot', 'pm', 'mp', 'cap', 'cup', 'wedge', 'vee',
       'minuso',
       'ast', 'bullet', 'circ', 'bigcirc', 'centerdot', 'dotplus', 'odot', 'ominus',
@@ -121,6 +122,7 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'mid',
       'prec', 'succ',
       // 5-I14（P14）冒号关系族 13 条
+      'ratio', 'vcentcolon', 'approxcolon', 'approxcoloncolon', 'simcolon', 'simcoloncolon',
       'dblcolon', 'coloneqq', 'coloneq', 'eqqcolon', 'eqcolon',
       'colonapprox', 'colonsim', 'Coloneqq', 'Coloneq', 'Eqqcolon',
       'Eqcolon', 'Colonapprox', 'Colonsim',
@@ -174,7 +176,7 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'gets',
     ]);
     expect(miscSymbols.map((entry) => entry.command)).toEqual([
-      '#', '$', '%', '&', '_', 'cdotp', 'ldotp', 'copyright',
+      '#', '$', '%', '&', '_', 'cdotp', 'ldotp', 'colon', 'dots', 'dotsc', 'dotso', 'vdots', 'lq', 'copyright',
       'infty', 'partial', 'cdots', 'ldots',
       'varnothing', 'emptyset', 'forall', 'exists', 'neg', 'nabla', 'hbar',
       'ell', 'aleph', 'Re', 'Im',
@@ -191,7 +193,8 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
 
     // 30 + 11 + 67 + 180 + 67 + 77 = 432（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1 + T7-B1 4 + T7-B2 4 + T7-B3 14 + T7-B4 25 + T7-B5 40 + T7-B6 47 + T7-B7 43 + T7-B8 43 + T7-B9 46 + T7-B10 29）。
     // T7-B14 adds two relations and seven miscellaneous symbols.
-    expect(SYMBOLS).toHaveLength(30 + 11 + 67 + 182 + 67 + 85);
+    // T7-B16 adds one binary, six relation and six miscellaneous symbols.
+    expect(SYMBOLS).toHaveLength(30 + 11 + 68 + 188 + 67 + 91);
   });
 
   it('registers every new command with its glyph and math class in the table', () => {

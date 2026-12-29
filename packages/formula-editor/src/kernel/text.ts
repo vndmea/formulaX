@@ -84,10 +84,17 @@ const TEXT_WORDS: ReadonlyMap<string, string> = new Map([
   ['AA', '\u00C5'], // U+00C5 LATIN CAPITAL LETTER A WITH RING ABOVE
   ['aa', '\u00E5'], // U+00E5 LATIN SMALL LETTER A WITH RING ABOVE
   ['copyright', '\u00A9'], // U+00A9 COPYRIGHT SIGN
+  ['lq', '\u2018'], // U+2018 LEFT SINGLE QUOTATION MARK
+  ['rq', '\u2019'], // U+2019 RIGHT SINGLE QUOTATION MARK
+  ['dots', '\u2026'], // U+2026 HORIZONTAL ELLIPSIS
+  ['dotsc', '\u2026'], // U+2026 HORIZONTAL ELLIPSIS
+  ['dotso', '\u2026'], // U+2026 HORIZONTAL ELLIPSIS
+  ['vdots', '\u22EE'], // U+22EE VERTICAL ELLIPSIS
   ['space', ' '],
 ]);
 const TEXT_WORD_BY_GLYPH: ReadonlyMap<string, string> = new Map(
-  Array.from(TEXT_WORDS, ([command, glyph]) => [glyph, command] as const).filter(([glyph]) => glyph !== ' '),
+  Array.from(TEXT_WORDS, ([command, glyph]) => [glyph, command] as const)
+    .filter(([, command]) => command !== 'space' && command !== 'dotsc' && command !== 'dotso'),
 );
 const TEXT_CONTROL_WORD = /^\\([A-Za-z]+)[ \t\r\n]*/;
 

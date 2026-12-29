@@ -107,6 +107,7 @@ export const greekUppercaseSymbols: readonly FormulaSymbolEntry[] = Object.freez
 ]);
 
 export const binarySymbols: readonly FormulaSymbolEntry[] = Object.freeze([
+  symbolEntry('bmod', 'mod', 'bin'),
   symbolEntry('times', '×', 'bin'),
   symbolEntry('div', '÷', 'bin'),
   symbolEntry('cdot', '\u22C5', 'bin'), // ⋅ U+22C5 DOT OPERATOR，非 · U+00B7 MIDDLE DOT
@@ -207,6 +208,12 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('prec', '≺', 'rel'),
   symbolEntry('succ', '≻', 'rel'),
   // 5-I14（P14）冒号关系族（mathrel 语义；MathML 支为 \char 序列，macros.ts:670-718）：
+  symbolEntry('ratio', '\u003A', 'rel'), // U+003A
+  symbolEntry('vcentcolon', '\u003A', 'rel'), // U+003A
+  symbolEntry('approxcolon', '\u2248\u003A', 'rel'), // U+2248 U+003A
+  symbolEntry('approxcoloncolon', '\u2248\u003A\u003A', 'rel'), // U+2248 U+003A U+003A
+  symbolEntry('simcolon', '\u223C\u003A', 'rel'), // U+223C U+003A
+  symbolEntry('simcoloncolon', '\u223C\u003A\u003A', 'rel'), // U+223C U+003A U+003A
   symbolEntry('dblcolon', '∷', 'rel'), // U+2237
   symbolEntry('coloneqq', '≔', 'rel'), // ≔
   symbolEntry('coloneq', ':−', 'rel'), // U+003A U+2212
@@ -463,6 +470,12 @@ export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('_', '\u005F', 'ord'), // U+005F LOW LINE
   symbolEntry('cdotp', '\u22C5', 'punct'), // U+22C5 DOT OPERATOR
   symbolEntry('ldotp', '\u002E', 'punct'), // U+002E FULL STOP
+  symbolEntry('colon', '\u003A', 'punct'), // U+003A
+  symbolEntry('dots', '\u2026', 'ord'), // U+2026 by default, U+22EF before certain atoms
+  symbolEntry('dotsc', '\u2026', 'ord'), // U+2026
+  symbolEntry('dotso', '\u2026', 'ord'), // U+2026
+  symbolEntry('vdots', '\u22EE', 'ord'), // U+22EE
+  symbolEntry('lq', '\u2018', 'ord'), // U+2018
   symbolEntry('copyright', '\u00A9', 'ord'), // U+00A9 COPYRIGHT SIGN
   symbolEntry('infty', '∞', 'ord'),
   symbolEntry('partial', '∂', 'ord'),

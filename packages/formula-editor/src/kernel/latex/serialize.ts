@@ -1,5 +1,5 @@
 import type { FormulaDoc, FormulaNode, FormulaRow } from '../types';
-import { canAttachScript } from '../nodes';
+import { canAttachScript, isPostfixPrime } from '../nodes';
 import { getFunctionAtom } from '../symbols';
 import { getOverUnder } from '../accents';
 import { foldTextAtoms, foldTextWhitespace, isOrdinaryTextSpace } from '../text';
@@ -65,6 +65,8 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
         return node.literal;
       }
       // 命令式符号保留原始拼写（\to 与 \rightarrow 同字形不同命令）。
+      // A detached prime (for example, copied from a superscript) is a valid standalone atom.
+      if (isPostfixPrime(node)) return '\\prime';
       return node.command ? '\\' + node.command : node.value;
     case 'function':
       // 表内函数保留命令拼写（\sin）；表外名称（如 \operatorname{foo} 导入的
@@ -152,8 +154,14 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       const bareBase = node.base.children.length === 1 && item?.type !== 'scripts' && canAttachScript(item);
       const base = bareBase ? serializeRow(node.base) : braced(node.base);
       const sub = node.sub ? '_' + braced(node.sub) : '';
-      const sup = node.sup ? '^' + braced(node.sup) : '';
-      return base + sub + sup;
+      if (!node.sup) return base + sub;
+      const children = node.sup.children;
+      const firstExplicit = children.findIndex((child) => !isPostfixPrime(child));
+      const primeCount = firstExplicit < 0 ? children.length : firstExplicit;
+      const explicit = primeCount < children.length || children.length === 0
+        ? '^' + braced({ ...node.sup, children: children.slice(primeCount) })
+        : '';
+      return base + sub + '\\rq'.repeat(primeCount) + explicit;
     }
     case 'delimiters': {
       // 拼写保真（5-I11）：open/close 存源拼写——字面 `(`/`)` 或 `\langle`/`\{`。

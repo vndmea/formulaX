@@ -13,8 +13,10 @@ import { layoutOverUnderNode } from './overunder';
 import { textStyleOf } from './text';
 import type { TextStyle } from './text';
 import {
-  interAtomGapEm,
+  demotedBinaryModIndices,
+  isRaisedColon,
   leftMathClassOfNode,
+  mathRowGapEm,
   rightMathClassOfNode,
 } from './spacing';
 import type {
@@ -22,6 +24,7 @@ import type {
   FormulaLayoutBox,
   FormulaLayoutOptions,
   FormulaMetrics,
+  FormulaMetricsStyle,
   FormulaVisualLine,
   MeasuredLayoutBox,
 } from './types';
@@ -97,9 +100,13 @@ function layoutRow(
   leadingBinrel = false,
   middleHeight?: number,
   scriptStyle = false,
+  hasClosingDelimiter = false,
 ): { box: MeasuredBox; lines: FormulaVisualLine[] } {
   const box: MeasuredBox = { kind: 'row', nodeId: row.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
-  const items = row.children.map((node) => layoutNode(node, fontSize, metrics, textStyle, mathFamily, middleHeight, scriptStyle));
+  const nodes = row.children;
+  const items = nodes.map((node, index) =>
+    layoutNode(node, fontSize, metrics, textStyle, mathFamily, middleHeight, scriptStyle, nodes[index + 1]));
+  const demotedMods = textStyle ? new Set<number>() : demotedBinaryModIndices(nodes);
   if (items.length === 0) {
     box.width = fontSize * (role === 'root' ? 2.5 : 0.875);
     box.height = fontSize * 1.25;
@@ -114,10 +121,11 @@ function layoutRow(
   // 左边间距（KaTeX 在每个 & 单元首 bin/rel 前置空 Ord 组同义）——探针 `a&=b`
   // 的 `=` 两侧间距与行内 `a=b` 同值。仅多行对齐单元启用（matrix 网格单元不受影响）。
   let width = 0;
-  if (leadingBinrel && row.children.length > 0) {
-    const firstClass = leftMathClassOfNode(row.children[0]);
+  if (leadingBinrel && !demotedMods.has(0)) {
+    const first = nodes[0];
+    const firstClass = leftMathClassOfNode(first);
     if (firstClass === 'bin' || firstClass === 'rel') {
-      width += interAtomGapEm('ord', firstClass) * fontSize;
+      width += mathRowGapEm(undefined, first, 'ord', firstClass, scriptStyle) * fontSize;
     }
   }
   let ascent = 0;
@@ -146,7 +154,8 @@ function layoutRow(
   for (const [index, item] of items.entries()) {
     // 顶层 `\\` 换行节点（5-P9）：结束当前行；cr 占位零宽落当前行尾，
     // 下一行自 index+1 起、行首不加自动间距（与软换行同口径）。
-    const isCr = row.children[index].type === 'cr';
+    const current = nodes[index];
+    const isCr = current.type === 'cr';
     if (isCr) {
       item.x = width;
       item.y = y + ascent;
@@ -163,16 +172,16 @@ function layoutRow(
       // 显式间距原子自带间距：任一侧为 spacing 时禁用自动间距（EDITOR-008）。
       // 文本模式（textStyle 在场）不加任何自动间距——空格为字面空白，
       // 连字符等标点也不得套用 bin 类间距（\text{a-b} 无间隙）。
-      const previous = row.children[index - 1];
-      const current = row.children[index];
+      const previous = nodes[index - 1];
       if (!textStyle && previous.type !== 'spacing' && current.type !== 'spacing') {
         // T5-B1：`\middle` 两侧各 0.05em（KaTeX lspace/rspace="0.05em"）。
         // 仅在两遍布局的第二遍（middleHeight 在场 = 本 \left 组 body）生效：
         // 边界内（\frac/矩阵/嵌套组）与 `\middle.` 不加（KaTeX 0em），
         // 显式 spacing 原子已由上面的守卫让位（防叠加）。
         const middleGap = middleHeight === undefined ? undefined : middleGapEm(previous, current);
-        width += (middleGap
-          ?? interAtomGapEm(rightMathClassOfNode(previous), leftMathClassOfNode(current), scriptStyle)) * fontSize;
+        const leftClass = demotedMods.has(index - 1) ? 'ord' : rightMathClassOfNode(previous);
+        const rightClass = demotedMods.has(index) ? 'ord' : leftMathClassOfNode(current);
+        width += (middleGap ?? mathRowGapEm(previous, current, leftClass, rightClass, scriptStyle)) * fontSize;
       }
     }
     if (index > start && width + item.width > maxWidth) {
@@ -180,12 +189,63 @@ function layoutRow(
     }
     item.x = width;
     width += item.width;
+    if (!textStyle && current.type === 'symbol' && isLowEllipsisCommand(current.command)) {
+      const next = nodes[index + 1];
+      if (next === undefined ? hasClosingDelimiter : closesLowEllipsis(next)) {
+        width += fontSize / 6;
+      }
+    }
     ascent = Math.max(ascent, item.ascent);
     descent = Math.max(descent, item.height - item.ascent);
   }
   finishLine(items.length);
   box.children = items;
   return { box, lines };
+}
+
+function isLowEllipsisCommand(command: string | undefined): boolean {
+  return command === 'dots' || command === 'dotsc' || command === 'dotso';
+}
+
+/** A low ellipsis has explicit trailing glue before a closing delimiter or a period. */
+function closesLowEllipsis(node: FormulaNode): boolean {
+  if (node.type === 'delimiterSize') {
+    return leftMathClassOfNode(node) === 'close' && getDelimiter(node.delimiter)?.glyph !== '';
+  }
+  if (node.type !== 'symbol') return false;
+  if (node.command === undefined) return node.value === '.';
+  return leftMathClassOfNode(node) === 'close' && getDelimiter('\\' + node.command) !== undefined;
+}
+
+function usesCenteredEllipsis(next: FormulaNode | undefined): boolean {
+  if (next === undefined) return false;
+  const mathClass = leftMathClassOfNode(next);
+  return next.type === 'operator' || mathClass === 'bin' || mathClass === 'rel';
+}
+
+function measureRaisedColon(
+  text: string,
+  style: FormulaMetricsStyle,
+  metrics: FormulaMetrics,
+): Pick<MeasuredBox, 'width' | 'height' | 'ascent' | 'glyphs'> {
+  const rise = style.fontSize * 0.0347;
+  let width = 0;
+  let ascent = 0;
+  let descent = 0;
+  const glyphs = Array.from(text, (glyph, index) => {
+    const measured = metrics.measureText(glyph, style);
+    const raise = glyph === ':' ? rise : 0;
+    if (index > 0) width -= style.fontSize * (index === 1 ? 1.2 : 0.9) / 18;
+    const x = width + measured.width / 2;
+    width += measured.width;
+    ascent = Math.max(ascent, measured.height / 2 + raise);
+    descent = Math.max(descent, measured.height / 2 - raise);
+    return { text: glyph, x, y: -raise };
+  });
+  return {
+    width, height: ascent + descent, ascent,
+    glyphs: glyphs.map((part) => ({ ...part, y: part.y + ascent })),
+  };
 }
 
 function layoutNode(
@@ -196,6 +256,7 @@ function layoutNode(
   mathFamily?: MathFontFamily,
   middleHeight?: number,
   scriptStyle = false,
+  next?: FormulaNode,
 ): MeasuredBox {
   // T5-B1：第二遍布局时，边界节点（见 {@link isMiddleBoundary}）的子树不受本组
   // 目标高度影响，直接复用第一遍量好的盒，避免逐层重入内层组的两遍布局（指数级）。
@@ -234,20 +295,35 @@ function layoutNode(
     // 数学模式：数学字族语境（mathFamily）逐后代传播，符号字形在此解析
     // （Unicode 映射 / 系统栈覆盖 / 自然体式）后按解析结果度量与绘制。
     const resolved = resolveSymbolGlyph(node, mathFamily);
-    const text = metrics.measureText(resolved.glyph, {
+    const command = node.command;
+    const raisedColon = isRaisedColon(command);
+    const upright = raisedColon || isLowEllipsisCommand(command) || command === 'vdots'
+      || command === 'bmod' || command === 'lq' || command === 'rq' || command === 'colon'
+      || (command === undefined && node.value === ':');
+    const glyph = command === 'dots' && usesCenteredEllipsis(next) ? '\u22EF' : resolved.glyph; // U+22EF MIDLINE HORIZONTAL ELLIPSIS
+    const style = {
       fontSize,
       fontFamily: resolved.fontFamily ?? FORMULA_FONT_FAMILY,
-      fontStyle: resolved.fontStyle,
+      fontStyle: upright ? 'normal' as const : resolved.fontStyle,
       fontWeight: resolved.fontWeight,
-    });
-    return {
-      ...box, ...text,
-      ascent: text.height / 2,
-      text: resolved.glyph,
-      fontSize,
-      fontStyle: resolved.fontStyle,
+    };
+    const glyphBox = {
+      ...box, text: glyph, fontSize, fontStyle: style.fontStyle,
       ...(resolved.fontFamily !== undefined ? { fontFamily: resolved.fontFamily } : {}),
       ...(resolved.fontWeight !== undefined ? { fontWeight: resolved.fontWeight } : {}),
+    };
+    if (raisedColon) return { ...glyphBox, ...measureRaisedColon(glyph, style, metrics) };
+
+    const measured = metrics.measureText(glyph, style);
+    const naturalAscent = measured.height / 2;
+    const ascent = command === 'vdots' ? Math.max(naturalAscent, 1.5 * fontSize) : naturalAscent;
+    const padding = command === 'bmod' ? fontSize * (scriptStyle ? 5 : 1) / 18 : 0;
+    return {
+      ...glyphBox,
+      width: measured.width + padding * 2,
+      height: ascent + naturalAscent,
+      ascent,
+      ...(command === 'vdots' ? { textY: ascent } : {}),
     };
   }
   if (node.type === 'function') {
@@ -405,7 +481,11 @@ function layoutNode(
       : node.type === 'frac' && node.style === 'text' ? fontSize * FRAC_TEXT_SCALE
       : fontSize;
     const childScriptStyle = scriptStyle || role === 'index' || role === 'sub' || role === 'sup';
-    return layoutRow(row, role, size, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, childScriptStyle).box;
+    const hasClosingDelimiter = node.type === 'delimiters' && getDelimiter(node.close)?.glyph !== '';
+    return layoutRow(
+      row, role, size, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false,
+      innerMiddleHeight, childScriptStyle, hasClosingDelimiter,
+    ).box;
   });
   box.children = slots;
   const first = slots[0];
@@ -484,7 +564,8 @@ function layoutNode(
         boundaryReuse = collectBoundaryBoxes(first);
         try {
           body = layoutRow(
-            node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false, middleTarget, scriptStyle,
+            node.body, 'body', fontSize, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false,
+            middleTarget, scriptStyle, closeEntry.glyph !== '',
           ).box;
         } finally {
           boundaryReuse = previousReuse;

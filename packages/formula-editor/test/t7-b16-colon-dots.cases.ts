@@ -1,0 +1,48 @@
+export const mathCommands = [
+  ['colon', '\u003A', 'punct'],
+  ['ratio', '\u003A', 'rel'],
+  ['vcentcolon', '\u003A', 'rel'],
+  ['approxcolon', '\u2248\u003A', 'rel'],
+  ['approxcoloncolon', '\u2248\u003A\u003A', 'rel'],
+  ['simcolon', '\u223C\u003A', 'rel'],
+  ['simcoloncolon', '\u223C\u003A\u003A', 'rel'],
+  ['dots', '\u2026', 'ord'],
+  ['dotsc', '\u2026', 'ord'],
+  ['dotso', '\u2026', 'ord'],
+  ['vdots', '\u22EE', 'ord'],
+  ['bmod', 'mod', 'bin'],
+  ['lq', '\u2018', 'ord'],
+  ['rq', '\u2032', 'ord'],
+] as const;
+
+export const textGlyphs = [
+  ['lq', '\u2018'],
+  ['rq', '\u2019'],
+  ['dots', '\u2026'],
+  ['vdots', '\u22EE'],
+] as const;
+
+export const visualSamples = [
+  ['Literal colon', 'a:b'],
+  ['Punctuation colon', 'a\\colon b'],
+  ['Ratio', 'a\\ratio b'],
+  ['Centered colon', 'a\\vcentcolon b'],
+  ['Approx-colon', 'a\\approxcolon b'],
+  ['Approx-double-colon', 'a\\approxcoloncolon b'],
+  ['Sim-colon', 'a\\simcolon b'],
+  ['Sim-double-colon', 'a\\simcoloncolon b'],
+  ['Low dots', 'a\\dots b'],
+  ['Centered dots', 'a\\dots+b'],
+  ['Dotsc before period', 'a\\dotsc.b'],
+  ['Dotso at group edge', '(a\\dotso)'],
+  ['Vertical dots', 'a+\\vdots+b'],
+  ['Take remainder', 'a\\bmod b'],
+  ['Script remainder', 'x_{a\\bmod b}'],
+  ['Math left quote', '\\lq x'],
+  ['Math primes', 'x_i\\rq\\rq'],
+  ['Math primes with power', 'x\\rq^2'],
+  ['Text quotes', '\\text{\\lq abc\\rq\\space\\dots}'],
+  ['Italic text quotes', '\\textit{\\lq abc\\rq\\space\\vdots}'],
+  ['Bold vertical dots', '\\textbf{\\vdots}'],
+  ['Composite with scripts', 'a\\approxcoloncolon_i^2 b'],
+] as const;

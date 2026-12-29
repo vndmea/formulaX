@@ -4,7 +4,7 @@ import { fontStyleOfNode } from '../src/layout/spacing';
 import { assertMixedSymbolAtoms, registerSymbolAtomTests } from './symbol-atom-tests';
 import { t7b10Symbols } from './t7-b10-misc-symbols.cases';
 
-registerSymbolAtomTests(t7b10Symbols, 'ord', 'axb');
+registerSymbolAtomTests(t7b10Symbols, 'ord', 'axb', { '\u2026': 'dots' });
 
 it.each(t7b10Symbols)('renders \\%s upright in math mode', (command) => {
   const result = parseLatex('a\\' + command + ' b');

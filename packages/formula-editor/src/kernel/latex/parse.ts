@@ -127,7 +127,29 @@ export function parseLatex(source: string): ParseLatexResult {
         return createRow(children);
       }
       const token = src[cursor];
-      if (token === '^' || token === '_') {
+      if (matches('\\rq')) {
+        const previous = children.at(-1);
+        if (!canAttachScript(previous)) {
+          throw new ParseError('missing-base', cursor, 'a prime requires a base');
+        }
+        if (previous.type === 'scripts' && previous.sup) {
+          throw new ParseError('duplicate-script', cursor, 'the base already has a superscript');
+        }
+        const primes: FormulaNode[] = [];
+        do {
+          primes.push(createCommandSymbol('\u2032', 'rq')); // U+2032 PRIME
+          cursor += '\\rq'.length;
+          skipWhitespace();
+        } while (matches('\\rq'));
+        if (src[cursor] === '^') {
+          cursor += 1;
+          primes.push(...parseArgument(stops).children);
+        }
+        const sup = createRow(primes);
+        children[children.length - 1] = previous.type === 'scripts'
+          ? { ...previous, sup }
+          : { type: 'scripts', id: createNodeId('scripts'), base: previous.type === 'group' ? previous.body : createRow([previous]), sup };
+      } else if (token === '^' || token === '_') {
         const previous = children.at(-1);
         const position = cursor++;
         const role: FormulaScriptRole = token === '^' ? 'sup' : 'sub';
@@ -192,6 +214,8 @@ export function parseLatex(source: string): ParseLatexResult {
     }
     const command = readCommandName();
     switch (command) {
+      case 'rq':
+        throw new ParseError('missing-base', start, 'a prime requires a base');
       case 'frac':
         return { type: 'frac', id: createNodeId('frac'), numerator: parseBracedRow(), denominator: parseBracedRow() };
       case 'dfrac':

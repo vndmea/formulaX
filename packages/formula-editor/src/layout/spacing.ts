@@ -20,9 +20,80 @@ const THICK_EM = 5 / 18;
 /** 键入字符的二元运算类（+、-）。 */
 const TYPED_BIN = /^[+\-]$/;
 /** 键入字符的关系类（=、<、>）。 */
-const TYPED_REL = /^[=<>]$/;
+const TYPED_REL = /^[=<>:]$/;
 /** 键入单字母变量的斜体判定。 */
 const SINGLE_LETTER = /^[A-Za-z]$/;
+
+const RAISED_COLON_COMMANDS = new Set([
+  'ratio', 'vcentcolon', 'approxcolon', 'approxcoloncolon', 'simcolon', 'simcoloncolon',
+]);
+
+export function isRaisedColon(command: string | undefined): boolean {
+  return command !== undefined && RAISED_COLON_COMMANDS.has(command);
+}
+
+/** Script wrappers can preserve the math class of their single base atom. */
+function baseAtom(node: FormulaNode): FormulaNode {
+  return node.type === 'scripts' && node.base.children.length === 1 ? node.base.children[0] : node;
+}
+
+function isColonRelation(node: FormulaNode): boolean {
+  const base = baseAtom(node);
+  return base.type === 'symbol'
+    && (base.command === undefined ? base.value === ':' : isRaisedColon(base.command));
+}
+
+function isBinaryMod(node: FormulaNode): boolean {
+  const base = baseAtom(node);
+  return base.type === 'symbol' && base.command === 'bmod';
+}
+
+/** Resolve bmod against the previous effective and the next initial class on this row. */
+export function demotedBinaryModIndices(nodes: readonly FormulaNode[]): ReadonlySet<number> {
+  const ord = new Set<number>();
+  if (!nodes.some(isBinaryMod)) return ord;
+
+  const following: (MathClass | undefined)[] = [];
+  let next: MathClass | undefined;
+  for (let index = nodes.length - 1; index >= 0; index -= 1) {
+    const node = nodes[index];
+    following[index] = next;
+    if (node.type === 'spacing') continue;
+    next = node.type === 'cr' ? undefined : leftMathClassOfNode(node);
+  }
+
+  let previous: MathClass | undefined;
+  for (const [index, node] of nodes.entries()) {
+    if (node.type === 'spacing') continue;
+    if (node.type === 'cr') {
+      previous = undefined;
+      continue;
+    }
+    next = following[index];
+    const canFollow = previous === 'ord' || previous === 'close';
+    const canPrecede = next !== undefined && next !== 'rel' && next !== 'close' && next !== 'punct';
+    if (isBinaryMod(node) && (!canFollow || !canPrecede)) {
+      ord.add(index);
+      previous = 'ord';
+    } else {
+      previous = rightMathClassOfNode(node);
+    }
+  }
+  return ord;
+}
+
+export function mathRowGapEm(
+  left: FormulaNode | undefined,
+  right: FormulaNode,
+  leftClass: MathClass,
+  rightClass: MathClass,
+  scriptStyle: boolean,
+): number {
+  if (scriptStyle && ((left && isColonRelation(left)) || isColonRelation(right))) return 0;
+  const gap = interAtomGapEm(leftClass, rightClass, scriptStyle);
+  if (scriptStyle && gap === MEDIUM_EM && ((left && isBinaryMod(left)) || isBinaryMod(right))) return 0;
+  return gap;
+}
 
 /**
  * 相邻原子间距表（左类 → 右类 → em 值，0 表示不加间距），规则见
@@ -75,7 +146,8 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
           return 'close';
         }
         const mathClass = mathClassOfNode(base);
-        if (mathClass === 'punct' || base.command === 'lt' || base.command === 'gt') {
+        if (mathClass === 'punct' || base.command === 'lt' || base.command === 'gt'
+          || isColonRelation(base) || isBinaryMod(base)) {
           return mathClass;
         }
       }

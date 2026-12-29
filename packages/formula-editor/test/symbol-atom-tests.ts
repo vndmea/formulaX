@@ -20,6 +20,7 @@ export function registerSymbolAtomTests(
   cases: readonly (readonly [string, string])[],
   mathClass: 'rel' | 'bin' | 'ord',
   reference: string,
+  textCommandsByGlyph: Readonly<Record<string, string>> = {},
 ): void {
   it.each(cases)('imports \\%s as one symbol and preserves its spelling', (command, glyph) => {
     const source = 'a\\' + command + ' b';
@@ -51,11 +52,14 @@ export function registerSymbolAtomTests(
     expect(reopened.save()).toEqual(saved);
   });
 
-  registerLiteralRejectionTests(cases);
+  registerLiteralRejectionTests(cases, textCommandsByGlyph);
 }
 
-export function registerLiteralRejectionTests(cases: readonly (readonly [string, string])[]): void {
-  it.each(cases)('rejects the literal for \\%s and preserves the selection', (_command, glyph) => {
+export function registerLiteralRejectionTests(
+  cases: readonly (readonly [string, string])[],
+  textCommandsByGlyph: Readonly<Record<string, string>> = {},
+): void {
+  it.each(cases)('checks literal modes for \\%s and preserves the selection on rejection', (_command, glyph) => {
     const session = createKernelSession();
     expect(session.loadLatex('ab')).toEqual({ ok: true });
     session.setCaret(session.getDoc().root.id, 0);
@@ -79,11 +83,18 @@ export function registerLiteralRejectionTests(cases: readonly (readonly [string,
     });
     expectUnchanged();
 
-    expect(session.loadLatex('\\text{' + glyph + '}')).toMatchObject({
-      ok: false,
-      diagnostics: [{ type: 'invalid-character', position: 6 }],
-    });
-    expectUnchanged();
+    const text = '\\text{' + glyph + '}';
+    const textCommand = textCommandsByGlyph[glyph];
+    if (textCommand !== undefined) {
+      expect(session.loadLatex(text)).toEqual({ ok: true });
+      expect(session.save()).toEqual({ ok: true, latex: '\\text{\\' + textCommand + '}' });
+    } else {
+      expect(session.loadLatex(text)).toMatchObject({
+        ok: false,
+        diagnostics: [{ type: 'invalid-character', position: 6 }],
+      });
+      expectUnchanged();
+    }
   });
 }
 
