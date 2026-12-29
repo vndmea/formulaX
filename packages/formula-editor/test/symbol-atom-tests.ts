@@ -82,3 +82,42 @@ export function registerSymbolAtomTests(
     expectUnchanged();
   });
 }
+
+type SymbolClass = 'rel' | 'bin' | 'ord';
+
+export function assertMixedSymbolAtoms(
+  commands: readonly (readonly [string, SymbolClass])[],
+  glyph: string,
+  referenceLatex: string,
+) {
+  const letters = ['a', 'b', 'c', 'd'];
+  const latex = 'a' + commands.map(([command], index) => '\\' + command + ' ' + letters[index + 1]).join('');
+  const editor = createKernelSession();
+  expect(editor.loadLatex(latex)).toEqual({ ok: true });
+  const saved = editor.save();
+  expect(saved).toEqual({ ok: true, latex });
+  if (!saved.ok) throw new Error('Unable to save the mixed symbols');
+
+  const reopened = createKernelSession();
+  expect(reopened.loadLatex(saved.latex)).toEqual({ ok: true });
+  const doc = reopened.getDoc();
+  expect(doc.root.children).toHaveLength(commands.length * 2 + 1);
+  for (const [index, [command, mathClass]] of commands.entries()) {
+    const node = doc.root.children[index * 2 + 1];
+    expect(node).toMatchObject({ type: 'symbol', command, value: glyph });
+    expect(mathClassOfNode(node)).toBe(mathClass);
+  }
+  expect(reopened.save()).toEqual(saved);
+
+  const reference = parseLatex(referenceLatex);
+  if (!reference.ok) throw new Error('Unable to parse the spacing control');
+  const measurer = { measureText: () => ({ width: 16, height: 32 }) };
+  const actual = layoutFormula(doc, measurer, { fontSize: 32 }).root.children!;
+  const expected = layoutFormula(reference.doc, measurer, { fontSize: 32 }).root.children!;
+  expect(actual).toHaveLength(expected.length);
+  const gap = (children: typeof actual, next: number) =>
+    children[next].x - children[next - 1].x - children[next - 1].width;
+  for (let next = 1; next < actual.length; next += 1) {
+    expect(Math.abs(gap(actual, next) - gap(expected, next))).toBeLessThanOrEqual(0.01);
+  }
+}

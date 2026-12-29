@@ -119,6 +119,10 @@ describe('EDITOR-005 symbol tables', () => {
       'gimel', 'eth', 'Finv', 'Game', 'hslash', 'wp', 'angle',
       'measuredangle', 'sphericalangle', 'Box', 'square', 'blacksquare', 'Diamond', 'lozenge',
       'blacklozenge', 'triangle', 'triangledown', 'blacktriangle', 'blacktriangledown', 'bigstar',
+      'backprime', 'bot', 'checkmark', 'circledR', 'circledS', 'clubsuit', 'dag', 'ddag',
+      'ddots', 'degree', 'diagdown', 'diagup', 'diamondsuit', 'flat', 'heartsuit', 'maltese',
+      'mathellipsis', 'mathsterling', 'mho', 'natural', 'P', 'pounds', 'prime', 'S',
+      'sharp', 'spadesuit', 'surd', 'top', 'yen',
     ]);
 
     // 阶段三 57 项 + S5-A 41 项（greekLowercase 27、greekUppercase 11、binary 9、
@@ -126,7 +130,7 @@ describe('EDITOR-005 symbol tables', () => {
     // arrow +1、misc +6）+ 5-I16 T5-B2 1 项（relation +1，`\mid`）。
     // T7-B1 and T7-B2 add four relation arrows each. T7-B3 adds fourteen and T7-B4 adds twenty-five.
     // T7-B7 and T7-B8 each add 43 relations. T7-B9 adds 46 logic, letter, and geometry symbols.
-    expect(SYMBOLS).toHaveLength(30 + 11 + 67 + 180 + 67 + 48);
+    expect(SYMBOLS).toHaveLength(30 + 11 + 67 + 180 + 67 + 77);
     for (const group of symbolGroups) {
       for (const entry of group) {
         expect(SYMBOLS).toContain(entry);

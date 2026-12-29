@@ -181,10 +181,14 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'gimel', 'eth', 'Finv', 'Game', 'hslash', 'wp', 'angle',
       'measuredangle', 'sphericalangle', 'Box', 'square', 'blacksquare', 'Diamond', 'lozenge',
       'blacklozenge', 'triangle', 'triangledown', 'blacktriangle', 'blacktriangledown', 'bigstar',
+      'backprime', 'bot', 'checkmark', 'circledR', 'circledS', 'clubsuit', 'dag', 'ddag',
+      'ddots', 'degree', 'diagdown', 'diagup', 'diamondsuit', 'flat', 'heartsuit', 'maltese',
+      'mathellipsis', 'mathsterling', 'mho', 'natural', 'P', 'pounds', 'prime', 'S',
+      'sharp', 'spadesuit', 'surd', 'top', 'yen',
     ]);
 
-    // 30 + 11 + 67 + 180 + 67 + 48 = 403（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1 + T7-B1 4 + T7-B2 4 + T7-B3 14 + T7-B4 25 + T7-B5 40 + T7-B6 47 + T7-B7 43 + T7-B8 43 + T7-B9 46）。
-    expect(SYMBOLS).toHaveLength(30 + 11 + 67 + 180 + 67 + 48);
+    // 30 + 11 + 67 + 180 + 67 + 77 = 432（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1 + T7-B1 4 + T7-B2 4 + T7-B3 14 + T7-B4 25 + T7-B5 40 + T7-B6 47 + T7-B7 43 + T7-B8 43 + T7-B9 46 + T7-B10 29）。
+    expect(SYMBOLS).toHaveLength(30 + 11 + 67 + 180 + 67 + 77);
   });
 
   it('registers every new command with its glyph and math class in the table', () => {

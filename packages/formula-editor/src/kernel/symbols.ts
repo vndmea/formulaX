@@ -508,6 +508,36 @@ export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('blacktriangle', '\u25B2', 'ord'), // U+25B2
   symbolEntry('blacktriangledown', '\u25BC', 'ord'), // U+25BC
   symbolEntry('bigstar', '\u2605', 'ord'), // U+2605
+  // T7-B10: ordinary miscellaneous symbols and ellipses.
+  symbolEntry('backprime', '\u2035', 'ord'), // U+2035
+  symbolEntry('bot', '\u22A5', 'ord'), // U+22A5
+  symbolEntry('checkmark', '\u2713', 'ord'), // U+2713
+  symbolEntry('circledR', '\u00AE', 'ord'), // U+00AE
+  symbolEntry('circledS', '\u24C8', 'ord'), // U+24C8
+  symbolEntry('clubsuit', '\u2663', 'ord'), // U+2663
+  symbolEntry('dag', '\u2020', 'ord'), // U+2020
+  symbolEntry('ddag', '\u2021', 'ord'), // U+2021
+  symbolEntry('ddots', '\u22F1', 'ord'), // U+22F1
+  symbolEntry('degree', '\u00B0', 'ord'), // U+00B0
+  symbolEntry('diagdown', '\u2572', 'ord'), // U+2572
+  symbolEntry('diagup', '\u2571', 'ord'), // U+2571
+  symbolEntry('diamondsuit', '\u2662', 'ord'), // U+2662
+  symbolEntry('flat', '\u266D', 'ord'), // U+266D
+  symbolEntry('heartsuit', '\u2661', 'ord'), // U+2661
+  symbolEntry('maltese', '\u2720', 'ord'), // U+2720
+  symbolEntry('mathellipsis', '\u2026', 'ord'), // U+2026
+  symbolEntry('mathsterling', '\u00A3', 'ord'), // U+00A3
+  symbolEntry('mho', '\u2127', 'ord'), // U+2127
+  symbolEntry('natural', '\u266E', 'ord'), // U+266E
+  symbolEntry('P', '\u00B6', 'ord'), // U+00B6
+  symbolEntry('pounds', '\u00A3', 'ord'), // U+00A3
+  symbolEntry('prime', '\u2032', 'ord'), // U+2032
+  symbolEntry('S', '\u00A7', 'ord'), // U+00A7
+  symbolEntry('sharp', '\u266F', 'ord'), // U+266F
+  symbolEntry('spadesuit', '\u2660', 'ord'), // U+2660
+  symbolEntry('surd', '\u221A', 'ord'), // U+221A
+  symbolEntry('top', '\u22A4', 'ord'), // U+22A4
+  symbolEntry('yen', '\u00A5', 'ord'), // U+00A5
 ]);
 
 export const SYMBOLS: readonly FormulaSymbolEntry[] = Object.freeze([
