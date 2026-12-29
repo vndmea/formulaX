@@ -264,6 +264,50 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('nvDash', '\u22AD', 'rel'), // U+22AD
   symbolEntry('nVdash', '\u22AE', 'rel'), // U+22AE
   symbolEntry('nVDash', '\u22AF', 'rel'), // U+22AF
+  // T7-B7: KaTeX v0.19.1 order and comparison relations.
+  symbolEntry('le', '\u2264', 'rel'), // U+2264
+  symbolEntry('ge', '\u2265', 'rel'), // U+2265
+  symbolEntry('leqq', '\u2266', 'rel'), // U+2266
+  symbolEntry('geqq', '\u2267', 'rel'), // U+2267
+  symbolEntry('leqslant', '\u2A7D', 'rel'), // U+2A7D
+  symbolEntry('geqslant', '\u2A7E', 'rel'), // U+2A7E
+  symbolEntry('eqslantless', '\u2A95', 'rel'), // U+2A95
+  symbolEntry('eqslantgtr', '\u2A96', 'rel'), // U+2A96
+  symbolEntry('lessapprox', '\u2A85', 'rel'), // U+2A85
+  symbolEntry('gtrapprox', '\u2A86', 'rel'), // U+2A86
+  symbolEntry('lesssim', '\u2272', 'rel'), // U+2272
+  symbolEntry('gtrsim', '\u2273', 'rel'), // U+2273
+  symbolEntry('lessgtr', '\u2276', 'rel'), // U+2276
+  symbolEntry('gtrless', '\u2277', 'rel'), // U+2277
+  symbolEntry('lesseqgtr', '\u22DA', 'rel'), // U+22DA
+  symbolEntry('gtreqless', '\u22DB', 'rel'), // U+22DB
+  symbolEntry('lesseqqgtr', '\u2A8B', 'rel'), // U+2A8B
+  symbolEntry('gtreqqless', '\u2A8C', 'rel'), // U+2A8C
+  symbolEntry('lll', '\u22D8', 'rel'), // U+22D8
+  symbolEntry('llless', '\u22D8', 'rel'), // U+22D8
+  symbolEntry('ggg', '\u22D9', 'rel'), // U+22D9
+  symbolEntry('gggtr', '\u22D9', 'rel'), // U+22D9
+  symbolEntry('preceq', '\u2AAF', 'rel'), // U+2AAF
+  symbolEntry('succeq', '\u2AB0', 'rel'), // U+2AB0
+  symbolEntry('preccurlyeq', '\u227C', 'rel'), // U+227C
+  symbolEntry('succcurlyeq', '\u227D', 'rel'), // U+227D
+  symbolEntry('curlyeqprec', '\u22DE', 'rel'), // U+22DE
+  symbolEntry('curlyeqsucc', '\u22DF', 'rel'), // U+22DF
+  symbolEntry('precsim', '\u227E', 'rel'), // U+227E
+  symbolEntry('succsim', '\u227F', 'rel'), // U+227F
+  symbolEntry('precapprox', '\u2AB7', 'rel'), // U+2AB7
+  symbolEntry('succapprox', '\u2AB8', 'rel'), // U+2AB8
+  symbolEntry('approxeq', '\u224A', 'rel'), // U+224A
+  symbolEntry('asymp', '\u224D', 'rel'), // U+224D
+  symbolEntry('backsim', '\u223D', 'rel'), // U+223D
+  symbolEntry('backsimeq', '\u22CD', 'rel'), // U+22CD
+  symbolEntry('Bumpeq', '\u224E', 'rel'), // U+224E
+  symbolEntry('bumpeq', '\u224F', 'rel'), // U+224F
+  symbolEntry('circeq', '\u2257', 'rel'), // U+2257
+  symbolEntry('doteq', '\u2250', 'rel'), // U+2250
+  symbolEntry('Doteq', '\u2251', 'rel'), // U+2251
+  symbolEntry('doteqdot', '\u2251', 'rel'), // U+2251
+  symbolEntry('eqcirc', '\u2256', 'rel'), // U+2256
 ]);
 
 export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([

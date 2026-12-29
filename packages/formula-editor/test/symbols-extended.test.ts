@@ -133,6 +133,13 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'supsetneq', 'subsetneqq', 'supsetneqq', 'nsim', 'ncong',
       'nmid', 'nparallel', 'ntriangleleft', 'ntriangleright', 'ntrianglelefteq',
       'ntrianglerighteq', 'nvdash', 'nvDash', 'nVdash', 'nVDash',
+      'le', 'ge', 'leqq', 'geqq', 'leqslant', 'geqslant', 'eqslantless',
+      'eqslantgtr', 'lessapprox', 'gtrapprox', 'lesssim', 'gtrsim', 'lessgtr', 'gtrless',
+      'lesseqgtr', 'gtreqless', 'lesseqqgtr', 'gtreqqless', 'lll', 'llless', 'ggg',
+      'gggtr', 'preceq', 'succeq', 'preccurlyeq', 'succcurlyeq', 'curlyeqprec', 'curlyeqsucc',
+      'precsim', 'succsim', 'precapprox', 'succapprox', 'approxeq', 'asymp', 'backsim',
+      'backsimeq', 'Bumpeq', 'bumpeq', 'circeq', 'doteq', 'Doteq', 'doteqdot',
+      'eqcirc',
     ]);
     expect(arrowSymbols.map((entry) => entry.command)).toEqual([
       'to', 'rightarrow', 'leftarrow', 'Rightarrow', 'Leftarrow', 'leftrightarrow', 'Leftrightarrow',
@@ -160,8 +167,8 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'imath', 'jmath', 'textregistered', 'TeX', 'LaTeX', 'KaTeX',
     ]);
 
-    // 27 + 11 + 57 + 89 + 66 + 21 = 271（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1 + T7-B1 4 + T7-B2 4 + T7-B3 14 + T7-B4 25 + T7-B5 40 + T7-B6 47）。
-    expect(SYMBOLS).toHaveLength(27 + 11 + 57 + 89 + 66 + 21);
+    // 27 + 11 + 57 + 132 + 66 + 21 = 314（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1 + T7-B1 4 + T7-B2 4 + T7-B3 14 + T7-B4 25 + T7-B5 40 + T7-B6 47 + T7-B7 43）。
+    expect(SYMBOLS).toHaveLength(27 + 11 + 57 + 132 + 66 + 21);
   });
 
   it('registers every new command with its glyph and math class in the table', () => {
