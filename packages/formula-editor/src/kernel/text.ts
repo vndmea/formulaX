@@ -1,3 +1,5 @@
+import { readCharCode } from './char-code';
+import type { SymbolScanResult } from './char-code';
 import { createCommandSymbol, createSymbol } from './nodes';
 import type { FormulaNode, FormulaSymbolNode, TextFontCommand } from './types';
 
@@ -112,7 +114,7 @@ export function readTextAtom(
   source: string,
   offset: number,
   mode: 'literal' | 'latex' | 'paste',
-): { node: FormulaSymbolNode; end: number } | undefined {
+): SymbolScanResult | undefined {
   const glyph = source[offset];
   if (isTextCharacter(glyph)) {
     return { node: createSymbol(glyph), end: offset + 1 };
@@ -124,6 +126,7 @@ export function readTextAtom(
       return { node: createTextSymbol(escaped), end: offset + 2 };
     }
     const match = TEXT_CONTROL_WORD.exec(source.slice(offset));
+    if (match?.[1] === 'char') return readCharCode(source, offset + match[0].length);
     const value = match ? TEXT_WORDS.get(match[1]) : undefined;
     if (match && value !== undefined) {
       return { node: createCommandSymbol(value, match[1]), end: offset + match[0].length };

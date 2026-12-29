@@ -10,6 +10,7 @@ import { layoutMultilineNode, layoutSubstackNode } from './multiline';
 import { SUBSTACK_FONT_SCALE, isCenteredEnv } from '../kernel/multiline-env';
 import { layoutOperatorNode } from './operators';
 import { layoutOverUnderNode } from './overunder';
+import { layoutStretchyArrow } from './stretchy-arrow';
 import { textStyleOf } from './text';
 import type { TextStyle } from './text';
 import {
@@ -298,9 +299,10 @@ function layoutNode(
     const command = node.command;
     const raisedColon = isRaisedColon(command);
     const upright = raisedColon || isLowEllipsisCommand(command) || command === 'vdots'
-      || command === 'bmod' || command === 'lq' || command === 'rq' || command === 'colon'
+      || command === 'bmod' || command === 'lq' || command === 'rq' || command === 'colon' || command === 'char'
       || (command === undefined && node.value === ':');
-    const glyph = command === 'dots' && usesCenteredEllipsis(next) ? '\u22EF' : resolved.glyph; // U+22EF MIDLINE HORIZONTAL ELLIPSIS
+    const glyph = command === 'dots' && usesCenteredEllipsis(next) ? '\u22EF' // U+22EF MIDLINE HORIZONTAL ELLIPSIS
+      : command === 'char' ? node.value : resolved.glyph;
     const style = {
       fontSize,
       fontFamily: resolved.fontFamily ?? FORMULA_FONT_FAMILY,
@@ -477,10 +479,11 @@ function layoutNode(
   }
   const slots = getChildRows(node).map(({ role, row }) => {
     const size = role === 'index' ? fontSize * 0.55
-      : role === 'sub' || role === 'sup' ? fontSize * 0.68
+      : role === 'sub' || role === 'sup' || role === 'above' || role === 'below' ? fontSize * 0.68
       : node.type === 'frac' && node.style === 'text' ? fontSize * FRAC_TEXT_SCALE
       : fontSize;
-    const childScriptStyle = scriptStyle || role === 'index' || role === 'sub' || role === 'sup';
+    const childScriptStyle = scriptStyle || role === 'index' || role === 'sub' || role === 'sup'
+      || role === 'above' || role === 'below';
     const hasClosingDelimiter = node.type === 'delimiters' && getDelimiter(node.close)?.glyph !== '';
     return layoutRow(
       row, role, size, metrics, Number.POSITIVE_INFINITY, undefined, mathFamily, false,
@@ -491,6 +494,8 @@ function layoutNode(
   const first = slots[0];
 
   switch (node.type) {
+    case 'stretchyArrow':
+      return layoutStretchyArrow(node, first, slots[1], fontSize);
     case 'frac': {
       const [numerator, denominator] = slots;
       box.width = Math.max(numerator.width, denominator.width) + fontSize * 0.5;

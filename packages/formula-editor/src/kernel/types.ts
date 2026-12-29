@@ -343,6 +343,14 @@ export interface FormulaMatrixNode {
   arraystretch?: number;
 }
 
+export interface FormulaStretchyArrowNode {
+  type: 'stretchyArrow';
+  id: FormulaNodeId;
+  command: 'xtwoheadleftarrow' | 'xtwoheadrightarrow';
+  above: FormulaRow;
+  below?: FormulaRow;
+}
+
 export type FormulaNode =
   | FormulaSymbolNode
   | FormulaFunctionNode
@@ -358,6 +366,7 @@ export type FormulaNode =
   | FormulaSpacingNode
   | FormulaAccentNode
   | FormulaOverUnderNode
+  | FormulaStretchyArrowNode
   | FormulaTextNode
   | FormulaColorNode
   | FormulaColorBoxNode
@@ -377,6 +386,8 @@ export type FormulaRowRole =
   | 'index'
   | 'cell'
   | 'note'
+  | 'above'
+  | 'below'
   | 'content';
 
 export type FormulaStructure =

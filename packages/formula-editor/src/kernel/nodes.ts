@@ -77,6 +77,11 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
       }
       return rows;
     }
+    case 'stretchyArrow': {
+      const rows: FormulaChildRow[] = [{ role: 'above', row: node.above }];
+      if (node.below) rows.push({ role: 'below', row: node.below });
+      return rows;
+    }
     case 'text':
       return [{ role: 'content', row: node.content }];
     case 'color':
@@ -109,7 +114,7 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
  * 矩阵单元格空置合法；root 不算槽。
  */
 export function slotRequired(role: FormulaRowRole): boolean {
-  return role !== 'root' && role !== 'cell';
+  return role !== 'root' && role !== 'cell' && role !== 'below';
 }
 
 export function createRow(children: FormulaNode[] = []): FormulaRow {

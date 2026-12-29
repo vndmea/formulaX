@@ -8,6 +8,7 @@ const LETTER = /^[A-Za-z]$/;
 
 /** 序列化输出尾段是控制字（\ + 连续字母）——后继字母会粘连进该命令。 */
 const CONTROL_WORD_END = /\\[A-Za-z]+$/;
+const CHAR_CODE_END = /\\char[0-9]+$/;
 
 function endsWithControlWord(chunk: string): boolean {
   return CONTROL_WORD_END.test(chunk);
@@ -33,7 +34,10 @@ export function serializeRow(row: FormulaRow): string {
   chunks.forEach((chunk, index) => {
     out += chunk;
     const next = chunks[index + 1];
-    if (next !== undefined && endsWithControlWord(chunk) && startsWithAsciiLetter(next)) {
+    if (next !== undefined && (
+      (endsWithControlWord(chunk) && startsWithAsciiLetter(next))
+      || (CHAR_CODE_END.test(chunk) && /^[0-9]/.test(next))
+    )) {
       out += ' ';
     }
   });
@@ -67,6 +71,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       // 命令式符号保留原始拼写（\to 与 \rightarrow 同字形不同命令）。
       // A detached prime (for example, copied from a superscript) is a valid standalone atom.
       if (isPostfixPrime(node)) return '\\prime';
+      if (node.command === 'char') return '\\char' + node.value.codePointAt(0);
       return node.command ? '\\' + node.command : node.value;
     case 'function':
       // 表内函数保留命令拼写（\sin）；表外名称（如 \operatorname{foo} 导入的
@@ -189,6 +194,10 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       // 内容按空格语义折叠后输出，保证保存往返稳定（连续空格折一个、首尾去除）。
       const content = serializeTextRow(node.content);
       return '\\' + node.command + '{' + content + '}';
+    }
+    case 'stretchyArrow': {
+      const below = node.below ? '[' + serializeRow(node.below) + ']' : '';
+      return '\\' + node.command + below + braced(node.above);
     }
     case 'overunder': {
       const entry = getOverUnder(node.command);

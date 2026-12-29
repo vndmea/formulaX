@@ -256,6 +256,7 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
               }],
             };
           }
+          if ('diagnostic' in atom) return { ok: false, diagnostics: [atom.diagnostic] };
           nodes.push(atom.node);
           index = atom.end;
         }

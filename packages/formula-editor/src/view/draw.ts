@@ -132,8 +132,16 @@ function appendBox(
   }
   if (box.kind === 'placeholder') {
     const rect = document.createElementNS(SVG_NAMESPACE, 'rect');
-    rect.setAttribute('width', String(box.width));
-    rect.setAttribute('height', String(box.height));
+    // Arrow labels can sit flush against the outer SVG. Keep their outline inside the box.
+    const inset = box.placeholderRole === 'above' || box.placeholderRole === 'below'
+      ? Math.min(0.5, box.width / 2, box.height / 2)
+      : 0;
+    if (inset > 0) {
+      rect.setAttribute('x', String(inset));
+      rect.setAttribute('y', String(inset));
+    }
+    rect.setAttribute('width', String(box.width - inset * 2));
+    rect.setAttribute('height', String(box.height - inset * 2));
     rect.setAttribute('rx', '3');
     stylePlaceholder(rect, false);
     placeholders.set(box.nodeId, rect);
@@ -195,6 +203,10 @@ function appendBox(
     path.setAttribute('stroke', ink);
     // 规则线（hline/vline 等）由 mark 带 0.04em 线宽；定界符等沿用默认 1.25。
     path.setAttribute('stroke-width', mark.strokeWidth !== undefined ? String(mark.strokeWidth) : '1.25');
+    if (mark.role === 'stretchy-arrow') {
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+    }
     if (mark.dashed) {
       // 虚线记号（\hdashline / array `:` 列分隔）：仅样式契约，图案不入境。
       path.setAttribute('stroke-dasharray', '4 3');

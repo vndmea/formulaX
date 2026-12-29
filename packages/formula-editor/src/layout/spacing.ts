@@ -89,7 +89,8 @@ export function mathRowGapEm(
   rightClass: MathClass,
   scriptStyle: boolean,
 ): number {
-  if (scriptStyle && ((left && isColonRelation(left)) || isColonRelation(right))) return 0;
+  if (scriptStyle && (isColonRelation(right) || baseAtom(right).type === 'stretchyArrow'
+    || (left && (isColonRelation(left) || baseAtom(left).type === 'stretchyArrow')))) return 0;
   const gap = interAtomGapEm(leftClass, rightClass, scriptStyle);
   if (scriptStyle && gap === MEDIUM_EM && ((left && isBinaryMod(left)) || isBinaryMod(right))) return 0;
   return gap;
@@ -140,6 +141,7 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
       return node.value === '!' ? 'close' : 'ord';
     case 'scripts': {
       const base = node.base.children.length === 1 ? node.base.children[0] : undefined;
+      if (base?.type === 'stretchyArrow') return 'rel';
       if (base?.type === 'symbol') {
         // Preserve the classes introduced in T7-B14 without changing older scripted atoms.
         if (base.value === '!' && base.command === undefined) {
@@ -153,6 +155,8 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
       }
       return 'ord';
     }
+    case 'stretchyArrow':
+      return 'rel';
     case 'delimiterSize':
       // 尺寸定界符的间距类由命令族决定（l→open、r→close、m→rel、裸→ord）。
       return getSizeCommand(node.command)?.mathClass ?? 'ord';

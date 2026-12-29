@@ -13,6 +13,7 @@ import { getDelimiter, getSizeCommand } from './delimiters';
 import { createTextSymbol, isTextCharacter, isTextInputCharacter } from './text';
 import { isMatrixEnv } from './matrix-env';
 import { clampSelection, findRowEntry, getSelectionRange, textSelectionMode, updateRow } from './selection';
+import type { FormulaRowEntry } from './selection';
 import type {
   FormulaCaretSelection,
   FormulaCommandResult,
@@ -382,6 +383,9 @@ function moveVertically(
       ? (entry.role === 'sub' ? node.sup : undefined)
       : (entry.role === 'sup' ? node.sub : undefined);
   }
+  if (node.type === 'stretchyArrow' && entry.role === (up ? 'below' : 'above')) {
+    target = up ? node.above : node.below;
+  }
   if (node.type === 'frac' && entry.role === (up ? 'denominator' : 'numerator')) {
     target = up ? node.numerator : node.denominator;
     return { rowId: target.id, offset: up ? target.children.length : 0 };
@@ -402,6 +406,8 @@ function moveVertically(
 export function moveNextPlaceholderTarget(doc: FormulaDoc, selection: FormulaCaretSelection): FormulaCaretSelection | null {
   const caret = clampSelection(doc, selection);
   const entry = findRowEntry(doc.root, caret.rowId);
+  const arrowTarget = moveArrowTab(entry, true);
+  if (arrowTarget) return arrowTarget;
   const parent = entry?.parent;
   if (parent) {
     const { node, row, index } = parent;
@@ -450,7 +456,20 @@ export function moveNextPlaceholderTarget(doc: FormulaDoc, selection: FormulaCar
 }
 
 export function movePreviousPlaceholderTarget(doc: FormulaDoc, selection: FormulaCaretSelection): FormulaCaretSelection | null {
-  return findAdjacentPlaceholder(doc, selection, false);
+  const entry = findRowEntry(doc.root, clampSelection(doc, selection).rowId);
+  return moveArrowTab(entry, false) ?? findAdjacentPlaceholder(doc, selection, false);
+}
+
+function moveArrowTab(entry: FormulaRowEntry | undefined, forward: boolean): FormulaCaretSelection | null {
+  if (!entry?.parent) return null;
+  const { node, row, index } = entry.parent;
+  if (node.type !== 'stretchyArrow') return null;
+  const adjacent = forward
+    ? (entry.role === 'above' ? node.below : undefined)
+    : (entry.role === 'below' ? node.above : undefined);
+  return adjacent
+    ? { rowId: adjacent.id, offset: 0 }
+    : { rowId: row.id, offset: index + Number(forward) };
 }
 
 function findAdjacentPlaceholder(

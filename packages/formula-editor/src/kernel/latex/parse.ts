@@ -1,4 +1,5 @@
 import { createNodeId } from '../ids';
+import { readCharCode } from '../char-code';
 import {
   canAttachScript,
   closeDelimiterOf,
@@ -214,6 +215,31 @@ export function parseLatex(source: string): ParseLatexResult {
     }
     const command = readCommandName();
     switch (command) {
+      case 'char': {
+        const atom = readCharCode(src, cursor);
+        if ('diagnostic' in atom) {
+          const { type, position, message } = atom.diagnostic;
+          throw new ParseError(type, position, message);
+        }
+        cursor = atom.end;
+        return atom.node;
+      }
+      case 'xtwoheadleftarrow':
+      case 'xtwoheadrightarrow': {
+        skipWhitespace();
+        const below = src[cursor] === '[' ? parseOptionalIndex() : undefined;
+        skipWhitespace();
+        if (cursor >= src.length) {
+          throw new ParseError('unclosed-group', cursor, 'expected an upper arrow label');
+        }
+        return {
+          type: 'stretchyArrow',
+          id: createNodeId('stretchyArrow'),
+          command,
+          above: parseArgument(stops),
+          below,
+        };
+      }
       case 'rq':
         throw new ParseError('missing-base', start, 'a prime requires a base');
       case 'frac':
@@ -858,6 +884,10 @@ export function parseLatex(source: string): ParseLatexResult {
           throw new ParseError('unsupported-command', cursor, 'unsupported command in text content');
         }
         throw new ParseError('invalid-character', cursor, 'expected a supported text character');
+      }
+      if ('diagnostic' in atom) {
+        const { type, position, message } = atom.diagnostic;
+        throw new ParseError(type, position, message);
       }
       nodes.push(atom.node);
       cursor = atom.end;

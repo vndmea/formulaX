@@ -34,6 +34,7 @@ export interface FormulaLayoutMark {
     | 'delimiter-close'
     | 'overline'
     | 'underline'
+    | 'stretchy-arrow'
     /** 矩阵/array 行级横线（\hline 实线 / \hdashline 虚线，批次四 5-P8）。 */
     | 'hline'
     | 'hdashline'
