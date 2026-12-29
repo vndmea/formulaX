@@ -1,0 +1,16 @@
+export const t7b3Arrows = [
+  ['leftharpoondown', '\u21BD'],
+  ['leftharpoonup', '\u21BC'],
+  ['rightharpoondown', '\u21C1'],
+  ['rightharpoonup', '\u21C0'],
+  ['upharpoonleft', '\u21BF'],
+  ['upharpoonright', '\u21BE'],
+  ['downharpoonleft', '\u21C3'],
+  ['downharpoonright', '\u21C2'],
+  ['leftrightharpoons', '\u21CB'],
+  ['rightleftharpoons', '\u21CC'],
+  ['nearrow', '\u2197'],
+  ['nwarrow', '\u2196'],
+  ['searrow', '\u2198'],
+  ['swarrow', '\u2199'],
+] as const;

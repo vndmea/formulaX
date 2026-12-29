@@ -210,6 +210,21 @@ export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('curvearrowright', '\u21B7', 'rel'), // U+21B7
   symbolEntry('circlearrowleft', '\u21BA', 'rel'), // U+21BA
   symbolEntry('circlearrowright', '\u21BB', 'rel'), // U+21BB
+  // T7-B3: KaTeX v0.19.1 harpoon and diagonal relation arrows.
+  symbolEntry('leftharpoondown', '\u21BD', 'rel'),
+  symbolEntry('leftharpoonup', '\u21BC', 'rel'),
+  symbolEntry('rightharpoondown', '\u21C1', 'rel'),
+  symbolEntry('rightharpoonup', '\u21C0', 'rel'),
+  symbolEntry('upharpoonleft', '\u21BF', 'rel'),
+  symbolEntry('upharpoonright', '\u21BE', 'rel'),
+  symbolEntry('downharpoonleft', '\u21C3', 'rel'),
+  symbolEntry('downharpoonright', '\u21C2', 'rel'),
+  symbolEntry('leftrightharpoons', '\u21CB', 'rel'),
+  symbolEntry('rightleftharpoons', '\u21CC', 'rel'),
+  symbolEntry('nearrow', '\u2197', 'rel'),
+  symbolEntry('nwarrow', '\u2196', 'rel'),
+  symbolEntry('searrow', '\u2198', 'rel'),
+  symbolEntry('swarrow', '\u2199', 'rel'),
 ]);
 
 export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
