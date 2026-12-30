@@ -1,0 +1,29 @@
+import { expect, test } from '@playwright/test';
+import { expectUnclippedInk } from '../../../../packages/formula-editor/test/readonly-pixels';
+import { externalModify, fieldFormulaWidget, readonlySpots } from './helpers';
+
+for (const latex of ['y', 'y+9', 'g_i']) {
+  test(`displays all ink in both readonly panels and the CKEditor widget for ${latex}`, async ({ page }) => {
+    await page.goto('/');
+    await page.waitForFunction(() => window.__fxHostTestApi?.ready('a'));
+    await externalModify(page, 'a', latex);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+    const widget = fieldFormulaWidget(page, 'a');
+    await expect(widget.locator('text').first()).toHaveAttribute('font-size', '20');
+    await expectUnclippedInk(page, widget);
+
+    for (const spot of readonlySpots(page)) {
+      const svg = spot.locator('svg.formula-readonly__svg');
+      await expect(svg.locator('text').first()).toHaveAttribute('font-size', '32');
+      await expectUnclippedInk(page, svg);
+    }
+
+    const probe = 'svg[aria-hidden="true"][width="0"][height="0"]';
+    await expect(page.locator('body > ' + probe)).toHaveCount(0);
+    await expect(page.locator('#app > ' + probe)).toHaveCount(1);
+    await page.evaluate(() => window.__fxHostTestApi.destroyEditor('a'));
+    await expect(page.locator('#app > ' + probe)).toHaveCount(0);
+
+  });
+}

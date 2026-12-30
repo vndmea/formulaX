@@ -1,0 +1,117 @@
+import { FORMULA_FONT_FAMILY, SVG_TEXT_SHIFT_EM } from '../layout/layout';
+import type { FormulaLayout, FormulaLayoutBox, FormulaMetrics, FormulaMetricsStyle } from '../layout/types';
+import { type BoxBounds, type ViewX, childrenX, displayX, drawsText, unionBounds, viewBounds } from './geometry';
+
+const inkCanvases = new WeakMap<Document, CanvasRenderingContext2D | null>();
+
+function inkCanvas(document: Document): CanvasRenderingContext2D | null {
+  if (!document.defaultView?.CanvasRenderingContext2D) return null;
+  if (!inkCanvases.has(document)) {
+    inkCanvases.set(document, document.createElement('canvas').getContext('2d'));
+  }
+  return inkCanvases.get(document) ?? null;
+}
+
+export function readonlyViewBounds(
+  document: Document,
+  layout: FormulaLayout,
+  metrics: FormulaMetrics,
+  fontSize: number,
+): BoxBounds {
+  const logical = viewBounds(layout);
+  let bounds = logical;
+  const canvas = inkCanvas(document);
+  const baselineOffsets = new Map<string, number>();
+
+  function addText(value: string, x: number, y: number, width: number, style: FormulaMetricsStyle,
+    map: ViewX | undefined, stretch = false, shadow = false): void {
+    if (!value.trim()) return;
+    const size = style.fontSize;
+    const overhang = style.fontStyle === 'italic' ? size * 0.16 : size * 0.05;
+    let left = -width / 2 - overhang;
+    let right = width / 2 + overhang;
+    let top = -size * 0.55;
+    let bottom = size * 0.55;
+
+    if (canvas) {
+      const font = [style.fontStyle ?? 'normal', style.fontWeight ?? 400, size + 'px', style.fontFamily].join(' ');
+      canvas.font = font;
+      canvas.textAlign = 'center';
+      canvas.textBaseline = 'alphabetic';
+      const ink = canvas.measureText(value);
+      const { actualBoundingBoxLeft, actualBoundingBoxRight, actualBoundingBoxAscent, actualBoundingBoxDescent } = ink;
+      if (Number.isFinite(actualBoundingBoxLeft + actualBoundingBoxRight + actualBoundingBoxAscent + actualBoundingBoxDescent)) {
+        // SVG middle aligns to the font's x-height. Canvas middle uses the em box instead.
+        let baseline = baselineOffsets.get(font);
+        if (baseline === undefined) {
+          baseline = metrics.measureBaselineOffset?.(style) ?? canvas.measureText('x').actualBoundingBoxAscent / 2;
+          baselineOffsets.set(font, baseline);
+        }
+        const scale = stretch && ink.width > 0 ? width / ink.width : 1;
+        top = baseline - actualBoundingBoxAscent;
+        bottom = baseline + actualBoundingBoxDescent;
+        left = -actualBoundingBoxLeft * scale;
+        right = actualBoundingBoxRight * scale;
+      }
+    } else {
+      const ink = metrics.measureInk?.(value, style);
+      if (ink && Number.isFinite(ink.top) && Number.isFinite(ink.bottom)) {
+        top = ink.top;
+        bottom = ink.bottom;
+      }
+    }
+
+    // Canvas metrics are quantized and SVG is rasterized at a possibly fractional origin.
+    const margin = (canvas ? 2 : 0) + (shadow ? size * 0.025 : 0);
+    const a = displayX(x + left, map);
+    const b = displayX(x + right, map);
+    bounds = unionBounds(bounds, {
+      left: Math.min(a, b) - margin,
+      right: Math.max(a, b) + margin,
+      top: y + top - margin,
+      bottom: y + bottom + margin,
+    })!;
+  }
+
+  function visit(box: FormulaLayoutBox, map?: ViewX, inheritedShadow = false): void {
+    if (box.hiddenContent) return;
+    const shadow = box.textShadow !== undefined || inheritedShadow;
+    if (drawsText(box)) {
+      const style = {
+        fontSize: box.fontSize ?? fontSize,
+        fontFamily: box.fontFamily ?? FORMULA_FONT_FAMILY,
+        fontStyle: box.fontStyle,
+        fontWeight: box.fontWeight,
+      };
+      const shift = SVG_TEXT_SHIFT_EM * style.fontSize;
+      if (box.glyphs) {
+        for (const glyph of box.glyphs) {
+          const { width } = metrics.measureText(glyph.text, style);
+          addText(glyph.text, box.x + glyph.x, box.y + glyph.y + shift, width, style, map, box.stretch, shadow);
+        }
+      } else {
+        addText(box.text, box.x + (box.textX ?? box.width / 2), box.y + (box.textY ?? box.height / 2) + shift,
+          box.width, style, map, box.stretch, shadow);
+      }
+    }
+    for (const mark of box.marks ?? []) {
+      if (mark.glyph === undefined) continue;
+      const style = { fontSize: mark.glyphFontSize ?? fontSize, fontFamily: FORMULA_FONT_FAMILY };
+      const { width } = metrics.measureText(mark.glyph, style);
+      addText(mark.glyph, box.x + (mark.glyphX ?? 0), box.y + (mark.glyphY ?? 0), width, style, map);
+    }
+    const childMap = childrenX(box, map);
+    for (const child of box.children ?? []) visit(child, childMap, shadow);
+  }
+
+  visit(layout.root);
+  if (bounds.left === logical.left && bounds.top === logical.top
+    && bounds.right === logical.right && bounds.bottom === logical.bottom) return logical;
+  // Keep the expanded viewport and its viewBox in whole pixels so the SVG does not rescale the ink.
+  return {
+    left: Math.floor(bounds.left),
+    top: Math.floor(bounds.top),
+    right: Math.ceil(bounds.right),
+    bottom: Math.ceil(bounds.bottom),
+  };
+}

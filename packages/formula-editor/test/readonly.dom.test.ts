@@ -45,7 +45,8 @@ it('T7-A paints valid SVG geometry when an explicit align row gap exceeds the dr
     editor.sync(parsed.doc, { rowId: parsed.doc.root.id, offset: 0 });
     const svg = editor.getElement();
     expect(svg.outerHTML).not.toMatch(/NaN|Infinity/);
-    expect(svg.getAttribute('viewBox')).toBe(result.element.getAttribute('viewBox'));
+    expect(svg.getAttribute('viewBox')).toBe('0 0 96 1048648');
+    expect(result.element.getAttribute('viewBox')).toBe('-6 0 104 1048653');
   } finally {
     editor.destroy();
   }

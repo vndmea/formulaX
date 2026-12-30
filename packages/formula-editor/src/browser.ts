@@ -13,6 +13,8 @@ import type { FormulaMetrics } from './layout/types';
 import { createBrowserMetrics } from './metrics/browser';
 import { createSvgView } from './view/svg';
 
+export { createBrowserMetrics } from './metrics/browser';
+
 export interface FormulaEditorPluginCommands {
   insertFraction(): boolean;
   insertStructure(structure: FormulaStructure): boolean;

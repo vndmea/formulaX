@@ -6,6 +6,7 @@ import {
   toWidget,
   viewToModelPositionOutsideModelElement,
 } from 'ckeditor5';
+import { createBrowserMetrics } from '@formulaxjs/formula-editor/browser';
 import { renderFormula } from '@formulaxjs/formula-editor/readonly';
 import { resolveToolbarLabel } from './messages';
 import { closeOwnedModal, openFormulaHostModalOwned } from './modal';
@@ -307,16 +308,24 @@ function renderFormulaIntoElement(
     domElement.textContent = '\\square';
     return;
   }
-  const metrics = options.editor.metrics ?? createFallbackMetrics();
-  const result = renderFormula(trimmed, {
-    document,
-    metrics,
-    fontSize: options.widgetFontSize,
-  });
-  if (result.ok) {
-    domElement.appendChild(result.element);
-  } else {
-    domElement.textContent = trimmed;
+  // The CKEditor raw element can still be detached during downcast. Measure
+  // in its document and remove the probe as soon as the SVG has been drawn.
+  const browserMetrics = !options.editor.metrics && document.body
+    ? createBrowserMetrics(document.body)
+    : undefined;
+  try {
+    const result = renderFormula(trimmed, {
+      document,
+      metrics: options.editor.metrics ?? browserMetrics ?? createFallbackMetrics(),
+      fontSize: options.widgetFontSize,
+    });
+    if (result.ok) {
+      domElement.appendChild(result.element);
+    } else {
+      domElement.textContent = trimmed;
+    }
+  } finally {
+    browserMetrics?.destroy();
   }
 }
 

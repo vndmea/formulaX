@@ -1,6 +1,6 @@
 import { FORMULA_FONT_FAMILY, SVG_TEXT_SHIFT_EM } from '../layout/layout';
 import type { FormulaLayout, FormulaLayoutBox, FormulaLayoutDecoration } from '../layout/types';
-import { type BoxBounds, viewBounds } from './geometry';
+import { type BoxBounds, drawsText } from './geometry';
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
@@ -22,9 +22,9 @@ export function applyFormulaSvgSize(svg: SVGSVGElement, bounds: BoxBounds): void
   svg.setAttribute('viewBox', viewBox);
 }
 
-export function createFormulaSvgRoot(document: Document, layout: FormulaLayout): SVGSVGElement {
+export function createFormulaSvgRoot(document: Document, bounds: BoxBounds): SVGSVGElement {
   const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
-  applyFormulaSvgSize(svg, viewBounds(layout));
+  applyFormulaSvgSize(svg, bounds);
   return svg;
 }
 
@@ -108,10 +108,7 @@ function appendBox(
   if (box.kind === 'row' || box.kind === 'placeholder') {
     group.setAttribute('data-fx-row-id', box.nodeId);
   }
-  if (
-    (box.kind === 'symbol' || box.kind === 'function' || box.kind === 'delimiterSize' || box.kind === 'middle' || box.kind === 'verbatim') &&
-    box.text !== undefined
-  ) {
+  if (drawsText(box)) {
     // 文字原子：symbol 为单字形，function 为函数名（sin/log 等），均以文本渲染。
     // T5-B1：`\middle` 为定界符字形（与 delimiterSize 同口径）。
     // T5-A：`\big.` 等空字形定界符的 box.text 保持 undefined，不产出空 `<text>`。

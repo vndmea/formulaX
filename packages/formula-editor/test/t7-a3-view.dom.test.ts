@@ -30,7 +30,8 @@ it('uses a negative viewport origin for a left lap and for a smashed upper half'
   const left = render(String.raw`\mathllap{ab}c`);
   const smash = render(String.raw`\smash[t]{\frac{a}{b}}`);
   const [leftX, leftY, width] = left.getAttribute('viewBox')!.split(' ').map(Number);
-  expect([leftX, leftY, width]).toEqual([-56, 0, 84]);
+  // Fixed metrics have no ink widths. Include the italic overhang beyond the logical lap.
+  expect([leftX, leftY, width]).toEqual([-65, 0, 102]);
   expect(Number(smash.getAttribute('viewBox')!.split(' ')[1])).toBeLessThan(0);
   expect(smash.querySelector('[data-fx-role="frac-rule"]')).not.toBeNull();
 });

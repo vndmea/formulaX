@@ -5,6 +5,7 @@ import {
   DEFAULT_MODEL_NAME,
   FormulaNext,
 } from '@formulaxjs/ckeditor5-next';
+import { createBrowserMetrics } from '@formulaxjs/formula-editor/browser';
 import { renderFormula } from '@formulaxjs/formula-editor/readonly';
 import './style.css';
 
@@ -19,17 +20,9 @@ import './style.css';
  *   用内核 renderFormula 渲染字段 A 的当前值（宿主文档变更时重渲染）；
  * - 外部改写按钮：AC27/F03 快照语义（弹窗打开期间宿主值被外部改写）；
  * - 销毁按钮：AC28/F04 打开中宿主卸载。
- *
- * 只读面板的 metrics 用确定性固定度量（字符数 × 字号之半），
- * 满足 renderFormula 的必填契约；逐盒几何对比归 QA J 层固定度量口径。
  */
 
 type FieldId = 'a' | 'b';
-
-/** renderFormula 必填 metrics 的结构性类型（measureText 契约）。 */
-interface FixedMetrics {
-  measureText(text: string, style: { fontSize: number }): { width: number; height: number };
-}
 
 interface DemoModelElement {
   is(type: string, name: string): boolean;
@@ -123,16 +116,6 @@ function setStatus(message: string): void {
   statusElement.textContent = message;
 }
 
-/** 演示用确定性固定度量：宽度按字符数近似，高度按字号。 */
-const fixedMetrics: FixedMetrics = {
-  measureText(text: string, style: { fontSize: number }) {
-    return {
-      width: Math.max(1, text.length) * style.fontSize * 0.5,
-      height: style.fontSize,
-    };
-  },
-};
-
 /**
  * 模型元素约定（对 4-I1 适配器的契约假设）：
  * 元素名 = DEFAULT_MODEL_NAME 导出值；LaTeX 存于 'latex' 属性
@@ -149,6 +132,7 @@ const tracked: Record<FieldId, TrackedEditor | null> = { a: null, b: null };
 
 let readonlyRenderCount = 0;
 let readonlyState: ReadonlyState | null = null;
+let readonlyMetrics: ReturnType<typeof createBrowserMetrics> | undefined;
 
 function getRootChildren(editor: DemoEditorLike): unknown[] {
   const root = editor.model.document.getRoot() as
@@ -194,9 +178,10 @@ function readFormulaLatexFromModel(editor: DemoEditorLike): string | null {
 }
 
 function renderReadonlySpot(spot: HTMLElement, latex: string): 'valid' | 'invalid' {
+  readonlyMetrics ??= createBrowserMetrics(app);
   const result = renderFormula(latex, {
     document,
-    metrics: fixedMetrics as Parameters<typeof renderFormula>[1]['metrics'],
+    metrics: readonlyMetrics,
     fontSize: 32,
   });
 
@@ -300,6 +285,10 @@ window.__fxHostTestApi = {
     // AC28（S4-F04）宿主卸载：弹窗可能仍打开；适配器应随宿主销毁清理自身。
     const entry = tracked[field];
     tracked[field] = null;
+    if (field === 'a') {
+      readonlyMetrics?.destroy();
+      readonlyMetrics = undefined;
+    }
     if (!entry) {
       return;
     }

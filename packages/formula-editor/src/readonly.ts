@@ -4,6 +4,7 @@ import type { FormulaDiagnostic } from './kernel/types';
 import { DEFAULT_FONT_SIZE, layoutFormula } from './layout/layout';
 import type { FormulaMetrics } from './layout/types';
 import { createFormulaSvgRoot, drawFormulaContent } from './view/draw';
+import { readonlyViewBounds } from './view/readonly-geometry';
 
 export interface RenderFormulaOptions {
   document: Document;
@@ -41,7 +42,7 @@ export function renderFormula(latex: string, options: RenderFormulaOptions): Ren
   const layout = layoutFormula(
     parsed.doc, metrics, { fontSize, maxWidth: options.maxWidth, displayMode: options.displayMode }, true,
   );
-  const svg = createFormulaSvgRoot(document, layout);
+  const svg = createFormulaSvgRoot(document, readonlyViewBounds(document, layout, metrics, fontSize));
   svg.setAttribute('class', 'formula-readonly__svg');
   svg.setAttribute('role', 'img');
   svg.style.flexShrink = '0';

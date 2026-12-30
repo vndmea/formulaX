@@ -18,12 +18,19 @@ interface DiagramGeometry {
   slots: FormulaLayoutBox[];
 }
 
-interface ViewX {
+export interface ViewX {
   direction: -1 | 1;
   origin: number;
 }
 
 const INITIAL_X: ViewX = { direction: 1, origin: 0 };
+
+export function drawsText(box: FormulaLayoutBox): box is FormulaLayoutBox & { text: string } {
+  return box.text !== undefined && (
+    box.kind === 'symbol' || box.kind === 'function' || box.kind === 'delimiterSize'
+    || box.kind === 'middle' || box.kind === 'verbatim'
+  );
+}
 
 export function displayX(x: number, map = INITIAL_X): number {
   return map.origin + map.direction * x;
