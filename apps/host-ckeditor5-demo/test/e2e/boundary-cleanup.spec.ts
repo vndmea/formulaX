@@ -121,11 +121,18 @@ test('AC29 多处只读：两处展示同值且同步更新', async ({ page }) =
   const spots = readonlySpots(page);
   const primarySvg = spots[0].locator('svg.formula-readonly__svg');
   const secondarySvg = spots[1].locator('svg.formula-readonly__svg');
-  await expect(primarySvg).toBeVisible();
-  await expect(secondarySvg).toBeVisible();
-  expect(await primarySvg.evaluate((node) => node.outerHTML)).toBe(
-    await secondarySvg.evaluate((node) => node.outerHTML),
-  );
+  const expectMatchingRenderedViews = async (latex: string) => {
+    for (const svg of [primarySvg, secondarySvg]) {
+      await expect(svg).toBeVisible();
+      await expect(svg).toHaveAttribute('aria-label', latex);
+      // The SVG reserves space before its glyphs are ready to paint.
+      await expect(svg.locator('[data-fx-formula-paint]')).toHaveCSS('opacity', '1');
+    }
+    expect(await primarySvg.evaluate((node) => node.outerHTML)).toBe(
+      await secondarySvg.evaluate((node) => node.outerHTML),
+    );
+  };
+  await expectMatchingRenderedViews('x+1');
 
   // 更新后两处同步刷新且内容一致。
   await fieldFormulaWidget(page, 'a').click();
@@ -136,9 +143,7 @@ test('AC29 多处只读：两处展示同值且同步更新', async ({ page }) =
   await expect
     .poll(() => getReadonlyState(page))
     .toEqual({ ok: true, latex: 'x+12' });
-  expect(await primarySvg.evaluate((node) => node.outerHTML)).toBe(
-    await secondarySvg.evaluate((node) => node.outerHTML),
-  );
+  await expectMatchingRenderedViews('x+12');
 });
 
 test('T7-A1 saves comments and inline math through the CKEditor host and reopens for editing', async ({ page }) => {
