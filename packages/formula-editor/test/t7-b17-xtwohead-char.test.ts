@@ -272,11 +272,11 @@ describe('T7-B17 character code', () => {
 
   it('retains nearby existing command boundaries and input sets', () => {
     roundTrip('\\twoheadleftarrow\\twoheadrightarrow', '\\twoheadleftarrow\\twoheadrightarrow');
-    for (const source of ['\\xleftarrow{a}', '\\xrightarrow[b]{a}', '\\charlie65']) {
-      expect(parseLatex(source)).toMatchObject({
-        ok: false, diagnostics: [{ type: 'unsupported-command', position: 0 }],
-      });
-    }
+    roundTrip('\\xleftarrow{a}', '\\xleftarrow{a}');
+    roundTrip('\\xrightarrow[b]{a}', '\\xrightarrow[b]{a}');
+    expect(parseLatex('\\charlie65')).toMatchObject({
+      ok: false, diagnostics: [{ type: 'unsupported-command', position: 0 }],
+    });
     expect(parseLatex('\u{1F600}')).toMatchObject({ ok: false, diagnostics: [{ type: 'invalid-character' }] });
   });
 });

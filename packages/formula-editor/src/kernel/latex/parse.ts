@@ -261,6 +261,7 @@ function parseSource(source: string, textMode?: TextReadMode): ParseLatexResult 
   const sourceEnd = (source ?? '').length;
   let cursor = 0;
   const infixRows = new WeakSet<FormulaRow>();
+  let inArrowLabel = false;
   // T5-B1：未闭合 `\left` 的深度计数（KaTeX delimsizing.ts 同口径）。
   // 深度在同一闭包内天然穿透花括号组、`\frac`/矩阵实参与环境体——`\middle`
   // 在这些位置合法（§7.1 oracle），仅布局层的伸缩传递止于它们。
@@ -417,6 +418,11 @@ function parseSource(source: string, textMode?: TextReadMode): ParseLatexResult 
       const body = parseRow([close]);
       return { type: 'delimiters', id: createNodeId('delimiters'), open: char, close, stretchy: false, body };
     }
+    // A brace group shields literal closing brackets from the outer optional label.
+    if (char === ']' && inArrowLabel && stops.includes('}')) {
+      cursor += 1;
+      return createSymbol(char);
+    }
     if (char === '}' || char === ')' || char === ']') {
       throw new ParseError('unexpected-close', start, 'unexpected ' + char);
     }
@@ -472,10 +478,28 @@ function parseSource(source: string, textMode?: TextReadMode): ParseLatexResult 
         cursor = atom.end;
         return atom.node;
       }
+      case 'xhookleftarrow':
+      case 'xhookrightarrow':
+      case 'xLeftarrow':
+      case 'xleftarrow':
+      case 'xleftharpoondown':
+      case 'xleftharpoonup':
+      case 'xLeftrightarrow':
+      case 'xleftrightarrow':
+      case 'xleftrightharpoons':
+      case 'xlongequal':
+      case 'xmapsto':
+      case 'xRightarrow':
+      case 'xrightarrow':
+      case 'xrightharpoondown':
+      case 'xrightharpoonup':
+      case 'xrightleftharpoons':
+      case 'xtofrom':
       case 'xtwoheadleftarrow':
       case 'xtwoheadrightarrow': {
         skipWhitespace();
-        const below = src[cursor] === '[' ? parseOptionalIndex() : undefined;
+        const newGeometry = command !== 'xtwoheadleftarrow' && command !== 'xtwoheadrightarrow';
+        const below = src[cursor] === '[' ? parseOptionalIndex(newGeometry) : undefined;
         skipWhitespace();
         if (cursor >= src.length) {
           throw new ParseError('unclosed-group', cursor, 'expected an upper arrow label');
@@ -1094,9 +1118,15 @@ function parseSource(source: string, textMode?: TextReadMode): ParseLatexResult 
     return { raw, innerStart };
   }
 
-  function parseOptionalIndex(): FormulaRow {
+  function parseOptionalIndex(arrowLabel = false): FormulaRow {
     cursor += 1;
-    return parseRow([']']);
+    const previous = inArrowLabel;
+    inArrowLabel ||= arrowLabel;
+    try {
+      return parseRow([']']);
+    } finally {
+      inArrowLabel = previous;
+    }
   }
 
   function parseCustomOperator(

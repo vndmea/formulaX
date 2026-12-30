@@ -410,7 +410,12 @@ export interface FormulaMatrixNode {
 export interface FormulaStretchyArrowNode {
   type: 'stretchyArrow';
   id: FormulaNodeId;
-  command: 'xtwoheadleftarrow' | 'xtwoheadrightarrow';
+  command:
+    | 'xtwoheadleftarrow' | 'xtwoheadrightarrow'
+    | 'xhookleftarrow' | 'xhookrightarrow'
+    | 'xLeftarrow' | 'xleftarrow' | 'xLeftrightarrow' | 'xleftrightarrow' | 'xRightarrow' | 'xrightarrow'
+    | 'xleftharpoondown' | 'xleftharpoonup' | 'xrightharpoondown' | 'xrightharpoonup'
+    | 'xleftrightharpoons' | 'xrightleftharpoons' | 'xlongequal' | 'xmapsto' | 'xtofrom';
   above: FormulaRow;
   below?: FormulaRow;
 }
