@@ -1,3 +1,5 @@
+import type { ToolbarOptions } from '@formulaxjs/formula-editor/toolbar';
+
 /**
  * CKEditor 5 host adapter types for the FormulaX next editor kernel.
  *
@@ -31,6 +33,8 @@ export interface FormulaHostMetrics {
 export interface FormulaHostModalEditorOptions {
   /** Injected text metrics; defaults to a canvas-based measurer in browser contexts. */
   metrics?: FormulaHostMetrics;
+  /** Formula editing toolbar. Defaults to the standard preset in the modal locale. */
+  toolbar?: false | ToolbarOptions;
 }
 
 /** Host modal chrome options (EDITOR-007 adapter contract). */
@@ -53,7 +57,7 @@ export interface FormulaHostModalInput {
   initialLatex?: string;
   /** Focus return target; defaults to document.activeElement at open time. */
   trigger?: HTMLElement;
-  /** Editor pass-through options (metrics only; no maxWidth). */
+  /** Editor pass-through options (the modal controls width). */
   editor?: FormulaHostModalEditorOptions;
   /** Modal chrome options. */
   modal?: FormulaHostModalChromeOptions;
@@ -81,7 +85,7 @@ export interface FormulaNextCKEditor5Options {
   buttonIcon?: string;
   /** Widget readonly render font size in CSS pixels. Default: 20. */
   widgetFontSize?: number;
-  /** Editor pass-through options for the modal (metrics only). */
+  /** Editor pass-through options for the modal. */
   editor?: FormulaHostModalEditorOptions;
   /** Modal chrome options. */
   modal?: FormulaHostModalChromeOptions;
@@ -94,8 +98,6 @@ export interface RequiredFormulaNextConfig {
   tooltip: string;
   buttonIcon: string;
   widgetFontSize: number;
-  editor: {
-    metrics?: FormulaHostMetrics;
-  };
+  editor: FormulaHostModalEditorOptions;
   modal: FormulaHostModalChromeOptions;
 }

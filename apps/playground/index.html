@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,8 +9,12 @@
   <body>
     <div id="app">
       <div id="playground-controls">
-        <button type="button" id="insert-fraction">Insert fraction</button>
-        <span id="playground-templates"></span>
+        <label for="toolbar-layout">Toolbar layout</label>
+        <select id="toolbar-layout">
+          <option value="standard">Standard</option>
+          <option value="full">Full</option>
+          <option value="minimal">Minimal (10 actions)</option>
+        </select>
         <button type="button" id="save-latex">Save LaTeX</button>
         <button type="button" id="reopen-latex">Reopen saved</button>
         <output id="saved-latex" aria-live="polite"></output>

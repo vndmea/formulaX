@@ -25,10 +25,6 @@ body {
   font: 13px system-ui, sans-serif;
 }
 
-#playground-controls #playground-templates {
-  display: contents;
-}
-
 #saved-latex {
   margin-left: auto;
   font-family: ui-monospace, monospace;

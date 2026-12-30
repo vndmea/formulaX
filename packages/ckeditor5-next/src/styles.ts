@@ -21,8 +21,10 @@ dialog.fx-host-modal {
   border-radius: 10px;
   box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
   padding: 0;
-  min-width: 320px;
-  max-width: min(640px, 92vw);
+  box-sizing: border-box;
+  width: min(640px, 92vw);
+  max-width: 100%;
+  max-height: 92dvh;
   background: #ffffff;
   color: #111827;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;

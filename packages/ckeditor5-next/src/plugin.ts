@@ -8,7 +8,7 @@ import {
 } from 'ckeditor5';
 import { createBrowserMetrics } from '@formulaxjs/formula-editor/browser';
 import { renderFormula } from '@formulaxjs/formula-editor/readonly';
-import { resolveToolbarLabel } from './messages';
+import { resolveHostModalMessages, resolveToolbarLabel } from './messages';
 import { closeOwnedModal, openFormulaHostModalOwned } from './modal';
 import {
   DEFAULT_BUTTON_NAME,
@@ -41,6 +41,7 @@ export function resolveOptions(
     widgetFontSize: options.widgetFontSize ?? DEFAULT_WIDGET_FONT_SIZE,
     editor: {
       metrics: options.editor?.metrics,
+      toolbar: options.editor?.toolbar,
     },
     modal: options.modal ?? {},
   };
@@ -67,9 +68,7 @@ export class FormulaNextCommand extends Command {
 
     void openFormulaHostModalOwned(this.owner, {
       initialLatex,
-      editor: {
-        metrics: this.options.editor.metrics,
-      },
+      editor: this.options.editor,
       modal: this.options.modal,
     }).then((latex) => {
       if (latex === null) {
@@ -83,6 +82,10 @@ export class FormulaNextCommand extends Command {
         applyFormulaLatex(editor, selectedFormula, latex);
       } catch {
         // A destroyed mid-edit host must not surface an uncaught error.
+      }
+    }, () => {
+      if (editor.state !== 'destroyed') {
+        editor.ui?.ariaLiveAnnouncer?.announce(resolveHostModalMessages(this.options.modal).openFailed);
       }
     });
   }

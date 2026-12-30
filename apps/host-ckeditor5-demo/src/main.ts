@@ -1,12 +1,15 @@
 import { ClassicEditor, Essentials, Paragraph } from 'ckeditor5';
+import type { EditorConfig } from 'ckeditor5';
 import 'ckeditor5/ckeditor5.css';
 import {
   DEFAULT_BUTTON_NAME,
   DEFAULT_MODEL_NAME,
   FormulaNext,
 } from '@formulaxjs/ckeditor5-next';
+import type { FormulaNextCKEditor5Options } from '@formulaxjs/ckeditor5-next';
 import { createBrowserMetrics } from '@formulaxjs/formula-editor/browser';
 import { renderFormula } from '@formulaxjs/formula-editor/readonly';
+import { createLocalStorageUsageStorage } from '@formulaxjs/formula-editor/toolbar';
 import './style.css';
 
 /**
@@ -225,11 +228,17 @@ function scheduleReadonlyRefresh(): void {
 }
 
 async function createFieldEditor(container: HTMLElement, field: FieldId): Promise<void> {
-  const editor = await ClassicEditor.create(container, {
+  const config = {
     licenseKey: 'GPL',
     plugins: [Essentials, Paragraph, FormulaNext],
     toolbar: [DEFAULT_BUTTON_NAME],
-  });
+    formulaNext: {
+      editor: {
+        toolbar: { frequent: { storage: createLocalStorageUsageStorage('demo.ckeditor5.' + field) } },
+      },
+    },
+  } satisfies EditorConfig & { formulaNext: FormulaNextCKEditor5Options };
+  const editor = await ClassicEditor.create(container, config);
   const like = editor as unknown as DemoEditorLike;
   tracked[field] = { editor: like, ready: true };
   like.model.document.on('change:data', () => {

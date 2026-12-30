@@ -1,42 +1,80 @@
 import { createFormulaEditor } from '@formulaxjs/formula-editor/browser';
-import type { FormulaEditorHandle } from '@formulaxjs/formula-editor/browser';
-import type { FormulaStructure } from '@formulaxjs/formula-editor';
-
-/**
- * PG-01：playground 改用重构分支编辑器（@formulaxjs/formula-editor 的 ./browser 入口）。
- * 极简页面：初始 LaTeX 载入、插入分数、插入结构、保存、按保存结果重开。
- * 旧版 kity 的分组弹出工具栏与 i18n 属已登记限制，不在此移植。
- */
+import type { FormulaEditorHandle, FormulaEditorMountPlugin } from '@formulaxjs/formula-editor/browser';
+import {
+  createFormulaToolbar,
+  createLocalStorageUsageStorage,
+  createToolbarUsage,
+} from '@formulaxjs/formula-editor/toolbar';
+import type { ToolbarOptions } from '@formulaxjs/formula-editor/toolbar';
 
 const DEFAULT_LATEX = 'x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}';
 
-interface Template {
-  readonly id: string;
-  readonly label: string;
-  readonly structure: FormulaStructure;
-}
-
-const TEMPLATES: readonly Template[] = [
-  { id: 'insert-int', label: 'Insert \\int', structure: { type: 'operator', command: 'int' } },
-  { id: 'insert-sum', label: 'Insert \\sum', structure: { type: 'operator', command: 'sum' } },
-  { id: 'insert-lim', label: 'Insert \\lim', structure: { type: 'operator', command: 'lim' } },
-  { id: 'insert-sin', label: 'Insert \\sin', structure: { type: 'function', name: 'sin' } },
-  { id: 'insert-log', label: 'Insert \\log', structure: { type: 'function', name: 'log' } },
-  { id: 'insert-times', label: 'Insert \\times', structure: { type: 'symbol', command: 'times' } },
-  { id: 'insert-alpha', label: 'Insert \\alpha', structure: { type: 'symbol', command: 'alpha' } },
-  { id: 'insert-matrix', label: 'Insert matrix 2×2', structure: { type: 'matrix', rows: 2, columns: 2, env: 'matrix' } },
-  { id: 'insert-pmatrix', label: 'Insert pmatrix 2×2', structure: { type: 'matrix', rows: 2, columns: 2, env: 'pmatrix' } },
-  { id: 'insert-bmatrix', label: 'Insert bmatrix 2×2', structure: { type: 'matrix', rows: 2, columns: 2, env: 'bmatrix' } },
-  { id: 'insert-cases', label: 'Insert cases 2×2', structure: { type: 'matrix', rows: 2, columns: 2, env: 'cases' } },
-];
+const MINIMAL_LAYOUT = [
+  { id: 'tools', children: [
+    { type: 'item', id: 'u.undo' },
+    { type: 'item', id: 'u.redo' },
+  ] },
+  { id: 'templates', children: [
+    { type: 'item', id: 't.fraction' },
+    { type: 'item', id: 't.root' },
+    { type: 'item', id: 't.sup' },
+    { type: 'item', id: 't.sub' },
+    { type: 'item', id: 't.parens' },
+  ] },
+  { id: 'symbols', children: [
+    { type: 'item', id: 's.pi' },
+    { type: 'item', id: 's.times' },
+    { type: 'item', id: 's.le' },
+  ] },
+] as const satisfies NonNullable<ToolbarOptions['layout']>;
 
 const editorHost = document.querySelector<HTMLElement>('#editor');
-if (!editorHost) {
-  throw new Error('Playground requires a #editor host element.');
+const layoutSelector = document.querySelector<HTMLSelectElement>('#toolbar-layout');
+if (!editorHost || !layoutSelector) {
+  throw new Error('Playground requires the editor host and toolbar layout controls.');
 }
 
-let editor: FormulaEditorHandle = createFormulaEditor({ el: editorHost });
-editor.loadLatex(DEFAULT_LATEX);
+const usage = createToolbarUsage({ storage: createLocalStorageUsageStorage('demo.playground') });
+
+function playgroundToolbar(selector: HTMLSelectElement): FormulaEditorMountPlugin {
+  return {
+    id: 'playground-toolbar',
+    mount(context) {
+      let dispose: (() => void) | undefined;
+      function renderToolbar(): void {
+        dispose?.();
+        dispose = undefined;
+        const choice = selector.value;
+        const options: ToolbarOptions = choice === 'minimal'
+          ? { locale: 'en', layout: MINIMAL_LAYOUT }
+          : { locale: 'en', preset: choice === 'full' ? 'full' : 'standard' };
+        const toolbar = createFormulaToolbar(options, choice === 'minimal' ? undefined : { usage });
+        const binding = new AbortController();
+        try {
+          const unmount = toolbar.mount({ ...context, signal: binding.signal });
+          dispose = () => {
+            binding.abort();
+            unmount();
+          };
+        } catch (error) {
+          binding.abort();
+          throw error;
+        }
+      }
+      renderToolbar();
+      selector.addEventListener('change', renderToolbar, { signal: context.signal });
+      return () => dispose?.();
+    },
+  };
+}
+
+function openEditor(host: HTMLElement, selector: HTMLSelectElement, latex: string): FormulaEditorHandle {
+  const editor = createFormulaEditor({ el: host, plugins: [playgroundToolbar(selector)] });
+  editor.loadLatex(latex);
+  return editor;
+}
+
+let editor = openEditor(editorHost, layoutSelector, DEFAULT_LATEX);
 
 const savedOutput = document.querySelector<HTMLOutputElement>('#saved-latex');
 let savedLatex: string | undefined;
@@ -44,24 +82,6 @@ let savedLatex: string | undefined;
 function showSaved(text: string): void {
   if (savedOutput) {
     savedOutput.textContent = text;
-  }
-}
-
-document.querySelector('#insert-fraction')?.addEventListener('click', () => {
-  editor.insertFraction();
-});
-
-const templateBar = document.querySelector('#playground-templates');
-if (templateBar) {
-  for (const template of TEMPLATES) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.id = template.id;
-    button.textContent = template.label;
-    button.addEventListener('click', () => {
-      editor.insertStructure(template.structure);
-    });
-    templateBar.appendChild(button);
   }
 }
 
@@ -80,9 +100,14 @@ document.querySelector('#reopen-latex')?.addEventListener('click', () => {
     return;
   }
   editor.destroy();
-  editor = createFormulaEditor({ el: editorHost });
-  editor.loadLatex(savedLatex);
+  editor = openEditor(editorHost, layoutSelector, savedLatex);
   editor.focus();
+});
+
+window.addEventListener('pagehide', (event) => {
+  if (event.persisted) return;
+  editor.destroy();
+  usage.dispose();
 });
 
 // 冒烟测试入口：只读句柄，供 Playwright 断言使用（不参与页面逻辑）。

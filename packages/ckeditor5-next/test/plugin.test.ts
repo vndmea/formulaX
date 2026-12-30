@@ -77,6 +77,7 @@ function createMockEditor(config: Record<string, unknown> = {}) {
     ui: {
       componentFactory: { add: vi.fn() },
       getEditableElement: vi.fn(() => null),
+      ariaLiveAnnouncer: { announce: vi.fn() },
     },
     execute: vi.fn(),
     listenTo: vi.fn(),
@@ -187,6 +188,23 @@ describe('FormulaNext plugin init', () => {
 });
 
 describe('FormulaNextCommand', () => {
+  it('passes the modal toolbar configuration and announces opening failures', async () => {
+    const toolbar = { preset: 'full' };
+    const { editor } = createMockEditor({ formulaNext: { editor: { toolbar }, modal: { locale: 'en' } } });
+    const plugin = new FormulaNext(editor as any);
+    plugin.init();
+    const command = getRegisteredCommand(editor);
+    openFormulaHostModalMock.mockRejectedValue(new TypeError('Invalid toolbar'));
+
+    command.execute();
+    await Promise.resolve();
+    expect(openFormulaHostModalMock).toHaveBeenCalledWith(
+      expect.objectContaining({ editor: expect.objectContaining({ toolbar }) }),
+    );
+    expect(editor.ui.ariaLiveAnnouncer.announce).toHaveBeenCalledWith('The formula editor could not be opened.');
+    expect(editor.model.change).not.toHaveBeenCalled();
+  });
+
   it('passes the selected formula latex as the modal baseline', async () => {
     const { editor } = createMockEditor();
     const plugin = new FormulaNext(editor as any);

@@ -1,5 +1,7 @@
 import { createFormulaEditor } from '@formulaxjs/formula-editor/browser';
 import type { FormulaEditorHandle } from '@formulaxjs/formula-editor/browser';
+import { createFormulaToolbar, createToolbarUsage } from '@formulaxjs/formula-editor/toolbar';
+import type { ToolbarOptions, ToolbarUsage } from '@formulaxjs/formula-editor/toolbar';
 import {
   closeDialogIfSupported,
   markHostPerf,
@@ -25,7 +27,7 @@ import type { FormulaHostModalInput, FormulaHostModalChromeOptions } from './typ
  * - All listeners attach to the dialog node itself, so external removal of
  *   the dialog leaves no document-level residue.
  */
-function mountFormulaHostModal(input: FormulaHostModalInput): {
+function mountFormulaHostModal(input: FormulaHostModalInput, owner?: object): {
   promise: Promise<string | null>;
   close: () => void;
 } {
@@ -47,8 +49,10 @@ function mountFormulaHostModal(input: FormulaHostModalInput): {
   const chrome: FormulaHostModalChromeOptions = input.modal ?? {};
   const messages = resolveHostModalMessages(chrome);
   const closeOnBackdrop = chrome.closeOnBackdrop ?? true;
+  const HTMLElementClass = document.defaultView?.HTMLElement ?? globalThis.HTMLElement;
+  const ElementClass = document.defaultView?.Element ?? globalThis.Element;
   const trigger = input.trigger
-    ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    ?? (document.activeElement instanceof HTMLElementClass ? document.activeElement : null);
 
   ensureHostModalStyles(document);
 
@@ -78,10 +82,6 @@ function mountFormulaHostModal(input: FormulaHostModalInput): {
   const host = requireChild<HTMLElement>(dialog, '[data-fx-host-role="editor-host"]');
   const error = requireChild<HTMLElement>(dialog, '[data-fx-host-role="error"]');
 
-  document.body.appendChild(dialog);
-  showModalIfSupported(dialog);
-  markHostPerf('fx:host:modal-open');
-
   const AbortControllerClass = document.defaultView?.AbortController ?? globalThis.AbortController;
   const lifecycle = new AbortControllerClass();
   const eventOptions = { signal: lifecycle.signal } as AddEventListenerOptions;
@@ -89,15 +89,45 @@ function mountFormulaHostModal(input: FormulaHostModalInput): {
   let closed = false;
   let handle: FormulaEditorHandle | null = null;
   let composing = false;
+  let resolve!: (result: string | null) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<string | null>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+
+  try {
+    document.body.appendChild(dialog);
+    showModalIfSupported(dialog);
+    markHostPerf('fx:host:modal-open');
+  } catch (cause) {
+    fail(cause);
+    return { promise, close: () => undefined };
+  }
 
   const mounted = waitForDoubleAnimationFrame(document.defaultView).then(() => {
     if (closed || !dialog.isConnected) {
+      settle(null);
       return null;
     }
-    handle = createFormulaEditor({
-      el: host,
-      metrics: input.editor?.metrics ?? createCanvasMetrics(document),
-    });
+    const existingUsage = owner && ownedToolbarUsage.get(owner);
+    try {
+      const toolbar = resolveModalToolbar(input, dialog, HTMLElementClass, owner);
+      handle = createFormulaEditor({
+        el: host,
+        metrics: input.editor?.metrics ?? createCanvasMetrics(document),
+        plugins: toolbar ? [toolbar] : undefined,
+      });
+    } catch (error) {
+      if (owner && !existingUsage) disposeOwnedToolbarUsage(owner);
+      throw error;
+    }
+    if (closed || !dialog.isConnected) {
+      // A custom renderer can close or detach its dialog during synchronous mount.
+      handle.destroy();
+      settle(null);
+      return null;
+    }
     const load = handle.loadLatex(input.initialLatex ?? '');
     if (!load.ok) {
       const first = load.diagnostics[0];
@@ -106,6 +136,9 @@ function mountFormulaHostModal(input: FormulaHostModalInput): {
     handle.focus();
     markHostPerf('fx:host:modal-first-frame');
     return handle;
+  }).catch((cause: unknown) => {
+    fail(cause);
+    return null;
   });
 
   function showError(message: string): void {
@@ -114,16 +147,14 @@ function mountFormulaHostModal(input: FormulaHostModalInput): {
 
   function focusTrigger(): void {
     try {
-      trigger?.focus?.();
+      if (trigger?.isConnected && !dialog.contains(trigger)) trigger.focus();
     } catch {
       // The trigger may have been removed while the modal was open.
     }
   }
 
-  function settle(result: string | null): void {
-    if (closed) {
-      return;
-    }
+  function teardown(returnValue: string): boolean {
+    if (closed) return false;
     closed = true;
     try {
       handle?.destroy();
@@ -132,11 +163,19 @@ function mountFormulaHostModal(input: FormulaHostModalInput): {
     }
     lifecycle.abort();
     if (dialog.isConnected) {
-      closeDialogIfSupported(dialog, result ?? '');
+      closeDialogIfSupported(dialog, returnValue);
     }
     dialog.remove();
     focusTrigger();
-    resolve(result);
+    return true;
+  }
+
+  function settle(result: string | null): void {
+    if (teardown(result ?? '')) resolve(result);
+  }
+
+  function fail(cause: unknown): void {
+    if (teardown('')) reject(cause);
   }
 
   function submit(): void {
@@ -157,9 +196,11 @@ function mountFormulaHostModal(input: FormulaHostModalInput): {
   }
 
   dialog.addEventListener('click', (event) => {
-    const action = (event.target instanceof Element
-      ? event.target.closest<HTMLElement>('[data-action]')
-      : null)?.dataset.action;
+    if (event.defaultPrevented) return;
+    const control = event.target instanceof ElementClass
+      ? event.target.closest<HTMLElement>('button[data-action]')
+      : null;
+    const action = control && !host.contains(control) ? control.dataset.action : undefined;
     if (action === 'confirm') {
       submit();
       return;
@@ -196,7 +237,7 @@ function mountFormulaHostModal(input: FormulaHostModalInput): {
   // 回绕，其余位置沿用原生顺序导航；内核 input 的占位符 Tab 导航优先级不变（其
   // preventDefault 后本处理器因 active 非首末而不插手）。
   dialog.addEventListener('keydown', (event) => {
-    if (closed || event.key !== 'Tab') {
+    if (closed || event.defaultPrevented || event.key !== 'Tab') {
       return;
     }
     const focusables = getModalFocusables(dialog);
@@ -217,16 +258,55 @@ function mountFormulaHostModal(input: FormulaHostModalInput): {
     }
   }, eventOptions);
 
-  let resolve: (result: string | null) => void;
-  const promise = new Promise<string | null>((res) => {
-    resolve = res;
-  });
   // `close` = cancel semantics: resolve(null), kernel handle destroy,
   // lifecycle.abort() removes listeners, dialog node removed, no uncaught error.
   return { promise, close: () => settle(null) };
 }
 
 const ownedModals = new WeakMap<object, () => void>();
+const ownedToolbarUsage = new WeakMap<object, ToolbarUsage>();
+
+function resolveModalToolbar(
+  input: FormulaHostModalInput,
+  dialog: HTMLDialogElement,
+  HTMLElementClass: typeof HTMLElement,
+  owner?: object,
+): ReturnType<typeof createFormulaToolbar> | undefined {
+  const configured = input.editor?.toolbar;
+  if (configured === false) return undefined;
+  if (configured !== undefined && (!configured || typeof configured !== 'object' || Array.isArray(configured))) {
+    throw new TypeError('[formula-next] editor.toolbar must be an options object or false.');
+  }
+
+  const options: ToolbarOptions = { locale: input.modal?.locale ?? 'zh_CN', ...configured };
+  const slot = options.slot;
+  if (slot !== undefined && slot !== 'top' && slot !== 'bottom'
+    && (!(slot instanceof HTMLElementClass) || !slot.isConnected || !dialog.contains(slot))) {
+    throw new TypeError('[formula-next] editor.toolbar.slot must be inside the current dialog.');
+  }
+
+  const hasFrequent = options.layout === undefined
+    || (Array.isArray(options.layout) && options.layout.some((section) => section?.id === 'frequent'));
+  if (!owner || !hasFrequent) return createFormulaToolbar(options);
+
+  const frequent = options.frequent;
+  const existing = ownedToolbarUsage.get(owner);
+  const usage = existing ?? createToolbarUsage({ storage: frequent?.storage });
+  let normalized = options;
+  if (frequent && typeof frequent === 'object' && !Array.isArray(frequent)) {
+    const settings = { ...frequent };
+    delete settings.storage;
+    normalized = { ...options, frequent: settings };
+  }
+  try {
+    const toolbar = createFormulaToolbar(normalized, { usage });
+    if (!existing) ownedToolbarUsage.set(owner, usage);
+    return toolbar;
+  } catch (error) {
+    if (!existing) usage.dispose();
+    throw error;
+  }
+}
 
 /** Public entry (EDITOR-007 adapter contract): open the host modal. */
 export function openFormulaHostModal(input: FormulaHostModalInput): Promise<string | null> {
@@ -249,7 +329,7 @@ export function openFormulaHostModalOwned(
   if (ownedModals.has(owner)) {
     return Promise.resolve(null);
   }
-  const mounted = mountFormulaHostModal(input);
+  const mounted = mountFormulaHostModal(input, owner);
   const close = mounted.close;
   ownedModals.set(owner, close);
   // forget 仅在记录仍指向自身 close 时删除（纵深防御）：防先结束的旧弹窗
@@ -270,6 +350,12 @@ export function closeOwnedModal(owner: object): void {
     ownedModals.delete(owner);
     close();
   }
+  disposeOwnedToolbarUsage(owner);
+}
+
+function disposeOwnedToolbarUsage(owner: object): void {
+  ownedToolbarUsage.get(owner)?.dispose();
+  ownedToolbarUsage.delete(owner);
 }
 
 function setText(root: ParentNode, selector: string, text: string): void {
@@ -282,10 +368,12 @@ function setText(root: ParentNode, selector: string, text: string): void {
 /** 弹窗内参与顺序焦点导航的可聚焦元素（按 DOM 顺序，禁用项除外）。 */
 function getModalFocusables(dialog: HTMLElement): HTMLElement[] {
   return Array.from(
-    dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), '
-      + 'textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
-    ),
+    dialog.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]'),
+  ).filter((element) =>
+    element.tabIndex >= 0
+    && !element.matches(':disabled, input[type="hidden"]')
+    && !element.closest('[hidden], [inert]')
+    && (element.checkVisibility?.({ checkVisibilityCSS: true }) ?? true),
   );
 }
 

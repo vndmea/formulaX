@@ -115,6 +115,82 @@ describe('host modal: open and accessibility structure', () => {
   });
 });
 
+describe('T8-B modal toolbar configuration', () => {
+  it('mounts the default toolbar and supports an explicit false', async () => {
+    const standard = await openMounted(baseInput({ modal: { locale: 'en' } }));
+    expect(getDialog().querySelector('[role="toolbar"]')).toBeTruthy();
+    await settle(getAction('cancel'));
+    expect(await standard.result).toBeNull();
+
+    const hidden = await openMounted(baseInput({ editor: { metrics: fixedMetrics(), toolbar: false } }));
+    expect(getDialog().querySelector('[role="toolbar"]')).toBeNull();
+    await settle(getAction('cancel'));
+    expect(await hidden.result).toBeNull();
+  });
+
+  it('rejects an out-of-dialog toolbar slot, removes the failed modal, and restores focus', async () => {
+    const trigger = document.createElement('button');
+    const slot = document.createElement('aside');
+    document.body.append(trigger, slot);
+    trigger.focus();
+    const result = openFormulaHostModal(baseInput({
+      trigger, editor: { metrics: fixedMetrics(), toolbar: { slot } },
+    }));
+
+    await expect(result).rejects.toThrow('inside the current dialog');
+    expect(document.querySelector('.fx-host-modal')).toBeNull();
+    expect(slot.childElementCount).toBe(0);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('disposes a toolbar whose renderer cancels the modal while mounting', async () => {
+    const cleanup = vi.fn();
+    const result = openFormulaHostModal(baseInput({
+      editor: {
+        metrics: fixedMetrics(),
+        toolbar: {
+          render() {
+            getAction('cancel').click();
+            return cleanup;
+          },
+        },
+      },
+    }));
+    await expect(result).resolves.toBeNull();
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.fx-host-modal')).toBeNull();
+  });
+
+  it('accepts a slot inside the current dialog and does not treat toolbar controls as modal actions', async () => {
+    const slot = document.createElement('aside');
+    const result = openFormulaHostModal(baseInput({
+      initialLatex: 'x',
+      editor: {
+        metrics: fixedMetrics(),
+        toolbar: {
+          slot,
+          render({ container }) {
+            const button = document.createElement('button');
+            button.dataset.action = 'confirm';
+            container.append(button);
+            return () => button.remove();
+          },
+        },
+      },
+    }));
+    getDialog().querySelector('section')?.append(slot);
+    await waitForDoubleAnimationFrame(window);
+
+    slot.querySelector('button')?.click();
+    expect(slot.querySelector('button')).toBeTruthy();
+    expect(getDialog().contains(slot)).toBe(true);
+    const footerButton = getDialog().querySelector<HTMLButtonElement>('footer button[data-action="confirm"]');
+    expect(footerButton).toBeTruthy();
+    await settle(footerButton!);
+    expect(await result).toBe('x');
+  });
+});
+
 describe('host modal: confirm writes back LaTeX only (S4-A01..A05)', () => {
   it('resolves the saved latex and removes the dialog', async () => {
     const { result } = await openMounted(baseInput({ initialLatex: 'x+y' }));

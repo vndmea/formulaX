@@ -10,6 +10,7 @@ export default defineConfig({
     alias: {
       // PG-01：playground 改用重构分支编辑器，直接吃源码（与用户派单一致）。
       '@formulaxjs/formula-editor/browser': path.resolve(rootDir, 'packages/formula-editor/src/browser.ts'),
+      '@formulaxjs/formula-editor/toolbar': path.resolve(rootDir, 'packages/formula-editor/src/toolbar/index.ts'),
       '@formulaxjs/formula-editor': path.resolve(rootDir, 'packages/formula-editor/src/index.ts'),
     },
   },

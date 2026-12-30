@@ -19,18 +19,20 @@ test('PG-01 playground mounts the refactored editor and round-trips a save', asy
   await page.evaluate(() => {
     window.playgroundEditor.loadLatex('');
   });
-  await page.locator('#insert-fraction').click();
+  await page.getByRole('button', { name: 'Fractions and roots', exact: true }).click();
+  await page.getByRole('region', { name: 'Fractions and roots' }).getByRole('button', { name: 'Fraction', exact: true }).click();
   const afterInsert = await page.evaluate(() => window.playgroundEditor.getLatex());
   expect(afterInsert).toContain('\\frac');
 
   // 3) 插入结构：运算符、矩阵环境各来一个
-  const structures: ReadonlyArray<readonly [string, string]> = [
-    ['#insert-int', '\\int'],
-    ['#insert-matrix', 'matrix'],
-    ['#insert-cases', 'cases'],
+  const structures: ReadonlyArray<readonly [string, string, string]> = [
+    ['Large operators', 'Integral', '\\int'],
+    ['Matrices and cases', 'Matrix', 'matrix'],
+    ['Matrices and cases', 'Cases', 'cases'],
   ];
-  for (const [selector, marker] of structures) {
-    await page.locator(selector).click();
+  for (const [group, label, marker] of structures) {
+    await page.getByRole('button', { name: group, exact: true }).click();
+    await page.getByRole('region', { name: group }).getByRole('button', { name: label, exact: true }).click();
     const latex = await page.evaluate(() => window.playgroundEditor.getLatex());
     expect(latex).toContain(marker);
   }
@@ -53,4 +55,42 @@ test('PG-01 playground mounts the refactored editor and round-trips a save', asy
   const reopened = await page.evaluate(() => window.playgroundEditor.getLatex());
   expect(reopened).toBe(savedText);
   await expect(page.locator('.formula-editor__surface')).toBeVisible();
+});
+test('T8-B switches layouts in place and restores frequent order after reload', async ({ page }) => {
+  await page.goto('/');
+  const selector = page.getByLabel('Toolbar layout');
+  const frequent = page.locator('[data-fx-toolbar-section="frequent"]');
+  const layout = page.getByRole('toolbar');
+  const handle = await page.evaluateHandle(() => window.playgroundEditor);
+  await page.evaluate(() => window.playgroundEditor.loadLatex('x'));
+
+  await frequent.getByRole('button', { name: 'Pi', exact: true }).click();
+  const chosen = await page.evaluate(() => window.playgroundEditor.getLatex());
+  expect(chosen).toContain('\\pi');
+  const state = () => page.evaluate(() => ({
+    latex: window.playgroundEditor.getLatex(),
+    selection: window.playgroundEditor.getSelection(),
+    canUndo: window.playgroundEditor.canUndo(),
+  }));
+  const edited = await state();
+
+  await selector.selectOption('full');
+  await expect(layout.getByRole('button', { name: 'Multiline editing', exact: true })).toBeVisible();
+  await selector.selectOption('minimal');
+  await expect(frequent).toHaveCount(0);
+  await expect(layout.locator('button[data-fx-toolbar-item]')).toHaveCount(10);
+  expect(await page.evaluate((mounted) => mounted === window.playgroundEditor, handle)).toBe(true);
+  expect(await state()).toEqual(edited);
+
+  await layout.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await page.evaluate(() => window.playgroundEditor.getLatex())).toBe('x');
+  await layout.getByRole('button', { name: 'Redo', exact: true }).click();
+  expect(await page.evaluate(() => window.playgroundEditor.getLatex())).toBe(chosen);
+
+  await selector.selectOption('standard');
+  const ranked = frequent.locator('button[data-fx-toolbar-item]').first();
+  await expect(ranked).toHaveAccessibleName('Pi');
+  await page.reload();
+  await expect(ranked).toHaveAccessibleName('Pi');
+  await handle.dispose();
 });
