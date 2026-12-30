@@ -1,4 +1,5 @@
-import { getChildRows, slotRequired } from './nodes';
+import { getTextAccent } from './accents';
+import { getChildRows, isLiteralPrime, slotRequired } from './nodes';
 import type {
   FormulaCaretSelection,
   FormulaDoc,
@@ -50,9 +51,10 @@ export function collectRequiredEmptyRows(doc: FormulaDoc): FormulaRow[] {
   const slots: FormulaRow[] = [];
   for (const { row, parent } of visitEmptySlots(doc)) {
     // An explicitly braced group may be empty. Required arguments of commands still need content.
-    if (parent?.node.type !== 'group') {
-      slots.push(row);
-    }
+    const node = parent?.node;
+    const emptyAccent = node?.type === 'accent' && getTextAccent(node.command);
+    const emptyPrimeBase = node?.type === 'scripts' && node.base === row && isLiteralPrime(node.sup?.children[0]);
+    if (node?.type !== 'group' && !emptyAccent && !emptyPrimeBase) slots.push(row);
   }
   return slots;
 }
@@ -126,6 +128,7 @@ export function textSelectionMode(doc: FormulaDoc, selection: FormulaSelection):
   if (parentType === 'colorBox' && entry?.role === 'body') return 'colorBox';
   const node = entry?.parent?.node;
   if (node?.type === 'overunder' && node.command === 'underbar' && entry?.role === 'base') return 'text';
+  if (node?.type === 'accent' && getTextAccent(node.command) && entry?.role === 'base') return 'text';
   if (node?.type === 'customOperator' && node.command !== 'mathop' && entry?.role === 'body') return 'operatorName';
   return undefined;
 }

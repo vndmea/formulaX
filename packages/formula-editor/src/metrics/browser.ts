@@ -48,8 +48,20 @@ export function createBrowserMetrics(container: HTMLElement): BrowserFormulaMetr
     };
   };
 
+  let canvas: CanvasRenderingContext2D | null | undefined;
   return {
     measureText,
+    measureInk(value, style) {
+      if (!document.defaultView?.CanvasRenderingContext2D) return undefined;
+      canvas ??= document.createElement('canvas').getContext('2d');
+      if (!canvas) return undefined;
+      canvas.font = [style.fontStyle ?? 'normal', style.fontWeight ?? 400, style.fontSize + 'px', style.fontFamily ?? 'serif'].join(' ');
+      canvas.textBaseline = 'middle';
+      const { actualBoundingBoxAscent, actualBoundingBoxDescent } = canvas.measureText(value);
+      const top = -actualBoundingBoxAscent;
+      const bottom = actualBoundingBoxDescent;
+      return Number.isFinite(top) && Number.isFinite(bottom) && bottom > top ? { top, bottom } : undefined;
+    },
     destroy(): void {
       svg.remove();
     },

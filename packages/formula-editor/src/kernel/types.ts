@@ -196,10 +196,12 @@ export type AccentCommand =
   | 'widehat' | 'widetilde'
   | 'dddot' | 'ddddot' | 'widecheck' | 'utilde';
 
+export type TextAccentCommand = '"' | "'" | '.' | '=' | '^' | '`' | '~' | 'H' | 'r' | 'u' | 'v';
+
 export interface FormulaAccentNode {
   type: 'accent';
   id: FormulaNodeId;
-  command: AccentCommand;
+  command: AccentCommand | TextAccentCommand;
   base: FormulaRow;
 }
 

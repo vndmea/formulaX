@@ -4,9 +4,11 @@ import { readCharCode } from '../char-code';
 import { FRACTION_INFIX_COMMANDS, readFractionLength, ZERO_FRACTION_LENGTH } from '../fraction';
 import type { FractionLength } from '../fraction';
 import {
+  canAttachLiteralPrime,
   canAttachScript,
   closeDelimiterOf,
   createCommandSymbol,
+  createLiteralPrime,
   createRow,
   createSymbol,
   createTypedSymbol,
@@ -17,7 +19,7 @@ import { getBigOperator, getFunctionAtom, getSymbol } from '../symbols';
 import { getSpacing } from '../spacing';
 import { readHorizontalSpacing } from '../horizontal-spacing';
 import { isMathClassCommand } from '../math-class';
-import { getAccent, getOverUnder } from '../accents';
+import { getAccent, getOverUnder, getTextAccent } from '../accents';
 import { foldTextAtoms, getText, isEscapedTextCharacter, readTextAtom } from '../text';
 import { getFontEntry, isPmbCommand } from '../font';
 import type { FormulaFontEntry } from '../font';
@@ -124,11 +126,61 @@ function readBareUnderbarBody(source: string, cursor: number): TextReadResult {
   if (glyph === undefined || glyph === '}') {
     throw new ParseError('unclosed-group', cursor, 'expected a text argument');
   }
+  if (glyph === '\\' && getTextAccent(TEXT_CONTROL_WORD.exec(source.slice(cursor))?.[1] ?? source[cursor + 1] ?? '')) {
+    return readTextAccentArgument(source, cursor, 'latex');
+  }
   if (glyph !== '\\' || isEscapedTextCharacter(source[cursor + 1] ?? '') || source[cursor + 1] === ' ') {
     const atom = readTextAtom(source, cursor, 'latex');
     if (atom && 'node' in atom) return { row: createRow([atom.node]), end: atom.end };
   }
   throw new ParseError('invalid-character', cursor, 'expected one literal text character or a braced argument');
+}
+
+function readTextCommand(source: string, offset: number, mode: TextReadMode): {
+  node: FormulaNode;
+  end: number;
+} | undefined {
+  const word = TEXT_CONTROL_WORD.exec(source.slice(offset));
+  const command = word?.[1] ?? source[offset + 1] ?? '';
+  const end = offset + (word?.[0].length ?? 2);
+  const accent = getTextAccent(command);
+  if (accent) {
+    const argument = readTextAccentArgument(source, end, mode === 'paste' ? 'paste' : 'latex');
+    return { node: { type: 'accent', id: createNodeId('accent'), command: accent, base: argument.row }, end: argument.end };
+  }
+  if (command === 'underbar') return readUnderbar(source, end, mode);
+  if (mode === 'literal') return undefined;
+
+  const declaration = getDeclaration(command);
+  if (declaration) {
+    return { node: { type: 'declaration', id: createNodeId('declaration'), command: declaration.command }, end };
+  }
+  const text = getText(command);
+  if (text) {
+    const group = readBracedTextRow(source, end, mode);
+    return { node: { type: 'text', id: createNodeId('text'), command: text.command, content: group.row }, end: group.end };
+  }
+  return undefined;
+}
+
+function readTextAccentArgument(source: string, offset: number, mode: TextReadMode): TextReadResult {
+  const glyph = source[offset];
+  if (glyph === '{') return readTextRow(source, offset + 1, mode, true);
+  if (glyph === undefined || glyph === '}') {
+    throw new ParseError('unclosed-group', offset, 'expected a text accent argument');
+  }
+  if (WHITESPACE.test(glyph)) {
+    return { row: createRow([createCommandSymbol(' ', 'space')]), end: offset + 1 };
+  }
+  const command = glyph === '\\' ? readTextCommand(source, offset, mode) : undefined;
+  const atom = command ?? readTextAtom(source, offset, mode);
+  if (atom && 'diagnostic' in atom) {
+    const { type, position, message } = atom.diagnostic;
+    throw new ParseError(type, position, message);
+  }
+  if (atom) return { row: createRow([atom.node]), end: atom.end };
+  if (glyph === '\\') throw new ParseError('unsupported-command', offset, 'unsupported text accent argument');
+  throw new ParseError('invalid-character', offset, 'expected a supported text character');
 }
 
 function readTextRow(source: string, offset: number, mode: TextReadMode, braced: boolean): TextReadResult {
@@ -146,30 +198,11 @@ function readTextRow(source: string, offset: number, mode: TextReadMode, braced:
       cursor = group.end;
       continue;
     }
-    if (glyph === '\\') {
-      const word = TEXT_CONTROL_WORD.exec(source.slice(cursor));
-      if (word) {
-        const commandEnd = cursor + word[0].length;
-        if (word[1] === 'underbar') {
-          const result = readUnderbar(source, commandEnd, mode);
-          nodes.push(result.node);
-          cursor = result.end;
-          continue;
-        }
-        const declaration = mode !== 'literal' && getDeclaration(word[1]);
-        const text = mode !== 'literal' && getText(word[1]);
-        if (declaration) {
-          nodes.push({ type: 'declaration', id: createNodeId('declaration'), command: declaration.command });
-          cursor = commandEnd;
-          continue;
-        }
-        if (text) {
-          const group = readBracedTextRow(source, commandEnd, mode);
-          nodes.push({ type: 'text', id: createNodeId('text'), command: text.command, content: group.row });
-          cursor = group.end;
-          continue;
-        }
-      }
+    const command = glyph === '\\' ? readTextCommand(source, cursor, mode) : undefined;
+    if (command) {
+      nodes.push(command.node);
+      cursor = command.end;
+      continue;
     }
     const atom = readTextAtom(source, cursor, mode);
     if (atom && 'diagnostic' in atom) {
@@ -286,28 +319,23 @@ export function parseLatex(source: string): ParseLatexResult {
         children = [];
         continue;
       }
-      if (matches('\\rq')) {
+      if (token === "'" || matches('\\rq')) {
         const previous = children.at(-1);
-        if (!canAttachScript(previous)) {
+        const attach = token === "'" ? canAttachLiteralPrime(previous) : canAttachScript(previous);
+        if (!attach && token !== "'") {
           throw new ParseError('missing-base', cursor, 'a prime requires a base');
         }
-        if (previous.type === 'scripts' && previous.sup) {
+        if (previous?.type === 'scripts' && previous.sup) {
           throw new ParseError('duplicate-script', cursor, 'the base already has a superscript');
         }
-        const primes: FormulaNode[] = [];
-        do {
-          primes.push(createCommandSymbol('\u2032', 'rq')); // U+2032 PRIME
-          cursor += '\\rq'.length;
-          skipWhitespace();
-        } while (matches('\\rq'));
-        if (src[cursor] === '^') {
-          cursor += 1;
-          primes.push(...parseArgument(stops).children);
+        const sup = parsePrimeSuperscript(stops);
+        if (attach && previous) {
+          children[children.length - 1] = previous.type === 'scripts'
+            ? { ...previous, sup }
+            : { type: 'scripts', id: createNodeId('scripts'), base: previous.type === 'group' ? previous.body : createRow([previous]), sup };
+        } else {
+          children.push({ type: 'scripts', id: createNodeId('scripts'), base: createRow(), sup });
         }
-        const sup = createRow(primes);
-        children[children.length - 1] = previous.type === 'scripts'
-          ? { ...previous, sup }
-          : { type: 'scripts', id: createNodeId('scripts'), base: previous.type === 'group' ? previous.body : createRow([previous]), sup };
       } else if (token === '^' || token === '_') {
         const previous = children.at(-1);
         const position = cursor++;
@@ -349,6 +377,9 @@ export function parseLatex(source: string): ParseLatexResult {
     if (char === '/' || char === '.') {
       cursor += 1;
       return createTypedSymbol(char);
+    }
+    if (char === "'") {
+      throw new ParseError('invalid-character', start, 'a bare prime needs a math row');
     }
     if (isFormulaCharacter(char)) {
       cursor += 1;
@@ -1055,6 +1086,11 @@ export function parseLatex(source: string): ParseLatexResult {
     for (;;) {
       skipWhitespace();
       const token = src[cursor];
+      if (token === "'") {
+        if (node.sup) throw new ParseError('duplicate-script', cursor, 'the operator already has an upper script');
+        node.sup = parsePrimeSuperscript(stops);
+        continue;
+      }
       if (token !== '_' && token !== '^') return node;
       const position = cursor++;
       const role: FormulaScriptRole = token === '^' ? 'sup' : 'sub';
@@ -1066,6 +1102,30 @@ export function parseLatex(source: string): ParseLatexResult {
       }
       node[role] = node.type === 'customOperator' ? parseRequiredArgument(stops) : parseArgument(stops);
     }
+  }
+
+  function parsePrimeSuperscript(stops: readonly string[]): FormulaRow {
+    const primes: FormulaNode[] = [];
+    while (true) {
+      if (src[cursor] === "'") {
+        primes.push(createLiteralPrime());
+        cursor += 1;
+      } else if (matches('\\rq')) {
+        primes.push(createCommandSymbol('\u2032', 'rq'));
+        cursor += '\\rq'.length;
+        const end = cursor;
+        skipWhitespace();
+        // Existing \rq syntax permits separation from another \rq or from the explicit script.
+        if (!matches('\\rq') && src[cursor] !== '^') cursor = end;
+      } else {
+        break;
+      }
+    }
+    if (src[cursor] === '^') {
+      cursor += 1;
+      primes.push(...parseArgument(stops).children);
+    }
+    return createRow(primes);
   }
 
   function parseRequiredArgument(stops: readonly string[]): FormulaRow {

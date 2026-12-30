@@ -1,7 +1,8 @@
-import { getAccent } from '../kernel/accents';
+import { getAccent, getTextAccent, textAccentGlyph } from '../kernel/accents';
 import type { FormulaAccentNode } from '../kernel/types';
 import { layoutAccentDecoration } from './decoration';
 import { FORMULA_FONT_FAMILY } from './layout';
+import type { TextStyle } from './text';
 import type { FormulaMetrics, MeasuredLayoutBox } from './types';
 
 /**
@@ -16,39 +17,85 @@ export function layoutAccentNode(
   baseBox: MeasuredLayoutBox,
   fontSize: number,
   metrics: FormulaMetrics,
+  textStyle?: TextStyle,
 ): MeasuredLayoutBox {
-  const spec = getAccent(node.command)!;
-  if (spec.decoration !== undefined) {
-    return layoutAccentDecoration(node, spec.decoration, baseBox, fontSize);
+  const accent = getTextAccent(node.command);
+  const spec = getAccent(node.command);
+  if (spec?.decoration !== undefined) {
+    return layoutAccentDecoration(node, { ...spec, decoration: spec.decoration }, baseBox, fontSize);
   }
-  const measured = metrics.measureText(spec.glyph, {
+  const mark = accent ? textAccentGlyph(accent) : spec!.glyph;
+  const measured = metrics.measureText(mark, {
     fontSize,
-    fontFamily: FORMULA_FONT_FAMILY,
-    fontStyle: 'normal',
+    fontFamily: textStyle?.fontFamily ?? FORMULA_FONT_FAMILY,
+    fontStyle: textStyle?.fontStyle ?? 'normal',
+    fontWeight: textStyle?.fontWeight,
   });
   const glyph: MeasuredLayoutBox = {
     kind: 'symbol',
     nodeId: node.id,
     x: 0,
     y: 0,
-    width: spec.wide ? baseBox.width : measured.width,
+    width: spec?.wide ? baseBox.width : measured.width,
     height: measured.height,
     ascent: measured.height / 2,
-    text: spec.glyph,
+    text: mark,
     fontSize,
-    fontStyle: 'normal',
-    stretch: spec.wide,
+    fontStyle: textStyle?.fontStyle ?? 'normal',
+    fontFamily: textStyle?.fontFamily,
+    fontWeight: textStyle?.fontWeight,
+    stretch: spec?.wide,
   };
   const box: MeasuredLayoutBox = { kind: 'accent', nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
   const gap = fontSize * 0.05; // 草案拟值（待 QA 核准）
   const width = Math.max(baseBox.width, glyph.width);
   glyph.y = 0;
   glyph.x = (width - glyph.width) / 2;
-  baseBox.y = glyph.height + gap;
+  if (accent) positionTextAccent(baseBox, glyph, gap, metrics);
+  else baseBox.y = glyph.height + gap;
   baseBox.x = (width - baseBox.width) / 2;
   box.width = width;
-  box.height = baseBox.y + baseBox.height;
+  box.height = Math.max(baseBox.y + baseBox.height, glyph.y + glyph.height);
   box.ascent = baseBox.y + baseBox.ascent;
   box.children = [glyph, baseBox];
   return box;
+}
+
+function inkOf(box: MeasuredLayoutBox, metrics: FormulaMetrics) {
+  return box.text && box.fontSize !== undefined ? metrics.measureInk?.(box.text, {
+    fontSize: box.fontSize,
+    fontFamily: box.fontFamily ?? FORMULA_FONT_FAMILY,
+    fontStyle: box.fontStyle,
+    fontWeight: box.fontWeight,
+  }) : undefined;
+}
+
+function firstInkY(box: MeasuredLayoutBox, metrics: FormulaMetrics): number {
+  const ink = inkOf(box, metrics);
+  let top = ink ? (box.textY ?? box.height / 2) + ink.top : Number.POSITIVE_INFINITY;
+  for (const child of box.children ?? []) {
+    top = Math.min(top, child.y + firstInkY(child, metrics));
+  }
+  return top;
+}
+
+function positionTextAccent(
+  base: MeasuredLayoutBox,
+  mark: MeasuredLayoutBox,
+  gap: number,
+  metrics: FormulaMetrics,
+): void {
+  const ink = inkOf(mark, metrics);
+  if (!ink) {
+    base.y = gap * 3;
+    return;
+  }
+
+  mark.height = ink.bottom - ink.top;
+  mark.textY = -ink.top;
+  const bodyTop = firstInkY(base, metrics);
+  if (!Number.isFinite(bodyTop)) return;
+  const markTop = bodyTop - gap - mark.height;
+  base.y = Math.max(0, -markTop);
+  mark.y = Math.max(0, markTop);
 }

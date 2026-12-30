@@ -1,8 +1,8 @@
 import type { FormulaDoc, FormulaFractionNode, FormulaNode, FormulaRow } from '../types';
 import type { FractionLength } from '../fraction';
-import { canAttachScript, isPostfixPrime } from '../nodes';
+import { canAttachLiteralPrime, canAttachScript, isLiteralPrime, isPostfixPrime } from '../nodes';
 import { getFunctionAtom } from '../symbols';
-import { bracketNoteRole, getOverUnder } from '../accents';
+import { bracketNoteRole, getOverUnder, getTextAccent } from '../accents';
 import { foldTextAtoms, isOrdinaryTextSpace } from '../text';
 
 const LETTER = /^[A-Za-z]$/;
@@ -104,16 +104,26 @@ function lengthArgument(length: FractionLength | undefined): string {
   return '{' + (length ? length.decimal + length.unit : '') + '}';
 }
 
+function serializeSuperscript(sup: FormulaRow): string {
+  const children = sup.children;
+  const firstExplicit = children.findIndex((child) => !isPostfixPrime(child));
+  const count = firstExplicit < 0 ? children.length : firstExplicit;
+  const primes = children.slice(0, count).map((child) => isLiteralPrime(child) ? "'" : '\\rq').join('');
+  const explicit = count < children.length || children.length === 0
+    ? '^' + braced({ ...sup, children: children.slice(count) })
+    : '';
+  return primes + explicit;
+}
+
 function serializeNode(node: FormulaNode, isLast: boolean): string {
   switch (node.type) {
     case 'symbol':
       // 5-I12：字面键入保留源拼写（`|` 不写成 `\vert`；与命令 `\|` 区分）。
+      if (isPostfixPrime(node)) return '\\prime';
       if (node.literal !== undefined) {
         return node.literal;
       }
       // 命令式符号保留原始拼写（\to 与 \rightarrow 同字形不同命令）。
-      // A detached prime (for example, copied from a superscript) is a valid standalone atom.
-      if (isPostfixPrime(node)) return '\\prime';
       if (node.command === 'char') return '\\char' + node.value.codePointAt(0);
       return node.command ? '\\' + node.command : node.value;
     case 'function':
@@ -140,7 +150,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
         out += '_{' + serializeRow(node.sub) + '}';
       }
       if (node.sup) {
-        out += '^{' + serializeRow(node.sup) + '}';
+        out += isLiteralPrime(node.sup.children[0]) ? serializeSuperscript(node.sup) : '^' + braced(node.sup);
       }
       return out;
     }
@@ -207,18 +217,14 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
     case 'scripts': {
       const [item] = node.base.children;
       const noteRole = item?.type === 'overunder' ? bracketNoteRole(item.command) : undefined;
-      const bareBase = node.base.children.length === 1 && item?.type !== 'scripts' && canAttachScript(item)
-        && !(noteRole && node[noteRole]);
-      const base = bareBase ? serializeRow(node.base) : braced(node.base);
+      const literalPrime = isLiteralPrime(node.sup?.children[0]);
+      const bareBase = node.base.children.length === 1 && item?.type !== 'scripts'
+        && (literalPrime ? canAttachLiteralPrime(item) : canAttachScript(item)) && !(noteRole && node[noteRole]);
+      const base = literalPrime && !node.sub && node.base.children.length === 0
+        ? ''
+        : bareBase ? serializeRow(node.base) : braced(node.base);
       const sub = node.sub ? '_' + braced(node.sub) : '';
-      if (!node.sup) return base + sub;
-      const children = node.sup.children;
-      const firstExplicit = children.findIndex((child) => !isPostfixPrime(child));
-      const primeCount = firstExplicit < 0 ? children.length : firstExplicit;
-      const explicit = primeCount < children.length || children.length === 0
-        ? '^' + braced({ ...node.sup, children: children.slice(primeCount) })
-        : '';
-      return base + sub + '\\rq'.repeat(primeCount) + explicit;
+      return base + sub + (node.sup ? serializeSuperscript(node.sup) : '');
     }
     case 'delimiters': {
       // 拼写保真（5-I11）：open/close 存源拼写——字面 `(`/`)` 或 `\langle`/`\{`。
@@ -240,7 +246,9 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       return braced(node.body);
     case 'accent':
       // 重音命令 self-delimiting：\hat{x} 输出 \hat{x}（字面保留，不折叠为字形）。
-      return '\\' + node.command + braced(node.base);
+      return '\\' + node.command + (getTextAccent(node.command)
+        ? '{' + serializeTextRow(node.base) + '}'
+        : braced(node.base));
     case 'text': {
       // 文本命令 self-delimiting，以 } 收尾 → 不触发 d1 分隔空格（\text{a}b 无粘连同错误）。
       // 内容按空格语义折叠后输出，保证保存往返稳定（连续空格折一个、首尾去除）。

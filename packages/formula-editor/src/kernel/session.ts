@@ -11,6 +11,7 @@ import {
   moveCaretUp,
   moveNextPlaceholderTarget,
   movePreviousPlaceholderTarget,
+  pasteMathAtSelection,
   replaceSelection,
 } from './commands';
 import { FormulaHistory } from './history';
@@ -166,7 +167,10 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       return session.insertStructure({ type: 'frac' });
     },
     insertStructure(structure) {
-      return applyCommand(insertStructureAtSelection(doc, selection, structure), 'structure');
+      const result = insertStructureAtSelection(doc, selection, structure);
+      const accepted = result.changed || !sameSelection(result.selection, selection);
+      applyCommand(result, 'structure');
+      return accepted;
     },
     closeDelimiter(delimiter) {
       const target = closeDelimiterAtCaret(doc, selection, delimiter);
@@ -264,7 +268,13 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       if (!parsed.ok) {
         return parsed;
       }
-      applyCommand(replaceSelection(doc, selection, parsed.doc.root.children), 'structure');
+      const result = pasteMathAtSelection(doc, selection, parsed.doc.root.children);
+      if (!result) {
+        return { ok: false, diagnostics: [{
+          type: 'duplicate-script', position: source.search(/\S/), message: 'the base already has a superscript',
+        }] };
+      }
+      applyCommand(result, 'structure');
       return { ok: true };
     },
     undo() {

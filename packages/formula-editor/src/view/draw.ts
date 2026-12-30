@@ -90,7 +90,7 @@ function appendBox(
     // T5-B1：`\middle` 为定界符字形（与 delimiterSize 同口径）。
     // T5-A：`\big.` 等空字形定界符的 box.text 保持 undefined，不产出空 `<text>`。
     const text = document.createElementNS(SVG_NAMESPACE, 'text');
-    text.setAttribute('x', String(box.width / 2));
+    text.setAttribute('x', String(box.textX ?? box.width / 2));
     text.setAttribute('y', String(box.textY ?? box.height / 2));
     text.setAttribute('text-anchor', 'middle');
     text.setAttribute('dominant-baseline', 'middle');

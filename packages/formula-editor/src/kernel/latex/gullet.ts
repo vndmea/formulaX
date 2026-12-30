@@ -8,7 +8,7 @@ import type { FormulaDiagnostic, FormulaDiagnosticType } from '../types';
 import { isMatrixEnv, isCasesFamily } from '../matrix-env';
 import { isMultilineEnv } from '../multiline-env';
 import { getBigOperator, getFunctionAtom } from '../symbols';
-import { getAccent, getOverUnder } from '../accents';
+import { getAccent, getOverUnder, getTextAccent } from '../accents';
 import { getFontEntry, isPmbCommand } from '../font';
 import { getText } from '../text';
 import { getDeclaration } from '../declarations';
@@ -362,7 +362,8 @@ function emit(t: GulletToken, ctx: ExpandContext, pos = t.pos, fromBuiltin = fal
   }
   if (isControlWord(t)) {
     const name = commandName(t);
-    const decorated = getAccent(name)?.decoration !== undefined || getOverUnder(name)?.decoration !== undefined;
+    const decorated = getAccent(name)?.decoration !== undefined || getOverUnder(name)?.decoration !== undefined
+      || getTextAccent(name) !== undefined;
     ctx.controlWordTail = builtinOutput || decorated || isStyleOrTextResetCommand(t) ? 'separated-output' : 'original';
   } else {
     ctx.controlWordTail = undefined;
@@ -606,6 +607,7 @@ function isExpandableToken(tok: GulletToken, ctx: ExpandContext): boolean {
     || getFunctionAtom(name) !== undefined
     || getBigOperator(name) !== undefined
     || getAccent(name) !== undefined
+    || getTextAccent(name) !== undefined
     || getOverUnder(name) !== undefined
     || getFontEntry(name) !== undefined
     || isPmbCommand(name)
@@ -749,6 +751,10 @@ function isControlWord(tok: GulletToken | undefined): boolean {
   return tok !== undefined && tok.kind === 'command' && tok.raw.length >= 2 && LETTER.test(tok.raw[1]);
 }
 
+function isMacroTarget(token: GulletToken | undefined): boolean {
+  return isControlWord(token) || (token?.kind === 'command' && getTextAccent(commandName(token)) !== undefined);
+}
+
 /** 控制序列名（去反斜杠）。 */
 function commandName(tok: GulletToken): string {
   return tok.raw.slice(1);
@@ -816,7 +822,7 @@ function readDefHead(
     i += 1;
   }
   const nameTok = tokens[i];
-  if (!isControlWord(nameTok)) {
+  if (!isMacroTarget(nameTok)) {
     const pos = nameTok !== undefined ? nameTok.pos : ctx.end;
     throw new ExpandError('invalid-macro-definition', pos, 'expected a control-word macro name');
   }
@@ -915,7 +921,7 @@ function readTargetName(tokens: GulletToken[], i: number, ctx: ExpandContext): {
     i += 1;
   }
   const t = tokens[i];
-  if (!isControlWord(t)) {
+  if (!isMacroTarget(t)) {
     const pos = t !== undefined ? t.pos : ctx.end;
     throw new ExpandError('invalid-macro-definition', pos, 'expected a control-word macro name');
   }
@@ -993,7 +999,7 @@ function readNewCommandName(tokens: GulletToken[], i: number, ctx: ExpandContext
       i += 1;
     }
     const cs = tokens[i];
-    if (!isControlWord(cs)) {
+    if (!isMacroTarget(cs)) {
       const pos = cs !== undefined ? cs.pos : ctx.end;
       throw new ExpandError('invalid-macro-definition', pos, 'expected a control-word macro name');
     }
@@ -1009,7 +1015,7 @@ function readNewCommandName(tokens: GulletToken[], i: number, ctx: ExpandContext
     return { name, index: i + 1, namePos };
   }
   const t = tokens[i];
-  if (!isControlWord(t)) {
+  if (!isMacroTarget(t)) {
     const pos = t !== undefined ? t.pos : ctx.end;
     throw new ExpandError('invalid-macro-definition', pos, 'expected a control-word macro name');
   }

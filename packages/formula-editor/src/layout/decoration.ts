@@ -21,11 +21,12 @@ const OVER_UNDER_SIZES: Readonly<Record<OverUnderDecoration, { minWidth: number;
 
 export function layoutAccentDecoration(
   node: FormulaAccentNode,
-  decoration: AccentDecoration,
+  spec: FormulaAccentEntry & { decoration: AccentDecoration },
   base: MeasuredLayoutBox,
   fontSize: number,
 ): MeasuredLayoutBox {
-  const count = decoration === 'dots' ? (node.command === 'dddot' ? 3 : 4) : 0;
+  const { command, decoration } = spec;
+  const count = decoration === 'dots' ? (command === 'dddot' ? 3 : 4) : 0;
   const width = count === 0 ? base.width : (count === 3 ? 0.41 : 0.57) * fontSize;
   const above = decoration !== 'tilde';
   const children = node.base.children.length;
@@ -33,7 +34,7 @@ export function layoutAccentDecoration(
   const height = (decoration === 'dots' ? 0.12
     : (above ? [0.24, 0.30, 0.30, 0.42] : [0.26, 0.286, 0.30, 0.34])[tier]) * fontSize;
   const shapes = accentShapes(decoration, count, width, height, fontSize);
-  return placeDecoration(node, base, undefined, { width, height, fontSize, shapes }, above, above ? 0.05 : 0.12);
+  return placeDecoration(node, base, undefined, { command, width, height, fontSize, shapes }, above, above ? 0.05 : 0.12);
 }
 
 export function layoutOverUnderDecoration(
@@ -49,7 +50,7 @@ export function layoutOverUnderDecoration(
   const heightEm = !above && decoration === 'bracket' ? 0.41 : size.height;
   const height = heightEm * fontSize;
   const shapes = width === 0 ? [] : overUnderShapes(decoration, above, width / fontSize, heightEm, fontSize);
-  return placeDecoration(node, base, note, { width, height, fontSize, shapes }, above, decoration === 'bracket' ? 0.1 : 0.05);
+  return placeDecoration(node, base, note, { command: node.command, width, height, fontSize, shapes }, above, decoration === 'bracket' ? 0.1 : 0.05);
 }
 
 /** Stack around the base's existing baseline. A wide note only expands the outer box. */
@@ -57,7 +58,7 @@ function placeDecoration(
   node: FormulaAccentNode | FormulaOverUnderNode,
   base: MeasuredLayoutBox,
   note: MeasuredLayoutBox | undefined,
-  geometry: Omit<FormulaLayoutDecoration, 'command' | 'x' | 'y'>,
+  geometry: Omit<FormulaLayoutDecoration, 'x' | 'y'>,
   above: boolean,
   gapEm: number,
 ): MeasuredLayoutBox {
@@ -67,7 +68,6 @@ function placeDecoration(
   const noteExtent = note ? note.height + noteGap : 0;
   const decoration: FormulaLayoutDecoration = {
     ...geometry,
-    command: node.command,
     x: (width - geometry.width) / 2,
     y: above ? noteExtent : base.height + gap,
   };

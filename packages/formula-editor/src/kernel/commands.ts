@@ -1,12 +1,16 @@
 import { createNodeId } from './ids';
-import { bracketNoteRole, hasGeometricDecoration } from './accents';
+import { bracketNoteRole, getTextAccent, hasGeometricDecoration } from './accents';
 import {
+  canAttachLiteralPrime,
   canAttachScript,
   closeDelimiterOf,
+  createLiteralPrime,
   createRow,
   createTypedSymbol,
   getChildRows,
   isFormulaCharacter,
+  isLiteralPrime,
+  isPostfixPrime,
   isOperatorNameCharacter,
   slotRequired,
 } from './nodes';
@@ -67,11 +71,79 @@ export function insertTextAtSelection(
   if (!characters.every(isCharacter)) {
     return { doc, selection, changed: false };
   }
-  return replaceSelection(
-    doc,
-    selection,
-    characters.map(mode ? createTextSymbol : createTypedSymbol),
-  );
+  if (!mode && characters.includes("'")) return insertMathWithPrimes(doc, selection, characters);
+  return replaceSelection(doc, selection, characters.map(mode ? createTextSymbol : createTypedSymbol));
+}
+
+function insertMathWithPrimes(
+  doc: FormulaDoc,
+  selection: FormulaSelection,
+  characters: string[],
+): FormulaCommandResult {
+  const caret = clampSelection(doc, selection);
+  const range = getSelectionRange(doc, selection);
+  const row = range?.row ?? findRowEntry(doc.root, caret.rowId)!.row;
+  const start = range?.start ?? caret.offset;
+  const end = range?.end ?? caret.offset;
+  const owner = findRowEntry(doc.root, row.id)?.parent?.node;
+  if ((owner?.type === 'scripts' || owner?.type === 'operator' || owner?.type === 'customOperator')
+    && owner.sup === row && isPostfixPrime(row.children[0])) {
+    const firstQuote = characters.indexOf("'");
+    const firstText = characters.findIndex((glyph) => glyph !== "'");
+    if (firstQuote !== 0 || (firstText !== -1 && characters.slice(firstText).includes("'"))
+      || row.children.slice(0, start).some((node) => !isPostfixPrime(node))) {
+      return { doc, selection, changed: false };
+    }
+    const nodes = characters.map((glyph) => glyph === "'" ? createLiteralPrime() : createTypedSymbol(glyph));
+    return replaceSelection(doc, selection, nodes);
+  }
+
+  const children = row.children.slice(0, start);
+  for (const glyph of characters) {
+    if (glyph !== "'") {
+      children.push(createTypedSymbol(glyph));
+      continue;
+    }
+    const base = children.at(-1);
+    if (base?.type === 'scripts' || base?.type === 'operator' || base?.type === 'customOperator') {
+      if (base.sup?.children.some((node) => !isPostfixPrime(node))) return { doc, selection, changed: false };
+      const sup = base.sup ?? createRow();
+      children[children.length - 1] = { ...base, sup: { ...sup, children: [...sup.children, createLiteralPrime()] } };
+    } else {
+      const target = canAttachLiteralPrime(base) ? children.pop() : undefined;
+      const body = target?.type === 'group' ? target.body : createRow(target ? [target] : []);
+      children.push({ type: 'scripts', id: createNodeId('scripts'), base: body, sup: createRow([createLiteralPrime()]) });
+    }
+  }
+  return replaceItems(doc, row, 0, end, children, { rowId: row.id, offset: children.length });
+}
+
+export function pasteMathAtSelection(
+  doc: FormulaDoc,
+  selection: FormulaSelection,
+  nodes: FormulaNode[],
+): FormulaCommandResult | undefined {
+  const [first, ...rest] = nodes;
+  if (first?.type !== 'scripts' || first.base.children.length > 0 || first.sub
+    || !first.sup || !isLiteralPrime(first.sup.children[0])) return replaceSelection(doc, selection, nodes);
+
+  const caret = clampSelection(doc, selection);
+  const range = getSelectionRange(doc, selection);
+  const row = range?.row ?? findRowEntry(doc.root, caret.rowId)!.row;
+  const start = range?.start ?? caret.offset;
+  const end = range?.end ?? caret.offset;
+  const previous = row.children[start - 1];
+  const target = { rowId: row.id, offset: start + rest.length };
+  if (previous?.type === 'scripts' || previous?.type === 'operator' || previous?.type === 'customOperator') {
+    if (previous.sup?.children.some((node) => !isPostfixPrime(node))) return undefined;
+    const sup = previous.sup
+      ? { ...previous.sup, children: [...previous.sup.children, ...first.sup.children] }
+      : first.sup;
+    return replaceItems(doc, row, start - 1, end, [{ ...previous, sup }, ...rest], target);
+  }
+  if (!canAttachLiteralPrime(previous)) return replaceSelection(doc, selection, nodes);
+  const base = previous.type === 'group' ? previous.body : createRow([previous]);
+  return replaceItems(doc, row, start - 1, end, [{ ...first, base }, ...rest], target);
 }
 
 export function insertFractionAtSelection(
@@ -160,6 +232,11 @@ export function insertStructureAtSelection(
       const baseStart = range ? start : start - 1;
       const baseItems = range ? chosen : row.children.slice(Math.max(0, baseStart), start);
       const item = baseItems.length === 1 ? baseItems[0] : undefined;
+      if (!range && structure.role === 'sup'
+        && (item?.type === 'scripts' || item?.type === 'operator' || item?.type === 'customOperator')
+        && item.sup && isLiteralPrime(item.sup.children[0]) && item.sup.children.every(isPostfixPrime)) {
+        return { doc, changed: false, selection: { rowId: item.sup.id, offset: item.sup.children.length } };
+      }
       const existing = item?.type === 'customOperator' || (!range && item?.type === 'scripts') ? item : undefined;
       const hasBase = baseItems.some((node) => node.type !== 'declaration');
       if (!hasBase || (!range && !existing && !canAttachScript(item)) || existing?.[structure.role]) {
@@ -287,11 +364,18 @@ function deleteAtSelection(
   selection: FormulaSelection,
   direction: -1 | 1,
 ): FormulaCommandResult {
-  if (getSelectionRange(doc, selection)) {
+  const range = getSelectionRange(doc, selection);
+  if (range) {
+    if (range.start === 0 && range.end === range.row.children.length && range.row.children.some(isLiteralPrime)) {
+      const parent = findRowEntry(doc.root, range.row.id)?.parent;
+      if ((parent?.node.type === 'scripts' || parent?.node.type === 'operator' || parent?.node.type === 'customOperator')
+        && parent.node.sup === range.row) return removePrimeSuperscript(doc, parent, []);
+    }
     return replaceSelection(doc, selection, []);
   }
   const caret = clampSelection(doc, selection);
-  const row = findRowEntry(doc.root, caret.rowId)?.row;
+  const entry = findRowEntry(doc.root, caret.rowId);
+  const row = entry?.row;
   if (!row) {
     return { doc, selection: caret, changed: false };
   }
@@ -301,11 +385,32 @@ function deleteAtSelection(
     return { doc, selection: moveHorizontally(doc, caret, direction), changed: false };
   }
   const start = { rowId: row.id, offset: index };
+  if (direction === -1 && (item.type === 'scripts' || item.type === 'operator' || item.type === 'customOperator')
+    && isLiteralPrime(item.sup?.children.at(-1))) {
+    return removePrimeSuperscript(doc, { node: item, row, index }, item.sup!.children.slice(0, -1));
+  }
+  const parent = entry?.parent;
+  if (isLiteralPrime(item) && row.children.length === 1
+    && (parent?.node.type === 'scripts' || parent?.node.type === 'operator' || parent?.node.type === 'customOperator')
+    && parent.node.sup === row) return removePrimeSuperscript(doc, parent, []);
   if (item.type !== 'symbol' && item.type !== 'declaration') {
     const end = { rowId: row.id, offset: index + 1 };
     return { doc, changed: false, selection: direction === -1 ? { ...start, anchor: end } : { ...end, anchor: start } };
   }
   return replaceItems(doc, row, index, index + 1, [], start);
+}
+
+function removePrimeSuperscript(
+  doc: FormulaDoc,
+  parent: NonNullable<FormulaRowEntry['parent']>,
+  remaining: FormulaNode[],
+): FormulaCommandResult {
+  const { node, row, index } = parent;
+  if (node.type !== 'scripts' && node.type !== 'operator' && node.type !== 'customOperator') throw new Error('expected a script');
+  const replacement = remaining.length === 0 && node.type === 'scripts' && !node.sub
+    ? node.base.children.length > 1 ? [{ type: 'group' as const, id: createNodeId('group'), body: node.base }] : node.base.children
+    : [{ ...node, sup: remaining.length > 0 ? { ...node.sup!, children: remaining } : undefined }];
+  return replaceItems(doc, row, index, index + 1, replacement, { rowId: row.id, offset: index + replacement.length });
 }
 
 export function moveCaretLeft(doc: FormulaDoc, selection: FormulaCaretSelection): FormulaCaretSelection {
@@ -499,13 +604,18 @@ export function movePreviousPlaceholderTarget(doc: FormulaDoc, selection: Formul
 function editableCommandRows(doc: FormulaDoc, row: FormulaRow, node: FormulaNode | undefined) {
   const bracketSlots = decoratedBracketSlots(node);
   if (bracketSlots) return bracketSlots;
+  if (node?.type === 'scripts' && node.sup?.children.some(isLiteralPrime)) {
+    return getChildRows(node).filter((slot) => slot.role !== 'base' || slot.row.children.length > 0);
+  }
   if (node?.type === 'mathClass' || node?.type === 'mod' || node?.type === 'customOperator'
     || (node?.type === 'overunder' && node.command === 'stackrel')
-    || (node?.type === 'frac' && node.variant) || (node && hasGeometricDecoration(node))) {
+    || (node?.type === 'frac' && node.variant) || (node && hasGeometricDecoration(node))
+    || (node?.type === 'accent' && getTextAccent(node.command))) {
     return getChildRows(node);
   }
   if (node?.type === 'text' && (node.command === 'textmd' || node.command === 'textup'
-    || node.content.children.some((child) => child.type === 'declaration' || child.type === 'group' || child.type === 'text'))) {
+    || node.content.children.some((child) => child.type === 'declaration' || child.type === 'group' || child.type === 'text'
+      || (child.type === 'accent' && getTextAccent(child.command))))) {
     return getChildRows(node);
   }
   if ((node?.type === 'text' || node?.type === 'group') && textSelectionMode(doc, { rowId: row.id, offset: 0 }) === 'text') {

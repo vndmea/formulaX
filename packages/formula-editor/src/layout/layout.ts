@@ -1,5 +1,5 @@
-import { hasGeometricDecoration } from '../kernel/accents';
-import { getChildRows } from '../kernel/nodes';
+import { getTextAccent, hasGeometricDecoration } from '../kernel/accents';
+import { getChildRows, isLiteralPrime } from '../kernel/nodes';
 import { fractionRuleWidth, scaleSpacingEm, texLengthPixels } from '../kernel/fraction';
 import { getHorizontalSpacing } from '../kernel/horizontal-spacing';
 import { getSpacing } from '../kernel/spacing';
@@ -24,7 +24,7 @@ import { SUBSTACK_FONT_SCALE, isCenteredEnv } from '../kernel/multiline-env';
 import { layoutOperatorNode, placeOperatorLimits, placeSideScripts } from './operators';
 import { layoutOverUnderNode } from './overunder';
 import { layoutStretchyArrow } from './stretchy-arrow';
-import { textStyleOf } from './text';
+import { MONO_FAMILY, textStyleOf } from './text';
 import type { TextStyle } from './text';
 import {
   demotedBinaryIndices,
@@ -113,6 +113,10 @@ export function layoutFormula(
   }
 }
 
+function isRawApostrophe(node: FormulaNode | undefined): node is FormulaNode & { type: 'symbol'; value: "'" } {
+  return node?.type === 'symbol' && !node.command && node.value === "'";
+}
+
 function layoutRow(
   row: FormulaRow,
   role: FormulaRowRole,
@@ -145,6 +149,7 @@ function layoutRow(
   const tightStyles: boolean[] = [];
   let active = declarationStyle;
   const legacyStyle = scriptStyle ? 'script' : displayMode ? 'display' : 'text';
+  let secondQuote = false;
   const items = nodes.map((node, index) => {
     previousIndices[index] = previous;
     if (node.type === 'declaration') active = applyDeclaration(node.command, active, legacyStyle);
@@ -154,10 +159,24 @@ function layoutRow(
     const localDisplay = active ? active.style === 'display' : displayMode;
     sizes.push(localSize);
     tightStyles.push(localScript);
-    return layoutNode(
-      node, localSize, metrics, rootFontSize, textStyle, mathFamily, middleHeight,
-      localScript, nodes[followingIndices[index]], localDisplay, active,
-    );
+    const next = nodes[followingIndices[index]];
+    if (textStyle && isRawApostrophe(node)) {
+      const pair = secondQuote || isRawApostrophe(nodes[index + 1]);
+      const typography = pair && textStyle.fontFamily === MONO_FAMILY ? "'"
+        : pair ? '\u201D' : '\u2019'; // RIGHT DOUBLE / SINGLE QUOTATION MARK
+      const item = layoutNode({ ...node, value: typography }, localSize, metrics, rootFontSize, textStyle, mathFamily, middleHeight,
+        localScript, next, localDisplay, active);
+      if (pair && textStyle.fontFamily !== MONO_FAMILY) {
+        item.width /= 2;
+        if (secondQuote) item.text = undefined;
+        else item.textX = item.width;
+      }
+      secondQuote = pair && !secondQuote;
+      return item;
+    }
+    secondQuote = false;
+    return layoutNode(node, localSize, metrics, rootFontSize, textStyle, mathFamily, middleHeight,
+      localScript, next, localDisplay, active);
   });
 
   if (firstIndex === nodes.length) {
@@ -547,9 +566,11 @@ function layoutNode(
   }
   if (node.type === 'accent') {
     // 重音：base 整字号布好，字形与定位由 accent 模块完成（宽体字形随 base 拉满）。
-    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode, activeStyle).box;
+    const accent = getTextAccent(node.command);
+    const accentStyle = accent ? textStyle ?? { fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' as const } : undefined;
+    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, accentStyle, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode, activeStyle).box;
     collapseReadonlyDecorationPlaceholder(node, baseBox);
-    return layoutAccentNode(node, baseBox, fontSize, metrics);
+    return layoutAccentNode(node, baseBox, fontSize, metrics, accentStyle);
   }
   if (node.type === 'overunder') {
     // over/under：base 整字号、注记槽 0.68 倍字号布好，定位由 overunder 模块完成。
@@ -735,6 +756,10 @@ function layoutNode(
     }
     case 'scripts': {
       const base = first;
+      if (node.base.children.length === 0 && isLiteralPrime(node.sup?.children[0])) {
+        base.width = 0;
+        base.children = [];
+      }
       const sub = node.sub ? slots[1] : undefined;
       const sup = node.sup ? slots.at(-1) : undefined;
       placeSideScripts(box, base, sub, sup, fontSize);
@@ -1116,8 +1141,8 @@ function delimiterPath(open: '(' | '[', x: number, width: number, y: number, hei
 }
 
 function collapseReadonlyDecorationPlaceholder(node: FormulaNode, baseBox: MeasuredBox): void {
-  if (!readonlyLayout || !hasGeometricDecoration(node)
-    || !baseBox.children?.some((child) => child.kind === 'placeholder')) return;
+  if (!readonlyLayout || !baseBox.children?.some((child) => child.kind === 'placeholder')) return;
+  if (!hasGeometricDecoration(node) && !(node.type === 'accent' && getTextAccent(node.command))) return;
   baseBox.width = 0;
   baseBox.children = baseBox.children.filter((child) => child.kind !== 'placeholder');
 }

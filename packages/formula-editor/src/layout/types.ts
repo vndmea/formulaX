@@ -15,6 +15,8 @@ export interface FormulaMeasuredText {
 
 export interface FormulaMetrics {
   measureText(text: string, style: FormulaMetricsStyle): FormulaMeasuredText;
+  /** Visible ink offsets from the glyph's vertical center, when available. */
+  measureInk?(text: string, style: FormulaMetricsStyle): { top: number; bottom: number } | undefined;
 }
 
 export type FormulaBoxKind = 'row' | 'placeholder' | FormulaNode['type'];
@@ -80,6 +82,8 @@ export interface FormulaLayoutBox {
   width: number;
   height: number;
   text?: string;
+  /** Horizontal glyph center when a glyph spans neighboring caret positions. */
+  textX?: number;
   /** Vertical glyph center in box coordinates when the box reserves extra ascent. */
   textY?: number;
   /** Centers of the individually positioned glyphs in one text atom. */

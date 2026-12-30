@@ -145,7 +145,7 @@ describe('T7-B16 command and mode coverage', () => {
     [String.raw`\text{\lqabc}`, 'unsupported-command', 6],
     [String.raw`\left\ratio x\right)`, 'invalid-character', 5], [String.raw`\left: x\right)`, 'invalid-character', 5],
     ['x,y', 'invalid-character', 1], ['x;y', 'invalid-character', 1],
-    ["x'", 'invalid-character', 1], ['x\x60', 'invalid-character', 1],
+    ['x\x60', 'invalid-character', 1],
   ])('diagnoses %s at the original position', (source, type, position) => {
     expect(parseLatex(source)).toMatchObject({ ok: false, diagnostics: [{ type, position }] });
   });

@@ -158,12 +158,24 @@ export function isOperatorNameCharacter(value: string): boolean {
 
 /** 可直接键入的字符：字母数字、四则运算符、关系符、竖线与 T5-A 的 `/` `.`。 */
 export function isFormulaCharacter(value: string): boolean {
-  return /^[A-Za-z0-9=+\-<>|\/.!:]$/.test(value);
+  return /^[A-Za-z0-9=+\-<>|\/.!:']$/.test(value);
 }
 
-/** A prime originating from postfix \rq, distinct from a text quote or explicit \prime. */
-export function isPostfixPrime(node: FormulaNode): boolean {
-  return node.type === 'symbol' && node.command === 'rq' && node.value === '\u2032'; // U+2032
+export function createLiteralPrime(): FormulaSymbolNode {
+  return { ...createCommandSymbol('\u2032', 'prime'), literal: "'" }; // U+2032 PRIME
+}
+
+export function isLiteralPrime(node: FormulaNode | undefined): node is FormulaSymbolNode & { literal: "'" } {
+  return node?.type === 'symbol' && node.literal === "'";
+}
+
+/** A postfix prime carries its spelling separately from an explicit \prime symbol. */
+export function isPostfixPrime(node: FormulaNode | undefined): boolean {
+  return isLiteralPrime(node) || (node?.type === 'symbol' && node.command === 'rq' && node.value === '\u2032');
+}
+
+export function canAttachLiteralPrime(node: FormulaNode | undefined): node is FormulaNode {
+  return node?.type === 'symbol' || canAttachScript(node);
 }
 
 export function canAttachScript(node: FormulaNode | undefined): node is FormulaNode {

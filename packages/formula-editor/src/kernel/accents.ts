@@ -10,7 +10,7 @@
  * expected-*.json 独立参照并逐码点核对；易混对上置符号尤其要按 \uXXXX 锁定）。
  */
 
-import type { AccentCommand, FormulaNode, OverUnderCommand } from './types';
+import type { AccentCommand, FormulaNode, OverUnderCommand, TextAccentCommand } from './types';
 
 export interface FormulaAccentEntry {
   readonly command: AccentCommand;
@@ -119,6 +119,28 @@ const accentByCommand = new Map<string, FormulaAccentEntry>(
 const overUnderByCommand = new Map<string, FormulaOverUnderEntry>(
   OVERUNDER_COMMANDS.map((entry) => [entry.command, entry] as const),
 );
+
+const textAccentGlyphs = {
+  '"': '\u00A8', // DIAERESIS
+  "'": '\u02CA', // MODIFIER LETTER ACUTE ACCENT
+  '.': '\u02D9', // DOT ABOVE
+  '=': '\u02C9', // MODIFIER LETTER MACRON
+  '^': '\u02C6', // MODIFIER LETTER CIRCUMFLEX ACCENT
+  '`': '\u02CB', // MODIFIER LETTER GRAVE ACCENT
+  '~': '\u02DC', // SMALL TILDE
+  H: '\u02DD', // DOUBLE ACUTE ACCENT
+  r: '\u02DA', // RING ABOVE
+  u: '\u02D8', // BREVE
+  v: '\u02C7', // CARON
+} satisfies Record<TextAccentCommand, string>;
+
+export function getTextAccent(command: string): TextAccentCommand | undefined {
+  return Object.hasOwn(textAccentGlyphs, command) ? command as TextAccentCommand : undefined;
+}
+
+export function textAccentGlyph(command: TextAccentCommand): string {
+  return textAccentGlyphs[command];
+}
 
 export function getAccent(command: string): FormulaAccentEntry | undefined {
   return accentByCommand.get(command);
