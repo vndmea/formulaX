@@ -570,6 +570,9 @@ function parseSource(source: string, textMode?: TextReadMode): ParseLatexResult 
         return parseCustomOperator(command, parseRequiredArgument(stops), stops);
       case 'mod':
         return { type: 'mod', id: createNodeId('mod'), body: parseRequiredArgument(stops) };
+      case 'pmod':
+      case 'pod':
+        return { type: 'mod', id: createNodeId('mod'), command, body: parseRequiredArgument(stops) };
       case 'operatornamewithlimits':
       case 'operatorname': {
         // A star is a suffix of the built-in command, after macro expansion.

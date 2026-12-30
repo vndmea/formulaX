@@ -151,6 +151,7 @@ export interface FormulaCustomOperatorNode {
 export interface FormulaModNode {
   type: 'mod';
   id: FormulaNodeId;
+  command?: 'pmod' | 'pod';
   body: FormulaRow;
 }
 

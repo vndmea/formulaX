@@ -88,7 +88,8 @@ describe('T7-B18 import and editing', () => {
       .toBe('\\operatorname{Foo}_{i}^{j}\\sin\\overset{x}{y}\\underset{x}{y}\\bmod');
     expect(parseLatex('\\left\\mathopen{x}')).toMatchObject({ ok: false, diagnostics: [{ type: 'invalid-character' }] });
     for (const word of ['pmod', 'pod']) {
-      expect(parseLatex('\\' + word + '{n}')).toMatchObject({ ok: false, diagnostics: [{ type: 'unsupported-command', position: 0 }] });
+      const source = '\\' + word + '{n}';
+      expect(serializeFormulaDoc(parse(source))).toBe(source);
     }
   });
 

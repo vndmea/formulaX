@@ -141,7 +141,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
     case 'mathClass':
       return '\\' + node.command + braced(node.body);
     case 'mod':
-      return '\\mod' + braced(node.body);
+      return '\\' + (node.command ?? 'mod') + braced(node.body);
     case 'operator':
     case 'customOperator': {
       let out = '\\' + node.command;

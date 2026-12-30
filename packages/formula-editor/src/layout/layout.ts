@@ -780,6 +780,30 @@ function layoutNode(
       break;
     }
     case 'mod': {
+      if (node.command) {
+        const upright = { fontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' as const };
+        const token = (text: string): MeasuredBox => {
+          const measure = metrics.measureText(text, upright);
+          return {
+            kind: 'symbol', nodeId: node.id, x: 0, y: 0, ...measure, ...upright,
+            text, ascent: measure.height / 2,
+          };
+        };
+        const open = token('(');
+        const close = token(')');
+        const label = node.command === 'pmod' ? token('mod') : undefined;
+        const children = label ? [open, label, first, close] : [open, first, close];
+        open.x = displayMode && !scriptStyle ? fontSize : fontSize * 8 / 18;
+        if (label) label.x = open.x + open.width;
+        first.x = open.x + open.width + (label ? label.width + fontSize / 3 : 0);
+        close.x = first.x + first.width;
+        box.ascent = Math.max(...children.map((child) => child.ascent));
+        for (const child of children) child.y = box.ascent - child.ascent;
+        box.width = close.x + close.width;
+        box.height = Math.max(...children.map((child) => child.y + child.height));
+        box.children = children;
+        break;
+      }
       const measured = metrics.measureText('mod', {
         fontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal',
       });
