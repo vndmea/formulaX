@@ -5,6 +5,7 @@ const BOX_MODE = {
   mathstrut: 'current',
   mathllap: 'math', mathrlap: 'math', mathclap: 'math',
   llap: 'text', rlap: 'text',
+  hbox: 'text', raisebox: 'text', vcenter: 'math', reflectbox: 'text', mathreflectbox: 'math',
 } as const satisfies Record<FormulaBoxNode['command'], 'current' | 'math' | 'text'>;
 
 export function getBoxCommand(command: string): FormulaBoxNode['command'] | undefined {

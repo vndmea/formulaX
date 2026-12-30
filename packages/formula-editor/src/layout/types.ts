@@ -105,6 +105,8 @@ export interface FormulaLayoutBox {
   hiddenContent?: boolean;
   /** Visible descendants can extend beyond the wrapper's logical advance or height. */
   paintOverflow?: boolean;
+  /** Reflect the child coordinate system across the wrapper's horizontal midpoint. */
+  mirrorX?: boolean;
   placeholderRole?: FormulaRowRole;
   /** Editable horizontal glue may have a signed advance and no glyph. */
   horizontalSpacing?: boolean;

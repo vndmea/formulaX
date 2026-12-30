@@ -1,4 +1,5 @@
 import { getTextAccent } from './accents';
+import { boxBodyMode } from './box';
 import { getChildRows, isLiteralPrime, slotRequired } from './nodes';
 import type {
   FormulaCaretSelection,
@@ -139,7 +140,7 @@ export function textBoxSelectionScope(doc: FormulaDoc, selection: FormulaSelecti
     const node = parent?.node;
     if (node?.type === 'inlineMath') break;
     if (node?.type === 'box' && node.command !== 'mathstrut' && node.bodyMode === 'text') {
-      if (node.command === 'llap' || node.command === 'rlap') return 'explicit';
+      if (boxBodyMode(node.command) === 'text') return 'explicit';
       scope = 'ambient';
     }
   }

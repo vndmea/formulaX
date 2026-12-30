@@ -186,8 +186,15 @@ function appendBox(
       group.appendChild(bg);
     }
   }
-  for (const child of box.children ?? []) {
-    group.appendChild(appendBox(document, fontSize, placeholders, child, box.x, box.y, ink, shadow));
+  if (box.children?.length) {
+    const children = box.mirrorX ? document.createElementNS(SVG_NAMESPACE, 'g') : group;
+    if (box.mirrorX) {
+      children.setAttribute('transform', `translate(${box.width} 0) scale(-1 1)`);
+      group.appendChild(children);
+    }
+    for (const child of box.children) {
+      children.appendChild(appendBox(document, fontSize, placeholders, child, box.x, box.y, ink, shadow));
+    }
   }
   for (const mark of box.marks ?? []) {
     if (mark.glyph !== undefined) {

@@ -142,8 +142,11 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       if (node.command === 'mathstrut') return command;
       const option = node.command === 'smash' && node.option !== undefined ? '[' + node.option + ']' : '';
       const body = node.bodyMode === 'text' ? serializeTextRow(node.body) : serializeRow(node.body);
-      return command + option + '{' + body + '}';
+      const distance = node.command === 'raisebox' ? lengthArgument(node.distance) : '';
+      return command + option + distance + '{' + body + '}';
     }
+    case 'breakControl':
+      return '\\' + node.command;
     case 'inlineMath':
       return '\\(' + serializeRow(node.body) + '\\)';
     case 'verbatim':

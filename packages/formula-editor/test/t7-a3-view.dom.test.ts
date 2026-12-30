@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { createFormulaEditor } from '../src/browser';
 import { parseLatex } from '../src/kernel/latex/parse';
 import { getChildRows } from '../src/kernel/nodes';
 import { renderFormula } from '../src/readonly';
@@ -56,4 +57,48 @@ it('keeps an inkless zero-width strut mountable', () => {
   expect(Number(svg.getAttribute('width'))).toBeGreaterThan(0);
   expect(Number(svg.getAttribute('height'))).toBeGreaterThan(0);
   expect(svg.querySelector('text, path, line')).toBeNull();
+});
+
+it.each([
+  { source: String.raw`\reflectbox{FJ}`, reversed: true },
+  { source: String.raw`\reflectbox{\reflectbox{FJ}}`, reversed: false },
+])('uses the same horizontal transform for hit testing and the caret in $source', ({ source, reversed }) => {
+  const parsed = parseLatex(source);
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+  const { doc } = parsed;
+  const outer = getChildRows(doc.root.children[0])[0].row;
+  const body = reversed ? outer : getChildRows(outer.children[0])[0].row;
+  const view = createSvgView(document, metrics, { fontSize: 56 });
+  const svg = view.getElement();
+  // jsdom has no SVG coordinate transforms. Expose one screen pixel per unit to exercise inverse placement.
+  Object.defineProperty(svg, 'createSVGPoint', {
+    value: () => ({ x: 0, y: 0, matrixTransform() { return this; } }),
+  });
+  Object.defineProperty(svg, 'getScreenCTM', { value: () => ({ inverse: () => ({}) }) });
+  view.sync(doc, { rowId: body.id, offset: 0 });
+  expect(svg.querySelectorAll('g[transform="translate(56 0) scale(-1 1)"]')).toHaveLength(reversed ? 1 : 2);
+  expect(view.hitTest(2, 28)).toEqual({ rowId: body.id, offset: reversed ? 2 : 0 });
+  expect(view.hitTest(54, 28)).toEqual({ rowId: body.id, offset: reversed ? 0 : 2 });
+  expect(svg.querySelector('[data-fx-role="caret"]')?.getAttribute('x1')).toBe(reversed ? '56' : '0');
+  view.destroy();
+});
+
+it('enters, crosses and exits a mirrored row from the visual side', () => {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const editor = createFormulaEditor({ el: host, metrics });
+  expect(editor.loadLatex(String.raw`\reflectbox{FJ}`)).toEqual({ ok: true });
+  const input = host.querySelector('input')!;
+  const rootRow = editor.getSelection()!.rowId;
+  const mirrorRow = host.querySelector('[data-fx-command="reflectbox"] [data-fx-row-id]')!.getAttribute('data-fx-row-id');
+  for (const [key, rowId, offset] of [
+    ['ArrowLeft', mirrorRow, 0], ['ArrowLeft', mirrorRow, 1], ['ArrowLeft', mirrorRow, 2], ['ArrowLeft', rootRow, 0],
+    ['ArrowRight', mirrorRow, 2], ['ArrowRight', mirrorRow, 1], ['ArrowRight', mirrorRow, 0], ['ArrowRight', rootRow, 1],
+  ] as const) {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    expect(editor.getSelection()).toEqual({ rowId, offset });
+  }
+  expect(editor.getLatex()).toBe(String.raw`\reflectbox{FJ}`);
+  editor.destroy();
+  host.remove();
 });

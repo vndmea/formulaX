@@ -1,5 +1,6 @@
 import { createKernelSession } from './kernel/session';
-import { textSelectionMode } from './kernel/selection';
+import { moveCaretLeft, moveCaretRight } from './kernel/commands';
+import { findRowEntry, getSelectionRange, textSelectionMode } from './kernel/selection';
 import { serializeFormulaDoc } from './kernel/latex/serialize';
 import type {
   FormulaCaretSelection,
@@ -354,6 +355,36 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     }
   }
 
+  function moveHorizontalOnScreen(right: boolean, extend: boolean): void {
+    const doc = session.getDoc();
+    const selection = session.getSelection();
+    const range = extend ? null : getSelectionRange(doc, selection);
+    if (range) {
+      const offset = right !== view.isReflected(range.row.id) ? range.end : range.start;
+      session.setCaret(range.row.id, offset);
+      return;
+    }
+
+    const reflected = view.isReflected(selection.rowId);
+    const move = right !== reflected ? moveCaretRight : moveCaretLeft;
+    const target = move(doc, selection);
+    const targetReflected = view.isReflected(target.rowId);
+    let offset = target.offset;
+    if (reflected !== targetReflected) {
+      const forward = right !== targetReflected;
+      const parent = findRowEntry(doc.root, selection.rowId)?.parent;
+      if (parent?.row.id === target.rowId) {
+        // Leaving a mirrored row must reach the adjacent side of its wrapper.
+        offset = parent.index + Number(forward);
+      } else {
+        // Enter at the visual edge near the starting position.
+        const length = findRowEntry(doc.root, target.rowId)?.row.children.length ?? 0;
+        offset = forward ? 0 : length;
+      }
+    }
+    session.setCaret(target.rowId, offset, extend);
+  }
+
   input.addEventListener('keydown', (keyEvent) => {
     if (composing || keyEvent.isComposing) {
       return;
@@ -397,14 +428,9 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
       }
       return;
     }
-    if (keyEvent.key === 'ArrowLeft') {
+    if (keyEvent.key === 'ArrowLeft' || keyEvent.key === 'ArrowRight') {
       keyEvent.preventDefault();
-      session.moveCaretLeft(keyEvent.shiftKey);
-      return;
-    }
-    if (keyEvent.key === 'ArrowRight') {
-      keyEvent.preventDefault();
-      session.moveCaretRight(keyEvent.shiftKey);
+      moveHorizontalOnScreen(keyEvent.key === 'ArrowRight', keyEvent.shiftKey);
       return;
     }
     if (keyEvent.key === 'ArrowUp' || keyEvent.key === 'ArrowDown') {

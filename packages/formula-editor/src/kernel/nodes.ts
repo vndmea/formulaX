@@ -32,6 +32,7 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
     case 'function':
     case 'declaration':
     case 'spacing':
+    case 'breakControl':
     case 'delimiterSize':
     case 'middle':
       return [];
@@ -200,6 +201,7 @@ export function canAttachScript(node: FormulaNode | undefined): node is FormulaN
       return false;
     case 'declaration':
     case 'spacing':
+    case 'breakControl':
       // 间距原子不是可挂角标的底数。
       return false;
     case 'cr':

@@ -8,6 +8,7 @@ import { getText, isOrdinaryTextSpace } from '../kernel/text';
 import type { FormulaDoc, FormulaFractionNode, FormulaFractionVariant, FormulaNode, FormulaRow, FormulaRowRole, MathFontFamily } from '../kernel/types';
 import { layoutAccentNode } from './accent';
 import { layoutUnaryBox } from './boxes';
+import { isRowTransparent, rowBreakControls } from './break-controls';
 import {
   applyDeclaration,
   fontSizeForStyle,
@@ -139,11 +140,12 @@ function layoutRow(
   const fontSize = fontSizeForStyle(declarationStyle, rootFontSize, legacyFontSize);
   const box: MeasuredBox = { kind: 'row', nodeId: row.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
   const nodes = row.children;
+  const breaks = rowBreakControls(nodes);
   const followingIndices: number[] = [];
   let following = nodes.length;
   for (let index = nodes.length - 1; index >= 0; index -= 1) {
     followingIndices[index] = following;
-    if (nodes[index].type !== 'declaration') following = index;
+    if (!isRowTransparent(nodes[index])) following = index;
   }
   const firstIndex = following;
   let previous = -1;
@@ -156,7 +158,7 @@ function layoutRow(
   const items = nodes.map((node, index) => {
     previousIndices[index] = previous;
     if (node.type === 'declaration') active = applyDeclaration(node.command, active, legacyStyle);
-    else previous = index;
+    else if (node.type !== 'breakControl') previous = index;
     const localSize = fontSizeForStyle(active, rootFontSize, fontSize);
     const localScript = active ? scriptMathStyle(active.style) : scriptStyle;
     const localDisplay = active ? active.style === 'display' : displayMode;
@@ -182,7 +184,7 @@ function layoutRow(
       localScript, next, localDisplay, active, maxWidth);
   });
 
-  if (firstIndex === nodes.length) {
+  if (firstIndex === nodes.length && !nodes.some((node) => node.type === 'breakControl')) {
     box.width = fontSize * (role === 'root' ? 2.5 : 0.875);
     box.height = fontSize * 1.25;
     box.ascent = box.height / 2;
@@ -199,7 +201,7 @@ function layoutRow(
   // 左边间距（KaTeX 在每个 & 单元首 bin/rel 前置空 Ord 组同义）——探针 `a&=b`
   // 的 `=` 两侧间距与行内 `a=b` 同值。仅多行对齐单元启用（matrix 网格单元不受影响）。
   let width = 0;
-  if (leadingBinrel && !demotedBinaries.has(firstIndex)) {
+  if (leadingBinrel && firstIndex < nodes.length && !demotedBinaries.has(firstIndex)) {
     const first = nodes[firstIndex];
     const firstClass = leftMathClassOfNode(first);
     if (firstClass === 'bin' || firstClass === 'rel') {
@@ -214,6 +216,10 @@ function layoutRow(
   let right = width;
   let hasNegativeGlue = false;
   let noBreakEnd = -1;
+  let explicitBreak: {
+    index: number; width: number; left: number; right: number;
+    ascent: number; descent: number; hasNegativeGlue: boolean;
+  } | undefined;
   const lineGap = fontSize * 0.25;
 
   function gapBefore(index: number): number {
@@ -221,7 +227,7 @@ function layoutRow(
     const previous = nodes[previousIndex];
     const current = nodes[index];
     if (textStyle || previous === undefined || previous.type === 'spacing'
-      || current.type === 'spacing' || current.type === 'declaration') return 0;
+      || current.type === 'spacing' || isRowTransparent(current)) return 0;
     const middleGap = middleHeight === undefined ? undefined : middleGapEm(previous, current);
     const leftClass = demotedBinaries.has(previousIndex) ? 'ord' : rightMathClassOfNode(previous);
     const rightClass = demotedBinaries.has(index) ? 'ord' : leftMathClassOfNode(current);
@@ -238,14 +244,18 @@ function layoutRow(
 
   function groupEnd(index: number): number {
     let end = index;
-    let next = followingIndices[end];
-    while (next < nodes.length && nodes[next].type !== 'cr'
-      && (isNoBreakSpace(nodes[end]) || isNoBreakSpace(nodes[next])
-        || (textStyle && !isOrdinaryTextSpace(nodes[end]) && !isOrdinaryTextSpace(nodes[next])))) {
+    for (;;) {
+      const connected = breaks.connected.get(end);
+      if (connected !== undefined) {
+        end = connected;
+        continue;
+      }
+      const next = followingIndices[end];
+      if (next === nodes.length || nodes[next].type === 'cr'
+        || !(isNoBreakSpace(nodes[end]) || isNoBreakSpace(nodes[next])
+          || (textStyle && !isOrdinaryTextSpace(nodes[end]) && !isOrdinaryTextSpace(nodes[next])))) return end;
       end = next;
-      next = followingIndices[end];
     }
-    return end;
   }
 
   function fits(index: number, end: number): boolean {
@@ -289,9 +299,11 @@ function layoutRow(
     hasNegativeGlue = false;
     ascent = 0;
     descent = 0;
+    explicitBreak = undefined;
   }
 
-  for (const [index, item] of items.entries()) {
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
     // 顶层 `\\` 换行节点（5-P9）：结束当前行；cr 占位零宽落当前行尾，
     // 下一行自 index+1 起、行首不加自动间距（与软换行同口径）。
     const current = nodes[index];
@@ -303,16 +315,29 @@ function layoutRow(
       item.height = 0;
       finishLine(index);
       start = index + 1;
+      noBreakEnd = index;
       continue;
+    }
+    if (breaks.permitted.has(index) && index > noBreakEnd && previousIndices[index] >= start
+      && Math.max(right, width) - Math.min(left, width) <= maxWidth) {
+      explicitBreak = { index, width, left, right, ascent, descent, hasNegativeGlue };
     }
     if (previousIndices[index] >= start) width += gapBefore(index);
     const negativeGlue = item.horizontalSpacing === true && item.width < 0;
-    if (current.type !== 'declaration' && index > noBreakEnd) {
+    if (!isRowTransparent(current) && index > noBreakEnd) {
       noBreakEnd = maxWidth === Number.POSITIVE_INFINITY ? index : groupEnd(index);
       const measureBounds = hasNegativeGlue || negativeGlue || noBreakEnd > index;
       if (previousIndices[index] >= start && (measureBounds
         ? !fits(index, noBreakEnd)
         : width + item.width > maxWidth)) {
+        if (explicitBreak && explicitBreak.index > start) {
+          const boundary = explicitBreak.index;
+          ({ width, left, right, ascent, descent, hasNegativeGlue } = explicitBreak);
+          finishLine(boundary);
+          noBreakEnd = boundary - 1;
+          index = boundary - 1;
+          continue;
+        }
         finishLine(index);
       }
     }
@@ -419,7 +444,7 @@ function layoutNode(
     ? inheritedFontSize
     : fontSizeForStyle(activeStyle, rootFontSize, inheritedFontSize);
   const box: MeasuredBox = { kind: node.type, nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
-  if (node.type === 'declaration') return box;
+  if (node.type === 'declaration' || node.type === 'breakControl') return box;
   if (node.type === 'box') {
     if (node.command === 'mathstrut') {
       const paren = layoutNode({ type: 'symbol', id: node.id, value: '(' }, fontSize, metrics, rootFontSize, textStyle, mathFamily);
@@ -432,7 +457,8 @@ function layoutNode(
       node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, style, mathFamily,
       false, undefined, scriptStyle, false, displayMode, activeStyle,
     ).box;
-    return layoutUnaryBox(node, body);
+    const raise = node.command === 'raisebox' ? texLengthPixels(node.distance, rootFontSize, fontSize) : 0;
+    return layoutUnaryBox(node, body, raise);
   }
   // T5-B1：`middleHeight`（外层 `\left` 组的目标高度）只在同一 delimiters 组内
   // 向 body 递归透传；止于 `\frac` 实参、矩阵类（matrix/multiline/substack）与

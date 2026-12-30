@@ -11,6 +11,7 @@ import { wrappedMathClass } from '../kernel/math-class';
 import { getSymbol, greekLowercaseSymbols } from '../kernel/symbols';
 import { getDelimiter, getSizeCommand } from '../kernel/delimiters';
 import type { MathClass } from '../kernel/symbols';
+import { isRowTransparent } from './break-controls';
 
 /** thin 间距（1/6 em）。 */
 const THIN_EM = 1 / 6;
@@ -38,7 +39,7 @@ export function isRaisedColon(command: string | undefined): boolean {
 export function onlyMathAtom(row: FormulaRow): FormulaNode | undefined {
   let atom: FormulaNode | undefined;
   for (const node of row.children) {
-    if (node.type === 'declaration') continue;
+    if (isRowTransparent(node)) continue;
     if (atom !== undefined) return undefined;
     atom = node;
   }
@@ -76,13 +77,13 @@ export function demotedBinaryIndices(nodes: readonly FormulaNode[]): ReadonlySet
   for (let index = nodes.length - 1; index >= 0; index -= 1) {
     const node = nodes[index];
     following[index] = next;
-    if (node.type === 'spacing' || node.type === 'declaration') continue;
+    if (node.type === 'spacing' || isRowTransparent(node)) continue;
     next = node.type === 'cr' ? undefined : leftMathClassOfNode(node);
   }
 
   let previous: MathClass | undefined;
   for (const [index, node] of nodes.entries()) {
-    if (node.type === 'spacing' || node.type === 'declaration') continue;
+    if (node.type === 'spacing' || isRowTransparent(node)) continue;
     if (node.type === 'cr') {
       previous = undefined;
       continue;
@@ -236,7 +237,7 @@ export function leftMathClassOfNode(node: FormulaNode): MathClass {
   // 对外前边界取体内首元素的有效左缘间距类，`\color{red} 2 + 3` 与 `2 + 3`
   // 间距同行为；\textcolor（显式体）与 colorBox 保持 Ord（落到默认）。
   if ((node.type === 'color' && node.command === 'color') || (node.type === 'box' && node.command === 'phantom')) {
-    const first = node.body.children.find((child) => child.type !== 'declaration');
+    const first = node.body.children.find((child) => !isRowTransparent(child));
     return first === undefined ? 'ord' : leftMathClassOfNode(first);
   }
   return mathClassOfNode(node);
@@ -254,7 +255,7 @@ export function rightMathClassOfNode(node: FormulaNode): MathClass {
   if ((node.type === 'color' && node.command === 'color') || (node.type === 'box' && node.command === 'phantom')) {
     for (let index = node.body.children.length - 1; index >= 0; index -= 1) {
       const child = node.body.children[index];
-      if (child.type !== 'declaration') return rightMathClassOfNode(child);
+      if (!isRowTransparent(child)) return rightMathClassOfNode(child);
     }
     return 'ord';
   }

@@ -3,7 +3,7 @@ import type { FormulaCaretSelection, FormulaDoc, FormulaSelection } from '../ker
 import { DEFAULT_FONT_SIZE, layoutFormula } from '../layout/layout';
 import type { FormulaLayout, FormulaLayoutBox, FormulaMetrics, FormulaVisualLine } from '../layout/types';
 import { applyFormulaSvgSize, createPlaceholder, createSvgLine, drawFormulaContent, stylePlaceholder } from './draw';
-import { type BoxBounds, boxBounds, containsPoint, measureViewGeometry, viewBounds } from './geometry';
+import { type BoxBounds, boxBounds, childrenX, containsPoint, displayX, measureViewGeometry, sourceX, viewBounds } from './geometry';
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
@@ -12,6 +12,7 @@ export interface SvgView {
   sync(doc: FormulaDoc, selection: FormulaSelection, maxWidth?: number): void;
   hitTest(clientX: number, clientY: number, extendLineEnd?: boolean): FormulaCaretSelection | null;
   hitStructure(clientX: number, clientY: number): { start: FormulaCaretSelection; end: FormulaCaretSelection } | null;
+  isReflected(rowId: string): boolean;
   moveVisualLine(selection: FormulaCaretSelection, direction: -1 | 1): FormulaCaretSelection | null;
   destroy(): void;
 }
@@ -62,8 +63,9 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     activeRowId = selection.rowId;
     const rowId = range?.row.id ?? selection.rowId;
     const row = geometry.rows.get(rowId);
+    const rowMap = geometry.rowMaps.get(rowId);
     const hiddenRow = row && geometry.hiddenRows.has(rowId) ? row : undefined;
-    let focusBounds: BoxBounds | undefined = hiddenRow ? boxBounds(hiddenRow) : undefined;
+    let focusBounds: BoxBounds | undefined = hiddenRow ? boxBounds(hiddenRow, 0, rowMap) : undefined;
     if (activePlaceholder) {
       stylePlaceholder(activePlaceholder, false);
     }
@@ -74,7 +76,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     if (hiddenRow && !range) {
       const placeholder = hiddenRow.children?.find((child) => child.kind === 'placeholder');
       if (placeholder) {
-        const rect = createPlaceholder(document, placeholder, placeholder.x, placeholder.y);
+        const rect = createPlaceholder(document, placeholder, boxBounds(placeholder, 0, rowMap).left, placeholder.y);
         rect.setAttribute('data-fx-role', 'hidden-placeholder');
         stylePlaceholder(rect, true);
         adornments.appendChild(rect);
@@ -91,7 +93,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
         const spacingY = line?.y ?? row?.y ?? item.y;
         const spacingHeight = line?.height ?? row?.height ?? item.height;
         const ink = geometry.overflowBoxes.get(item);
-        rect.setAttribute('x', String(ink?.left ?? (invisible ? Math.min(item.x, item.x + item.width) : item.x)));
+        rect.setAttribute('x', String(ink?.left ?? boxBounds(item, 0, rowMap).left));
         rect.setAttribute('y', String(ink?.top ?? (invisible ? spacingY : item.y)));
         rect.setAttribute('width', String(ink ? ink.right - ink.left : (invisible ? Math.abs(item.width) || 1 : item.width)));
         rect.setAttribute('height', String(ink ? ink.bottom - ink.top : (invisible ? spacingHeight : item.height)));
@@ -102,7 +104,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     } else if (row) {
       const lineIndex = row === layout.root ? lineForOffset(layout, selection.offset) : -1;
       const visualLine = layout.lines[lineIndex];
-      const x = offsetX(row, selection.offset, visualLine);
+      const x = displayX(offsetX(row, selection.offset, visualLine), rowMap);
       const y = visualLine?.y ?? row.y;
       const height = visualLine?.height ?? row.height;
       const bottom = y + (height || (geometry.hasBoxEffects ? fontSize : 0));
@@ -137,7 +139,8 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     let smallest = Number.POSITIVE_INFINITY;
     for (const row of geometry.rows.values()) {
       const area = row.width * row.height;
-      if (!geometry.hiddenRows.has(row.nodeId) && contains(row, point) && area <= smallest) {
+      const bounds = boxBounds(row, 0, geometry.rowMaps.get(row.nodeId));
+      if (!geometry.hiddenRows.has(row.nodeId) && containsPoint(bounds, point, 1) && area <= smallest) {
         smallest = area;
         best = row;
       }
@@ -150,7 +153,8 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     }
     if (best !== layout.root) {
       affinity = undefined;
-      return { rowId: best.nodeId, offset: offsetNearX(best, point.x, undefined, point.y) };
+      const x = sourceX(point.x, geometry.rowMaps.get(best.nodeId));
+      return { rowId: best.nodeId, offset: offsetNearX(best, x, undefined, point.y) };
     }
     const lineIndex = nearestVisualLine(layout.lines, point.y);
     const line = layout.lines[lineIndex];
@@ -173,11 +177,13 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     }
     for (const row of [...geometry.rows.values()].reverse()) {
       if (geometry.hiddenRows.has(row.nodeId)) continue;
+      const map = geometry.rowMaps.get(row.nodeId);
       for (const [index, node] of modelItems(row).entries()) {
         // symbol/function 是文字原子（无子行）：不作为结构命中目标；
         // operator 的字形盒是 symbol kind，但 operator 盒本身带子行，仍可命中。
-        if (node.kind !== 'symbol' && node.kind !== 'function' && node.kind !== 'declaration'
-          && contains(node, point) && (node.hiddenContent || !node.children?.some((child) => contains(child, point)))) {
+        if (node.kind !== 'symbol' && node.kind !== 'function' && node.kind !== 'declaration' && node.kind !== 'breakControl'
+          && containsPoint(boxBounds(node, 0, map), point, 1)
+          && (node.hiddenContent || !node.children?.some((child) => containsPoint(boxBounds(child, 0, childrenX(node, map)), point, 1)))) {
           return {
             start: { rowId: row.nodeId, offset: index },
             end: { rowId: row.nodeId, offset: index + 1 },
@@ -220,6 +226,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     sync,
     hitTest,
     hitStructure,
+    isReflected(rowId) { return geometry?.rowMaps.get(rowId)?.direction === -1; },
     moveVisualLine,
     destroy() {
       svg.replaceChildren();
@@ -238,7 +245,7 @@ function modelItems(row: FormulaLayoutBox): FormulaLayoutBox[] {
 }
 
 function isInvisibleItem(box: FormulaLayoutBox): boolean {
-  return box.kind === 'declaration' || box.hiddenContent === true || box.horizontalSpacing === true
+  return box.kind === 'declaration' || box.kind === 'breakControl' || box.hiddenContent === true || box.horizontalSpacing === true
     || (box.kind === 'box' && box.width === 0);
 }
 
@@ -320,9 +327,4 @@ function nearestVisualLine(lines: FormulaVisualLine[], y: number): number {
     }
   }
   return nearest;
-}
-
-function contains(box: FormulaLayoutBox, point: DOMPoint): boolean {
-  return point.x >= box.x - 1 && point.x <= box.x + box.width + 1
-    && point.y >= box.y - 1 && point.y <= box.y + box.height + 1;
 }

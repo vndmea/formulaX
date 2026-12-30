@@ -171,12 +171,20 @@ export interface FormulaRuleNode {
 export type FormulaBoxNode = { type: 'box'; id: FormulaNodeId } & (
   | { command: 'mathstrut' }
   | { command: 'smash'; body: FormulaRow; bodyMode: 'math' | 'text'; option?: string }
+  | { command: 'raisebox'; body: FormulaRow; bodyMode: 'text'; distance: FractionLength }
   | {
-    command: 'phantom' | 'hphantom' | 'vphantom' | 'mathllap' | 'mathrlap' | 'mathclap' | 'llap' | 'rlap';
+    command: 'phantom' | 'hphantom' | 'vphantom' | 'mathllap' | 'mathrlap' | 'mathclap' | 'llap' | 'rlap'
+      | 'hbox' | 'vcenter' | 'reflectbox' | 'mathreflectbox';
     body: FormulaRow;
     bodyMode: 'math' | 'text';
   }
 );
+
+export interface FormulaBreakControlNode {
+  type: 'breakControl';
+  id: FormulaNodeId;
+  command: 'allowbreak' | 'nobreak';
+}
 
 export type FormulaMatrixEnv =
   | 'matrix' | 'pmatrix' | 'bmatrix' | 'cases'
@@ -475,6 +483,7 @@ export type FormulaNode =
   | FormulaMathAnnotationNode
   | FormulaRuleNode
   | FormulaBoxNode
+  | FormulaBreakControlNode
   | FormulaMatrixNode
   | FormulaSpacingNode
   | FormulaAccentNode

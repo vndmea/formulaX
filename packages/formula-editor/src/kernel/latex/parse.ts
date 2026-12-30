@@ -166,12 +166,7 @@ function readTextCommand(source: string, offset: number, mode: TextReadMode, rea
     return { node: { type: 'text', id: createNodeId('text'), command: text.command, content: group.row }, end: group.end };
   }
   const box = getBoxCommand(command);
-  if (box && boxBodyMode(box) !== 'math') {
-    const options = readBoxOption(source, end, box);
-    if (box === 'mathstrut') return { node: { type: 'box', id: createNodeId('box'), command: box }, end };
-    const body = readTextBoxArgument(source, options.end, mode, readInline, boxBodyMode(box) === 'text' ? 'explicit' : boxScope ?? 'ambient');
-    return { node: makeBox(box, body.row, 'text', options.option), end: body.end };
-  }
+  if (box && boxBodyMode(box) !== 'math') return readTextBox(source, end, box, mode, readInline, boxScope);
   if (mode === 'literal' && !boxScope) return undefined;
   if (command === 'rule') return readRule(source, end);
   if (boxScope && (command === 'textcolor' || command === 'colorbox' || command === 'fcolorbox')) {
@@ -304,8 +299,52 @@ function readTextBoxArgument(
   return readTextAccentArgument(source, start, mode === 'paste' ? 'paste' : 'latex', readInline, boxScope);
 }
 
+function readTextBox(
+  source: string, offset: number, command: FormulaBoxNode['command'], mode: TextReadMode,
+  readInline: InlineMathReader, boxScope?: TextBoxScope,
+): { node: FormulaBoxNode; end: number } {
+  if (command === 'mathstrut') return { node: { type: 'box', id: createNodeId('box'), command }, end: offset };
+  if (command === 'raisebox') {
+    const distance = readRaiseDistance(source, offset);
+    const body = readTextBoxArgument(source, distance.end, mode, readInline, 'explicit');
+    return {
+      node: { type: 'box', id: createNodeId('box'), command, body: body.row, bodyMode: 'text', distance: distance.length },
+      end: body.end,
+    };
+  }
+  const options = readBoxOption(source, offset, command);
+  const body = readTextBoxArgument(
+    source, options.end, mode, readInline, boxBodyMode(command) === 'text' ? 'explicit' : boxScope ?? 'ambient',
+  );
+  return { node: makeBox(command, body.row, 'text', options.option), end: body.end };
+}
+
+function readRaiseDistance(source: string, offset: number): { length: FractionLength; end: number } {
+  let start = offset + RULE_WHITESPACE.exec(source.slice(offset))![0].length;
+  if (source[start] === undefined || RULE_FIELD_BOUNDARY.test(source.slice(start))) {
+    throw new ParseError('unclosed-group', start, 'expected a raisebox distance');
+  }
+  const braced = source[start] === '{';
+  if (braced) {
+    start += 1;
+    start += RULE_WHITESPACE.exec(source.slice(start))![0].length;
+  }
+  const close = braced ? source.indexOf('}', start) : source.length;
+  if (close < 0) throw new ParseError('unclosed-group', source.length, 'expected } to close the raisebox distance');
+  const length = start === close && braced
+    ? { length: ZERO_FRACTION_LENGTH, consumed: 0 }
+    : readTexLength(source.slice(start, close), braced, 'rule');
+  if ('error' in length) throw new ParseError('invalid-character', start + length.error, length.message);
+  const end = braced ? close + 1 : start + length.consumed;
+  const bodyStart = end + RULE_WHITESPACE.exec(source.slice(end))![0].length;
+  if (source[bodyStart] === '[') {
+    throw new ParseError('invalid-character', bodyStart, 'optional height or depth is not supported for raisebox');
+  }
+  return { length: length.length, end: bodyStart };
+}
+
 function makeBox(
-  command: Exclude<FormulaBoxNode['command'], 'mathstrut'>,
+  command: Exclude<FormulaBoxNode['command'], 'mathstrut' | 'raisebox'>,
   body: FormulaRow, bodyMode: 'math' | 'text', option?: string,
 ): FormulaBoxNode {
   const box = { type: 'box' as const, id: createNodeId('box'), body, bodyMode };
@@ -565,14 +604,17 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
     const box = getBoxCommand(command);
     if (box) {
       if (box === 'mathstrut') return { type: 'box', id: createNodeId('box'), command: box };
+      if (box === 'raisebox' || boxBodyMode(box) === 'text') {
+        const result = readTextBox(src, cursor, box, 'latex', readInlineMath);
+        cursor = result.end;
+        return result.node;
+      }
       const options = readBoxOption(src, cursor, box);
       cursor = options.end;
-      if (boxBodyMode(box) === 'text') {
-        const body = readTextBoxArgument(src, cursor, 'latex', readInlineMath, 'explicit');
-        cursor = body.end;
-        return makeBox(box, body.row, 'text');
-      }
       return makeBox(box, parseRequiredArgument(stops), 'math', options.option);
+    }
+    if (command === 'allowbreak' || command === 'nobreak') {
+      return { type: 'breakControl', id: createNodeId('breakControl'), command };
     }
     const declaration = getDeclaration(command);
     if (declaration) {
