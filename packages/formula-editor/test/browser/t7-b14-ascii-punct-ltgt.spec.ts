@@ -110,7 +110,7 @@ test('T7-B14 types, copies and pastes literal and escaped text characters in a t
   await pasteText(page, '\\frac{a}{b}');
   expect(await page.evaluate(() => window.formulaDemo.editor.getSelection())).toEqual(selection);
   await expect(glyphs).toHaveText(['#', '$', '%', '&', '_']);
-  await pasteText(page, '#$%&_ ' + copied);
+  await pasteText(page, '#$\\%&_ ' + copied);
   await expect(glyphs).toHaveText(['#', '$', '%', '&', '_', ' ', '#', '$', '%', '&', '_']);
   await page.getByRole('button', { name: 'Save LaTeX' }).click();
   await expect(page.locator('#result')).toHaveText('\\textbf{' + copied + ' ' + copied + '}');

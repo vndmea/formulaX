@@ -39,4 +39,3 @@ export function scanVerbatim(source: string, offset: number): VerbatimScan {
   }
   return error('unclosed-group', source.length, 'unterminated verbatim text');
 }
-

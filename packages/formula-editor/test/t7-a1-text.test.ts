@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseLatex } from '../src/kernel/latex/parse';
+import { createKernelSession } from '../src/kernel/session';
 import { serializeFormulaDoc } from '../src/kernel/latex/serialize';
 import { layoutFormula } from '../src/layout/layout';
 import type { FormulaLayoutBox } from '../src/layout/types';
@@ -148,3 +149,120 @@ describe('T7-A1 text decorations and verbatim', () => {
   });
 });
 
+
+describe('T7-A1 comments and inline math', () => {
+  it.each([
+    ['a%removed\nb', 'ab'],
+    ['a%removed\rb', 'ab'],
+    ['a%ignored\u2028also ignored\r\nb', 'ab'],
+    ['a%😀', 'a'],
+    ['\\text{a%dropped\nb}', '\\text{ab}'],
+    ['\\text{a\\%b}', '\\text{a\\%b}'],
+    ['\\verb%body%%ignored\nb', '\\verb%body%b'],
+    ['\\alpha%gone\nb', '\\alpha b'],
+    ['\\def\\O{\\(}\\def\\C{\\)}\\text{\\O x\\C}', '\\text{\\(x\\)}'],
+    ['\\text{\\(x\\)\\(y\\)}', '\\text{\\(x\\)\\(y\\)}'],
+    ['\\fbox{\\(\\frac{a}{b}\\)}', '\\fbox{\\(\\frac{a}{b}\\)}'],
+    ['\\text{\\(\\text{a\\(x\\)}\\)}', '\\text{\\(\\text{a\\(x\\)}\\)}'],
+    ['\\text{\\verb*x\\axz}', '\\text{\\verb*x\\axz}'],
+    ['\\text{~ ~}', '\\text{~ ~}'],
+    ['\\text{\\textbackslash{} x}', '\\text{\\textbackslash{} x}'],
+  ])('round trips %j', (source, canonical) => {
+    const saved = serializeFormulaDoc(read(source));
+    expect(saved).toBe(canonical);
+    expect(serializeFormulaDoc(read(saved))).toBe(canonical);
+  });
+
+  it.each([
+    ['\\alp%gone\nha', 'unsupported-command', 0],
+    ['a%😀\r\n\\noSuchCommand', 'unsupported-command', 6],
+    ['\\text{a% the } is hidden', 'unclosed-group', 24],
+    ['\\text{a\\)b}', 'invalid-character', 7],
+    ['\\text{a\\(x}', 'unclosed-group', 10],
+    ['\\text{a\\(x', 'unclosed-group', 10],
+    ['\\text{\\(x\\(y\\)\\)}', 'unsupported-command', 9],
+    ['\\text{\\(\\unknown\\)}', 'unsupported-command', 8],
+    ['\\def\\O{\\(}\\O x\\)', 'unsupported-command', 7],
+    ['\\text{\\(% hidden \\unknown\n\\unknown\\)}', 'unsupported-command', 26],
+  ])('keeps source offsets and the session atomic for %j', (source, type, position) => {
+    const session = createKernelSession();
+    expect(session.loadLatex('x')).toEqual({ ok: true });
+    session.insertText('y');
+    session.undo();
+    session.selectAll();
+    const before = { doc: session.getDoc(), selection: session.getSelection() };
+    for (const readInput of [parseLatex, session.loadLatex, session.pasteLatex]) {
+      expect(readInput(source)).toMatchObject({ ok: false, diagnostics: [{ type, position }] });
+      expect(session.getDoc()).toBe(before.doc);
+      expect(session.getSelection()).toEqual(before.selection);
+      expect(session.canRedo()).toBe(true);
+    }
+  });
+
+  it('uses textstyle initially and lets displaystyle override it inside inline math', () => {
+    const doc = read('\\text{\\(\\frac{x}{y}\\)\\(\\displaystyle\\frac{x}{y}\\)}');
+    const layout = layoutFormula(doc, metrics, { fontSize: 56, displayMode: true });
+    const [inline, display] = layout.root.children![0].children![0].children!;
+    const numeratorSize = (box: FormulaLayoutBox) => {
+      const fraction = box.children![0].children!.find((child) => child.kind === 'frac');
+      return fraction?.children?.[0].children?.[0].fontSize;
+    };
+    expect(numeratorSize(inline)).toBeCloseTo(39.2);
+    expect(numeratorSize(display)).toBe(56);
+  });
+
+  it.each(['x', '\\text{x}'])('does not delete a selected row when the paste has only a comment in %j', (source) => {
+    const session = createKernelSession();
+    expect(session.loadLatex(source)).toEqual({ ok: true });
+    const first = session.getDoc().root.children[0];
+    const row = first.type === 'text' ? first.content : session.getDoc().root;
+    session.setRange({ rowId: row.id, offset: 0 }, { rowId: row.id, offset: 1 });
+    const selection = session.getSelection();
+    expect(session.pasteLatex('% only a comment\r\n')).toEqual({ ok: true });
+    expect(session.getSelection()).toEqual(selection);
+    expect(session.save()).toEqual({ ok: true, latex: source });
+    expect(session.canUndo()).toBe(false);
+  });
+
+  it('enters the math row, copies the whole inline atom and pastes both modes', () => {
+    const session = createKernelSession();
+    expect(session.loadLatex('\\text{a\\(x\\)b}')).toEqual({ ok: true });
+    const node = session.getDoc().root.children[0];
+    if (node.type !== 'text') throw new Error('Missing text wrapper');
+    const math = node.content.children[1];
+    if (math.type !== 'inlineMath') throw new Error('Missing inline math');
+    session.setCaret(node.content.id, 1);
+    session.moveCaretRight();
+    expect(session.getSelection()).toMatchObject({ rowId: math.body.id, offset: 0 });
+    expect(session.pasteLatex('\\frac{a}{b}')).toEqual({ ok: true });
+    session.setCaret(node.content.id, 1);
+    session.moveCaretRight(true);
+    expect(session.copySelection()).toEqual({ ok: true, latex: '\\(\\frac{a}{b}x\\)' });
+    expect(session.pasteLatex('\\(y\\)%remove\n\\(z\\)')).toEqual({ ok: true });
+    expect(session.save()).toEqual({ ok: true, latex: '\\text{a\\(y\\)\\(z\\)b}' });
+    expect(session.undo()).toBe(true);
+    expect(session.save()).toEqual({ ok: true, latex: '\\text{a\\(\\frac{a}{b}x\\)b}' });
+    expect(session.redo()).toBe(true);
+    expect(session.loadLatex('\\text{\\(\\)}')).toEqual({ ok: true });
+    expect(session.save()).toMatchObject({ ok: false, reason: 'incomplete' });
+  });
+
+  it.each(['\\colorbox{red}{', '\\fcolorbox{red}{blue}{'])('edits escaped percent in %s', (prefix) => {
+    const session = createKernelSession();
+    expect(session.loadLatex(prefix + 'x}')).toEqual({ ok: true });
+    const box = session.getDoc().root.children[0];
+    if (box.type !== 'colorBox') throw new Error('Missing color box');
+    session.setCaret(box.body.id, 1);
+    expect(session.pasteLatex('\\%')).toEqual({ ok: true });
+    expect(session.insertText('%')).toBe(true);
+    expect(session.save()).toEqual({ ok: true, latex: prefix + 'x\\%\\%}' });
+  });
+
+  it('breaks at ordinary text spaces while keeping a span joined by tilde on one line', () => {
+    const layout = layoutFormula(read('\\text{x y~z w}'), metrics, { fontSize: 56, maxWidth: 81 });
+    const items = layout.root.children![0].children![0].children!;
+    expect(items[0].y).toBeLessThan(items[2].y);
+    expect(items[2].y).toBe(items[4].y);
+    expect(items[4].y).toBeLessThan(items[6].y);
+  });
+});

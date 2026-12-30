@@ -25,10 +25,10 @@ export function serializeFormulaDoc(doc: FormulaDoc): string {
 }
 
 export function serializeRow(row: FormulaRow): string {
-  return joinSerializedNodes(row.children.map((node, index) => serializeNode(node, index === row.children.length - 1)));
+  return joinSerializedNodes(row.children.map((node, index) => serializeNode(node, index === row.children.length - 1)), row.children);
 }
 
-function joinSerializedNodes(chunks: readonly string[]): string {
+function joinSerializedNodes(chunks: readonly string[], nodes: readonly FormulaNode[]): string {
   // 单一分隔规则（替代原函数表特例）：某节点输出的尾段是控制字、且后继节点输出
   // 的首字符是字母时，补一个空格，避免两者粘连成未知命令（\quadb、\limitsx 等）。
   // 覆盖 spacing 节点、带命令 symbol、operator 命令、operator 的 \limits/\nolimits
@@ -38,7 +38,7 @@ function joinSerializedNodes(chunks: readonly string[]): string {
   chunks.forEach((chunk, index) => {
     out += chunk;
     const next = chunks[index + 1];
-    if (next !== undefined && (
+    if (next !== undefined && nodes[index]?.type !== 'verbatim' && (
       (endsWithControlWord(chunk) && startsWithAsciiLetter(next))
       || (CHAR_CODE_END.test(chunk) && /^[0-9]/.test(next))
     )) {
@@ -55,9 +55,9 @@ export function serializeTextRow(row: FormulaRow, keepEdges = false): string {
     const previous = nodes[index - 1];
     // A raw space after a control word is consumed by the text lexer.
     const followsControlWord = (
-      previous?.type === 'symbol'
+      (previous?.type === 'symbol' && previous.command !== 'textbackslash')
       || previous?.type === 'declaration'
-      || (previous?.type === 'spacing' && !previous.length)
+      || (previous?.type === 'spacing' && !previous.length && !previous.shorthand)
     )
       && /^[A-Za-z]+$/.test(previous.command ?? '');
     const atEdge = index === 0 || index === nodes.length - 1;
@@ -65,7 +65,7 @@ export function serializeTextRow(row: FormulaRow, keepEdges = false): string {
   });
   return joinSerializedNodes(children.map((node, index) => node.type === 'group'
     ? '{' + serializeTextRow(node.body) + '}'
-    : serializeNode(node, index === children.length - 1)));
+    : serializeNode(node, index === children.length - 1)), children);
 }
 
 function braced(row: FormulaRow): string {
@@ -127,6 +127,8 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       if (node.command === 'char') return '\\char' + node.value.codePointAt(0);
       if (node.command === 'textbackslash') return '\\textbackslash{}';
       return node.command ? '\\' + node.command : node.value;
+    case 'inlineMath':
+      return '\\(' + serializeRow(node.body) + '\\)';
     case 'verbatim':
       return '\\verb' + (node.starred ? '*' : '') + node.delimiter + node.value + node.delimiter;
     case 'function':

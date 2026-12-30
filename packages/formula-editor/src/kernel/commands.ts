@@ -16,7 +16,7 @@ import {
 } from './nodes';
 import { getBigOperator, getFunctionAtom, getSymbol } from './symbols';
 import { getDelimiter, getSizeCommand } from './delimiters';
-import { createTextSymbol, isTextCharacter, isTextInputCharacter } from './text';
+import { createTextSymbol, getText, isTextCharacter, isTextInputCharacter } from './text';
 import { isMatrixEnv } from './matrix-env';
 import { clampSelection, findRowEntry, getSelectionRange, textSelectionMode, updateRow } from './selection';
 import type { FormulaRowEntry } from './selection';
@@ -66,7 +66,7 @@ export function insertTextAtSelection(
   // （含空格、! ? , 等数学模式不可键入的字面），而非数学字面集（EDITOR-008 文本条目）。
   const mode = textSelectionMode(doc, selection);
   const isCharacter = mode === 'text' ? isTextInputCharacter
-    : mode === 'colorBox' ? (glyph: string) => isTextCharacter(glyph) || glyph === '~' || glyph === '\u00A0'
+    : mode === 'colorBox' ? (glyph: string) => isTextCharacter(glyph) || glyph === '%' || glyph === '~' || glyph === '\u00A0'
     : mode === 'operatorName' ? isOperatorNameCharacter : isFormulaCharacter;
   if (!characters.every(isCharacter)) {
     return { doc, selection, changed: false };
@@ -607,14 +607,14 @@ function editableCommandRows(doc: FormulaDoc, row: FormulaRow, node: FormulaNode
   if (node?.type === 'scripts' && node.sup?.children.some(isLiteralPrime)) {
     return getChildRows(node).filter((slot) => slot.role !== 'base' || slot.row.children.length > 0);
   }
-  if (node?.type === 'mathClass' || node?.type === 'mod' || node?.type === 'customOperator'
+  if (node?.type === 'mathClass' || node?.type === 'mod' || node?.type === 'customOperator' || node?.type === 'inlineMath'
     || (node?.type === 'overunder' && node.command === 'stackrel')
     || (node?.type === 'frac' && node.variant) || (node && hasGeometricDecoration(node))
     || (node?.type === 'accent' && getTextAccent(node.command))) {
     return getChildRows(node);
   }
-  if (node?.type === 'text' && (node.command === 'textmd' || node.command === 'textup'
-    || node.content.children.some((child) => child.type === 'declaration' || child.type === 'group' || child.type === 'text'
+  if (node?.type === 'text' && (node.command === 'textmd' || node.command === 'textup' || getText(node.command)?.bareArgument
+    || node.content.children.some((child) => child.type === 'declaration' || child.type === 'group' || child.type === 'text' || child.type === 'inlineMath'
       || (child.type === 'accent' && getTextAccent(child.command))))) {
     return getChildRows(node);
   }

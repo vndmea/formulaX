@@ -198,9 +198,9 @@ describe('T7-B14 B14-04 and B14-05: text fonts and rejection boundaries', () => 
 
   it.each([
     ['a#b', 'invalid-character', 1], ['a#1', 'invalid-character', 1], ['a$b', 'invalid-character', 1],
-    ['a%b', 'invalid-character', 1], ['a% comment\nb', 'invalid-character', 1],
+    ['\\text{a%b}', 'unclosed-group', 10],
     ['a&b', 'invalid-character', 1], ['a,b', 'invalid-character', 1], ['a;b', 'invalid-character', 1],
-    ...['#', '$', '%', '&', '_'].map((glyph) => ['\\text{a' + glyph + 'b}', 'invalid-character', 7] as const),
+    ...['#', '$', '&', '_'].map((glyph) => ['\\text{a' + glyph + 'b}', 'invalid-character', 7] as const),
     ['\\text{a\\lt b}', 'unsupported-command', 7],
     ['\\colorbox{red}{\\#}', 'unsupported-command', 15],
     ['<^2', 'missing-base', 1], ['>_2', 'missing-base', 1],
@@ -208,6 +208,10 @@ describe('T7-B14 B14-04 and B14-05: text fonts and rejection boundaries', () => 
     ['\\def\\a{\\text{\\lt}}\\a', 'unsupported-command', 13],
   ] as const)('preserves the error type and source offset for %s', (latex, type, position) => {
     expect(parseLatex(latex)).toMatchObject({ ok: false, diagnostics: [{ type, position }] });
+  });
+
+  it.each([['a%b', 'a'], ['a% comment\nb', 'ab']])('consumes the comment in %j', (source, canonical) => {
+    expect(serializeFormulaDoc(parsed(source))).toBe(canonical);
   });
 
   it('preserves a text selection and its history after failed input and paste', () => {

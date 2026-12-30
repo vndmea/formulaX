@@ -248,6 +248,12 @@ export interface FormulaTextNode {
   content: FormulaRow;
 }
 
+export interface FormulaInlineMathNode {
+  type: 'inlineMath';
+  id: FormulaNodeId;
+  body: FormulaRow;
+}
+
 export interface FormulaVerbatimNode {
   type: 'verbatim';
   id: FormulaNodeId;
@@ -443,6 +449,7 @@ export type FormulaNode =
   | FormulaStretchyArrowNode
   | FormulaTextNode
   | FormulaVerbatimNode
+  | FormulaInlineMathNode
   | FormulaColorNode
   | FormulaColorBoxNode
   | FormulaFontNode

@@ -77,35 +77,32 @@ const TEXT_CONTROL_WORD = /^\\([A-Za-z]+)[ \t\r\n]*/;
 
 type TextReadMode = 'latex' | 'literal' | 'paste';
 type TextReadResult = { row: FormulaRow; end: number };
+type InlineMathReader = (offset: number) => TextReadResult;
 type ParseTextFragmentResult =
   | { ok: true; row: FormulaRow }
   | { ok: false; diagnostics: FormulaDiagnostic[] };
 
 export function parseTextFragment(source: string, literal = false): ParseTextFragmentResult {
-  try {
-    const { row } = readTextRow(
-      source, source.length - source.trimStart().length, literal ? 'literal' : 'paste', false,
-    );
-    return { ok: true, row };
-  } catch (error) {
-    if (error instanceof ParseError) {
-      const { type, position, message } = error;
-      return { ok: false, diagnostics: [{ type, position, message }] };
-    }
-    throw error;
+  const result = parseSource(source, literal ? 'literal' : 'paste');
+  if (!result.ok) return result;
+  const row = result.doc.root;
+  const first = source.search(/\S/);
+  if (row.children.length === 0 && source[first] === '\\') {
+    return { ok: false, diagnostics: [{ type: 'invalid-character', position: first, message: 'no text to paste' }] };
   }
+  return { ok: true, row };
 }
 
-function readBracedTextRow(source: string, offset: number, mode: TextReadMode): TextReadResult {
+function readBracedTextRow(source: string, offset: number, mode: TextReadMode, readInline: InlineMathReader): TextReadResult {
   let cursor = offset;
   while (cursor < source.length && WHITESPACE.test(source[cursor])) cursor += 1;
   if (source[cursor] !== '{') {
     throw new ParseError('unclosed-group', cursor, 'expected a braced group');
   }
-  return readTextRow(source, cursor + 1, mode, true);
+  return readTextRow(source, cursor + 1, mode, true, readInline);
 }
 
-function readUnderbar(source: string, offset: number, mode: TextReadMode): {
+function readUnderbar(source: string, offset: number, mode: TextReadMode, readInline: InlineMathReader): {
   node: FormulaOverUnderNode;
   end: number;
 } {
@@ -114,21 +111,21 @@ function readUnderbar(source: string, offset: number, mode: TextReadMode): {
   const glyph = source[cursor];
   const textMode = mode === 'paste' ? 'paste' : 'latex';
   const result = glyph === '{'
-    ? readTextRow(source, cursor + 1, textMode, true)
-    : readBareUnderbarBody(source, cursor);
+    ? readTextRow(source, cursor + 1, textMode, true, readInline)
+    : readBareUnderbarBody(source, cursor, readInline);
   return {
     node: { type: 'overunder', id: createNodeId('overunder'), command: 'underbar', base: result.row },
     end: result.end,
   };
 }
 
-function readBareUnderbarBody(source: string, cursor: number): TextReadResult {
+function readBareUnderbarBody(source: string, cursor: number, readInline: InlineMathReader): TextReadResult {
   const glyph = source[cursor];
   if (glyph === undefined || glyph === '}') {
     throw new ParseError('unclosed-group', cursor, 'expected a text argument');
   }
   if (glyph === '\\' && getTextAccent(TEXT_CONTROL_WORD.exec(source.slice(cursor))?.[1] ?? source[cursor + 1] ?? '')) {
-    return readTextAccentArgument(source, cursor, 'latex');
+    return readTextAccentArgument(source, cursor, 'latex', readInline);
   }
   if (glyph !== '\\' || isEscapedTextCharacter(source[cursor + 1] ?? '') || source[cursor + 1] === ' ') {
     const atom = readTextAtom(source, cursor, 'latex');
@@ -137,7 +134,7 @@ function readBareUnderbarBody(source: string, cursor: number): TextReadResult {
   throw new ParseError('invalid-character', cursor, 'expected one literal text character or a braced argument');
 }
 
-function readTextCommand(source: string, offset: number, mode: TextReadMode): {
+function readTextCommand(source: string, offset: number, mode: TextReadMode, readInline: InlineMathReader): {
   node: FormulaNode;
   end: number;
 } | undefined {
@@ -146,14 +143,19 @@ function readTextCommand(source: string, offset: number, mode: TextReadMode): {
   const end = offset + (word?.[0].length ?? 2);
   const accent = getTextAccent(command);
   if (accent) {
-    const argument = readTextAccentArgument(source, end, mode === 'paste' ? 'paste' : 'latex');
+    const argument = readTextAccentArgument(source, end, mode === 'paste' ? 'paste' : 'latex', readInline);
     return { node: { type: 'accent', id: createNodeId('accent'), command: accent, base: argument.row }, end: argument.end };
   }
-  if (command === 'underbar') return readUnderbar(source, end, mode);
+  if (command === 'underbar') return readUnderbar(source, end, mode, readInline);
   if (command === 'verb') return readVerbatim(source, offset + 5);
+  if (command === '(') {
+    const { row, end: close } = readInline(end);
+    return { node: { type: 'inlineMath', id: createNodeId('inlineMath'), body: row }, end: close };
+  }
+  if (command === ')') throw new ParseError('invalid-character', offset, 'unexpected inline math closer');
   const text = getText(command);
   if (text?.bareArgument) {
-    const group = readTextAccentArgument(source, end, mode === 'paste' ? 'paste' : 'latex');
+    const group = readTextAccentArgument(source, end, mode === 'paste' ? 'paste' : 'latex', readInline);
     return { node: { type: 'text', id: createNodeId('text'), command: text.command, content: group.row }, end: group.end };
   }
   if (mode === 'literal') return undefined;
@@ -163,7 +165,7 @@ function readTextCommand(source: string, offset: number, mode: TextReadMode): {
     return { node: { type: 'declaration', id: createNodeId('declaration'), command: declaration.command }, end };
   }
   if (text) {
-    const group = readBracedTextRow(source, end, mode);
+    const group = readBracedTextRow(source, end, mode, readInline);
     return { node: { type: 'text', id: createNodeId('text'), command: text.command, content: group.row }, end: group.end };
   }
   return undefined;
@@ -179,16 +181,16 @@ function readVerbatim(source: string, offset: number): { node: FormulaNode; end:
   return { node: { type: 'verbatim', id: createNodeId('verbatim'), ...literal }, end };
 }
 
-function readTextAccentArgument(source: string, offset: number, mode: TextReadMode): TextReadResult {
+function readTextAccentArgument(source: string, offset: number, mode: TextReadMode, readInline: InlineMathReader): TextReadResult {
   const glyph = source[offset];
-  if (glyph === '{') return readTextRow(source, offset + 1, mode, true);
+  if (glyph === '{') return readTextRow(source, offset + 1, mode, true, readInline);
   if (glyph === undefined || glyph === '}') {
     throw new ParseError('unclosed-group', offset, 'expected a text accent argument');
   }
   if (WHITESPACE.test(glyph)) {
     return { row: createRow([createCommandSymbol(' ', 'space')]), end: offset + 1 };
   }
-  const command = glyph === '\\' ? readTextCommand(source, offset, mode) : undefined;
+  const command = glyph === '\\' ? readTextCommand(source, offset, mode, readInline) : undefined;
   const atom = command ?? readTextAtom(source, offset, mode);
   if (atom && 'diagnostic' in atom) {
     const { type, position, message } = atom.diagnostic;
@@ -199,7 +201,7 @@ function readTextAccentArgument(source: string, offset: number, mode: TextReadMo
   throw new ParseError('invalid-character', offset, 'expected a supported text character');
 }
 
-function readTextRow(source: string, offset: number, mode: TextReadMode, braced: boolean): TextReadResult {
+function readTextRow(source: string, offset: number, mode: TextReadMode, braced: boolean, readInline: InlineMathReader): TextReadResult {
   const nodes: FormulaNode[] = [];
   const end = braced ? source.length : source.trimEnd().length;
   let cursor = offset;
@@ -209,12 +211,12 @@ function readTextRow(source: string, offset: number, mode: TextReadMode, braced:
       return { row: createRow(foldTextAtoms(nodes)), end: cursor + 1 };
     }
     if (mode !== 'literal' && glyph === '{') {
-      const group = readTextRow(source, cursor + 1, mode, true);
+      const group = readTextRow(source, cursor + 1, mode, true, readInline);
       nodes.push({ type: 'group', id: createNodeId('group'), body: group.row });
       cursor = group.end;
       continue;
     }
-    const command = glyph === '\\' ? readTextCommand(source, cursor, mode) : undefined;
+    const command = glyph === '\\' ? readTextCommand(source, cursor, mode, readInline) : undefined;
     if (command) {
       nodes.push(command.node);
       cursor = command.end;
@@ -245,6 +247,10 @@ function readTextRow(source: string, offset: number, mode: TextReadMode, braced:
 }
 
 export function parseLatex(source: string): ParseLatexResult {
+  return parseSource(source);
+}
+
+function parseSource(source: string, textMode?: TextReadMode): ParseLatexResult {
   const expansion = expandLatex(source ?? '');
   if (!expansion.ok) {
     return { ok: false, diagnostics: expansion.diagnostics };
@@ -274,7 +280,7 @@ export function parseLatex(source: string): ParseLatexResult {
 
   function matches(end: string): boolean {
     return src.startsWith(end, cursor)
-      && (!end.startsWith('\\') || !LETTER.test(src[cursor + end.length] ?? ''));
+      && (!end.startsWith('\\') || !LETTER.test(end.at(-1) ?? '') || !LETTER.test(src[cursor + end.length] ?? ''));
   }
 
   /**
@@ -633,7 +639,7 @@ export function parseLatex(source: string): ParseLatexResult {
           let content: FormulaRow;
           if (text.bareArgument) {
             skipWhitespace();
-            const result = readTextAccentArgument(src, cursor, 'latex');
+            const result = readTextAccentArgument(src, cursor, 'latex', readInlineMath);
             cursor = result.end;
             content = result.row;
           } else {
@@ -1304,8 +1310,23 @@ export function parseLatex(source: string): ParseLatexResult {
     return parseRow(['}']);
   }
 
+  function readInlineMath(offset: number): TextReadResult {
+    const previousDepth = leftRightDepth;
+    leftRightDepth = 0;
+    cursor = offset;
+    try {
+      const row = parseRow(['\\)', '}'], { consume: false });
+      if (!src.startsWith('\\)', cursor)) {
+        throw new ParseError('unclosed-group', cursor, 'expected an inline math closer');
+      }
+      return { row, end: cursor + 2 };
+    } finally {
+      leftRightDepth = previousDepth;
+    }
+  }
+
   function parseTextContent(allowTextCommands = false): FormulaRow {
-    const { row, end } = readBracedTextRow(src, cursor, allowTextCommands ? 'latex' : 'literal');
+    const { row, end } = readBracedTextRow(src, cursor, allowTextCommands ? 'latex' : 'literal', readInlineMath);
     cursor = end;
     return row;
   }
@@ -1320,7 +1341,7 @@ export function parseLatex(source: string): ParseLatexResult {
   function parseOverUnder(entry: FormulaOverUnderEntry, stops: readonly string[]): FormulaNode {
     const { command, kind } = entry;
     if (entry.decoration === 'underbar') {
-      const result = readUnderbar(src, cursor, 'latex');
+      const result = readUnderbar(src, cursor, 'latex', readInlineMath);
       cursor = result.end;
       return result.node;
     }
@@ -1395,7 +1416,10 @@ export function parseLatex(source: string): ParseLatexResult {
   }
 
   try {
-    return { ok: true, doc: { type: 'doc', id: createNodeId('doc'), root: parseRow([], {}, true) } };
+    const root = textMode
+      ? readTextRow(src, src.length - src.trimStart().length, textMode, false, readInlineMath).row
+      : parseRow([], {}, true);
+    return { ok: true, doc: { type: 'doc', id: createNodeId('doc'), root } };
   } catch (error) {
     if (error instanceof ParseError) {
       // 诊断位置在展开后 text 坐标系：经 posMap 重映射回源（EOF 越界回退源末）。

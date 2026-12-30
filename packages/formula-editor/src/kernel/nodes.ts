@@ -70,6 +70,7 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
     case 'delimiters':
       return [{ role: 'body', row: node.body }];
     case 'group':
+    case 'inlineMath':
     case 'mathClass':
     case 'mod':
       return [{ role: 'body', row: node.body }];

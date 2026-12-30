@@ -140,3 +140,21 @@ test('AC29 多处只读：两处展示同值且同步更新', async ({ page }) =
     await secondarySvg.evaluate((node) => node.outerHTML),
   );
 });
+
+test('T7-A1 saves comments and inline math through the CKEditor host and reopens for editing', async ({ page }) => {
+  await openModalOnField(page, 'a');
+  await dialog(page).locator('input.formula-editor__input').evaluate((input) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', '\\text{a% remove this line\n\\(x^2\\)b}');
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await confirmModal(page);
+  await expect.poll(() => getFormulaLatex(page, 'a')).toBe('\\text{a\\(x^{2}\\)b}');
+  const widget = fieldFormulaWidget(page, 'a');
+  await expect(widget).toContainText('x');
+  await widget.click();
+  await expect(dialog(page)).toBeVisible();
+  await typeAfterGlyph(page, 'x', 'y');
+  await confirmModal(page);
+  await expect.poll(() => getFormulaLatex(page, 'a')).toContain('y');
+});

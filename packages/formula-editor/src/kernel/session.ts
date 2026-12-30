@@ -260,6 +260,7 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
         const parsed = parseTextFragment(source, mode === 'colorBox');
         if (!parsed.ok) return parsed;
         const nodes = parsed.row.children;
+        if (nodes.length === 0) return { ok: true };
         const structural = nodes.some((node) => node.type !== 'symbol' && node.type !== 'spacing');
         applyCommand(replaceSelection(doc, selection, nodes), selection.anchor || structural ? 'structure' : 'insert');
         return { ok: true };
@@ -268,7 +269,9 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       if (!parsed.ok) {
         return parsed;
       }
-      const result = pasteMathAtSelection(doc, selection, parsed.doc.root.children);
+      const nodes = parsed.doc.root.children;
+      if (nodes.length === 0) return { ok: true };
+      const result = pasteMathAtSelection(doc, selection, nodes);
       if (!result) {
         return { ok: false, diagnostics: [{
           type: 'duplicate-script', position: source.search(/\S/), message: 'the base already has a superscript',

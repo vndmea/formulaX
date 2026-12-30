@@ -4,7 +4,7 @@ import { fractionRuleWidth, scaleSpacingEm, texLengthPixels } from '../kernel/fr
 import { getHorizontalSpacing } from '../kernel/horizontal-spacing';
 import { getSpacing } from '../kernel/spacing';
 import { getDelimiter, getSizeCommand, SIZE_TO_MAX_HEIGHT_EM } from '../kernel/delimiters';
-import { getText } from '../kernel/text';
+import { getText, isOrdinaryTextSpace } from '../kernel/text';
 import type { FormulaDoc, FormulaFractionNode, FormulaFractionVariant, FormulaNode, FormulaRow, FormulaRowRole, MathFontFamily } from '../kernel/types';
 import { layoutAccentNode } from './accent';
 import {
@@ -176,7 +176,7 @@ function layoutRow(
     }
     secondQuote = false;
     return layoutNode(node, localSize, metrics, rootFontSize, textStyle, mathFamily, middleHeight,
-      localScript, next, localDisplay, active);
+      localScript, next, localDisplay, active, maxWidth);
   });
 
   if (firstIndex === nodes.length) {
@@ -237,7 +237,8 @@ function layoutRow(
     let end = index;
     let next = followingIndices[end];
     while (next < nodes.length && nodes[next].type !== 'cr'
-      && (isNoBreakSpace(nodes[end]) || isNoBreakSpace(nodes[next]))) {
+      && (isNoBreakSpace(nodes[end]) || isNoBreakSpace(nodes[next])
+        || (textStyle && !isOrdinaryTextSpace(nodes[end]) && !isOrdinaryTextSpace(nodes[next])))) {
       end = next;
       next = followingIndices[end];
     }
@@ -399,6 +400,7 @@ function layoutNode(
   next?: FormulaNode,
   displayMode = true,
   declarationStyle?: DeclarationStyle,
+  availableWidth = Number.POSITIVE_INFINITY,
 ): MeasuredBox {
   // T5-B1：第二遍布局时，边界节点（见 {@link isMiddleBoundary}）的子树不受本组
   // 目标高度影响，直接复用第一遍量好的盒，避免逐层重入内层组的两遍布局（指数级）。
@@ -419,6 +421,13 @@ function layoutNode(
   // 向 body 递归透传；止于 `\frac` 实参、矩阵类（matrix/multiline/substack）与
   // 嵌套 `delimiters`——那些上下文里的 `\middle` 取自然高度、不加 0.05em（§7.1）。
   const innerMiddleHeight = isMiddleBoundary(node) ? undefined : middleHeight;
+  if (node.type === 'inlineMath') {
+    const bodyBox = layoutRow(
+      node.body, 'body', fontSize, metrics, fontSize, Number.POSITIVE_INFINITY, undefined, undefined,
+      false, undefined, false, false, false, applyDeclaration('textstyle', undefined, 'text'),
+    ).box;
+    return { ...box, width: bodyBox.width, height: bodyBox.height, ascent: bodyBox.ascent, children: [bodyBox] };
+  }
   if (node.type === 'verbatim') {
     const text = node.value.replace(/[ \t]/g, (space) => {
       if (space === '\t') return '    ';
@@ -613,8 +622,9 @@ function layoutNode(
       throw new Error('unknown text command: ' + node.command);
     }
     const contentStyle = textStyleOf(entry, textStyle);
+    const textWidth = entry.bareArgument ? Number.POSITIVE_INFINITY : availableWidth;
     const contentBox = layoutRow(
-      node.content, 'content', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, contentStyle, undefined,
+      node.content, 'content', fontSize, metrics, rootFontSize, textWidth, contentStyle, undefined,
       false, undefined, scriptStyle, false, displayMode, activeStyle,
     ).box;
     box.width = contentBox.width;

@@ -99,7 +99,7 @@ describe('T7-B15 whitespace, macros and diagnostics', () => {
       if (box.type !== 'colorBox') throw new Error('Expected a color box');
       session.setCaret(box.body.id, 1);
       expect(session.insertText(glyph)).toBe(false);
-      for (const source of ['\\' + command, glyph, '\\#', '\\$', '\\%', '\\&', '\\_']) {
+      for (const source of ['\\' + command, glyph, '\\#', '\\$', '\\&', '\\_']) {
         expect(session.pasteLatex(' x' + source)).toMatchObject({
           ok: false, diagnostics: [{ type: 'invalid-character', position: 2 }],
         });

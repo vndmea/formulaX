@@ -26,6 +26,9 @@ const textCommands = [
   { command: 'texttt', fontFamily: 'mono' },
   { command: 'textmd', fontWeight: 400 },
   { command: 'textup', fontStyle: 'normal' },
+] as const satisfies readonly FormulaTextCommandEntry[];
+
+const textArgumentCommands = [
   { command: 'textcircled', textOnly: true, bareArgument: true },
   { command: 'emph', bareArgument: true },
   { command: 'fbox', bareArgument: true },
@@ -37,7 +40,7 @@ export const TEXT_COMMANDS: readonly FormulaTextCommandEntry[] = Object.freeze(
 );
 
 const TEXT_COMMAND_MAP: ReadonlyMap<TextCommand, FormulaTextCommandEntry> = new Map(
-  TEXT_COMMANDS.map((item) => [item.command, item]),
+  [...TEXT_COMMANDS, ...textArgumentCommands.map((entry) => Object.freeze(entry))].map((item) => [item.command, item]),
 );
 
 /** 按命令名取文本模式注册项；未知命令返回 undefined。 */
@@ -148,6 +151,9 @@ export function readTextAtom(
       node: createCommandSymbol(textSymbol, word[1]),
       end: word[1] === 'textbackslash' && source.startsWith('{}', end) ? end + 2 : end,
     };
+  }
+  if (source.startsWith('\\%', offset)) {
+    return { node: createTextSymbol('%'), end: offset + 2 };
   }
   if (mode === 'literal') return undefined;
   const spacing = readHorizontalSpacing(source, offset, mode);

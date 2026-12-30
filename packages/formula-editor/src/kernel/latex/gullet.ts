@@ -30,6 +30,7 @@ export interface GulletToken {
   /** 源内连续切片；字符 j 的源位置 = pos + j。 */
   readonly raw: string;
   readonly pos: number;
+  readonly separated?: true;
 }
 
 export interface ExpandedLatex {
@@ -52,6 +53,13 @@ export function tokenizeLatex(source: string): GulletToken[] {
   while (i < len) {
     const char = source[i];
 
+    if (char === '%') {
+      while (i < len && source[i] !== '\r' && source[i] !== '\n') i += 1;
+      if (source[i] === '\r') i += 1;
+      if (source[i] === '\n') i += 1;
+      continue;
+    }
+
     if (char === '\\') {
       const pos = i;
       if (i + 1 < len && LETTER.test(source[i + 1])) {
@@ -71,7 +79,7 @@ export function tokenizeLatex(source: string): GulletToken[] {
           i = literal.end;
           continue;
         }
-        tokens.push({ kind: 'command', raw, pos });
+        tokens.push({ kind: 'command', raw, pos, ...(source[j] === '%' ? { separated: true } : {}) });
         i = j;
       } else {
         // 控制符号：\ + 单个非字母（含孤立结尾 \）。
@@ -392,7 +400,7 @@ function emit(t: GulletToken, ctx: ExpandContext, pos = t.pos, fromBuiltin = fal
     const name = commandName(t);
     const decorated = getAccent(name)?.decoration !== undefined || getOverUnder(name)?.decoration !== undefined
       || getTextAccent(name) !== undefined || isTextSymbolCommand(name) || getText(name)?.bareArgument;
-    ctx.controlWordTail = builtinOutput || decorated || isStyleOrTextResetCommand(t) ? 'separated-output' : 'original';
+    ctx.controlWordTail = builtinOutput || decorated || t.separated || isStyleOrTextResetCommand(t) ? 'separated-output' : 'original';
   } else {
     ctx.controlWordTail = undefined;
   }
