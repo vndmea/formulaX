@@ -5,47 +5,55 @@ import {
   MULTILINE_ROW_GAP_EM,
   SUBSTACK_ROW_GAP_EM,
   isCenteredEnv,
+  isNumberingEnv,
+  isPairsArgEnv,
 } from '../kernel/multiline-env';
-import type { FormulaMultilineNode, FormulaSubstackNode } from '../kernel/types';
+import type { FormulaMultilineNode, FormulaRow, FormulaSubstackNode } from '../kernel/types';
+import { isRowTransparent } from './break-controls';
 import type { MeasuredLayoutBox } from './types';
 
-/**
- * 布局多行对齐节点（批次四第二包 5-P9）。
- *
- * 与 matrix 分叉的对齐语义：`&` 切换对齐单元格（非网格列），行参差合法。
- * - 列数：alignedat = 2×pairs 钉死；其余 = 行内单元数最大值（至少 1）。
- * - 列对齐：gather 系单列居中 c；对齐模式（aligned/alignedat/split）列 0=r、1=l 交替。
- * - 列距（em × 字号）：对齐模式对间（l→下一 r）1em、对内（r→l）0em；
- *   alignedat 全 0em（裁定 2）。
- * - 行距 0.25em × (arraystretch ?? 1)（AMS 多行族，与矩阵 0.1em 基准分叉口径；
- *   用户 \arraystretch 按 D4 缩放）。
- *
- * rowBoxes 为按 rows 同构的已布好格子（行主序，参差），整体无定界符、无标记。
- */
+// Keep cumulative explicit row gaps within the drawing coordinate range.
+const MAX_EXTRA_ROW_GAP_PX = 2 ** 20;
+
+interface RowLabel {
+  box: MeasuredLayoutBox;
+  /** Explicit labels are attached to an out-of-flow anchor in the original cell. */
+  attached?: { cell: MeasuredLayoutBox; anchor: MeasuredLayoutBox };
+}
+
+function hasRowBody(cells: FormulaRow[]): boolean {
+  return cells.some((cell) => cell.children.some((node) => !isRowTransparent(node)));
+}
+
+/** Layout the actual cell grid first, then position equation labels in a shared right gutter. */
 export function layoutMultilineNode(
   node: FormulaMultilineNode,
   rowBoxes: MeasuredLayoutBox[][],
   fontSize: number,
+  makeAutoLabel?: (number: number, rowIndex: number) => MeasuredLayoutBox,
 ): MeasuredLayoutBox {
-  const columns = node.pairs !== undefined
-    ? node.pairs * 2
-    : Math.max(1, ...rowBoxes.map((rowCells) => rowCells.length));
+  const numberingEnvironment = isNumberingEnv(node.env);
   const centered = isCenteredEnv(node.env);
-  const isAlignedat = node.env === 'alignedat';
+  const isAlignedat = isPairsArgEnv(node.env);
+  // Legacy alignedat sizes to its declared 2n columns. In the new environments
+  // n is a validation limit only, even when the declared limit dwarfs the grid.
+  const columns = !numberingEnvironment && node.pairs !== undefined
+    ? node.pairs * 2
+    : rowBoxes.reduce((count, row) => Math.max(count, row.length), 1);
 
   const columnWidths: number[] = new Array(columns).fill(0);
-  for (const row of rowBoxes) {
-    for (let column = 0; column < row.length; column += 1) {
-      columnWidths[column] = Math.max(columnWidths[column], row[column].width);
+  const emptyWidths: number[] | undefined = numberingEnvironment && isAlignedat ? [] : undefined;
+  const rowHeights = rowBoxes.map((row) => {
+    let height = 0;
+    for (const [column, cell] of row.entries()) {
+      const widths = emptyWidths && cell.children?.some((child) => child.kind === 'placeholder')
+        ? emptyWidths : columnWidths;
+      widths[column] = Math.max(widths[column] ?? 0, cell.width);
+      height = Math.max(height, cell.height);
     }
-  }
-  const rowHeights = rowBoxes.map((row) => Math.max(0, ...row.map((cell) => cell.height)));
+    return height;
+  });
 
-  const rowGap = fontSize * MULTILINE_ROW_GAP_EM * (node.arraystretch ?? 1);
-
-  const alignOf = (column: number): 'l' | 'c' | 'r' => (centered ? 'c' : column % 2 === 0 ? 'r' : 'l');
-
-  /** 第 column 列之后的间距：对齐模式对内 0em（偶→奇）、对间 1em（奇→偶）；alignat 全 0em。 */
   const gapAfter = (column: number): number => {
     if (isAlignedat) {
       return fontSize * ALIGNAT_GAP_EM;
@@ -56,49 +64,107 @@ export function layoutMultilineNode(
     return fontSize * (column % 2 === 0 ? ALIGN_INNER_GAP_EM : ALIGN_PAIR_GAP_EM);
   };
 
-  const columnStart = (column: number): number => {
-    let x = 0;
-    for (let index = 0; index < column; index += 1) {
-      x += columnWidths[index] + gapAfter(index);
+  // An empty slot in a short row fits the existing column without shifting its anchors.
+  emptyWidths?.forEach((width, column) => {
+    if (columnWidths[column] === 0) {
+      columnWidths[column] = width;
     }
-    return x;
-  };
-
-  let rowTop = 0;
-  for (let row = 0; row < rowBoxes.length; row += 1) {
-    for (let column = 0; column < rowBoxes[row].length; column += 1) {
-      const cell = rowBoxes[row][column];
-      const align = alignOf(column);
-      let x = columnStart(column);
-      if (align === 'c') {
-        x += (columnWidths[column] - cell.width) / 2;
-      } else if (align === 'r') {
-        x += columnWidths[column] - cell.width;
-      }
-      cell.x = x;
-      cell.y = rowTop + (rowHeights[row] - cell.height) / 2;
-    }
-    rowTop += rowHeights[row] + rowGap;
-  }
-
+  });
   let contentWidth = 0;
-  for (let column = 0; column < columns; column += 1) {
-    contentWidth += columnWidths[column] + (column < columns - 1 ? gapAfter(column) : 0);
-  }
-  let rowsHeight = (rowBoxes.length - 1) * rowGap;
-  for (const height of rowHeights) {
-    rowsHeight += height;
+  const columnStarts = columnWidths.map((width, column) => {
+    const x = contentWidth;
+    contentWidth += width + (column < columns - 1 ? gapAfter(column) : 0);
+    return x;
+  });
+
+  const labels: (RowLabel | undefined)[] = [];
+  const bodyRows = numberingEnvironment ? node.rows.map(hasRowBody) : [];
+  let counter = 0;
+  let widestLabel = 0;
+  if (numberingEnvironment) {
+    for (const [row, cells] of rowBoxes.entries()) {
+      let label: RowLabel | undefined;
+      for (const cell of cells) {
+        const anchor = cell.children?.find((item) => item.kind === 'formulaTag');
+        const box = anchor?.children?.[0];
+        if (anchor && box) {
+          label = { box, attached: { cell, anchor } };
+          break;
+        }
+      }
+      if (!label && makeAutoLabel && !node.env.endsWith('*') && bodyRows[row]
+        && !node.rows[row].some((cell) => cell.children.some((item) => item.type === 'numberSuppression'))) {
+        counter += 1;
+        label = { box: makeAutoLabel(counter, row) };
+      }
+      if (label) {
+        labels[row] = label;
+        widestLabel = Math.max(widestLabel, label.box.width);
+        rowHeights[row] = Math.max(rowHeights[row], label.box.height);
+      }
+    }
   }
 
+  const width = widestLabel > 0 ? contentWidth + fontSize + widestLabel : contentWidth;
+  const rowGap = fontSize * MULTILINE_ROW_GAP_EM * (node.arraystretch ?? 1);
+  const autoLabels: MeasuredLayoutBox[] = [];
+  let height = 0;
+  let remainingExtraGap = MAX_EXTRA_ROW_GAP_PX;
+  for (const [row, cells] of rowBoxes.entries()) {
+    const rowHeight = rowHeights[row];
+    for (const [column, cell] of cells.entries()) {
+      const placeholder = emptyWidths && cell.children?.find((child) => child.kind === 'placeholder');
+      if (placeholder) {
+        cell.width = Math.min(cell.width, columnWidths[column]);
+        placeholder.width = cell.width;
+      }
+      const spareWidth = columnWidths[column] - cell.width;
+      const offset = centered ? spareWidth / 2 : column % 2 === 0 ? spareWidth : 0;
+      cell.x = columnStarts[column] + offset;
+      cell.y = height + (rowHeight - cell.height) / 2;
+    }
+    const label = labels[row];
+    if (label) {
+      const x = width - label.box.width;
+      const y = height + (rowHeight - label.box.height) / 2;
+      if (label.attached) {
+        label.box.x = x - label.attached.cell.x - label.attached.anchor.x;
+        label.box.y = y - label.attached.cell.y - label.attached.anchor.y;
+      } else {
+        label.box.x = x;
+        label.box.y = y;
+        autoLabels.push(label.box);
+      }
+    }
+
+    if (row === rowBoxes.length - 1) {
+      height += rowHeight;
+      continue;
+    }
+    height += rowHeight + rowGap;
+    const gap = node.rowGaps?.[row];
+    if (remainingExtraGap > 0 && gap && bodyRows[row] && bodyRows[row + 1]) {
+      const gapEm = Number.parseFloat(gap);
+      // Compare before converting to pixels: a finite em value can overflow when scaled.
+      const extraGap = gapEm >= remainingExtraGap / fontSize ? remainingExtraGap : gapEm * fontSize;
+      height += extraGap;
+      remainingExtraGap -= extraGap;
+    }
+  }
+
+  if (!numberingEnvironment) {
+    // Retain the P9 height computation order for existing environments.
+    height = rowHeights.reduce((sum, rowHeight) => sum + rowHeight, (rowBoxes.length - 1) * rowGap);
+  }
   return {
     kind: 'multiline',
     nodeId: node.id,
     x: 0,
     y: 0,
-    width: contentWidth,
-    height: rowsHeight,
-    ascent: rowsHeight / 2,
-    children: rowBoxes.flat(),
+    width,
+    height,
+    ascent: height / 2,
+    children: [...rowBoxes.flat(), ...autoLabels],
   };
 }
 

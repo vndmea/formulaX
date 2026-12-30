@@ -9,9 +9,112 @@ async function clickAfterGlyph(page: Page, formula: Locator, glyph: string): Pro
   await page.mouse.click(bounds.x + bounds.width * 0.8, bounds.y + bounds.height / 2);
 }
 
+async function dragAcrossAlignmentCells(page: Page): Promise<void> {
+  const glyphs = page.locator('#formula .formula-editor__svg text');
+  const a = await glyphs.getByText('a', { exact: true }).boundingBox();
+  const b = await glyphs.getByText('b', { exact: true }).boundingBox();
+  if (!a || !b) {
+    throw new Error('Expected both first-row glyphs');
+  }
+  await page.mouse.move(a.x + a.width * 0.2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width * 0.8, b.y + b.height / 2, { steps: 12 });
+  await page.mouse.up();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Formula editor' })).toBeAttached();
+});
+
+test('T7-A cross-column paste preserves the next row and undo restores the drag selection', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const source = String.raw`\begin{align}a&b\\c&d\end{align}`;
+  expect(await page.evaluate((latex) => window.formulaDemo.editor.loadLatex(latex), source)).toEqual({ ok: true });
+  await dragAcrossAlignmentCells(page);
+  const selection = await page.evaluate(() => window.formulaDemo.editor.getSelection());
+  if (!selection?.anchor) throw new Error('Expected a drag selection');
+  expect(selection.anchor.rowId).not.toBe(selection.rowId);
+  await expect(page.locator('#formula [data-fx-role="selection"]')).toHaveCount(2);
+  await page.keyboard.press('ControlOrMeta+c');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('ab');
+  await page.keyboard.press('ArrowRight');
+  expect(await page.evaluate(() => window.formulaDemo.editor.getSelection())).toEqual({
+    rowId: selection.rowId,
+    offset: selection.offset,
+  });
+  await dragAcrossAlignmentCells(page);
+
+  await page.evaluate(() => navigator.clipboard.writeText('z'));
+  await page.keyboard.press('ControlOrMeta+v');
+  const saved = { ok: true, latex: String.raw`\begin{align}z&\\c&d\end{align}` };
+  expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual(saved);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual({ ok: true, latex: source });
+  expect(await page.evaluate(() => window.formulaDemo.editor.getSelection())).toEqual(selection);
+  await expect(page.locator('#formula [data-fx-role="selection"]')).toHaveCount(2);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual(saved);
+  expect(await page.evaluate((latex) => window.formulaDemo.editor.loadLatex(latex), saved.latex)).toEqual({ ok: true });
+  expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual(saved);
+});
+
+test('T7-A cross-column cut preserves unselected cells and keeps the clipboard if rejected', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const partial = String.raw`\begin{align}xa&by\\c&d\end{align}`;
+  expect(await page.evaluate((latex) => window.formulaDemo.editor.loadLatex(latex), partial)).toEqual({ ok: true });
+  await dragAcrossAlignmentCells(page);
+  const selection = await page.evaluate(() => window.formulaDemo.editor.getSelection());
+  await page.keyboard.press('ControlOrMeta+x');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('ab');
+  expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual({
+    ok: true, latex: String.raw`\begin{align}x&y\\c&d\end{align}`,
+  });
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual({ ok: true, latex: partial });
+  expect(await page.evaluate(() => window.formulaDemo.editor.getSelection())).toEqual(selection);
+
+  const wholeRow = String.raw`\begin{align}a&b\\c&d\end{align}`;
+  expect(await page.evaluate((latex) => window.formulaDemo.editor.loadLatex(latex), wholeRow)).toEqual({ ok: true });
+  await dragAcrossAlignmentCells(page);
+  const rejectedSelection = await page.evaluate(() => window.formulaDemo.editor.getSelection());
+  await page.evaluate(() => navigator.clipboard.writeText('keep'));
+  await page.keyboard.press('ControlOrMeta+x');
+  await expect(page.getByText('Cut would leave an alignment row empty.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('keep');
+  expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual({ ok: true, latex: wholeRow });
+  expect(await page.evaluate(() => window.formulaDemo.editor.getSelection())).toEqual(rejectedSelection);
+});
+
+test('T7-A A03 ampersand fills the existing pair in a short alignat row', async ({ page }) => {
+  const opening = String.raw`\begin{alignat}{2}a&=b&c&=d\\e&=f`;
+  const end = String.raw`\end{alignat}`;
+  expect(await page.evaluate((latex) => window.formulaDemo.editor.loadLatex(latex), opening + end)).toEqual({ ok: true });
+  const formula = page.locator('#formula');
+  const topGlyph = formula.locator('.formula-editor__svg text').getByText('d', { exact: true });
+  const topPosition = await topGlyph.boundingBox();
+  await clickAfterGlyph(page, formula, 'f');
+  const start = await page.evaluate(() => window.formulaDemo.editor.getSelection());
+  await page.keyboard.insertText('&');
+  expect((await topGlyph.boundingBox())?.x).toBe(topPosition?.x);
+  expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual({ ok: true, latex: opening + '&' + end });
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await page.evaluate(() => window.formulaDemo.editor.getSelection())).toEqual(start);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await page.keyboard.insertText('g');
+  await page.keyboard.insertText('&');
+  await page.keyboard.insertText('h');
+  const caret = await page.evaluate(() => window.formulaDemo.editor.getSelection());
+  await page.keyboard.press('ArrowUp');
+  expect(await page.evaluate(() => window.formulaDemo.editor.getSelection())).not.toEqual(caret);
+  await page.keyboard.press('ArrowDown');
+  expect(await page.evaluate(() => window.formulaDemo.editor.getSelection())).toEqual(caret);
+  await page.keyboard.insertText('&');
+  expect(await page.evaluate(() => window.formulaDemo.editor.getSelection())).toEqual(caret);
+  const saved = { ok: true, latex: opening + '&g&h' + end };
+  expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual(saved);
+  expect(await page.evaluate((latex) => window.formulaDemo.editor.loadLatex(latex), saved.latex)).toEqual({ ok: true });
+  expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual(saved);
 });
 
 test('EDITOR-001 AC01 clicks, types and saves a formula', async ({ page }) => {

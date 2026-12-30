@@ -5,6 +5,7 @@ import { canAttachLiteralPrime, canAttachScript, isLiteralPrime, isPostfixPrime 
 import { getFunctionAtom } from '../symbols';
 import { bracketNoteRole, getOverUnder, getTextAccent } from '../accents';
 import { foldTextAtoms, isOrdinaryTextSpace } from '../text';
+import { isNumberingEnv } from '../multiline-env';
 
 const LETTER = /^[A-Za-z]$/;
 
@@ -39,7 +40,10 @@ function joinSerializedNodes(chunks: readonly string[], nodes: readonly FormulaN
   chunks.forEach((chunk, index) => {
     out += chunk;
     const next = chunks[index + 1];
-    if (next !== undefined && nodes[index]?.type !== 'verbatim' && (
+    const node = nodes[index];
+    if (node?.type === 'cr' && node.command === 'newline' && next?.startsWith('[')) {
+      out += '{}';
+    } else if (next !== undefined && node?.type !== 'verbatim' && (
       (endsWithControlWord(chunk) && startsWithAsciiLetter(next))
       || (CHAR_CODE_END.test(chunk) && /^[0-9]/.test(next))
     )) {
@@ -214,13 +218,23 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       // 行序列：行内 `&` 连接对齐单元格、行间按 rowSeparators 回写（\cr 保拼写，缺省 \\）。
       // alignedat 取参 {n} 回写数值。\cr 为控制字（\ + 字母），后继字母会粘连成未知命令，
       // 须与矩阵相同的前缀空格规则补分隔（\cr b → \crb 语义被破坏）。
-      const arg = node.pairs !== undefined ? '{' + node.pairs + '}' : '';
+      const arg = node.pairs !== undefined ? '{' + (node.pairsSource ?? node.pairs) + '}' : '';
       const tokens: string[] = [];
       for (let index = 0; index < node.rows.length; index += 1) {
-        tokens.push(node.rows[index].map(serializeRow).join('&'));
+        const line = node.rows[index].map(serializeRow).join('&');
+        const followsBareBreak = index > 0 && isNumberingEnv(node.env)
+          && node.rowSeparators?.[index - 1] !== 'cr' && node.rowGaps?.[index - 1] == null;
+        // 没有显式行距时，用空组区分正文方括号与行距参数。
+        tokens.push(followsBareBreak && line.startsWith('[') ? '{}' + line : line);
         if (index < node.rows.length - 1) {
-          tokens.push(node.rowSeparators?.[index] === 'cr' ? '\\cr' : '\\\\');
+          const gap = node.rowGaps?.[index];
+          tokens.push(node.rowSeparators?.[index] === 'cr'
+            ? '\\cr' : '\\\\' + (gap != null ? '[' + gap + ']' : ''));
         }
+      }
+      if (node.trailingBreak) {
+        const gap = node.trailingBreak.gap;
+        tokens.push('\\\\' + (gap !== undefined ? '[' + gap + ']' : ''));
       }
       let body = '';
       for (const token of tokens) {
@@ -235,7 +249,18 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       // 单列行序列按 `\\` 连接（`\\` 非字母控制字，无粘连）；
       return '\\substack{' + node.rows.map(serializeRow).join('\\\\') + '}';
     case 'cr':
-      return '\\\\';
+      return node.command === 'newline' ? '\\newline' : '\\\\';
+    case 'formulaTag': {
+      const content = node.content.children.map((item) => {
+        if (item.type !== 'symbol') return serializeNode(item, true);
+        const { value } = item;
+        if (value === '\\') return '\\textbackslash{}';
+        return '{}%#$&_'.includes(value) ? '\\' + value : value;
+      }).join('');
+      return '\\tag' + (node.starred ? '*' : '') + '{' + content + '}';
+    }
+    case 'numberSuppression':
+      return '\\' + node.command;
     case 'spacing':
       return node.shorthand ?? '\\' + node.command + (node.length ? lengthArgument(node.length) : '');
     case 'frac':

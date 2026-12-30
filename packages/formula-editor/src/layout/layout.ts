@@ -23,7 +23,7 @@ import type { DeclarationStyle, MathStyle } from './declarations';
 import { resolveFunctionFont, resolveSymbolGlyph } from './font';
 import { layoutMatrixNode } from './matrix';
 import { layoutMultilineNode, layoutSubstackNode } from './multiline';
-import { SUBSTACK_FONT_SCALE, isCenteredEnv } from '../kernel/multiline-env';
+import { SUBSTACK_FONT_SCALE, isCenteredEnv, isNumberingControl } from '../kernel/multiline-env';
 import { layoutOperatorNode, placeOperatorLimits, placeSideScripts } from './operators';
 import { layoutOverUnderNode } from './overunder';
 import { layoutStretchyArrow } from './stretchy-arrow';
@@ -106,10 +106,31 @@ export function layoutFormula(
   boundaryReuse = undefined;
   readonlyLayout = readonly;
   try {
+    // A bare formula with a tag uses one body line and a separate label gutter.
+    const hasTag = doc.root.children.some((node) => node.type === 'formulaTag');
+    const bodyMaxWidth = hasTag ? Number.POSITIVE_INFINITY : maxWidth;
     const { box, lines } = layoutRow(
-      doc.root, 'root', fontSize, metrics, fontSize, maxWidth, undefined, undefined, false,
+      doc.root, 'root', fontSize, metrics, fontSize, bodyMaxWidth, undefined, undefined, false,
       undefined, false, false, options.displayMode ?? true,
     );
+    const anchor = box.children?.find((item) => item.kind === 'formulaTag');
+    const label = anchor?.children?.[0];
+    if (anchor && label) {
+      const line = lines[0];
+      const extraHeight = Math.max(0, label.height - line.height);
+      if (extraHeight > 0) {
+        // An emptied tag slot still needs its placeholder to fit inside the SVG.
+        for (const child of box.children ?? []) {
+          child.y += extraHeight / 2;
+        }
+        line.height += extraHeight;
+        box.height += extraHeight;
+        box.ascent += extraHeight / 2;
+      }
+      label.x = box.width + fontSize - anchor.x;
+      label.y = line.y + (line.height - label.height) / 2 - anchor.y;
+      box.width += fontSize + label.width;
+    }
     const root = absoluteBox(box, 0, 0);
     return { root, width: root.width, height: root.height, lines };
   } finally {
@@ -159,7 +180,7 @@ function layoutRow(
   const items = nodes.map((node, index) => {
     previousIndices[index] = previous;
     if (node.type === 'declaration') active = applyDeclaration(node.command, active, legacyStyle);
-    else if (node.type !== 'breakControl') previous = index;
+    else if (!isRowTransparent(node)) previous = index;
     const localSize = fontSizeForStyle(active, rootFontSize, fontSize);
     const localScript = active ? scriptMathStyle(active.style) : scriptStyle;
     const localDisplay = active ? active.style === 'display' : displayMode;
@@ -308,6 +329,11 @@ function layoutRow(
     // 顶层 `\\` 换行节点（5-P9）：结束当前行；cr 占位零宽落当前行尾，
     // 下一行自 index+1 起、行首不加自动间距（与软换行同口径）。
     const current = nodes[index];
+    // Keep the source and caret position without adding an atom to the line.
+    if (isNumberingControl(current)) {
+      item.x = width;
+      continue;
+    }
     const isCr = current.type === 'cr';
     if (isCr) {
       item.x = width;
@@ -649,7 +675,14 @@ function layoutNode(
         layoutRow(cell, 'cell', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, leadingBinrel, innerMiddleHeight, scriptStyle, false, displayMode, activeStyle).box,
       ),
     );
-    return layoutMultilineNode(node, rowBoxes, fontSize);
+    return layoutMultilineNode(node, rowBoxes, fontSize, (number, rowIndex) => {
+      const id = node.id + ':number:' + rowIndex;
+      const glyph = layoutLabelGlyph('(' + number + ')', id + ':glyph', fontSize, metrics);
+      return {
+        kind: 'equationNumber', nodeId: id, x: 0, y: 0,
+        width: glyph.width, height: glyph.height, ascent: glyph.ascent, children: [glyph],
+      };
+    });
   }
   if (node.type === 'substack') {
     // \substack：脚本尺寸（×0.7）单元格，单列居中、行距 0.05em。
@@ -660,6 +693,32 @@ function layoutNode(
   }
   if (node.type === 'cr') {
     // 顶层换行：零尺寸占位，layoutRow 内按行流折行接入（不在此产生几何）。
+    return box;
+  }
+  if (node.type === 'numberSuppression') {
+    return box;
+  }
+  if (node.type === 'formulaTag') {
+    const content = layoutRow(
+      node.content, 'content', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY,
+      { fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' },
+    ).box;
+    const labelId = node.id + ':label';
+    const children = node.starred ? [content] : [
+      layoutLabelGlyph('(', labelId + ':open', fontSize, metrics),
+      content,
+      layoutLabelGlyph(')', labelId + ':close', fontSize, metrics),
+    ];
+    const ascent = Math.max(...children.map((child) => child.ascent));
+    let width = 0;
+    let height = 0;
+    for (const child of children) {
+      child.x = width;
+      child.y = ascent - child.ascent;
+      width += child.width;
+      height = Math.max(height, child.y + child.height);
+    }
+    box.children = [{ kind: 'equationNumber', nodeId: labelId, x: 0, y: 0, width, height, ascent, children }];
     return box;
   }
   if (node.type === 'spacing') {
@@ -1296,6 +1355,12 @@ function collapseReadonlyDecorationPlaceholder(node: FormulaNode, baseBox: Measu
   if (!hasGeometricDecoration(node) && !(node.type === 'accent' && getTextAccent(node.command))) return;
   baseBox.width = 0;
   baseBox.children = baseBox.children.filter((child) => child.kind !== 'placeholder');
+}
+
+function layoutLabelGlyph(text: string, nodeId: string, fontSize: number, metrics: FormulaMetrics): MeasuredBox {
+  const style = { fontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' as const };
+  const dimension = metrics.measureText(text, style);
+  return { kind: 'symbol', nodeId, x: 0, y: 0, ...dimension, ascent: dimension.height / 2, text, ...style };
 }
 
 function absoluteBox(box: MeasuredBox, parentX: number, parentY: number): FormulaLayoutBox {

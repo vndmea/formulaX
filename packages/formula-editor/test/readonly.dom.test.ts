@@ -26,6 +26,31 @@ function mustSucceed(result: RenderFormulaResult): asserts result is { ok: true;
   }
 }
 
+it('T7-A paints valid SVG geometry when an explicit align row gap exceeds the drawing range', () => {
+  const gap = '1' + '0'.repeat(307) + 'em';
+  const source = String.raw`\begin{align}a\\[${gap}]b\end{align}`;
+  const metrics = fixedMetrics();
+  const result = renderFormula(source, { document, metrics, fontSize: 32 });
+  mustSucceed(result);
+  expect(result.element.outerHTML).not.toMatch(/NaN|Infinity/);
+  const height = Number(result.element.getAttribute('height'));
+  expect(height).toBeGreaterThan(64);
+  expect(result.element.getAttribute('viewBox')).toContain(String(height));
+  expect(Array.from(result.element.querySelectorAll('text'), (text) => text.textContent))
+    .toEqual(['a', 'b', '(1)', '(2)']);
+  const parsed = parseLatex(source);
+  if (!parsed.ok) throw new Error('expected align to parse');
+  const editor = createSvgView(document, metrics, { fontSize: 32 });
+  try {
+    editor.sync(parsed.doc, { rowId: parsed.doc.root.id, offset: 0 });
+    const svg = editor.getElement();
+    expect(svg.outerHTML).not.toMatch(/NaN|Infinity/);
+    expect(svg.getAttribute('viewBox')).toBe(result.element.getAttribute('viewBox'));
+  } finally {
+    editor.destroy();
+  }
+});
+
 it('EDITOR-006 AC01 renders box geometry identical to the editor view under fixed metrics', () => {
   for (const latex of SAMPLES) {
     const metrics = fixedMetrics();

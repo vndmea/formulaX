@@ -22,14 +22,17 @@ import { getSpacing } from '../spacing';
 import { readHorizontalSpacing } from '../horizontal-spacing';
 import { isMathClassCommand } from '../math-class';
 import { getAccent, getOverUnder, getTextAccent } from '../accents';
-import { foldTextAtoms, getText, isEscapedTextCharacter, readTextAtom } from '../text';
+import { foldTextAtoms, getText, isEscapedTextCharacter, isFormulaTagCharacter, readTextAtom } from '../text';
 import { getFontEntry, isPmbCommand } from '../font';
 import type { FormulaFontEntry } from '../font';
 import { parseColorValue } from '../color';
 import { isMatrixEnv, isStarEnv, parseColSpec } from '../matrix-env';
 import {
   isCenteredEnv,
+  isEquationEnv,
   isMultilineEnv,
+  isNumberingControl,
+  isNumberingEnv,
   isPairsArgEnv,
   isTopLevelOnlyEnv,
 } from '../multiline-env';
@@ -78,6 +81,15 @@ const LETTER = /^[A-Za-z]$/;
 const WHITESPACE = /\s/;
 const DIGIT = /^[0-9]$/;
 const TEXT_CONTROL_WORD = /^\\([A-Za-z]+)[ \t\r\n]*/;
+
+const ROW_GAP = /^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)em$/;
+const MAX_COLUMN_PAIRS = String(Number.MAX_SAFE_INTEGER);
+
+interface NumberingContext {
+  scope: 'root' | 'environment';
+  tagPosition?: number;
+  hasBreak?: boolean;
+}
 
 type TextReadMode = 'latex' | 'literal' | 'paste';
 type TextReadResult = { row: FormulaRow; end: number };
@@ -470,16 +482,19 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
 
   function parseRow(
     stops: readonly string[] = [],
-    options: { consume?: boolean; eofReturns?: boolean; stopAtInfix?: boolean } = {},
+    options: { consume?: boolean; eofReturns?: boolean; stopAtInfix?: boolean; numbering?: NumberingContext } = {},
     topLevel = false,
   ): FormulaRow {
     let children: FormulaNode[] = [];
     const completed: FormulaNode[] = [];
+    const numberingControls: FormulaNode[] = [];
     let numerator: FormulaRow | undefined;
     let variant: FormulaFractionVariant | undefined;
 
     function finishSegment(): FormulaNode[] {
-      return numerator && variant ? [makeFraction(variant, numerator, createRow(children))] : children;
+      return numerator && variant
+        ? [makeFraction(variant, numerator, createRow(children)), ...numberingControls]
+        : children;
     }
 
     function finishRow(): FormulaRow {
@@ -511,7 +526,12 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
         if (variant) throw new ParseError('invalid-character', cursor, 'only one infix fraction per math row');
         cursor += infix.length + 1;
         variant = infix === 'above' ? { command: infix, length: readAboveLength(stops) } : { command: infix };
-        numerator = createRow(children);
+        // Numbering controls annotate the row, not the numerator or denominator.
+        const body: FormulaNode[] = [];
+        for (const node of children) {
+          (isNumberingControl(node) ? numberingControls : body).push(node);
+        }
+        numerator = createRow(body);
         children = [];
         continue;
       }
@@ -547,12 +567,25 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
           ? { ...previous, [role]: script }
           : { type: 'scripts', id: createNodeId('scripts'), base: previous.type === 'group' ? previous.body : createRow([previous]), [role]: script };
       } else {
-        const atom = parseAtom(stops, topLevel, variant !== undefined);
+        const start = cursor;
+        const atom = parseAtom(stops, topLevel, variant !== undefined, options.numbering);
+        if (atom.type === 'multiline' && isNumberingEnv(atom.env)) {
+          if (children.length > 0 || completed.length > 0 || variant) {
+            throw new ParseError('invalid-character', start, 'a numbered environment must be the entire formula');
+          }
+          skipWhitespace();
+          if (cursor < src.length) {
+            throw new ParseError('invalid-character', cursor, 'a numbered environment must be the entire formula');
+          }
+        }
         if (atom.type === 'cr' && topLevel) {
           completed.push(...finishSegment(), atom);
           numerator = undefined;
           variant = undefined;
           children = [];
+          numberingControls.length = 0;
+        } else if (variant && isNumberingControl(atom)) {
+          numberingControls.push(atom);
         } else {
           children.push(atom);
         }
@@ -560,7 +593,12 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
     }
   }
 
-  function parseAtom(stops: readonly string[], topLevel = false, afterInfix = false): FormulaNode {
+  function parseAtom(
+    stops: readonly string[],
+    topLevel = false,
+    afterInfix = false,
+    numbering?: NumberingContext,
+  ): FormulaNode {
     const start = cursor;
     const char = src[cursor];
     // 5-I12：字面竖线 `|` 是可直接键入的定界符原子（KaTeX math textord U+2223，
@@ -614,7 +652,7 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
       if (src[cursor] === '[') {
         throw new ParseError('invalid-character', cursor, 'the optional [size] argument of \\\\ is not supported yet');
       }
-      return { type: 'cr', id: createNodeId('cr') };
+      return parseRootBreak(numbering);
     }
     const command = readCommandName();
     const box = getBoxCommand(command);
@@ -636,8 +674,41 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
     if (declaration) {
       return { type: 'declaration', id: createNodeId('declaration'), command: declaration.command };
     }
-    const implicitStops = topLevel && afterInfix ? [...stops, '\\\\'] : stops;
+    // An implicit color or font body ends before controls owned by the surrounding row.
+    const implicitStops = [...stops];
+    if (topLevel && afterInfix) implicitStops.push('\\\\', '\\newline');
+    if (numbering) implicitStops.push('\\tag');
+    if (numbering?.scope === 'environment') implicitStops.push('\\notag', '\\nonumber');
     switch (command) {
+      case 'newline':
+        if (!topLevel) {
+          throw new ParseError('invalid-character', start, '\\newline is only supported at the formula root');
+        }
+        skipWhitespace();
+        if (src[cursor] === '[') {
+          throw new ParseError('invalid-character', cursor, 'the optional [size] argument is not supported at the formula root');
+        }
+        skipLeadingBracketShield();
+        return parseRootBreak(numbering, 'newline');
+      case 'tag': {
+        if (numbering === undefined || numbering.hasBreak) {
+          throw new ParseError('invalid-character', start, '\\tag requires a numbered environment or a single-line formula');
+        }
+        if (numbering.tagPosition !== undefined) {
+          throw new ParseError('invalid-character', start, 'a row can only have one explicit tag');
+        }
+        numbering.tagPosition = start;
+        skipWhitespace();
+        const starred = src[cursor] === '*';
+        if (starred) cursor += 1;
+        return { type: 'formulaTag', id: createNodeId('formulaTag'), starred, content: parseFormulaTagContent() };
+      }
+      case 'nonumber':
+      case 'notag':
+        if (numbering?.scope !== 'environment') {
+          throw new ParseError('invalid-character', start, '\\' + command + ' requires a numbered environment');
+        }
+        return { type: 'numberSuppression', id: createNodeId('numberSuppression'), command };
       case 'binom':
       case 'dbinom':
       case 'tbinom':
@@ -953,6 +1024,14 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
     }
   }
 
+  function parseRootBreak(numbering?: NumberingContext, command?: 'newline'): FormulaNode {
+    if (numbering?.tagPosition !== undefined) {
+      throw new ParseError('invalid-character', numbering.tagPosition, '\\tag requires a single-line formula');
+    }
+    if (numbering !== undefined) numbering.hasBreak = true;
+    return { type: 'cr', id: createNodeId('cr'), ...(command !== undefined ? { command } : {}) };
+  }
+
   /** 读取一个定界符实参（`\left`/`\right`/`\big*` 后）：字面字符或定界符命令。
  *  `requireSizeable` 对齐 KaTeX `checkDelimiter`：只有 `delimiters` 集合内的
  *  32 条可伸缩定界符可作为 `\left`/`\right`/`\big*` 实参。 */
@@ -1182,44 +1261,49 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
    * 末尾 `\\` 直接产生的空行按矩阵既有口径丢弃；空环境退化为单空行结构（emptySingleRow）。
    */
   function parseMultilineEnvironment(beginStart: number, env: MultilineEnv, topLevel: boolean): FormulaMultilineNode {
+    const isNumberedBlock = isNumberingEnv(env);
+    const isEquation = isEquationEnv(env);
     if (isTopLevelOnlyEnv(env) && !topLevel) {
       throw new ParseError('unsupported-command', beginStart, `\\begin{${env}} can be used only at the top level`);
     }
 
-    let pairs: number | undefined;
-    if (isPairsArgEnv(env)) {
-      pairs = readPositiveIntegerArg(env);
-    }
-
-    const cellStops = ['&', '\\end', '\\\\', '\\cr'];
-    const rows: FormulaRow[][] = [];
+    const pairArg = isPairsArgEnv(env) ? readPositiveIntegerArg(env, isNumberedBlock) : undefined;
+    const cellStops = isNumberedBlock ? ['&', '\\end', '\\\\'] : ['&', '\\end', '\\\\', '\\cr'];
+    const rows: FormulaRow[][] = [[]];
     const rowSeparators: MatrixRowSeparator[] = [];
-    rows.push([]);
+    const rowGaps: Array<string | null> = [];
+    let numbering: NumberingContext | undefined = isNumberedBlock ? { scope: 'environment' } : undefined;
 
     for (;;) {
-      rows[rows.length - 1].push(parseRow(cellStops, { consume: false, eofReturns: true }));
+      const row = rows[rows.length - 1];
+      row.push(parseRow(cellStops, { consume: false, eofReturns: true, numbering }));
       skipWhitespace();
       if (src[cursor] === '&') {
-        if (isCenteredEnv(env)) {
+        if (isCenteredEnv(env) || isEquation) {
           throw new ParseError('invalid-character', cursor, `no alignment tabs are allowed in ${env}`);
         }
-        // alignedat 列数钉死为 2×n；split 上限 1 对（2 列）。其余对齐环境列数由行内单元数最大值推导。
-        const maxCells = pairs !== undefined ? pairs * 2 : env === 'split' ? 2 : Number.POSITIVE_INFINITY;
-        if (rows[rows.length - 1].length >= maxCells) {
+        // 对齐环境的声明是列对上限。旧 alignedat 的列数契约仍为 2×n。
+        const exceedsPairs = pairArg !== undefined
+          && (isNumberedBlock ? Math.ceil((row.length + 1) / 2) > pairArg.pairs : row.length >= pairArg.pairs * 2);
+        if (exceedsPairs || (env === 'split' && row.length >= 2)) {
           throw new ParseError('invalid-character', cursor, 'too many alignment tabs in this row');
         }
         cursor += 1;
         continue;
       }
-      if (src.startsWith('\\\\', cursor)) {
-        cursor += 2;
-        rowSeparators.push('linebreak');
-        rows.push([]);
-        continue;
-      }
-      if (matches('\\cr')) {
-        cursor += 3;
-        rowSeparators.push('cr');
+      if (src.startsWith('\\\\', cursor) || (!isNumberedBlock && matches('\\cr'))) {
+        if (isEquation) {
+          throw new ParseError('invalid-character', cursor, `no line breaks are allowed in ${env}`);
+        }
+        const separator = src.startsWith('\\\\', cursor) ? 'linebreak' : 'cr';
+        cursor += separator === 'linebreak' ? 2 : 3;
+        rowSeparators.push(separator);
+        if (isNumberedBlock) {
+          const gap = readOptionalRowGap();
+          if (gap === undefined) skipLeadingBracketShield();
+          rowGaps.push(gap ?? null);
+          numbering = { scope: 'environment' };
+        }
         rows.push([]);
         continue;
       }
@@ -1238,29 +1322,60 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
       throw new ParseError('invalid-character', cursor, 'unexpected content in environment');
     }
 
-    // 丢弃末尾 `\\`/`\cr` 直接产生的空行（矩阵既有口径）。
+    let trailingBreak: FormulaMultilineNode['trailingBreak'];
     const trailingEmpty =
       rows.length > 1 && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0].children.length === 0;
     if (trailingEmpty) {
       rows.pop();
       rowSeparators.pop();
+      if (isNumberedBlock) {
+        const gap = rowGaps.pop();
+        trailingBreak = gap == null ? {} : { gap };
+      }
     }
 
-    const arraystretch = readArraystretch(beginStart);
-
+    const arraystretch = isNumberedBlock ? undefined : readArraystretch(beginStart);
     return {
       type: 'multiline',
       id: createNodeId('multiline'),
       env,
       rows,
-      ...(pairs !== undefined ? { pairs } : {}),
-      ...(rowSeparators.some((separator) => separator === 'cr') ? { rowSeparators } : {}),
+      ...(pairArg !== undefined ? { pairs: pairArg.pairs } : {}),
+      ...(isNumberedBlock && pairArg !== undefined ? { pairsSource: pairArg.source } : {}),
+      ...(rowSeparators.includes('cr') ? { rowSeparators } : {}),
+      ...(rowGaps.some((gap) => gap !== null) ? { rowGaps } : {}),
+      ...(trailingBreak !== undefined ? { trailingBreak } : {}),
       ...(arraystretch !== undefined ? { arraystretch } : {}),
     };
   }
 
-  /** 读取 alignedat 的 {n} 列对数取参并校验正整数（位置 = 取参组首，裁定 2）。 */
-  function readPositiveIntegerArg(env: MultilineEnv): number {
+  // 空组紧接方括号时只隔开正文与换行参数，不生成可编辑槽。
+  function skipLeadingBracketShield(): void {
+    if (!src.startsWith('{}', cursor)) return;
+    const start = cursor;
+    cursor += 2;
+    skipWhitespace();
+    if (src[cursor] !== '[') cursor = start;
+  }
+
+  function readOptionalRowGap(): string | undefined {
+    skipWhitespace();
+    if (src[cursor] !== '[') return undefined;
+    const start = ++cursor;
+    const end = src.indexOf(']', start);
+    if (end === -1) {
+      throw new ParseError('invalid-character', start, 'expected a closing bracket after the row gap');
+    }
+    const raw = src.slice(start, end);
+    if (!ROW_GAP.test(raw) || !Number.isFinite(Number(raw.slice(0, -2)))) {
+      throw new ParseError('invalid-character', start, 'expected a finite nonnegative row gap in em');
+    }
+    cursor = end + 1;
+    return raw;
+  }
+
+  /** 读取列对数并保留字面量，旧 alignedat 维持原数值域。 */
+  function readPositiveIntegerArg(env: MultilineEnv, limitToSafeInteger: boolean): { pairs: number; source: string } {
     skipWhitespace();
     if (src[cursor] !== '{') {
       throw new ParseError('invalid-character', cursor, `\\begin{${env}} requires a braced positive-integer argument`);
@@ -1275,11 +1390,16 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
     }
     const raw = src.slice(argStart, cursor);
     cursor += 1;
-    const n = Number(raw);
-    if (!Number.isInteger(n) || n < 1) {
+    const significant = limitToSafeInteger ? raw.replace(/^0+/, '') : raw;
+    if (limitToSafeInteger && (significant.length > MAX_COLUMN_PAIRS.length
+      || (significant.length === MAX_COLUMN_PAIRS.length && significant > MAX_COLUMN_PAIRS))) {
+      throw new ParseError('invalid-character', argStart, `column pair count must be at most ${MAX_COLUMN_PAIRS}`);
+    }
+    const pairs = Number(significant);
+    if (!Number.isInteger(pairs) || pairs < 1) {
       throw new ParseError('invalid-character', argStart, `\\begin{${env}} requires a positive-integer argument`);
     }
-    return n;
+    return { pairs, source: raw };
   }
 
   /** 解析 \substack 体（5-P9）：单列居中行序列，`\\` 分行；末尾空行丢弃。 */
@@ -1587,6 +1707,44 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
     }
   }
 
+  function parseFormulaTagContent(): FormulaRow {
+    skipWhitespace();
+    if (src[cursor] !== '{') {
+      throw new ParseError('unclosed-group', cursor, 'expected a braced tag');
+    }
+    const start = ++cursor;
+    const children: FormulaNode[] = [];
+    while (cursor < src.length && src[cursor] !== '}') {
+      const position = cursor;
+      if (src[cursor] === '\\') {
+        const command = readCommandName();
+        if (command === 'textbackslash' && src.startsWith('{}', cursor)) {
+          children.push(createSymbol('\\'));
+          cursor += 2;
+        } else if (command.length === 1 && '{}%#$&_'.includes(command)) {
+          children.push(createSymbol(command));
+        } else {
+          throw new ParseError('invalid-character', position, 'unsupported escape in a formula tag');
+        }
+        continue;
+      }
+      const ch = String.fromCodePoint(src.codePointAt(cursor)!);
+      if (!isFormulaTagCharacter(ch) || '{}%#$&_'.includes(ch)) {
+        throw new ParseError('invalid-character', cursor, 'expected a supported tag character');
+      }
+      children.push(createSymbol(ch));
+      cursor += ch.length;
+    }
+    if (cursor === src.length) {
+      throw new ParseError('unclosed-group', cursor, 'expected } to close the tag');
+    }
+    if (!children.some((node) => node.type === 'symbol' && node.value.trim() !== '')) {
+      throw new ParseError('invalid-character', start, 'a formula tag requires text');
+    }
+    cursor += 1;
+    return createRow(children);
+  }
+
   function parseTextContent(allowTextCommands = false): FormulaRow {
     const { row, end } = readBracedTextRow(src, cursor, allowTextCommands ? 'latex' : 'literal', readInlineMath);
     cursor = end;
@@ -1681,7 +1839,7 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
   try {
     const root = textMode
       ? readTextRow(src, src.length - src.trimStart().length, textMode, false, readInlineMath, allowPlus, boxScope).row
-      : parseRow([], {}, true);
+      : parseRow([], { numbering: { scope: 'root' } }, true);
     return { ok: true, doc: { type: 'doc', id: createNodeId('doc'), root } };
   } catch (error) {
     if (error instanceof ParseError) {

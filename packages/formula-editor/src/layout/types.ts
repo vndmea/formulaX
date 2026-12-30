@@ -21,7 +21,7 @@ export interface FormulaMetrics {
   measureInk?(text: string, style: FormulaMetricsStyle): { top: number; bottom: number } | undefined;
 }
 
-export type FormulaBoxKind = 'row' | 'placeholder' | FormulaNode['type'];
+export type FormulaBoxKind = 'row' | 'placeholder' | 'equationNumber' | FormulaNode['type'];
 
 export interface FormulaVisualLine {
   start: number;

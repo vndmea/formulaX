@@ -99,6 +99,7 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
       return rows;
     }
     case 'text':
+    case 'formulaTag':
       return [{ role: 'content', row: node.content }];
     case 'color':
       return [{ role: 'body', row: node.body }];
@@ -118,6 +119,7 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
     case 'substack':
       return node.rows.map((row) => ({ role: 'cell' as const, row }));
     case 'cr':
+    case 'numberSuppression':
       return [];
     default: {
       // 编译期穷举保护：新增节点类型而未加子行分支时立即报编译错误。
@@ -206,6 +208,9 @@ export function canAttachScript(node: FormulaNode | undefined): node is FormulaN
     case 'spacing':
     case 'breakControl':
       // 间距原子不是可挂角标的底数。
+      return false;
+    case 'formulaTag':
+    case 'numberSuppression':
       return false;
     case 'cr':
       // 顶层换行节点是行流 break，不是可挂角标的底数。

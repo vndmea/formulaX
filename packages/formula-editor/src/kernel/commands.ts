@@ -6,6 +6,7 @@ import {
   closeDelimiterOf,
   createLiteralPrime,
   createRow,
+  createSymbol,
   createTypedSymbol,
   getChildRows,
   isFormulaCharacter,
@@ -16,15 +17,17 @@ import {
 } from './nodes';
 import { getBigOperator, getFunctionAtom, getSymbol } from './symbols';
 import { getDelimiter, getSizeCommand } from './delimiters';
-import { createTextSymbol, getText, isTextCharacter, isTextInputCharacter } from './text';
+import { createTextSymbol, getText, isFormulaTagCharacter, isTextCharacter, isTextInputCharacter } from './text';
+import { isEquationEnv, isNumberingControl, isNumberingEnv } from './multiline-env';
 import { isMatrixEnv } from './matrix-env';
 import { clampSelection, findRowEntry, getSelectionRange, isActuarialTextSelection, textSelectionMode, updateRow } from './selection';
-import type { FormulaRowEntry } from './selection';
+import type { FormulaRange, FormulaRowEntry } from './selection';
 import type {
   FormulaCaretSelection,
   FormulaCommandResult,
   FormulaDoc,
   FormulaMatrixNode,
+  FormulaMultilineNode,
   FormulaNode,
   FormulaOperatorNode,
   FormulaOverUnderNode,
@@ -48,9 +51,64 @@ export function replaceSelection(
   if (!row || (!range && inserted.length === 0)) {
     return { doc, selection, changed: false };
   }
-  const start = range?.start ?? caret.offset;
-  const end = range?.end ?? caret.offset;
+  return replaceRange(doc, selection, range ?? { row, start: caret.offset, end: caret.offset }, inserted);
+}
+
+function replaceRange(
+  doc: FormulaDoc,
+  selection: FormulaSelection,
+  range: FormulaRange,
+  inserted: FormulaNode[],
+): FormulaCommandResult {
+  const { row, start, end, followingCells } = range;
+  if (followingCells) {
+    return replaceAcrossNumberedCells(doc, selection, range, followingCells, inserted);
+  }
+  if (!canReplaceWith(doc, row, start, end, inserted)) {
+    return { doc, selection, changed: false };
+  }
   return replaceItems(doc, row, start, end, inserted, { rowId: row.id, offset: start + inserted.length });
+}
+
+function replaceAcrossNumberedCells(
+  doc: FormulaDoc,
+  selection: FormulaSelection,
+  range: FormulaRange,
+  followingCells: NonNullable<FormulaRange['followingCells']>,
+  inserted: FormulaNode[],
+): FormulaCommandResult {
+  const unchanged = { doc, selection, changed: false };
+  const parent = findRowEntry(doc.root, range.row.id)?.parent;
+  if (!parent || !isNumberingBlock(parent.node) || inserted.some(isNumberingControl) ||
+      !canReplaceWith(doc, range.row, range.start, range.end, inserted)) {
+    return unchanged;
+  }
+  const changedCells = new Map<FormulaRow, FormulaRow>();
+  for (const { row, start, end } of [range, ...followingCells]) {
+    const replacement = row === range.row ? inserted : [];
+    const selected = row.children.slice(start, end);
+    const controls = selected.filter(isNumberingControl);
+    if (replacement.length || selected.length !== controls.length) {
+      changedCells.set(row, {
+        ...row,
+        children: [...row.children.slice(0, start), ...replacement, ...controls, ...row.children.slice(end)],
+      });
+    }
+  }
+  const originalRows = parent.node.rows;
+  const rows = originalRows.map((cells) => cells.map((cell) => changedCells.get(cell) ?? cell));
+  // 保留物理行与编号控制，避免多格替换制造无法保存的空行。
+  if (!changedCells.size || rows.some((cells, index) =>
+    originalRows[index].some((cell) => changedCells.has(cell)) &&
+    cells.every((cell) => cell.children.every(isNumberingControl))
+  )) {
+    return unchanged;
+  }
+  const block = { ...parent.node, rows };
+  return replaceItems(doc, parent.row, parent.index, parent.index + 1, [block], {
+    rowId: range.row.id,
+    offset: range.start + inserted.length,
+  });
 }
 
 export function insertTextAtSelection(
@@ -62,9 +120,12 @@ export function insertTextAtSelection(
   if (characters.length === 0) {
     return { doc, selection, changed: false };
   }
-  // 文本模式内容行：光标在 text 节点的 content 槽内或其局部组时，按文本字面集键入
-  // （含空格、! ? , 等数学模式不可键入的字面），而非数学字面集（EDITOR-008 文本条目）。
+  // 按实际替换行选择输入模式，跨槽选区不能沿用起点所在的标号模式。
   const mode = textSelectionMode(doc, selection);
+  if (mode === 'formulaTag') {
+    if (!characters.every(isFormulaTagCharacter)) return { doc, selection, changed: false };
+    return replaceSelection(doc, selection, characters.map(createSymbol));
+  }
   const isCharacter = mode === 'text' ? isTextInputCharacter
     : mode === 'colorBox' ? (glyph: string) => isTextCharacter(glyph) || glyph === '%' || glyph === '~' || glyph === '\u00A0'
     : mode === 'operatorName' ? isOperatorNameCharacter : isFormulaCharacter;
@@ -111,12 +172,15 @@ function insertMathWithPrimes(
       const sup = base.sup ?? createRow();
       children[children.length - 1] = { ...base, sup: { ...sup, children: [...sup.children, createLiteralPrime()] } };
     } else {
-      const target = canAttachLiteralPrime(base) ? children.pop() : undefined;
+      const target = canAttachLiteralPrime(base) && !isNumberingBlock(base) ? children.pop() : undefined;
       const body = target?.type === 'group' ? target.body : createRow(target ? [target] : []);
       children.push({ type: 'scripts', id: createNodeId('scripts'), base: body, sup: createRow([createLiteralPrime()]) });
     }
   }
-  return replaceItems(doc, row, 0, end, children, { rowId: row.id, offset: children.length });
+  const replaceStart = start > 0 && children[start - 1] !== row.children[start - 1] ? start - 1 : start;
+  return replaceRange(doc, selection, {
+    row, start: replaceStart, end, followingCells: range?.followingCells,
+  }, children.slice(replaceStart));
 }
 
 export function pasteMathAtSelection(
@@ -134,17 +198,17 @@ export function pasteMathAtSelection(
   const start = range?.start ?? caret.offset;
   const end = range?.end ?? caret.offset;
   const previous = row.children[start - 1];
-  const target = { rowId: row.id, offset: start + rest.length };
+  const replacementRange = { row, start: start - 1, end, followingCells: range?.followingCells };
   if (previous?.type === 'scripts' || previous?.type === 'operator' || previous?.type === 'customOperator') {
     if (previous.sup?.children.some((node) => !isPostfixPrime(node))) return undefined;
     const sup = previous.sup
       ? { ...previous.sup, children: [...previous.sup.children, ...first.sup.children] }
       : first.sup;
-    return replaceItems(doc, row, start - 1, end, [{ ...previous, sup }, ...rest], target);
+    return replaceRange(doc, selection, replacementRange, [{ ...previous, sup }, ...rest]);
   }
-  if (!canAttachLiteralPrime(previous)) return replaceSelection(doc, selection, nodes);
+  if (!canAttachLiteralPrime(previous) || isNumberingBlock(previous)) return replaceSelection(doc, selection, nodes);
   const base = previous.type === 'group' ? previous.body : createRow([previous]);
-  return replaceItems(doc, row, start - 1, end, [{ ...first, base }, ...rest], target);
+  return replaceRange(doc, selection, replacementRange, [{ ...first, base }, ...rest]);
 }
 
 export function insertFractionAtSelection(
@@ -162,14 +226,29 @@ export function insertStructureAtSelection(
   const caret = clampSelection(doc, selection);
   const range = getSelectionRange(doc, selection);
   const row = range?.row ?? findRowEntry(doc.root, caret.rowId)?.row;
-  if (!row || textSelectionMode(doc, { rowId: row.id, offset: 0 })) {
+  if (!row || range?.followingCells || textSelectionMode(doc, { rowId: row.id, offset: 0 })) {
     return { doc, selection, changed: false };
   }
   const start = range?.start ?? caret.offset;
   const end = range?.end ?? caret.offset;
   const chosen = range ? row.children.slice(start, end) : [];
 
+  if (structure.type !== 'multilineEdit' && structure.type !== 'formulaTag' &&
+    (chosen.some((node) => isNumberingControl(node) || isNumberingBlock(node)) ||
+      (row === doc.root && row.children.some(isNumberingBlock)))
+  ) {
+    return { doc, selection, changed: false };
+  }
   switch (structure.type) {
+    case 'multilineEdit':
+      return editMultilineAtSelection(doc, selection, structure.action);
+    case 'formulaTag': {
+      const content = createRow();
+      const tag: FormulaNode = { type: 'formulaTag', id: createNodeId('tag'), starred: structure.starred === true, content };
+      return canReplaceWith(doc, row, start, start, [tag])
+        ? replaceItems(doc, row, start, start, [tag], { rowId: content.id, offset: 0 })
+        : { doc, selection, changed: false };
+    }
     case 'frac': {
       const numerator = createRow(chosen);
       const denominator = createRow();
@@ -335,6 +414,150 @@ export function insertStructureAtSelection(
   }
 }
 
+function editMultilineAtSelection(
+  doc: FormulaDoc,
+  selection: FormulaSelection,
+  action: Extract<FormulaStructure, { type: 'multilineEdit' }>['action'],
+): FormulaCommandResult {
+  const unchanged = { doc, selection, changed: false };
+  const parent = findRowEntry(doc.root, selection.rowId)?.parent;
+  const node = parent?.node;
+  if (!parent || node?.type !== 'multiline' || !isNumberingEnv(node.env) || isEquationEnv(node.env)) {
+    return unchanged;
+  }
+  const rowIndex = node.rows.findIndex((cells) => cells.some((cell) => cell.id === selection.rowId));
+  if (rowIndex < 0) {
+    return unchanged;
+  }
+  const column = node.rows[rowIndex].findIndex((cell) => cell.id === selection.rowId);
+  const rows = [...node.rows];
+  const rowGaps = node.rowGaps?.slice();
+  const rowSeparators = node.rowSeparators?.slice();
+  let target: FormulaRow;
+  let offset = 0;
+  switch (action) {
+    case 'insertRow': {
+      const newRow = Array.from({ length: column + 1 }, () => createRow());
+      rows.splice(rowIndex + 1, 0, newRow);
+      // The original separator and its gap belong to the row that precedes them.
+      rowGaps?.splice(rowIndex + 1, 0, null);
+      rowSeparators?.splice(rowIndex + 1, 0, 'linebreak');
+      target = newRow[column];
+      break;
+    }
+    case 'deleteRow': {
+      if (rows.length === 1) {
+        rows[0] = [createRow()];
+      } else {
+        const boundary = Math.min(rowIndex, rows.length - 2);
+        rows.splice(rowIndex, 1);
+        rowGaps?.splice(boundary, 1);
+        rowSeparators?.splice(boundary, 1);
+      }
+      const nearest = rows[Math.min(rowIndex, rows.length - 1)];
+      target = nearest[Math.min(column, nearest.length - 1)];
+      offset = Math.min(selection.offset, target.children.length);
+      break;
+    }
+    case 'insertColumn': {
+      const insertAt = column + 1;
+      const pairs = node.pairs;
+      const activeRow = rows[rowIndex];
+      // 补齐短行的下一格可以复用同一对齐块已有的列，无须移动其他行。
+      if (pairs !== undefined && insertAt === activeRow.length && rows.some((cells) => cells.length > insertAt)) {
+        target = createRow();
+        rows[rowIndex] = [...activeRow, target];
+        break;
+      }
+      if (pairs !== undefined && rows.some((cells) =>
+        cells.length >= insertAt && Math.ceil((cells.length + 1) / 2) > pairs
+      )) {
+        return unchanged;
+      }
+      const inserted = createRow();
+      rows.forEach((cells, index) => {
+        if (cells.length >= insertAt) {
+          rows[index] = [
+            ...cells.slice(0, insertAt),
+            index === rowIndex ? inserted : createRow(),
+            ...cells.slice(insertAt),
+          ];
+        }
+      });
+      target = inserted;
+      break;
+    }
+    case 'deleteColumn': {
+      rows.forEach((cells, index) => {
+        const removed = cells[column];
+        if (!removed) {
+          return;
+        }
+        const next = cells.filter((_, i) => i !== column);
+        if (next.length === 0) {
+          next.push(createRow());
+        }
+        const destination = Math.min(column, next.length - 1);
+        const annotations = removed.children.filter(isNumberingControl);
+        if (annotations.length > 0) {
+          const cell = next[destination];
+          next[destination] = {
+            ...cell,
+            children: destination === column ? [...annotations, ...cell.children] : [...cell.children, ...annotations],
+          };
+        }
+        rows[index] = next;
+      });
+      target = rows[rowIndex][Math.min(column, rows[rowIndex].length - 1)];
+      offset = Math.min(selection.offset, target.children.length);
+      break;
+    }
+    default:
+      return unchanged;
+  }
+  const replacement: FormulaMultilineNode = { ...node, rows, rowGaps, rowSeparators };
+  const nextDoc = updateRow(doc, parent.row.id, (row) => ({
+    ...row,
+    children: row.children.map((item, index) => index === parent.index ? replacement : item),
+  }));
+  return { doc: nextDoc, selection: { rowId: target.id, offset }, changed: true };
+}
+
+function isNumberingBlock(node: FormulaNode): node is FormulaMultilineNode {
+  return node.type === 'multiline' && isNumberingEnv(node.env);
+}
+
+function canReplaceWith(doc: FormulaDoc, row: FormulaRow, start: number, end: number, inserted: FormulaNode[]): boolean {
+  if (inserted.length === 0) {
+    return true;
+  }
+  const next = [...row.children.slice(0, start), ...inserted, ...row.children.slice(end)];
+  if (next.some(isNumberingBlock)) {
+    return row === doc.root && next.length === 1;
+  }
+  if (row !== doc.root && inserted.some((node) => node.type === 'cr')) {
+    const owner = findRowEntry(doc.root, row.id)?.parent?.node;
+    if ((owner && isNumberingBlock(owner)) || inserted.some((node) => node.type === 'cr' && node.command === 'newline')) {
+      return false;
+    }
+  }
+  if (!next.some(isNumberingControl)) {
+    return true;
+  }
+  const tagCount = next.filter((node) => node.type === 'formulaTag').length;
+  if (row === doc.root) {
+    return tagCount <= 1 && !next.some((node) => node.type === 'cr' || node.type === 'numberSuppression');
+  }
+  const parent = findRowEntry(doc.root, row.id)?.parent?.node;
+  if (!parent || !isNumberingBlock(parent) || next.some((node) => node.type === 'cr')) {
+    return false;
+  }
+  const cells = parent.rows.find((items) => items.includes(row));
+  return tagCount + (cells ?? []).reduce((count, cell) =>
+    count + (cell === row ? 0 : cell.children.filter((node) => node.type === 'formulaTag').length), 0
+  ) <= 1;
+}
+
 export function closeDelimiterAtCaret(
   doc: FormulaDoc,
   selection: FormulaSelection,
@@ -433,7 +656,9 @@ function moveHorizontally(
     return caret;
   }
   const sibling = entry.row.children[caret.offset - Number(direction === -1)];
-  const siblingSlots = editableCommandRows(doc, entry.row, sibling);
+  const siblingSlots = sibling && (sibling.type === 'formulaTag' || isNumberingBlock(sibling))
+    ? getChildRows(sibling)
+    : editableCommandRows(doc, entry.row, sibling);
   const inside = direction === 1 ? siblingSlots?.[0]?.row : siblingSlots?.at(-1)?.row;
   if (inside) return { rowId: inside.id, offset: direction === 1 ? 0 : inside.children.length };
   const offset = caret.offset + direction;
@@ -564,7 +789,14 @@ export function moveNextPlaceholderTarget(doc: FormulaDoc, selection: FormulaCar
       }
     }
     // 多行对齐/子栈内 Tab 按行主序移到下一单元格，末单元格移出（matrix 同口径）。
+    if (node.type === 'formulaTag') {
+      return { rowId: row.id, offset: index + 1 };
+    }
     if (node.type === 'multiline') {
+      const tag = entry?.row.children.slice(caret.offset).find((item) => item.type === 'formulaTag');
+      if (tag) {
+        return { rowId: tag.content.id, offset: 0 };
+      }
       const flat = node.rows.flat();
       const position = flat.findIndex((cell) => cell.id === caret.rowId);
       if (position >= 0) {
@@ -593,7 +825,8 @@ export function moveNextPlaceholderTarget(doc: FormulaDoc, selection: FormulaCar
       return { rowId: row.id, offset: index + 1 };
     }
   }
-  return findAdjacentPlaceholder(doc, selection, true);
+  const tag = entry?.row.children.slice(caret.offset).find((item) => item.type === 'formulaTag');
+  return tag ? { rowId: tag.content.id, offset: 0 } : findAdjacentPlaceholder(doc, selection, true);
 }
 
 export function movePreviousPlaceholderTarget(doc: FormulaDoc, selection: FormulaCaretSelection): FormulaCaretSelection | null {

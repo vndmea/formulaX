@@ -1,7 +1,8 @@
+import { isNumberingControl } from '../kernel/multiline-env';
 import type { FormulaNode } from '../kernel/types';
 
 export function isRowTransparent(node: FormulaNode): boolean {
-  return node.type === 'declaration' || node.type === 'breakControl';
+  return node.type === 'declaration' || node.type === 'breakControl' || isNumberingControl(node);
 }
 
 export function rowBreakControls(nodes: readonly FormulaNode[]): {
@@ -16,6 +17,7 @@ export function rowBreakControls(nodes: readonly FormulaNode[]): {
   let forbidden = false;
   let nonBreakingSpace = false;
   for (const [index, node] of nodes.entries()) {
+    if (isNumberingControl(node)) continue;
     switch (node.type) {
       case 'breakControl':
         requested ||= node.command === 'allowbreak';

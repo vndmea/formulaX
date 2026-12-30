@@ -145,7 +145,7 @@ describe('phase 3: matrix environments', () => {
   it('reports environment diagnostics at pinned positions', () => {
     expect(mustFail('\\begin{matrix}a')).toMatchObject({ type: 'unclosed-environment', position: 15 });
     expect(mustFail('\\begin{matrix}a\\end{pmatrix}')).toMatchObject({ type: 'mismatched-environment', position: 15 });
-    expect(mustFail('\\begin{align}x\\end{align}')).toMatchObject({ type: 'unsupported-command', position: 0 });
+    expect(mustFail('\\begin{unsupported}x\\end{unsupported}')).toMatchObject({ type: 'unsupported-command', position: 0 });
   });
 
   it('saves documents whose matrix cells are empty (cells are not required)', () => {

@@ -372,7 +372,10 @@ export type MultilineEnv =
   | 'gather'
   | 'gather*'
   | 'gathered'
-  | 'split';
+  | 'split'
+  | NumberingEnv;
+
+export type NumberingEnv = 'align' | 'align*' | 'alignat' | 'alignat*' | 'equation' | 'equation*';
 
 /**
  * 多行对齐节点（5-P9）：rows 为行序列，行 = 对齐单元格序列（`&` 切换对齐单元，
@@ -387,6 +390,12 @@ export interface FormulaMultilineNode {
   rows: FormulaRow[][];
   /** alignedat 取参 {n}（正整数列对数）；仅 alignedat 环境存在该字段。 */
   pairs?: number;
+  /** Declared column-pair spelling in alignat and alignat*. */
+  pairsSource?: string;
+  /** Additional gap on each internal row boundary, including its source unit. */
+  rowGaps?: (string | null)[];
+  /** Source-only final row separator, optionally followed by a size. */
+  trailingBreak?: { gap?: string };
   /** 行分隔符拼写（\cr 语义同 \\，保拼写——宏批 D7；矩阵同构口径）。仅含 \cr 时存储。 */
   rowSeparators?: MatrixRowSeparator[];
   /** 行距缩放（\arraystretch 值 × 族基准 0.25em）；缺省 = 1（布局 ?? 1）。 */
@@ -407,6 +416,20 @@ export interface FormulaSubstackNode {
 export interface FormulaCrNode {
   type: 'cr';
   id: FormulaNodeId;
+  command?: 'newline';
+}
+
+export interface FormulaTagNode {
+  type: 'formulaTag';
+  id: FormulaNodeId;
+  starred: boolean;
+  content: FormulaRow;
+}
+
+export interface FormulaNumberSuppressionNode {
+  type: 'numberSuppression';
+  id: FormulaNodeId;
+  command: 'nonumber' | 'notag';
 }
 
 /**
@@ -500,7 +523,9 @@ export type FormulaNode =
   | FormulaPmbNode
   | FormulaMultilineNode
   | FormulaSubstackNode
-  | FormulaCrNode;
+  | FormulaCrNode
+  | FormulaTagNode
+  | FormulaNumberSuppressionNode;
 
 export type FormulaRowRole =
   | 'root'
@@ -525,7 +550,9 @@ export type FormulaStructure =
   | { type: 'function'; name: string }
   | { type: 'symbol'; command: string }
   | { type: 'operator'; command: FormulaOperatorCommand }
-  | { type: 'matrix'; env: FormulaMatrixEnv; rows: number; columns: number };
+  | { type: 'matrix'; env: FormulaMatrixEnv; rows: number; columns: number }
+  | { type: 'multilineEdit'; action: 'insertRow' | 'deleteRow' | 'insertColumn' | 'deleteColumn' }
+  | { type: 'formulaTag'; starred?: boolean };
 
 export interface FormulaCaretSelection {
   rowId: FormulaNodeId;

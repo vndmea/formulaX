@@ -14,11 +14,26 @@
  * - 语境：gather/gather*、split 仅公式顶层合法；余者任意处。
  */
 
-import type { MultilineEnv } from './types';
+import type { FormulaNode, MultilineEnv, NumberingEnv } from './types';
 
 /** 全部多行对齐环境（6）。 */
+const NUMBERING_ENVS = ['align', 'align*', 'alignat', 'alignat*', 'equation', 'equation*'] as const;
+const NUMBERING_ENV_SET: ReadonlySet<MultilineEnv> = new Set(NUMBERING_ENVS);
+
+export function isNumberingEnv(env: MultilineEnv): env is NumberingEnv {
+  return NUMBERING_ENV_SET.has(env);
+}
+
+export function isNumberingControl(node: FormulaNode): boolean {
+  return node.type === 'formulaTag' || node.type === 'numberSuppression';
+}
+
+export function isEquationEnv(env: MultilineEnv): boolean {
+  return env === 'equation' || env === 'equation*';
+}
+
 export const MULTILINE_ENVS: readonly MultilineEnv[] = [
-  'aligned', 'alignedat', 'gather', 'gather*', 'gathered', 'split',
+  'aligned', 'alignedat', 'gather', 'gather*', 'gathered', 'split', ...NUMBERING_ENVS,
 ];
 
 export function isMultilineEnv(env: string): env is MultilineEnv {
@@ -29,19 +44,19 @@ const TOP_LEVEL_ONLY: ReadonlySet<MultilineEnv> = new Set<MultilineEnv>(['gather
 
 /** 仅公式顶层合法（KaTeX validateAmsEnvironmentContext display 口径）：gather/gather*、split。 */
 export function isTopLevelOnlyEnv(env: MultilineEnv): boolean {
-  return TOP_LEVEL_ONLY.has(env);
+  return TOP_LEVEL_ONLY.has(env) || isNumberingEnv(env);
 }
 
 const CENTERED_ENVS: ReadonlySet<MultilineEnv> = new Set<MultilineEnv>(['gather', 'gather*', 'gathered']);
 
 /** 单列居中（无对齐点 `&`）：gather/gather*、gathered。 */
 export function isCenteredEnv(env: MultilineEnv): boolean {
-  return CENTERED_ENVS.has(env);
+  return CENTERED_ENVS.has(env) || isEquationEnv(env);
 }
 
 /** alignedat：带必选取参 {n}（正整数列对数），列数 = 2×n。 */
 export function isPairsArgEnv(env: MultilineEnv): boolean {
-  return env === 'alignedat';
+  return env === 'alignedat' || env === 'alignat' || env === 'alignat*';
 }
 
 /** AMS 多行族行距 0.25em（= KaTeX gap 公式 0.16 + arraystretch−1 + 0.09×(jot=0.3) 实测口径）。 */

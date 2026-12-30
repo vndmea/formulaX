@@ -93,6 +93,9 @@ function appendBox(
   const group = document.createElementNS(SVG_NAMESPACE, 'g');
   group.setAttribute('data-fx-box', box.kind);
   group.setAttribute('data-fx-node-id', box.nodeId);
+  if (box.kind === 'equationNumber') {
+    group.setAttribute('data-fx-role', 'equation-number');
+  }
   group.setAttribute('transform', 'translate(' + (box.x - parentX) + ', ' + (box.y - parentY) + ')');
   if (box.boxCommand !== undefined) group.setAttribute('data-fx-command', box.boxCommand);
   if (box.hiddenContent) return group;

@@ -1,6 +1,7 @@
 import { getTextAccent } from './accents';
 import { boxBodyMode } from './box';
 import { updateCdRows } from './cd';
+import { isNumberingControl, isNumberingEnv } from './multiline-env';
 import { getChildRows, isLiteralPrime, slotRequired } from './nodes';
 import type {
   FormulaCaretSelection,
@@ -51,12 +52,25 @@ function* visitEmptySlots(doc: FormulaDoc): Generator<FormulaRowEntry> {
 
 export function collectRequiredEmptyRows(doc: FormulaDoc): FormulaRow[] {
   const slots: FormulaRow[] = [];
-  for (const { row, parent } of visitEmptySlots(doc)) {
-    // An explicitly braced group may be empty. Required arguments of commands still need content.
+  for (const { row, role, parent } of visitRows(doc.root)) {
     const node = parent?.node;
+    if (node?.type === 'formulaTag') {
+      if (!row.children.some((child) => child.type === 'symbol' && child.value.trim() !== '')) slots.push(row);
+      continue;
+    }
+    if (node?.type === 'multiline' && isNumberingEnv(node.env)) {
+      const cells = node.rows.find((current) => current[0] === row);
+      if (cells?.every((cell) => cell.children.every(isNumberingControl))) slots.push(row);
+      continue;
+    }
+
+    // An explicitly braced group may be empty. Required arguments of commands still need content.
     const emptyAccent = node?.type === 'accent' && getTextAccent(node.command);
     const emptyPrimeBase = node?.type === 'scripts' && node.base === row && isLiteralPrime(node.sup?.children[0]);
-    if (node?.type !== 'group' && node?.type !== 'box' && !emptyAccent && !emptyPrimeBase) slots.push(row);
+    if (slotRequired(role) && row.children.length === 0
+      && node?.type !== 'group' && node?.type !== 'box' && !emptyAccent && !emptyPrimeBase) {
+      slots.push(row);
+    }
   }
   return slots;
 }
@@ -78,10 +92,14 @@ export function clampSelection(doc: FormulaDoc, selection: FormulaCaretSelection
   return { rowId: row.id, offset };
 }
 
-export interface FormulaRange {
+interface FormulaRowRange {
   row: FormulaRow;
   start: number;
   end: number;
+}
+
+export interface FormulaRange extends FormulaRowRange {
+  followingCells?: FormulaRowRange[];
 }
 
 function pathToRow(doc: FormulaDoc, point: FormulaCaretSelection): FormulaRowEntry[] {
@@ -112,6 +130,30 @@ export function getSelectionRange(doc: FormulaDoc, selection: FormulaSelection):
   const headParent = headPath[depth]?.parent;
   const anchorStart = anchorParent?.index ?? selection.anchor.offset;
   const headStart = headParent?.index ?? selection.offset;
+  const block = anchorParent?.node;
+  if (block?.type === 'multiline' && block === headParent?.node && isNumberingEnv(block.env)) {
+    const cells = block.rows.flat();
+    const anchorCell = cells.indexOf(anchorPath[depth].row);
+    const headCell = cells.indexOf(headPath[depth].row);
+    const forward = anchorCell < headCell;
+    const first = forward ? anchorCell : headCell;
+    const last = forward ? headCell : anchorCell;
+    // 嵌套槽端点扩到所在单元格内的结构边界。
+    const firstOffset = forward ? selection.anchor.offset : selection.offset;
+    const lastOffset = forward ? selection.offset : selection.anchor.offset;
+    const firstInner = (forward ? anchorPath : headPath)[depth + 1]?.parent;
+    const lastInner = (forward ? headPath : anchorPath)[depth + 1]?.parent;
+    return {
+      row: cells[first],
+      start: firstInner?.index ?? firstOffset,
+      end: cells[first].children.length,
+      followingCells: cells.slice(first + 1, last + 1).map((row, index) => ({
+        row,
+        start: 0,
+        end: first + 1 + index === last ? (lastInner ? lastInner.index + 1 : lastOffset) : row.children.length,
+      })),
+    };
+  }
   return {
     row: common.row,
     start: Math.min(anchorStart, headStart),
@@ -148,9 +190,13 @@ export function textBoxSelectionScope(doc: FormulaDoc, selection: FormulaSelecti
   return scope;
 }
 
-export function textSelectionMode(doc: FormulaDoc, selection: FormulaSelection): 'text' | 'colorBox' | 'operatorName' | undefined {
+export function textSelectionMode(
+  doc: FormulaDoc,
+  selection: FormulaSelection,
+): 'text' | 'colorBox' | 'operatorName' | 'formulaTag' | undefined {
   const entry = selectionRowOwner(doc, selection);
   const parentType = entry?.parent?.node.type;
+  if (parentType === 'formulaTag' && entry?.role === 'content') return 'formulaTag';
   if (parentType === 'text' && entry?.role === 'content') return 'text';
   if (parentType === 'colorBox' && entry?.role === 'body') return 'colorBox';
   const node = entry?.parent?.node;

@@ -393,3 +393,115 @@ describe('EDITOR-001/002 DOM acceptance', () => {
     expect(added).toEqual([]);
   });
 });
+
+describe('T7-A structural editing', () => {
+  it('edits rows and columns through the mounted editor and keeps the terminal separator', () => {
+    const el = makeEl();
+    const editor = mount(el);
+    const input = getInput(el);
+    const original = '\\begin{alignat}{0002}a&=b\\\\\\end{alignat}';
+    try {
+      expect(editor.loadLatex(original)).toEqual({ ok: true });
+      const root = editor.getSelection();
+      pressKey(input, 'ArrowLeft');
+      expect(editor.getSelection()?.rowId).not.toBe(root?.rowId);
+      const previousCell = editor.getSelection();
+      pressKey(input, 'Enter');
+      expect(editor.save()).toMatchObject({ ok: false, reason: 'incomplete' });
+      pressKey(input, 'ArrowRight');
+      typeChars(input, 'c');
+      expect(editor.getLatex()).toBe('\\begin{alignat}{0002}a&=b\\\\&c\\\\\\end{alignat}');
+      pressKey(input, 'ArrowUp');
+      expect(editor.getSelection()?.rowId).toBe(previousCell?.rowId);
+      typeChars(input, '&');
+      typeChars(input, 'd');
+      expect(editor.getLatex()).toBe('\\begin{alignat}{0002}a&=b&d\\\\&c&\\\\\\end{alignat}');
+      pressKey(input, 'Delete', { altKey: true });
+      expect(editor.getLatex()).toBe('\\begin{alignat}{0002}a&=b\\\\&c\\\\\\end{alignat}');
+      pressKey(input, 'z', { ctrlKey: true });
+      expect(editor.getLatex()).toContain('&d');
+      pressKey(input, 'ArrowDown');
+      pressKey(input, 'Backspace', { altKey: true });
+      const saved = editor.save();
+      expect(saved).toEqual({ ok: true, latex: '\\begin{alignat}{0002}a&=b&d\\\\\\end{alignat}' });
+      if (saved.ok) {
+        expect(editor.loadLatex(saved.latex)).toEqual({ ok: true });
+        expect(editor.save()).toEqual(saved);
+      }
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it('applies body typing rules in both cross-label directions and preserves literal tag input', () => {
+    const el = makeEl();
+    const editor = mount(el);
+    const input = getInput(el);
+    const source = 'x\\tag*{AB}';
+    try {
+      for (const reverse of [false, true]) {
+        for (const character of ['＋', 'y']) {
+          expect(editor.loadLatex(source)).toEqual({ ok: true });
+          const steps = reverse ? 2 : 4;
+          for (let step = 0; step < steps; step += 1) pressKey(input, 'ArrowLeft');
+          const direction = reverse ? 'ArrowLeft' : 'ArrowRight';
+          pressKey(input, direction, { shiftKey: true });
+          pressKey(input, direction, { shiftKey: true });
+          const selection = editor.getSelection();
+          expect(selection?.anchor?.rowId).not.toBe(selection?.rowId);
+
+          typeChars(input, character);
+          const edited = character === '＋' ? 'x+' : 'xy';
+          expect(editor.save()).toEqual({ ok: true, latex: edited });
+          pressKey(input, 'z', { ctrlKey: true });
+          expect(editor.getSelection()).toEqual(selection);
+          expect(editor.save()).toEqual({ ok: true, latex: source });
+          expect(editor.loadLatex(edited)).toEqual({ ok: true });
+          expect(editor.save()).toEqual({ ok: true, latex: edited });
+        }
+      }
+
+      expect(editor.loadLatex(source)).toEqual({ ok: true });
+      pressKey(input, 'ArrowLeft');
+      pressKey(input, 'ArrowLeft', { shiftKey: true });
+      const inTag = editor.getSelection();
+      typeChars(input, '＋');
+      expect(editor.getSelection()).toEqual(inTag);
+      expect(editor.save()).toEqual({ ok: true, latex: source });
+      typeChars(input, '(');
+      expect(editor.save()).toEqual({ ok: true, latex: 'x\\tag*{A(}' });
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it('edits a text label with composition, punctuation and undo, then preserves the edited text on reopen', () => {
+    const el = makeEl();
+    const editor = mount(el);
+    const input = getInput(el);
+    const original = 'x\\tag*{A  B}';
+    try {
+      expect(editor.loadLatex(original)).toEqual({ ok: true });
+      pressKey(input, 'ArrowLeft');
+      const tagCaret = editor.getSelection();
+      typeChars(input, '(');
+      input.dispatchEvent(new CompositionEvent('compositionstart'));
+      input.dispatchEvent(new CompositionEvent('compositionend', { data: '中' }));
+      typeChars(input, '中');
+      typeChars(input, ')');
+      const saved = editor.save();
+      expect(saved).toEqual({ ok: true, latex: 'x\\tag*{A  B(中)}' });
+      expect([...el.querySelectorAll('svg text')].map((entry) => entry.textContent).join('')).toContain('A  B(中)');
+      pressKey(input, 'Tab');
+      expect(editor.getSelection()?.rowId).not.toBe(tagCaret?.rowId);
+      pressKey(input, 'z', { ctrlKey: true });
+      expect(editor.getLatex()).toBe('x\\tag*{A  B(中}');
+      if (saved.ok) {
+        expect(editor.loadLatex(saved.latex)).toEqual({ ok: true });
+        expect(editor.save()).toEqual(saved);
+      }
+    } finally {
+      editor.destroy();
+    }
+  });
+});

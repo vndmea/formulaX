@@ -282,7 +282,7 @@ describe('phase-three DOM acceptance', () => {
       expect(mismatched.diagnostics[0]).toMatchObject({ type: 'mismatched-environment', position: 15 });
     }
 
-    const unknown = renderFormula('\\begin{align}x\\end{align}', { document, metrics });
+    const unknown = renderFormula('\\begin{unsupported}x\\end{unsupported}', { document, metrics });
     expect(unknown.ok).toBe(false);
     if (!unknown.ok) {
       expect(unknown.diagnostics[0]).toMatchObject({ type: 'unsupported-command', position: 0 });

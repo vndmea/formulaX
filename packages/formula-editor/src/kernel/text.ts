@@ -197,3 +197,8 @@ export function foldTextAtoms<T extends FormulaNode>(nodes: readonly T[], keepEd
   if (keepEdges && pendingSpace) result.push(pendingSpace);
   return result;
 }
+
+/** Formula labels preserve their text and support escaped TeX punctuation. */
+export function isFormulaTagCharacter(value: string): boolean {
+  return isTextCharacter(value) || /^(?:\p{Script=Han}|[{}%#$&_\\])$/u.test(value);
+}

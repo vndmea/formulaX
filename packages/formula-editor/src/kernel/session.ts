@@ -22,6 +22,7 @@ import { getChildRows, isOperatorNameCharacter } from './nodes';
 import {
   clampSelection,
   collectRequiredEmptyRows,
+  findRowEntry,
   getInitialSelection,
   getSelectionRange,
   samePoint,
@@ -30,6 +31,8 @@ import {
   isActuarialTextSelection,
   textBoxSelectionScope,
 } from './selection';
+import { isFormulaTagCharacter } from './text';
+import { isNumberingControl, isNumberingEnv } from './multiline-env';
 import type {
   FormulaCaretSelection,
   FormulaCommandResult,
@@ -125,7 +128,8 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
   function moveHorizontal(direction: 'left' | 'right', extend: boolean): void {
     const range = extend ? null : getSelectionRange(doc, selection);
     if (range) {
-      moveCaret({ rowId: range.row.id, offset: direction === 'left' ? range.start : range.end }, false);
+      const edge = direction === 'right' ? range.followingCells?.at(-1) ?? range : range;
+      moveCaret({ rowId: edge.row.id, offset: direction === 'left' ? edge.start : edge.end }, false);
       return;
     }
     const move = direction === 'left' ? moveCaretLeft : moveCaretRight;
@@ -230,9 +234,24 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       if (!range) {
         return { ok: false, reason: 'empty' };
       }
-      const slice: FormulaRow = { ...range.row, children: range.row.children.slice(range.start, range.end) };
-      if (textSelectionMode(doc, selection) === 'text') {
+      const mode = textSelectionMode(doc, selection);
+      const owner = findRowEntry(doc.root, range.row.id)?.parent?.node;
+      const children = [range, ...(range.followingCells ?? [])].flatMap(({ row, start, end }) =>
+        row.children.slice(start, end)
+      );
+      if (mode === 'formulaTag') {
+        return { ok: true, latex: children.map((child) => child.type === 'symbol' ? child.value : '').join('') };
+      }
+      const inNumberedCell = owner?.type === 'multiline' && isNumberingEnv(owner.env);
+      const slice: FormulaRow = {
+        ...range.row,
+        children: inNumberedCell ? children.filter((child) => !isNumberingControl(child)) : children,
+      };
+      if (mode === 'text') {
         return { ok: true, latex: serializeTextRow(slice, true) };
+      }
+      if (range.followingCells && slice.children.length === 0) {
+        return { ok: false, reason: 'empty' };
       }
       // 片段里悬空的 `\middle` 补空定界符包裹，保证同编辑器（及外部）粘贴可解析。
       const root = hasOrphanMiddle(slice) ? wrapOrphanMiddleRow(slice) : slice;
@@ -240,6 +259,25 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
     },
     pasteLatex(source) {
       const mode = textSelectionMode(doc, selection);
+      if (mode === 'formulaTag') {
+        if (!source) return { ok: true };
+        let position = 0;
+        for (const character of source) {
+          if (!isFormulaTagCharacter(character)) {
+            return {
+              ok: false,
+              diagnostics: [{
+                type: 'invalid-character',
+                position,
+                message: 'cannot paste this content in a formula label',
+              }],
+            };
+          }
+          position += character.length;
+        }
+        applyCommand(insertTextAtSelection(doc, selection, source), selection.anchor ? 'structure' : 'insert');
+        return { ok: true };
+      }
       if (mode === 'operatorName') {
         const invalid = Array.from(source).findIndex((character) => !isOperatorNameCharacter(character));
         if (invalid !== -1) {
@@ -259,8 +297,8 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
         return { ok: true };
       }
       if (mode === 'text' || mode === 'colorBox') {
-      const parsed = parseTextFragment(source, mode === 'colorBox', isActuarialTextSelection(doc, selection),
-        textBoxSelectionScope(doc, selection));
+        const parsed = parseTextFragment(source, mode === 'colorBox', isActuarialTextSelection(doc, selection),
+          textBoxSelectionScope(doc, selection));
         if (!parsed.ok) return parsed;
         const nodes = parsed.row.children;
         if (nodes.length === 0) return { ok: true };
@@ -280,8 +318,11 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
           type: 'duplicate-script', position: source.search(/\S/), message: 'the base already has a superscript',
         }] };
       }
-      applyCommand(result, 'structure');
-      return { ok: true };
+      return applyCommand(result, 'structure')
+        ? { ok: true }
+        : { ok: false, diagnostics: [{
+          type: 'invalid-character', position: 0, message: 'this structure cannot be pasted here',
+        }] };
     },
     undo() {
       const entry = history.popUndo();

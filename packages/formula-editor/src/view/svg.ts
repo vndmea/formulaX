@@ -1,3 +1,4 @@
+import { isNumberingControl } from '../kernel/multiline-env';
 import { getSelectionRange } from '../kernel/selection';
 import type { FormulaCaretSelection, FormulaDoc, FormulaSelection } from '../kernel/types';
 import { DEFAULT_FONT_SIZE, layoutFormula } from '../layout/layout';
@@ -85,23 +86,29 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
       }
     }
     if (range) {
-      const selected = row ? modelItems(row).slice(range.start, range.end) : [];
-      for (const [index, item] of selected.entries()) {
-        const rect = document.createElementNS(SVG_NAMESPACE, 'rect');
-        const offset = range.start + index;
-        const invisible = isInvisibleItem(item);
-        const line = invisible && row === layout.root
-          ? layout.lines.find((candidate) => offset >= candidate.start && offset < candidate.end) : undefined;
-        const spacingY = line?.y ?? row?.y ?? item.y;
-        const spacingHeight = line?.height ?? row?.height ?? item.height;
-        const ink = geometry.overflowBoxes.get(item);
-        rect.setAttribute('x', String(ink?.left ?? boxBounds(item, 0, rowMap).left));
-        rect.setAttribute('y', String(ink?.top ?? (invisible ? spacingY : item.y)));
-        rect.setAttribute('width', String(ink ? ink.right - ink.left : (invisible ? Math.abs(item.width) || 1 : item.width)));
-        rect.setAttribute('height', String(ink ? ink.bottom - ink.top : (invisible ? spacingHeight : item.height)));
-        rect.setAttribute('fill', 'rgba(37, 99, 235, 0.18)');
-        rect.setAttribute('data-fx-role', 'selection');
-        highlights.appendChild(rect);
+      for (const part of [range, ...(range.followingCells ?? [])]) {
+        const selectedRow = geometry.rows.get(part.row.id);
+        if (!selectedRow) continue;
+        const selectedRowMap = geometry.rowMaps.get(part.row.id);
+        const items = modelItems(selectedRow).slice(part.start, part.end);
+        for (const [index, item] of items.entries()) {
+          const offset = part.start + index;
+          if (range.followingCells && isNumberingControl(part.row.children[offset])) continue;
+          const rect = document.createElementNS(SVG_NAMESPACE, 'rect');
+          const invisible = isInvisibleItem(item);
+          const line = invisible && selectedRow === layout.root
+            ? layout.lines.find((candidate) => offset >= candidate.start && offset < candidate.end) : undefined;
+          const spacingY = line?.y ?? selectedRow.y;
+          const spacingHeight = line?.height ?? selectedRow.height;
+          const ink = geometry.overflowBoxes.get(item);
+          rect.setAttribute('x', String(ink?.left ?? boxBounds(item, 0, selectedRowMap).left));
+          rect.setAttribute('y', String(ink?.top ?? (invisible ? spacingY : item.y)));
+          rect.setAttribute('width', String(ink ? ink.right - ink.left : (invisible ? Math.abs(item.width) || 1 : item.width)));
+          rect.setAttribute('height', String(ink ? ink.bottom - ink.top : (invisible ? spacingHeight : item.height)));
+          rect.setAttribute('fill', 'rgba(37, 99, 235, 0.18)');
+          rect.setAttribute('data-fx-role', 'selection');
+          highlights.appendChild(rect);
+        }
       }
     } else if (row) {
       const lineIndex = row === layout.root ? lineForOffset(layout, selection.offset) : -1;
@@ -308,7 +315,7 @@ function alignmentLineEnd(
   const lastItem = items.at(-1);
   if (lastItem?.kind !== 'multiline') return undefined;
 
-  const cells = lastItem.children ?? [];
+  const cells = lastItem.children?.filter((child) => child.kind === 'row') ?? [];
   const hit = cells.find((cell) => point.y >= cell.y && point.y <= cell.y + cell.height);
   if (!hit) return undefined;
 

@@ -1,5 +1,5 @@
+import { moveCaretLeft, moveCaretRight, replaceSelection } from './kernel/commands';
 import { createKernelSession } from './kernel/session';
-import { moveCaretLeft, moveCaretRight } from './kernel/commands';
 import { findRowEntry, getSelectionRange, textSelectionMode } from './kernel/selection';
 import { serializeFormulaDoc } from './kernel/latex/serialize';
 import type {
@@ -306,6 +306,15 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
       return;
     }
     event.preventDefault();
+    if (cut) {
+      const doc = session.getDoc();
+      const selection = session.getSelection();
+      if (getSelectionRange(doc, selection)?.followingCells &&
+        !replaceSelection(doc, selection, []).changed) {
+        feedback.textContent = 'Cut would leave an alignment row empty.';
+        return;
+      }
+    }
     const result = session.copySelection();
     if (!result.ok) {
       if (result.reason === 'incomplete') {
@@ -329,11 +338,17 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     }
   }
 
+  function editingTag(): boolean {
+    return textSelectionMode(session.getDoc(), session.getSelection()) === 'formulaTag';
+  }
+
   function insertInput(text: string): void {
     feedback.textContent = '';
     const mode = textSelectionMode(session.getDoc(), session.getSelection());
     if (mode !== undefined) {
       commitText(text, true);
+    } else if (text === '&' && session.insertStructure({ type: 'multilineEdit', action: 'insertColumn' })) {
+      return;
     } else if (text === '(' || text === '[') {
       session.insertStructure({ type: 'delimiters', open: text });
     } else if (text === ')' || text === ']') {
@@ -350,7 +365,8 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   }
 
   function commitText(text: string, mergeable: boolean): void {
-    if (!session.insertText(Array.from(text, normalizeMathCharacter).join(''), mergeable)) {
+    const inputText = editingTag() ? text : Array.from(text, normalizeMathCharacter).join('');
+    if (!session.insertText(inputText, mergeable)) {
       feedback.textContent = 'This input contains unsupported characters.';
     }
   }
@@ -360,8 +376,9 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     const selection = session.getSelection();
     const range = extend ? null : getSelectionRange(doc, selection);
     if (range) {
-      const offset = right !== view.isReflected(range.row.id) ? range.end : range.start;
-      session.setCaret(range.row.id, offset);
+      const forward = right !== view.isReflected(range.row.id);
+      const edge = forward ? range.followingCells?.at(-1) ?? range : range;
+      session.setCaret(edge.row.id, forward ? edge.end : edge.start);
       return;
     }
     const diagramTarget = view.moveDiagramHorizontal(selection, right ? 1 : -1);
@@ -423,6 +440,16 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
       keyEvent.preventDefault();
       session.redo();
       return;
+    }
+    if (!mod && !keyEvent.shiftKey) {
+      const action = keyEvent.key === 'Enter' && !keyEvent.altKey ? 'insertRow'
+        : keyEvent.key === 'Backspace' && keyEvent.altKey ? 'deleteRow'
+        : keyEvent.key === 'Delete' && keyEvent.altKey ? 'deleteColumn'
+        : undefined;
+      if (action && session.insertStructure({ type: 'multilineEdit', action })) {
+        keyEvent.preventDefault();
+        return;
+      }
     }
     if (keyEvent.key === 'Backspace' || keyEvent.key === 'Delete') {
       keyEvent.preventDefault();
