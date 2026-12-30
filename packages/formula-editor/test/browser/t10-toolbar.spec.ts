@@ -11,6 +11,16 @@ test('T10 resize preserves focused logical groups, keyboard tabs, and a single s
   await expect(ribbon.locator('[data-fx-toolbar-unit]')).toHaveCount(15);
   await expect(ribbon.locator(popup('more'))).toHaveCount(0);
   await expect(ribbon.locator('.fx-toolbar__quick button')).toHaveCount(12);
+  const keys = await ribbon.locator(':scope > [data-fx-toolbar-unit]').evaluateAll(
+    units => units.map(unit => (unit as HTMLElement).dataset.fxToolbarUnit),
+  );
+  expect(keys.slice(0, 4)).toEqual(['presets', 'g.history', 'symbols', 'p.fractions']);
+  expect(keys.at(-1)).toBe('p.style');
+  const presets = ribbon.getByRole('button', { name: 'Formula presets', exact: true });
+  await expect(presets.locator('.fx-toolbar__button-label')).toHaveText('Presets');
+  await expect(presets.locator('svg text')).toHaveText('f');
+  await expect(presets.locator('.fx-toolbar__chevron')).toBeVisible();
+  await expect(presets).toHaveCSS('display', 'grid');
   await expect(page.locator('.fx-toolbar__measurement')).toHaveAttribute('inert', '');
   await expect(page.locator('.fx-toolbar__panel button')).toHaveCount(0);
 
@@ -33,16 +43,28 @@ test('T10 resize preserves focused logical groups, keyboard tabs, and a single s
 
   await page.setViewportSize({ width: 320, height: 700 });
   await expect(more).toBeVisible();
+  await expect(presets).toBeVisible();
+  await expect(ribbon.locator(action('u.undo'))).toBeVisible();
+  await expect(ribbon.locator(action('u.redo'))).toBeVisible();
+  await expect(ribbon.locator('.fx-toolbar__quick button')).toHaveCount(12);
   await expect.poll(() => ribbon.evaluate((node) => ({
     fits: node.scrollWidth <= node.clientWidth + 1,
     rows: getComputedStyle(node).flexWrap,
   }))).toEqual({ fits: true, rows: 'nowrap' });
+  const original = await page.evaluate(() => window.t10Editor.getLatex());
+  await ribbon.locator(action('s.times')).click();
+  const edited = await page.evaluate(() => window.t10Editor.getLatex());
+  expect(edited).not.toBe(original);
+  await ribbon.locator(action('u.undo')).click();
+  await expect.poll(() => page.evaluate(() => window.t10Editor.getLatex())).toBe(original);
+  await ribbon.locator(action('u.redo')).click();
+  await expect.poll(() => page.evaluate(() => window.t10Editor.getLatex())).toBe(edited);
 });
 
 test('T10 compact toolbar gives presets and symbols layered Escape in one More dialog', async ({ page }) => {
   await page.setViewportSize({ width: 680, height: 740 });
   await page.goto('/t10-toolbar.html');
-  await page.locator('#formula').evaluate((element) => { element.style.width = '105px'; });
+  await page.locator('#formula').evaluate((element) => { element.style.width = '80px'; });
   const more = page.locator(strip).locator(popup('more'));
   await expect(more).toBeVisible();
   await expect(page.locator(strip).locator(popup('presets'))).toHaveCount(0);
@@ -88,6 +110,8 @@ test('T10 quick symbols and lazy dialog insertion use the editor and release pre
   await expect.poll(() => page.evaluate(() => window.t10Editor.getLatex())).toContain('\\beta');
   await expect(symbols).toBeHidden();
   const trigger = ribbon.locator(popup('presets'));
+  await expect(trigger).toHaveAccessibleName('预设公式');
+  await expect(trigger.locator('.fx-toolbar__button-label')).toHaveText('预设');
   await trigger.click();
   const presets = root.getByRole('dialog', { name: '预设公式' });
   await expect(presets.getByRole('button', { name: '勾股定理', exact: true })).toBeVisible();
@@ -110,8 +134,22 @@ test.describe('T10 quick symbols at DPR 2', () => {
     const next = ribbon.getByRole('button', { name: 'Next symbols', exact: true });
     const expand = ribbon.getByRole('button', { name: 'Symbols', exact: true });
     await expect(grid.locator('button')).toHaveCount(12);
-    await expect(previous).toBeDisabled();
+    await expect(previous).toHaveAttribute('disabled', '');
+    await expect(previous).toHaveCSS('cursor', 'default');
+    await expect(previous).toHaveCSS('opacity', '0.5');
+    const appearance = (button: HTMLElement) => {
+      const css = getComputedStyle(button);
+      return [css.backgroundColor, css.borderColor, css.color, css.opacity];
+    };
+    const disabledAppearance = await previous.evaluate(appearance);
+    await previous.hover({ force: true });
+    expect(await previous.evaluate(appearance)).toEqual(disabledAppearance);
+    await page.mouse.move(0, 0);
     await expect(next).toBeEnabled();
+    await expect(previous.locator('span')).toHaveText('▲');
+    await expect(next.locator('span')).toHaveText('▼');
+    await expect(expand.locator('svg path').first()).toHaveAttribute('stroke-width', '1.5');
+    await page.screenshot({ path: testInfo.outputPath('quick-symbols-first-page.png') });
     const gridId = await grid.getAttribute('id');
     if (!gridId) throw new Error('Quick symbol grid has no ID.');
     await expect(previous).toHaveAttribute('aria-controls', gridId);
@@ -132,8 +170,9 @@ test.describe('T10 quick symbols at DPR 2', () => {
     await next.press('Enter');
     await expect(grid.locator(action('s.in'))).toBeVisible();
     await expect(grid.locator('button')).toHaveCount(12);
-    await expect(next).toBeDisabled();
-    await next.press('ArrowDown');
+    await expect(next).toHaveAttribute('disabled', '');
+    await expect(next).toHaveCSS('cursor', 'default');
+    await expect(next).toHaveCSS('opacity', '0.5');
     await expect(expand).toBeFocused();
     await page.screenshot({ path: testInfo.outputPath('quick-symbols-last-page.png') });
 
@@ -151,13 +190,24 @@ test.describe('T10 quick symbols at DPR 2', () => {
     await expect(grid.locator(action('s.times'))).toBeFocused();
     await expect(previous).toBeDisabled();
 
+    const presetsTrigger = ribbon.getByRole('button', { name: 'Formula presets', exact: true });
+    await presetsTrigger.click();
+    await expect(root.getByRole('dialog', { name: 'Formula presets', exact: true })
+      .locator('[data-fx-preset-preview] svg')).toHaveCount(3);
+    await page.screenshot({ path: testInfo.outputPath('toolbar-presets.png') });
+    await page.keyboard.press('Escape');
+
     await page.locator('#formula').evaluate(host => { host.style.width = '760px'; });
     const more = ribbon.getByRole('button', { name: 'More', exact: true });
+    await expect(more).toHaveText('More');
+    await expect(more.locator('svg')).toHaveCount(0);
+    await expect(more.locator('.fx-toolbar__chevron')).toBeVisible();
     await more.click();
     const overflow = root.getByRole('dialog', { name: 'More', exact: true });
     await expect(overflow.getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical');
     await expect(overflow.getByRole('tab', { name: 'Style', exact: true })).toBeVisible();
     await expect(overflow.getByRole('tab', { name: 'Symbols', exact: true })).toHaveCount(0);
+    await expect(overflow.getByRole('tab', { name: 'History', exact: true })).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('toolbar-more-1280-container-760.png') });
   });
 });

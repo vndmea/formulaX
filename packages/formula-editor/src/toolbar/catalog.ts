@@ -157,9 +157,17 @@ templates.push(
 const oldTemplateNames = new Set(templates.map(({ name }) => name));
 const extraOperators = BIG_OPERATORS.filter(({ command }) => !oldTemplateNames.has(command));
 const extraFunctions = FUNCTION_ATOMS.filter(({ name }) => !oldTemplateNames.has(name));
-templates.push(
-  ...extraOperators.map(({ command, glyph }) => latex(command, [command, '算子 ' + command], glyph, '\\' + command)),
+const functionSymbols = [
+  ...functionItems.map(([name, label]) => structure(name, label, name, { type: 'function', name })),
   ...extraFunctions.map(({ name }) => structure(name, [name, '函数 ' + name], name, { type: 'function', name })),
+];
+const functionNames = new Set(functionSymbols.map(({ name }) => name));
+templates.push(
+  ...extraOperators.map(({ command, glyph, limitsMode }) => {
+    const sample = '\\' + command + (limitsMode === 'under' ? '_{i=1}' : '_{i=1}^{n}');
+    return { ...latex(command, [command, '算子 ' + command], glyph, sample), preview: sample };
+  }),
+  ...functionSymbols.filter(({ name }) => !oldTemplateNames.has(name)),
   ...templateExamples.map(([, name, label, glyph, source]) => ({ ...latex(name, label, glyph, source), preview: source })),
 );
 
@@ -302,6 +310,7 @@ const symbolItems: readonly [name: string, label: Text, glyph: string][] = [
 const oldSymbolNames = new Set(symbolItems.map(([name]) => name));
 const newSymbols = extraSymbols.filter(({ command }) => !oldSymbolNames.has(command));
 const symbols = [
+  ...functionSymbols,
   ...symbolItems.map(([command, label, glyph]) => structure(command, label, glyph, { type: 'symbol', command })),
   ...newSymbols.map(({ command, glyph }) => structure(
     commandId(command), ['\\' + command, '符号 \\' + command], glyph, { type: 'symbol', command },
@@ -465,6 +474,7 @@ export function symbolTabs(locale: ToolbarLocale, custom: readonly ToolbarItem[]
     ids: id === 'custom' ? custom.filter((item) => item.kind === 'symbols').map((item) => item.id) : [
       ...extraSymbols.filter((entry) => symbolTab(entry) === id).map(({ command }) => 's.' + commandId(command)),
       ...symbolExamples.filter(([tab]) => tab === id).map(([, name]) => 's.' + name),
+      ...(id === 'basic' ? functionSymbols.map(({ name }) => 's.' + name) : []),
     ],
   }));
 }
@@ -483,7 +493,7 @@ export function fullLayout(locale: ToolbarLocale, custom: readonly ToolbarItem[]
       if (kind === 'tools' && group.id !== 'p.style') continue;
       if (group.id === 'p.style') names = [...names, 'mathbb', 'mathcal'];
       if (group.id === 'p.operators') names = [...names, ...extraOperators.map(({ command }) => command)];
-      if (group.id === 'p.functions') names = [...names, ...extraFunctions.map(({ name }) => name)];
+      if (group.id === 'p.functions') names = names.filter((name) => !functionNames.has(name));
       names = [...names, ...templateExamples.filter(([id]) => id === group.id).map(([, name]) => name)];
       children.push({
         type: 'palette', id: group.id, icon: icon(group.glyph), label,

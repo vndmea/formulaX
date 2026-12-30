@@ -20,6 +20,7 @@ const MESSAGES = {
     name: 'Formula tools',
     reset: 'Reset frequent items',
     presets: 'Formula presets',
+    presetsCaption: 'Presets',
     symbols: 'Symbols',
     previousSymbols: 'Previous symbols',
     nextSymbols: 'Next symbols',
@@ -31,6 +32,7 @@ const MESSAGES = {
     name: '公式工具栏',
     reset: '重置常用项',
     presets: '预设公式',
+    presetsCaption: '预设',
     symbols: '符号',
     previousSymbols: '上一页符号',
     nextSymbols: '下一页符号',
@@ -291,7 +293,7 @@ function renderToolbar(
   let quickPage = 0;
   let units: RibbonUnit[] = [];
   let overflow: RibbonUnit[] = [];
-  let fit: ToolbarFit = { count: 0, presets: false, symbols: 'more', more: true };
+  let fit: ToolbarFit = { count: 0, presets: false, history: false, symbols: 'more', more: true };
   let measureFrame: number | undefined;
   let measurementsKey: string | undefined;
   let resizeObserver: ResizeObserver | undefined;
@@ -632,9 +634,21 @@ function renderToolbar(
     heading.hidden = true;
     const items = document.createElement('div');
     element.append(heading, items);
-    const glyph = kind === 'presets' ? 'ƒ' : kind === 'symbols' ? '▾' : '⋯';
-    updateButton(trigger, messages[kind], messages[kind], (doc) => {
+    if (kind === 'presets') trigger.button.classList.add('fx-toolbar__button--palette');
+    updateButton(trigger, messages[kind], messages[kind], kind === 'more' ? undefined : (doc) => {
       const svg = doc.createElementNS(SVG_NS, 'svg');
+      if (kind === 'symbols') {
+        svg.setAttribute('viewBox', '0 0 16 16');
+        const bar = doc.createElementNS(SVG_NS, 'path');
+        bar.setAttribute('d', 'M4 5h8');
+        bar.setAttribute('stroke', 'currentColor');
+        bar.setAttribute('stroke-width', '1.5');
+        const triangle = doc.createElementNS(SVG_NS, 'path');
+        triangle.setAttribute('d', 'M4 8h8l-4 5z');
+        triangle.setAttribute('fill', 'currentColor');
+        svg.append(bar, triangle);
+        return svg;
+      }
       const text = doc.createElementNS(SVG_NS, 'text');
       svg.setAttribute('viewBox', '0 0 24 24');
       text.setAttribute('x', '12');
@@ -642,10 +656,10 @@ function renderToolbar(
       text.setAttribute('text-anchor', 'middle');
       text.setAttribute('font-size', '20');
       text.setAttribute('fill', 'currentColor');
-      text.textContent = glyph;
+      text.textContent = 'f';
       svg.append(text);
       return svg;
-    }, messages[kind]);
+    }, kind === 'presets' ? messages.presetsCaption : messages[kind]);
     const panel = { element, trigger, heading, items, special: kind };
     panels.set(key, panel);
     return panel;
@@ -674,8 +688,13 @@ function renderToolbar(
     const next = Math.min(lastQuickPage(snapshot), Math.max(0, quickPage + delta));
     if (quickPage === next) return;
     if (openPanel && !openPanel.element.contains(source.button)) closePanel(false);
+    const wasFocused = document.activeElement === source.button;
     quickPage = next;
     render(snapshot);
+    if (wasFocused && source.button.disabled) {
+      const nextButton = source.button.nextElementSibling ?? source.button.previousElementSibling;
+      focusControl(controlAt(nextButton));
+    }
   }
 
   function symbolGrid(snapshot: ToolbarViewSnapshot, itemById: ReadonlyMap<string, ToolbarViewItem>, seen: Set<string>): HTMLElement {
@@ -745,6 +764,7 @@ function renderToolbar(
         control.button.append(glyph);
       }
       control.available = previous ? quickPage > 0 : quickPage < lastQuickPage(snapshot);
+      control.button.disabled = !control.available;
       control.button.setAttribute('aria-disabled', String(!control.available));
       return control.button;
     });
@@ -822,12 +842,13 @@ function renderToolbar(
       const margins = pixels(style?.marginInlineStart) + pixels(style?.marginInlineEnd);
       return [(cell as HTMLElement).dataset.measure, Math.ceil((cell.getBoundingClientRect().width + margins) * scale)];
     }));
-    const widths = units.filter(({ node }) => !!node).map(({ key }) => sizes.get(key) ?? 0);
+    const widths = units.filter(({ key, node }) => node && key !== 'g.history').map(({ key }) => sizes.get(key) ?? 0);
     const measured = fitToolbar(
-      Math.floor(width * scale), gap, sizes.get('presets') ?? 0, sizes.get('symbols') ?? 0,
+      Math.floor(width * scale), gap, sizes.get('presets') ?? 0, sizes.get('g.history') ?? 0, sizes.get('symbols') ?? 0,
       sizes.get('symbol-button') ?? 0, sizes.get('more') ?? 0, widths,
     );
-    if (measured.count === fit.count && measured.presets === fit.presets && measured.symbols === fit.symbols &&
+    if (measured.count === fit.count && measured.presets === fit.presets && measured.history === fit.history &&
+      measured.symbols === fit.symbols &&
       measured.more === fit.more) return;
     fit = measured;
     render(context.getSnapshot());
@@ -887,6 +908,8 @@ function renderToolbar(
         units.push(unit);
       }
     }
+    const history = tools.find(({ id }) => id === 'g.history');
+    if (history) addNodes([history], 'tools');
     let symbolUnit: RibbonUnit | undefined;
     if (symbols) {
       symbolUnit = ribbonUnit('symbols', 'symbols', messages.symbols, seen);
@@ -898,7 +921,7 @@ function renderToolbar(
       units.push(symbolUnit);
     }
     addNodes(templates, 'templates');
-    addNodes(tools, 'tools');
+    addNodes(tools.filter((node) => node !== history), 'tools');
     const nextMeasurementsKey = units.map(({ key, label }) => key + ':' + label).join('|');
     if (measurementsKey !== nextMeasurementsKey) {
       measurementsKey = nextMeasurementsKey;
@@ -927,6 +950,7 @@ function renderToolbar(
     }
     let count = 0;
     const visibleUnits = units.filter(({ key, node }) => {
+      if (key === 'g.history') return fit.history;
       if (node) return count++ < fit.count;
       return key === 'presets' ? fit.presets : fit.symbols !== 'more';
     });
@@ -1000,7 +1024,7 @@ function renderToolbar(
 
     if (previouslyFocused && previousIndex !== -1 &&
       (document.activeElement === previouslyFocused.button || document.activeElement === document.body)) {
-      if (root.contains(previouslyFocused.button) && visible(previouslyFocused)) {
+      if (root.contains(previouslyFocused.button) && visible(previouslyFocused) && !previouslyFocused.button.disabled) {
         if (previouslyFocused.button !== document.activeElement) focusControl(previouslyFocused);
       } else {
         const current = controlsIn(root);

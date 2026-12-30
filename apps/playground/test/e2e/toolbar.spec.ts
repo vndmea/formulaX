@@ -14,7 +14,8 @@ for (const width of [320, 768, 1280, 1800]) {
     const sequence = await strip.locator(':scope > [data-fx-toolbar-unit]').evaluateAll(
       units => units.map(unit => (unit as HTMLElement).dataset.fxToolbarSection),
     );
-    expect(sequence.slice(0, 2)).toEqual(['presets', 'symbols']);
+    expect(sequence.slice(0, 3)).toEqual(['presets', 'tools', 'symbols']);
+    await expect(strip.locator('.fx-toolbar__quick button')).toHaveCount(12);
 
     if (width <= 768) await expect(more).toBeVisible();
     if (width === 1800) await expect(more).toHaveCount(0);

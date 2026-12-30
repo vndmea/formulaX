@@ -46,6 +46,22 @@ describe('T10 KaTeX catalog coverage', () => {
     const symbols = builtins('en');
     expect(new Set(symbols.map(({ id }) => id)).size).toBe(symbols.length);
     const actionIds = new Set(symbols.map(({ id }) => id));
+    const kindById = new Map(symbols.map(({ id, kind }) => [id, kind]));
+    for (const section of fullLayout('en')) {
+      if (section.id === 'frequent') continue;
+      for (const id of projectedIds([section])) expect(kindById.get(id), id).toBe(section.id);
+    }
+    for (const { name } of FUNCTION_ATOMS) {
+      expect(tabSymbols, name).toContain('s.' + name);
+      expect(actions, name).not.toContain('t.' + name);
+    }
+    expect(tabSymbols).toContain('s.angln');
+    expect(tabSymbols).not.toContain('s.textcircled');
+    expect(actions).toContain('t.textcircled');
+    expect(ids.filter((id) => id.startsWith('u.')).sort()).toEqual([
+      'u.bold', 'u.italic', 'u.mathbb', 'u.mathcal', 'u.mono',
+      'u.redo', 'u.roman', 'u.sans', 'u.undo',
+    ]);
     for (const [key, row] of catalogRows) {
       const [mode, id] = row;
       if (mode === 'excluded' || (mode === 'compatibility' && id === null)) continue;
