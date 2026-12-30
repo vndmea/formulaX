@@ -17,6 +17,17 @@ test('T10 API loading and one-shot failures preserve the formula and can be retr
   await panel.getByRole('button', { name: 'Reload presets' }).click();
   const add = panel.getByRole('button', { name: 'Add preset' });
   await expect(add).toBeEnabled();
+  const edit = panel.getByRole('button', { name: 'Edit Quadratic formula', exact: true });
+  const remove = panel.getByRole('button', { name: 'Delete Quadratic formula', exact: true });
+  await expect(edit).toHaveAttribute('title', 'Edit Quadratic formula');
+  await expect(remove).toHaveAttribute('title', 'Delete Quadratic formula');
+  await expect(edit.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+  await expect(remove.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+  const editBox = await edit.boundingBox();
+  const removeBox = await remove.boundingBox();
+  if (!editBox || !removeBox) throw new Error('Preset card controls are missing.');
+  expect(editBox.x).toBe(removeBox.x);
+  expect(editBox.y + editBox.height).toBeLessThanOrEqual(removeBox.y);
   await expect(panel.getByRole('button', { name: 'Quadratic formula', exact: true })
     .locator('[data-fx-formula-paint]')).toHaveCSS('opacity', '1');
   await page.screenshot({ path: testInfo.outputPath('playground-presets.png') });

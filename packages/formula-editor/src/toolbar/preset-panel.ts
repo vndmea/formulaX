@@ -5,6 +5,11 @@ import type {
   ToolbarPresetViewSnapshot,
 } from './types';
 
+const actionIconPaths = {
+  edit: 'm4 15-1 6 6-1L20 9l-5-5L4 15Zm9-9 5 5',
+  delete: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+};
+
 const labels = {
   en: {
     add: 'Add preset', edit: 'Edit', delete: 'Delete', restore: 'Restore defaults', name: 'Name', latex: 'LaTeX',
@@ -193,6 +198,31 @@ export function createPresetPanel(
       return control;
     }
 
+    function iconButton(
+      action: keyof typeof actionIconPaths, name: string, run: () => void,
+    ): HTMLButtonElement {
+      const label = text[action] + ' ' + name;
+      const control = button(label, run);
+      control.title = label;
+      control.setAttribute('aria-label', label);
+      control.classList.add('fx-preset__icon-button');
+      const namespace = 'http://www.w3.org/2000/svg';
+      const icon = document.createElementNS(namespace, 'svg');
+      icon.setAttribute('viewBox', '0 0 24 24');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.setAttribute('focusable', 'false');
+      const path = document.createElementNS(namespace, 'path');
+      path.setAttribute('d', actionIconPaths[action]);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', 'currentColor');
+      path.setAttribute('stroke-width', '1.8');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      icon.append(path);
+      control.replaceChildren(icon);
+      return control;
+    }
+
     function makeCards(snapshot: ToolbarPresetViewSnapshot): void {
       if (entries === snapshot.entries) return;
       entries = snapshot.entries;
@@ -228,12 +258,13 @@ export function createPresetPanel(
         } catch {
           preview.textContent = text.previewError;
         }
-        const edit = button(text.edit, () => begin({ type: 'edit', ...preset }, 'name'));
-        edit.setAttribute('aria-label', text.edit + ' ' + preset.name);
-        const remove = button(text.delete, () => begin({ type: 'delete', id: preset.id }, 'initial'));
-        remove.setAttribute('aria-label', text.delete + ' ' + preset.name);
+        const edit = iconButton('edit', preset.name, () => begin({ type: 'edit', ...preset }, 'name'));
+        const remove = iconButton('delete', preset.name, () => begin({ type: 'delete', id: preset.id }, 'initial'));
         cards.set(preset.id, { card, edit, remove });
-        row.append(card, edit, remove);
+        const rowActions = document.createElement('div');
+        rowActions.className = 'fx-preset__row-actions';
+        rowActions.append(edit, remove);
+        row.append(card, rowActions);
         list.append(row);
       }
     }

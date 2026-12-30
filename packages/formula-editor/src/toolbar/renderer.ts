@@ -21,6 +21,8 @@ const MESSAGES = {
     reset: 'Reset frequent items',
     presets: 'Formula presets',
     symbols: 'Symbols',
+    previousSymbols: 'Previous symbols',
+    nextSymbols: 'Next symbols',
     more: 'More',
     rejected: 'This action cannot be applied here.',
     failed: 'The formula action failed.',
@@ -30,12 +32,16 @@ const MESSAGES = {
     reset: '重置常用项',
     presets: '预设公式',
     symbols: '符号',
+    previousSymbols: '上一页符号',
+    nextSymbols: '下一页符号',
     more: '更多',
     rejected: '当前选区无法执行此操作。',
     failed: '公式操作失败。',
   },
 };
 
+const QUICK_PAGE_SIZE = 12;
+const QUICK_COLUMNS = 6;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const instanceCounts = new WeakMap<Document, number>();
 const PALETTE_CAPTIONS = new Map([
@@ -282,6 +288,7 @@ function renderToolbar(
   let symbolTabs: ToolbarTabs | undefined;
   let moreSelection = '';
   let symbolSelection = '';
+  let quickPage = 0;
   let units: RibbonUnit[] = [];
   let overflow: RibbonUnit[] = [];
   let fit: ToolbarFit = { count: 0, presets: false, symbols: 'more', more: true };
@@ -330,7 +337,7 @@ function renderToolbar(
   }
 
   function panelScope(): HTMLElement | undefined {
-    if (openPanel?.special === 'more') return symbolTabs?.body ?? moreTabs?.body;
+    if (openPanel?.special === 'more') return moreTabs?.body;
     if (openPanel?.special === 'symbols') return symbolTabs?.body;
     return openPanel?.element;
   }
@@ -625,7 +632,7 @@ function renderToolbar(
     heading.hidden = true;
     const items = document.createElement('div');
     element.append(heading, items);
-    const glyph = kind === 'presets' ? 'ƒ' : kind === 'symbols' ? 'Ω' : '⋯';
+    const glyph = kind === 'presets' ? 'ƒ' : kind === 'symbols' ? '▾' : '⋯';
     updateButton(trigger, messages[kind], messages[kind], (doc) => {
       const svg = doc.createElementNS(SVG_NS, 'svg');
       const text = doc.createElementNS(SVG_NS, 'text');
@@ -658,6 +665,19 @@ function renderToolbar(
     return { key, kind, label, element, node };
   }
 
+  function lastQuickPage(snapshot: ToolbarViewSnapshot): number {
+    return Math.max(0, Math.ceil((snapshot.symbolPicker?.quickIds.length ?? 0) / QUICK_PAGE_SIZE) - 1);
+  }
+
+  function pageQuickSymbols(delta: number, source: Control): void {
+    const snapshot = context.getSnapshot();
+    const next = Math.min(lastQuickPage(snapshot), Math.max(0, quickPage + delta));
+    if (quickPage === next) return;
+    if (openPanel && !openPanel.element.contains(source.button)) closePanel(false);
+    quickPage = next;
+    render(snapshot);
+  }
+
   function symbolGrid(snapshot: ToolbarViewSnapshot, itemById: ReadonlyMap<string, ToolbarViewItem>, seen: Set<string>): HTMLElement {
     const key = 'ribbon:quick';
     seen.add(key);
@@ -665,22 +685,73 @@ function renderToolbar(
     if (!grid) {
       grid = document.createElement('div');
       grid.className = 'fx-toolbar__quick';
+      grid.id = root.id + '-quick-symbols';
       grid.setAttribute('role', 'group');
       grid.setAttribute('aria-label', messages.symbols);
       layoutNodes.set(key, grid);
     }
-    const buttons = (snapshot.symbolPicker?.quickIds ?? []).flatMap((id, index) => {
+    quickPage = Math.min(quickPage, lastQuickPage(snapshot));
+    const start = quickPage * QUICK_PAGE_SIZE;
+    const ids = snapshot.symbolPicker?.quickIds.slice(start, start + QUICK_PAGE_SIZE) ?? [];
+    const buttons = ids.flatMap((id, index) => {
       const item = id ? itemById.get(id) : undefined;
       if (!item) return [];
       const address = key + '/' + id;
       seen.add(address);
       const button = renderItem(item, address);
-      button.style.gridColumn = String(index % 6 + 1);
-      button.style.gridRow = String(Math.floor(index / 6) + 1);
+      button.style.gridColumn = String(index % QUICK_COLUMNS + 1);
+      button.style.gridRow = String(Math.floor(index / QUICK_COLUMNS) + 1);
       return [button];
     });
     orderChildren(grid, buttons);
     return grid;
+  }
+
+  function quickSymbolWindow(
+    snapshot: ToolbarViewSnapshot, itemById: ReadonlyMap<string, ToolbarViewItem>,
+    seen: Set<string>, expand?: HTMLButtonElement,
+  ): HTMLElement {
+    const key = 'ribbon:quick-window';
+    seen.add(key);
+    let box = layoutNodes.get(key);
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'fx-toolbar__quick-window';
+      layoutNodes.set(key, box);
+    }
+    const grid = symbolGrid(snapshot, itemById, seen);
+    const controlsKey = key + '/controls';
+    seen.add(controlsKey);
+    let pager = layoutNodes.get(controlsKey);
+    if (!pager) {
+      pager = document.createElement('div');
+      pager.className = 'fx-toolbar__quick-controls';
+      layoutNodes.set(controlsKey, pager);
+    }
+    const buttons = ([-1, 1] as const).map((direction) => {
+      const address = controlsKey + '/' + direction;
+      const previous = direction < 0;
+      const label = previous ? messages.previousSymbols : messages.nextSymbols;
+      seen.add(address);
+      const control = buttonFor(address, (source) => () => pageQuickSymbols(direction, source));
+      if (!control.label) {
+        control.label = label;
+        control.button.setAttribute('aria-label', label);
+        control.button.setAttribute('aria-controls', grid.id);
+        control.button.title = label;
+        const glyph = document.createElement('span');
+        glyph.setAttribute('aria-hidden', 'true');
+        glyph.textContent = previous ? '▲' : '▼';
+        control.button.append(glyph);
+      }
+      control.available = previous ? quickPage > 0 : quickPage < lastQuickPage(snapshot);
+      control.button.setAttribute('aria-disabled', String(!control.available));
+      return control.button;
+    });
+    if (expand) buttons.push(expand);
+    orderChildren(pager, buttons);
+    orderChildren(box, [grid, pager]);
+    return box;
   }
 
   function renderPresetContent(parent: HTMLElement): void {
@@ -710,7 +781,7 @@ function renderToolbar(
       return [renderItem(item, key)];
     });
     orderChildren(view.body, buttons);
-    const quick = includeQuick ? symbolGrid(snapshot, itemById, seen) : undefined;
+    const quick = includeQuick ? quickSymbolWindow(snapshot, itemById, seen) : undefined;
     orderChildren(parent, quick ? [quick, view.element] : [view.element]);
   }
 
@@ -816,28 +887,31 @@ function renderToolbar(
         units.push(unit);
       }
     }
-    addNodes(templates, 'templates');
     let symbolUnit: RibbonUnit | undefined;
     if (symbols) {
       symbolUnit = ribbonUnit('symbols', 'symbols', messages.symbols, seen);
-      // Keep the full grid on a separate measurement clone even in compact mode.
-      const quick = symbolGrid(snapshot, itemById, seen);
-      orderChildren(symbolUnit.element, fit.symbols === 'grid' ? [quick, symbols.trigger.button] : [symbols.trigger.button]);
-      units.push(symbolUnit);
       symbols.trigger.button.classList.toggle('fx-toolbar__special--compact', fit.symbols === 'grid');
+      const content = fit.symbols === 'grid'
+        ? quickSymbolWindow(snapshot, itemById, seen, symbols.trigger.button)
+        : symbols.trigger.button;
+      orderChildren(symbolUnit.element, [content]);
+      units.push(symbolUnit);
     }
+    addNodes(templates, 'templates');
     addNodes(tools, 'tools');
     const nextMeasurementsKey = units.map(({ key, label }) => key + ':' + label).join('|');
     if (measurementsKey !== nextMeasurementsKey) {
       measurementsKey = nextMeasurementsKey;
       const cells = units.map((unit) => {
-        if (unit !== symbolUnit || !symbols) return measureClone(unit.element, unit.key);
-        const grid = document.createElement('div');
-        grid.className = unit.element.className;
+        if (unit !== symbolUnit || !symbols || fit.symbols === 'grid') return measureClone(unit.element, unit.key);
+        const wrapper = document.createElement('div');
+        wrapper.className = unit.element.className;
+        const quick = measureClone(quickSymbolWindow(snapshot, itemById, seen), '');
         const trigger = measureClone(symbols.trigger.button, '');
         trigger.classList.add('fx-toolbar__special--compact');
-        grid.append(measureClone(layoutNodes.get('ribbon:quick')!, ''), trigger);
-        return measureClone(grid, unit.key);
+        quick.querySelector('.fx-toolbar__quick-controls')!.append(trigger);
+        wrapper.append(quick);
+        return measureClone(wrapper, unit.key);
       });
       if (symbols) {
         const wrapper = document.createElement('div');
@@ -1036,6 +1110,26 @@ function renderToolbar(
       const inPanel = openPanel && openPanel.element.contains(control.button);
       const grid = control.button.closest<HTMLElement>('.fx-toolbar__quick');
       const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+      if (grid && (event.key === 'PageUp' || event.key === 'PageDown')) {
+        event.preventDefault();
+        const { gridColumn, gridRow } = control.button.style;
+        pageQuickSymbols(event.key === 'PageUp' ? -1 : 1, control);
+        const available = controlsIn(grid).filter((entry) => entry.available);
+        const sameSlot = available.find(({ button }) =>
+          button.style.gridColumn === gridColumn && button.style.gridRow === gridRow);
+        focusControl(sameSlot ?? available[0]);
+        return;
+      }
+      const pager = control.button.closest<HTMLElement>('.fx-toolbar__quick-controls');
+      if (pager && vertical) {
+        const buttons = controlsIn(pager);
+        const remaining = event.key === 'ArrowUp'
+          ? buttons.slice(0, buttons.indexOf(control)).reverse()
+          : buttons.slice(buttons.indexOf(control) + 1);
+        event.preventDefault();
+        focusControl(remaining.find((entry) => entry.available));
+        return;
+      }
       if (grid && vertical) {
         event.preventDefault();
         const column = Number(control.button.style.gridColumn);

@@ -79,7 +79,11 @@ describe('toolbar registration and controlled actions', () => {
       'u.undo', 'u.redo', 'u.bold', 'u.italic', 'u.roman', 'u.sans', 'u.mono', 'u.mathbb', 'u.mathcal',
     ]);
     expect(full.ui.getSnapshot().symbolPicker?.quickIds[0]).toBeNull();
-    expect(full.ui.getSnapshot().symbolPicker?.quickIds).toHaveLength(12);
+    const quick = undef.ui.getSnapshot().symbolPicker?.quickIds;
+    expect(quick).toHaveLength(36);
+    expect(new Set(quick).size).toBe(36);
+    expect(quick).not.toContain(null);
+    expect(standard.ui.getSnapshot().symbolPicker?.quickIds).toEqual(quick);
     expect(full.ui.getSnapshot().symbolPicker?.tabs.at(-1)).toMatchObject({ id: 'custom', ids: ['demo.symbol'] });
     expect(full.ui.getSnapshot().symbolPicker?.tabs.flatMap(({ ids }) => ids).sort()).toEqual(children(full.ui, 'symbols').sort());
     expect(full.ui.presets).toBeUndefined();

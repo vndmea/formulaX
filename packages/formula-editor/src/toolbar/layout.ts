@@ -202,6 +202,10 @@ export function resolveToolbar(options: ToolbarOptions): ResolvedToolbar {
   const quickIds = [
     's.times', 's.div', 's.pm', 's.cdot', 's.le', 's.ge',
     's.neq', 's.approx', 's.infty', 's.pi', 's.alpha', 's.rightarrow',
+    's.beta', 's.gamma', 's.delta', 's.theta', 's.lambda', 's.omega',
+    's.partial', 's.nabla', 's.mp', 's.equiv', 's.propto', 's.leftarrow',
+    's.in', 's.notin', 's.subseteq', 's.supseteq', 's.cup', 's.cap',
+    's.emptyset', 's.forall', 's.exists', 's.neg', 's.land', 's.lor',
   ];
   const symbolPicker = options.layout === undefined ? Object.freeze({
     quickIds: Object.freeze(quickIds.map((id) => staticIds.has(id) ? id : null)),

@@ -58,6 +58,11 @@ for (const width of [320, 768, 1280, 1800]) {
     if (width === 1800) await expect(more).toBeHidden();
     const strip = toolbar.locator(':scope > .fx-toolbar__strip');
     await expect(strip).toHaveCSS('flex-wrap', 'nowrap');
+    const sequence = await strip.locator(':scope > [data-fx-toolbar-unit]').evaluateAll(
+      units => units.map(unit => (unit as HTMLElement).dataset.fxToolbarSection),
+    );
+    expect(sequence.slice(0, 2)).toEqual(['presets', 'symbols']);
+
     const fits = await strip.evaluate(element => {
       const visible = Array.from(element.children, child => child.getBoundingClientRect())
         .filter(box => box.width && box.height);

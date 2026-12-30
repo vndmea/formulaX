@@ -109,6 +109,7 @@ export interface ToolbarSymbolTab {
   readonly ids: readonly string[];
 }
 export interface ToolbarSymbolPickerView {
+  /** Quick symbols in blocks of twelve. A null entry leaves its slot empty. */
   readonly quickIds: readonly (string | null)[];
   readonly tabs: readonly ToolbarSymbolTab[];
 }

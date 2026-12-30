@@ -11,6 +11,11 @@ for (const width of [320, 768, 1280, 1800]) {
     const more = strip.getByRole('button', { name: 'More', exact: true });
     await expect(strip.getByRole('button', { name: 'Formula presets', exact: true })).toBeVisible();
     await expect(strip).toHaveCSS('flex-wrap', 'nowrap');
+    const sequence = await strip.locator(':scope > [data-fx-toolbar-unit]').evaluateAll(
+      units => units.map(unit => (unit as HTMLElement).dataset.fxToolbarSection),
+    );
+    expect(sequence.slice(0, 2)).toEqual(['presets', 'symbols']);
+
     if (width <= 768) await expect(more).toBeVisible();
     if (width === 1800) await expect(more).toHaveCount(0);
 

@@ -308,7 +308,7 @@ describe('formula preset panel', () => {
     button(first.element, 'Use current formula').click();
     expect(first.element.querySelector('textarea')?.value).toBe('p+q');
     first.dispose();
-    expect(first.element.querySelectorAll('svg')).toHaveLength(0);
+    expect(first.element.querySelectorAll('[data-fx-preset-preview] svg')).toHaveLength(0);
     const second = panel.mount();
     cleanup.push(second.dispose);
     document.body.append(second.element);

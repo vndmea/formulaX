@@ -26,7 +26,7 @@ export const presetPanelStyle = `
 }
 .fx-toolbar .fx-preset__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px;
   align-items: center;
 }
@@ -40,6 +40,18 @@ export const presetPanelStyle = `
   background: var(--fx-toolbar-button, #fff);
   overflow-wrap: anywhere;
 }
+.fx-toolbar .fx-preset__row-actions {
+  display: grid;
+  gap: 4px;
+}
+.fx-toolbar .fx-preset__icon-button {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+}
+.fx-toolbar .fx-preset__icon-button svg { inline-size: 16px; block-size: 16px; }
 .fx-toolbar .fx-preset__button[aria-disabled="true"] { opacity: .56; cursor: default; }
 .fx-toolbar .fx-preset__button:not([aria-disabled="true"]):hover { background: var(--fx-toolbar-hover, #edf5e7); }
 .fx-toolbar .fx-preset :is(button, input, textarea):focus-visible {

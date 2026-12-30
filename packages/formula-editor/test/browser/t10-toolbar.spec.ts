@@ -97,6 +97,71 @@ test('T10 quick symbols and lazy dialog insertion use the editor and release pre
   await expect(trigger).toBeFocused();
 });
 
+test.describe('T10 quick symbols at DPR 2', () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  test('T10 pages through two symbol rows and opens the full palette with the keyboard', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 760 });
+    await page.goto('/t10-toolbar.html');
+    const root = page.getByRole('toolbar');
+    const ribbon = root.locator('.fx-toolbar__strip').first();
+    const grid = ribbon.locator('.fx-toolbar__quick');
+    const previous = ribbon.getByRole('button', { name: 'Previous symbols', exact: true });
+    const next = ribbon.getByRole('button', { name: 'Next symbols', exact: true });
+    const expand = ribbon.getByRole('button', { name: 'Symbols', exact: true });
+    await expect(grid.locator('button')).toHaveCount(12);
+    await expect(previous).toBeDisabled();
+    await expect(next).toBeEnabled();
+    const gridId = await grid.getAttribute('id');
+    if (!gridId) throw new Error('Quick symbol grid has no ID.');
+    await expect(previous).toHaveAttribute('aria-controls', gridId);
+    await expect(next).toHaveAttribute('aria-controls', gridId);
+    const controls = ribbon.locator('.fx-toolbar__quick-controls');
+    await expect(controls.getByRole('button')).toHaveCount(3);
+    const boxes = await controls.getByRole('button').evaluateAll(buttons =>
+      buttons.map(button => ({ x: button.getBoundingClientRect().x, y: button.getBoundingClientRect().y })));
+    expect(boxes.map(({ x }) => x)).toEqual([boxes[0].x, boxes[0].x, boxes[0].x]);
+    expect(boxes[0].y).toBeLessThan(boxes[1].y);
+    expect(boxes[1].y).toBeLessThan(boxes[2].y);
+
+    await grid.locator(action('s.times')).focus();
+    await page.keyboard.press('PageDown');
+    await expect(grid.locator(action('s.beta'))).toBeFocused();
+    await expect(previous).toBeEnabled();
+    await expect(next).toBeEnabled();
+    await next.press('Enter');
+    await expect(grid.locator(action('s.in'))).toBeVisible();
+    await expect(grid.locator('button')).toHaveCount(12);
+    await expect(next).toBeDisabled();
+    await next.press('ArrowDown');
+    await expect(expand).toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath('quick-symbols-last-page.png') });
+
+    await expand.press('Enter');
+    await expect(expand).toHaveAttribute('aria-expanded', 'true');
+    const panel = root.getByRole('region', { name: 'Symbols', exact: true });
+    await expect(panel.getByRole('tab', { name: 'Basic math' })).toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath('quick-symbols-expanded.png') });
+    await page.keyboard.press('Escape');
+    await expect(expand).toBeFocused();
+    await expect(expand).toHaveAttribute('aria-expanded', 'false');
+    await previous.click();
+    await expect(grid.locator(action('s.beta'))).toBeVisible();
+    await grid.locator(action('s.beta')).press('PageUp');
+    await expect(grid.locator(action('s.times'))).toBeFocused();
+    await expect(previous).toBeDisabled();
+
+    await page.locator('#formula').evaluate(host => { host.style.width = '760px'; });
+    const more = ribbon.getByRole('button', { name: 'More', exact: true });
+    await more.click();
+    const overflow = root.getByRole('dialog', { name: 'More', exact: true });
+    await expect(overflow.getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical');
+    await expect(overflow.getByRole('tab', { name: 'Style', exact: true })).toBeVisible();
+    await expect(overflow.getByRole('tab', { name: 'Symbols', exact: true })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('toolbar-more-1280-container-760.png') });
+  });
+});
+
 test.describe('T10 fractional ribbon widths', () => {
   test.use({ deviceScaleFactor: 2 });
 
