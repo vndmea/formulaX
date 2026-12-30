@@ -1,7 +1,11 @@
+import { BIG_OPERATORS, FUNCTION_ATOMS } from '../kernel/symbols';
 import type { FormulaStructure } from '../kernel/types';
+import { renderFormula } from '../readonly';
+import { commandId, extraSymbols, symbolTab } from './catalog-symbols';
+import { symbolExamples, templateExamples } from './catalog-structure';
 import type {
   ToolbarActionContext, ToolbarActionResult, ToolbarIcon, ToolbarItem, ToolbarItemKind, ToolbarLocale,
-  ToolbarPreset, ToolbarSection,
+  ToolbarPreset, ToolbarSection, ToolbarSymbolTab,
 } from './types';
 
 type Text = readonly [english: string, chinese: string];
@@ -56,6 +60,7 @@ type ItemDefinition = {
   label: Text;
   glyph: string;
   color?: string;
+  preview?: string;
   run: ToolbarItem['run'];
   enabled?: ToolbarItem['enabled'];
 };
@@ -149,6 +154,15 @@ templates.push(
   ...multilineItems.map(([name, label, glyph, source]) => latex(name, label, glyph, source)),
 );
 
+const oldTemplateNames = new Set(templates.map(({ name }) => name));
+const extraOperators = BIG_OPERATORS.filter(({ command }) => !oldTemplateNames.has(command));
+const extraFunctions = FUNCTION_ATOMS.filter(({ name }) => !oldTemplateNames.has(name));
+templates.push(
+  ...extraOperators.map(({ command, glyph }) => latex(command, [command, '算子 ' + command], glyph, '\\' + command)),
+  ...extraFunctions.map(({ name }) => structure(name, [name, '函数 ' + name], name, { type: 'function', name })),
+  ...templateExamples.map(([, name, label, glyph, source]) => ({ ...latex(name, label, glyph, source), preview: source })),
+);
+
 const tools: ItemDefinition[] = [
   { name: 'undo', label: ['Undo', '撤销'], glyph: '↶', enabled: (state) => state.canUndo,
     run: ({ commands }) => applied(commands.undo()) },
@@ -159,6 +173,8 @@ const tools: ItemDefinition[] = [
   wrap('roman', ['Roman', '正体'], 'R', '\\mathrm{'),
   wrap('sans', ['Sans serif', '无衬线'], '𝖲', '\\mathsf{'),
   wrap('mono', ['Monospace', '等宽'], '𝙼', '\\mathtt{'),
+  wrap('mathbb', ['Blackboard bold', '双线体'], 'ℝ', '\\mathbb{'),
+  wrap('mathcal', ['Calligraphic', '花体'], 'ℱ', '\\mathcal{'),
 ];
 
 const sizes = [
@@ -283,9 +299,15 @@ const symbolItems: readonly [name: string, label: Text, glyph: string][] = [
   ["longmapsto", ["Long maps to", "长映射箭头"], "⟼"],
 ];
 
-const symbols = symbolItems.map(([command, label, glyph]) =>
-  structure(command, label, glyph, { type: 'symbol', command }),
-);
+const oldSymbolNames = new Set(symbolItems.map(([name]) => name));
+const newSymbols = extraSymbols.filter(({ command }) => !oldSymbolNames.has(command));
+const symbols = [
+  ...symbolItems.map(([command, label, glyph]) => structure(command, label, glyph, { type: 'symbol', command })),
+  ...newSymbols.map(({ command, glyph }) => structure(
+    commandId(command), ['\\' + command, '符号 \\' + command], glyph, { type: 'symbol', command },
+  )),
+  ...symbolExamples.map(([, name, label, glyph, source]) => latex(name, label, glyph, source)),
+];
 
 export const itemKinds = ['templates', 'symbols', 'tools'] as const;
 const prefixes: Record<ToolbarItemKind, string> = { templates: 't.', symbols: 's.', tools: 'u.' };
@@ -296,10 +318,32 @@ export function builtins(locale: ToolbarLocale): ToolbarItem[] {
     id: prefixes[kind] + definition.name,
     kind,
     label: localize(locale, definition.label),
-    icon: icon(definition.glyph, definition.color),
+    icon: definition.preview !== undefined
+      ? exampleIcon(definition.preview, definition.glyph)
+      : icon(definition.glyph, definition.color),
     enabled: definition.enabled,
     run: definition.run,
   })));
+}
+
+const iconMetrics = {
+  measureText: (value: string, style: { fontSize: number }) => ({
+    width: Array.from(value).length * style.fontSize * 0.55,
+    height: style.fontSize,
+  }),
+};
+
+function exampleIcon(source: string, glyph: string): ToolbarIcon {
+  const fallback = icon(glyph);
+  return (document) => {
+    const result = renderFormula(source, { document, metrics: iconMetrics, fontSize: 16 });
+    if (!result.ok) return fallback(document);
+    // The enclosing action provides the name. SVG geometry only supplies the preview.
+    const svg = result.element as SVGSVGElement;
+    svg.removeAttribute('role');
+    svg.setAttribute('aria-hidden', 'true');
+    return svg;
+  };
 }
 
 const groups: readonly {
@@ -393,4 +437,87 @@ export function presetLayout(
       return { id: kind, label: localize(locale, sectionLabels[kind]), children };
     }),
   ];
+}
+
+
+const extraTemplateGroups = [
+  { id: 'p.accents', label: ['Accents and annotations', '修饰与注记'], glyph: 'x̂' },
+  { id: 'p.stretch-arrows', label: ['Stretch arrows', '拉伸箭头'], glyph: '⟶' },
+  { id: 'p.spacing-boxes', label: ['Spacing, boxes and rules', '空白、盒与规则'], glyph: '□' },
+  { id: 'p.font-forms', label: ['Text and letterforms', '文本与数学字形'], glyph: 'ℱ' },
+] as const;
+
+const symbolTabLabels = [
+  ['basic', ['Basic math', '基础数学']],
+  ['greek', ['Greek', '希腊字母']],
+  ['operations', ['Binary operations', '二元运算']],
+  ['relations', ['Relations', '关系与否定关系']],
+  ['sets', ['Sets and logic', '集合与逻辑']],
+  ['arrows', ['Arrows and harpoons', '箭头与鱼叉']],
+  ['misc', ['Miscellaneous and punctuation', '杂项符号与标点']],
+  ['custom', ['Custom', '自定义']],
+] as const;
+
+export function symbolTabs(locale: ToolbarLocale, custom: readonly ToolbarItem[] = []): ToolbarSymbolTab[] {
+  return symbolTabLabels.map(([id, label]) => ({
+    id,
+    label: localize(locale, label),
+    ids: id === 'custom' ? custom.filter((item) => item.kind === 'symbols').map((item) => item.id) : [
+      ...extraSymbols.filter((entry) => symbolTab(entry) === id).map(({ command }) => 's.' + commandId(command)),
+      ...symbolExamples.filter(([tab]) => tab === id).map(([, name]) => 's.' + name),
+    ],
+  }));
+}
+
+export function fullLayout(locale: ToolbarLocale, custom: readonly ToolbarItem[] = []): ToolbarSection[] {
+  return itemKinds.map((kind): ToolbarSection => {
+    const children: NonNullable<Extract<ToolbarSection, { id: ToolbarItemKind }>['children']>[number][] = [];
+    for (const group of groups) {
+      if (group.kind !== kind || !group.full.length) continue;
+      const label = localize(locale, group.label);
+      let names = group.full;
+      if (group.id === 'g.history') {
+        children.push({ type: 'group', id: group.id, label, children: names.map((name) => itemRef(kind, name)) });
+        continue;
+      }
+      if (kind === 'tools' && group.id !== 'p.style') continue;
+      if (group.id === 'p.style') names = [...names, 'mathbb', 'mathcal'];
+      if (group.id === 'p.operators') names = [...names, ...extraOperators.map(({ command }) => command)];
+      if (group.id === 'p.functions') names = [...names, ...extraFunctions.map(({ name }) => name)];
+      names = [...names, ...templateExamples.filter(([id]) => id === group.id).map(([, name]) => name)];
+      children.push({
+        type: 'palette', id: group.id, icon: icon(group.glyph), label,
+        children: names.map((name) => itemRef(kind, name)),
+      });
+    }
+    if (kind === 'templates') {
+      for (const group of extraTemplateGroups) {
+        children.push({
+          type: 'palette', id: group.id, icon: icon(group.glyph), label: localize(locale, group.label),
+          children: templateExamples.filter(([id]) => id === group.id).map(([, name]) => itemRef(kind, name)),
+        });
+      }
+    }
+    if (kind === 'symbols') {
+      for (const { id, label, ids } of symbolTabs(locale)) {
+        const extra = ids.filter((action) => !oldSymbolNames.has(action.slice(2)));
+        if (extra.length) children.push({
+          type: 'palette', id: 'p.expanded-' + id, label, icon: icon('⋯'),
+          children: extra.map((action) => ({ type: 'item', id: action })),
+        });
+      }
+    }
+    const customItems = custom.filter((item) => item.kind === kind);
+    if (customItems.length) {
+      children.push({
+        type: 'group', id: 'g.custom-' + kind, label: locale === 'en' ? 'Custom' : '自定义',
+        children: customItems.map(({ id }) => ({ type: 'item', id })),
+      });
+    }
+    return { id: kind, label: localize(locale, sectionLabels[kind]), children };
+  });
+}
+
+function itemRef(kind: ToolbarItemKind, name: string): { type: 'item'; id: string } {
+  return { type: 'item', id: prefixes[kind] + name };
 }
