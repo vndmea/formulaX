@@ -96,3 +96,46 @@ test('T10 quick symbols and lazy dialog insertion use the editor and release pre
   await expect(root.locator('[data-fx-preset-preview] svg')).toHaveCount(0);
   await expect(trigger).toBeFocused();
 });
+
+test.describe('T10 fractional ribbon widths', () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  test('rounds the room down and the measured controls up in device pixels', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 740 });
+    await page.goto('/t10-toolbar.html');
+    await page.addStyleTag({ content: '#formula .fx-toolbar__unit { margin-inline: 0.125px; }' });
+    const ribbon = page.locator(strip);
+    const more = ribbon.locator(popup('more'));
+    await expect(ribbon.locator('[data-fx-toolbar-unit]')).toHaveCount(15);
+    const sizes = await ribbon.evaluate((element) => {
+      const host = document.getElementById('formula')!;
+      const measured = [...host.querySelectorAll<HTMLElement>('[data-measure]')]
+        .filter(({ dataset }) => dataset.measure && !['more', 'symbol-button'].includes(dataset.measure));
+      const widths = measured.map((cell) => {
+        const style = getComputedStyle(cell);
+        return cell.getBoundingClientRect().width + parseFloat(style.marginInlineStart) + parseFloat(style.marginInlineEnd);
+      });
+      const gap = parseFloat(getComputedStyle(element).columnGap);
+      const raw = widths.reduce((total, width) => total + width, 0) + (widths.length - 1) * gap;
+      const scaled = widths.reduce((total, width) => total + Math.ceil(width * devicePixelRatio), 0)
+        + (widths.length - 1) * Math.ceil(gap * devicePixelRatio);
+      const inset = host.getBoundingClientRect().width - element.getBoundingClientRect().width;
+      return {
+        roomWithFractions: inset + raw,
+        roomWithWholeDevicePixels: inset + scaled / devicePixelRatio,
+      };
+    });
+    expect(sizes.roomWithWholeDevicePixels).toBeGreaterThan(sizes.roomWithFractions + 1);
+    for (const fraction of [0.75, 0.25, 0.75]) {
+      const width = sizes.roomWithFractions + fraction * (sizes.roomWithWholeDevicePixels - sizes.roomWithFractions);
+      await page.locator('#formula').evaluate((host, next) => { host.style.width = next + 'px'; }, width);
+      await expect(more).toBeVisible();
+      await expect.poll(() => ribbon.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    }
+    await page.locator('#formula').evaluate((host, next) => {
+      host.style.width = (next + 1) + 'px';
+    }, sizes.roomWithWholeDevicePixels);
+    await expect(more).toHaveCount(0);
+    await expect(ribbon.locator('[data-fx-toolbar-unit]')).toHaveCount(15);
+  });
+});

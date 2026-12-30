@@ -743,13 +743,17 @@ function renderToolbar(
     if (disposed || !strip.isConnected) return;
     const width = strip.getBoundingClientRect().width;
     if (!width) return;
-    const gap = Number.parseFloat(win?.getComputedStyle(strip).columnGap ?? '') || 0;
-    const sizes = new Map(Array.from(measurementRail.children, (cell) => [
-      (cell as HTMLElement).dataset.measure, cell.getBoundingClientRect().width,
-    ]));
+    const scale = win?.devicePixelRatio || 1;
+    const pixels = (value: string | undefined) => Number.parseFloat(value ?? '') || 0;
+    const gap = Math.ceil(pixels(win?.getComputedStyle(strip).columnGap) * scale);
+    const sizes = new Map(Array.from(measurementRail.children, (cell) => {
+      const style = win?.getComputedStyle(cell);
+      const margins = pixels(style?.marginInlineStart) + pixels(style?.marginInlineEnd);
+      return [(cell as HTMLElement).dataset.measure, Math.ceil((cell.getBoundingClientRect().width + margins) * scale)];
+    }));
     const widths = units.filter(({ node }) => !!node).map(({ key }) => sizes.get(key) ?? 0);
     const measured = fitToolbar(
-      width, gap, sizes.get('presets') ?? 0, sizes.get('symbols') ?? 0,
+      Math.floor(width * scale), gap, sizes.get('presets') ?? 0, sizes.get('symbols') ?? 0,
       sizes.get('symbol-button') ?? 0, sizes.get('more') ?? 0, widths,
     );
     if (measured.count === fit.count && measured.presets === fit.presets && measured.symbols === fit.symbols &&
