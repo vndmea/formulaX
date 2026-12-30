@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { execSync } from 'node:child_process';
 
 const root = resolve(process.cwd());
 const outputDir = join(root, '.pages-dist');
 const repoName = process.env.PAGES_REPO || process.env.GITHUB_REPOSITORY?.split('/')[1] || 'formulaX';
+const fontDir = join(root, 'packages/formula-fonts/fonts');
 const basePrefix = `/${repoName}`;
 
 const apps = [
@@ -221,6 +222,14 @@ run('corepack pnpm build:packages');
 
 for (const app of apps) {
   buildApp(app);
+  const publishedFonts = join(outputDir, app.outputSubdir);
+  const fonts = readdirSync(fontDir).filter(name => name.endsWith('.woff2'));
+  if (fonts.length !== 20) throw new Error('Expected all 20 KaTeX WOFF2 assets');
+  for (const name of [...fonts, 'OFL.txt', 'NOTICE.txt', 'manifest.json']) {
+    if (!readFileSync(join(fontDir, name)).equals(readFileSync(join(publishedFonts, name)))) {
+      throw new Error('Pages changed the published font asset: ' + app.outputSubdir + '/' + name);
+    }
+  }
 }
 
 writeFileSync(join(outputDir, 'index.html'), renderIndex(), 'utf8');

@@ -68,7 +68,7 @@ jobs:
       # exist on a fresh runner. (Cloud run 48267628222 finding, QA §9,
       # glm ruling, checkpoint 12.)
       - name: Build packages for typecheck (dist resolution)
-        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/ckeditor5-next build
+        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/formula-fonts --filter @formulaxjs/ckeditor5-next build
 
       - name: Typecheck
         run: corepack pnpm typecheck
@@ -98,7 +98,7 @@ jobs:
       # Same dist-resolution requirement as typecheck: the adapter's vitest
       # suites import kernel subpath entries in release form.
       - name: Build packages for vitest (dist resolution)
-        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/ckeditor5-next build
+        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/formula-fonts --filter @formulaxjs/ckeditor5-next build
 
       - name: Vitest
         run: corepack pnpm test
@@ -126,7 +126,26 @@ jobs:
         run: corepack pnpm install --frozen-lockfile
 
       - name: Build packages
-        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/ckeditor5-next build
+        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/formula-fonts --filter @formulaxjs/ckeditor5-next build
+
+      - name: Verify font distribution
+        run: node packages/formula-fonts/tools/verify-assets.mjs
+
+      - name: Verify DOM-free entries and package isolation
+        run: |
+          corepack pnpm test:kernel-domfree
+          node scripts/verify-t9-isolation.mjs
+
+      - name: Set up font compiler checks
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify deterministic font compilation and errors
+        run: |
+          python -m pip install fonttools==4.63.0 Brotli==1.2.1
+          python packages/formula-fonts/tools/compile-metrics.py --manifest packages/formula-fonts/fonts/katex-source.json --out packages/formula-fonts/src/katex-metrics.json --check
+          python -m unittest discover -s packages/formula-fonts/test -p test_compile_metrics.py
 
   playwright-runtime:
     name: Playwright runtime (Chromium)
@@ -154,13 +173,9 @@ jobs:
         id: install-chromium
         run: corepack pnpm exec playwright install --with-deps chromium
 
-      # Host demo resolves the two workspace packages in release form (dist,
-      # gitignored, no build hooks), so the dist must exist before the host
-      # suite runs on a fresh runner. Build only the two consumed packages.
-      # (pro0813 review finding 40b1e088, glm ruling, checkpoint 10 补充.)
-      - name: Build packages for host-ckeditor5 suite
+      - name: Build packages for browser suites
         if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
-        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/ckeditor5-next build
+        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/formula-fonts --filter @formulaxjs/ckeditor5-next build
 
       - name: Playwright formula-editor regression
         id: playwright-formula-editor
@@ -171,6 +186,22 @@ jobs:
         id: playwright-host-ckeditor5
         if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
         run: corepack pnpm exec playwright test --config apps/host-ckeditor5-demo/test/playwright.config.ts --trace retain-on-failure --reporter list,html
+
+      - name: Playwright Playground suite
+        id: playwright-playground
+        if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
+        run: corepack pnpm exec playwright test --config apps/playground/test/playwright.config.ts --trace retain-on-failure --reporter list,html
+
+      - name: Upload Playwright Playground artifacts
+        if: ${{ !cancelled() && steps.playwright-playground.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-playground-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            apps/playground/test-results
+            apps/playground/playwright-report
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload Playwright formula-editor artifacts
         if: ${{ !cancelled() && steps.playwright-formula-editor.outcome == 'failure' }}

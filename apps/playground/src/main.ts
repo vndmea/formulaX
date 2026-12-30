@@ -1,3 +1,9 @@
+/// <reference types="vite/client" />
+import { mountReadonlyFormula } from '@formulaxjs/formula-editor/readonly';
+import { createFontPack, createKaTeXFontPack } from '@formulaxjs/formula-fonts';
+import { createFontLoader } from '@formulaxjs/formula-fonts/browser';
+import { bindDemoFonts } from '../../demo-fonts/settings';
+import { customManifest } from '../../demo-fonts/custom-manifest';
 import { createFormulaEditor } from '@formulaxjs/formula-editor/browser';
 import type { FormulaEditorHandle, FormulaEditorMountPlugin } from '@formulaxjs/formula-editor/browser';
 import {
@@ -30,9 +36,17 @@ const MINIMAL_LAYOUT = [
 
 const editorHost = document.querySelector<HTMLElement>('#editor');
 const layoutSelector = document.querySelector<HTMLSelectElement>('#toolbar-layout');
-if (!editorHost || !layoutSelector) {
+const fontSelector = document.querySelector<HTMLSelectElement>('#formula-font');
+const licenseLink = document.querySelector<HTMLAnchorElement>('#formula-font-license');
+const previewHost = document.querySelector<HTMLElement>('#readonly-preview');
+if (!editorHost || !layoutSelector || !fontSelector || !licenseLink || !previewHost) {
   throw new Error('Playground requires the editor host and toolbar layout controls.');
 }
+
+const getFont = bindDemoFonts(
+  fontSelector, licenseLink, import.meta.env.BASE_URL, createKaTeXFontPack,
+  options => createFontPack(customManifest, options), createFontLoader,
+);
 
 const usage = createToolbarUsage({ storage: createLocalStorageUsageStorage('demo.playground') });
 
@@ -69,7 +83,7 @@ function playgroundToolbar(selector: HTMLSelectElement): FormulaEditorMountPlugi
 }
 
 function openEditor(host: HTMLElement, selector: HTMLSelectElement, latex: string): FormulaEditorHandle {
-  const editor = createFormulaEditor({ el: host, plugins: [playgroundToolbar(selector)] });
+  const editor = createFormulaEditor({ el: host, font: getFont(), plugins: [playgroundToolbar(selector)] });
   editor.loadLatex(latex);
   return editor;
 }
@@ -78,6 +92,23 @@ let editor = openEditor(editorHost, layoutSelector, DEFAULT_LATEX);
 
 const savedOutput = document.querySelector<HTMLOutputElement>('#saved-latex');
 let savedLatex: string | undefined;
+let preview: ReturnType<typeof mountReadonlyFormula> | undefined;
+
+function resetPreview(host: HTMLElement): void {
+  if (preview?.ok) preview.destroy();
+  preview = mountReadonlyFormula(savedLatex ?? DEFAULT_LATEX, {
+    container: host, font: getFont(), fontSize: 32,
+  });
+}
+
+resetPreview(previewHost);
+
+fontSelector.addEventListener('change', () => {
+  const latex = editor.getLatex();
+  editor.destroy();
+  editor = openEditor(editorHost, layoutSelector, latex);
+  resetPreview(previewHost);
+});
 
 function showSaved(text: string): void {
   if (savedOutput) {
@@ -90,6 +121,7 @@ document.querySelector('#save-latex')?.addEventListener('click', () => {
   if (saved.ok) {
     savedLatex = saved.latex;
     showSaved(saved.latex);
+    if (preview?.ok) preview.update(saved.latex);
     return;
   }
   showSaved(saved.reason === 'empty' ? 'Enter a formula' : 'Fill each slot');
@@ -107,6 +139,7 @@ document.querySelector('#reopen-latex')?.addEventListener('click', () => {
 window.addEventListener('pagehide', (event) => {
   if (event.persisted) return;
   editor.destroy();
+  if (preview?.ok) preview.destroy();
   usage.dispose();
 });
 

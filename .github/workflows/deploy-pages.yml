@@ -37,13 +37,16 @@ jobs:
         run: corepack pnpm install --frozen-lockfile
 
       - name: Build packages
-        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/ckeditor5-next build
+        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/formula-fonts --filter @formulaxjs/ckeditor5-next build
 
       - name: Typecheck
         run: corepack pnpm typecheck
 
       - name: Test
         run: corepack pnpm test
+
+      - name: Verify font distribution
+        run: node packages/formula-fonts/tools/verify-assets.mjs
 
       - name: Build Pages site
         env:

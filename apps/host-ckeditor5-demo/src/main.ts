@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { ClassicEditor, Essentials, Paragraph } from 'ckeditor5';
 import type { EditorConfig } from 'ckeditor5';
 import 'ckeditor5/ckeditor5.css';
@@ -8,7 +9,12 @@ import {
 } from '@formulaxjs/ckeditor5-next';
 import type { FormulaNextCKEditor5Options } from '@formulaxjs/ckeditor5-next';
 import { createBrowserMetrics } from '@formulaxjs/formula-editor/browser';
-import { renderFormula } from '@formulaxjs/formula-editor/readonly';
+import type { BrowserFontOptions } from '@formulaxjs/formula-editor/browser';
+import { mountReadonlyFormula } from '@formulaxjs/formula-editor/readonly';
+import { createFontPack, createKaTeXFontPack } from '@formulaxjs/formula-fonts';
+import { createFontLoader } from '@formulaxjs/formula-fonts/browser';
+import { bindDemoFonts } from '../../demo-fonts/settings';
+import { customManifest } from '../../demo-fonts/custom-manifest';
 import { createLocalStorageUsageStorage } from '@formulaxjs/formula-editor/toolbar';
 import './style.css';
 
@@ -20,7 +26,7 @@ import './style.css';
  * - 两个宿主字段（#editor-a / #editor-b）：多字段隔离 AC26/F02；
  * - 每个字段一个 CKEditor 实例，工具栏只有公式按钮（触发器，焦点返回目标）；
  * - 只读展示区两处（#readonly-primary / #readonly-secondary）：AC29 多处只读，
- *   用内核 renderFormula 渲染字段 A 的当前值（宿主文档变更时重渲染）；
+ *   渲染字段 A 的当前值（宿主文档变更时更新）；
  * - 外部改写按钮：AC27/F03 快照语义（弹窗打开期间宿主值被外部改写）；
  * - 销毁按钮：AC28/F04 打开中宿主卸载。
  */
@@ -83,6 +89,15 @@ app.innerHTML = `
     <header class="fx-host-header">
       <h1>FormulaX 宿主演示（CKEditor 5 · next 适配器）</h1>
       <p>两个宿主字段共用页面；只读展示区跟踪字段 A 的当前公式值；工具与测试钩子供验收场景驱动。</p>
+      <div class="fx-host-font-controls">
+        <label for="formula-font">数学字体</label>
+        <select id="formula-font">
+          <option value="katex">KaTeX</option>
+          <option value="system">系统字体</option>
+          <option value="custom">自定义示例（x、y）</option>
+        </select>
+        <a id="formula-font-license">字体许可</a>
+      </div>
     </header>
 
     <section class="fx-host-field" aria-label="宿主字段 A">
@@ -109,6 +124,12 @@ app.innerHTML = `
   </main>
 `;
 
+const fontSelector = queryRequiredElement<HTMLSelectElement>('#formula-font');
+const getFont = bindDemoFonts(
+  fontSelector, queryRequiredElement<HTMLAnchorElement>('#formula-font-license'),
+  import.meta.env.BASE_URL, createKaTeXFontPack,
+  options => createFontPack(customManifest, options), createFontLoader,
+);
 const statusElement = queryRequiredElement<HTMLParagraphElement>('#demo-status');
 const readonlySpots = [
   queryRequiredElement<HTMLElement>('#readonly-primary'),
@@ -129,6 +150,7 @@ const LATEX_ATTRIBUTE = 'latex';
 interface TrackedEditor {
   editor: DemoEditorLike;
   ready: boolean;
+  setFontOptions: (font?: BrowserFontOptions) => void;
 }
 
 const tracked: Record<FieldId, TrackedEditor | null> = { a: null, b: null };
@@ -136,6 +158,14 @@ const tracked: Record<FieldId, TrackedEditor | null> = { a: null, b: null };
 let readonlyRenderCount = 0;
 let readonlyState: ReadonlyState | null = null;
 let readonlyMetrics: ReturnType<typeof createBrowserMetrics> | undefined;
+type ReadonlyMount = Extract<ReturnType<typeof mountReadonlyFormula>, { ok: true }>;
+const readonlyMounts = new Map<HTMLElement, ReadonlyMount>();
+
+function clearReadonlySpot(spot: HTMLElement): void {
+  readonlyMounts.get(spot)?.destroy();
+  readonlyMounts.delete(spot);
+  spot.replaceChildren();
+}
 
 function getRootChildren(editor: DemoEditorLike): unknown[] {
   const root = editor.model.document.getRoot() as
@@ -182,17 +212,27 @@ function readFormulaLatexFromModel(editor: DemoEditorLike): string | null {
 
 function renderReadonlySpot(spot: HTMLElement, latex: string): 'valid' | 'invalid' {
   readonlyMetrics ??= createBrowserMetrics(app);
-  const result = renderFormula(latex, {
-    document,
-    metrics: readonlyMetrics,
-    fontSize: 32,
-  });
-
-  if (result.ok) {
-    spot.dataset.state = 'valid';
-    spot.appendChild(result.element);
-    return 'valid';
+  const existing = readonlyMounts.get(spot);
+  if (existing) {
+    if (existing.update(latex).ok) {
+      spot.dataset.state = 'valid';
+      return 'valid';
+    }
+    clearReadonlySpot(spot);
+  } else {
+    const result = mountReadonlyFormula(latex, {
+      container: spot,
+      font: getFont(),
+      metrics: readonlyMetrics,
+      fontSize: 32,
+    });
+    if (result.ok) {
+      readonlyMounts.set(spot, result);
+      spot.dataset.state = 'valid';
+      return 'valid';
+    }
   }
+
   // AC13（S4-C04）无效串容错：显示占位，不抛错，页面继续可用。
   spot.dataset.state = 'invalid';
   spot.dataset.invalidLatex = latex;
@@ -209,7 +249,7 @@ function scheduleReadonlyRefresh(): void {
   if (latex === null) {
     readonlyState = null;
     for (const spot of readonlySpots) {
-      spot.innerHTML = '';
+      clearReadonlySpot(spot);
       spot.removeAttribute('data-invalid-latex');
       spot.dataset.state = 'empty';
     }
@@ -218,7 +258,6 @@ function scheduleReadonlyRefresh(): void {
 
   let allValid = true;
   for (const spot of readonlySpots) {
-    spot.innerHTML = '';
     spot.removeAttribute('data-invalid-latex');
     if (renderReadonlySpot(spot, latex) === 'invalid') {
       allValid = false;
@@ -234,13 +273,16 @@ async function createFieldEditor(container: HTMLElement, field: FieldId): Promis
     toolbar: [DEFAULT_BUTTON_NAME],
     formulaNext: {
       editor: {
+        font: getFont(),
         toolbar: { frequent: { storage: createLocalStorageUsageStorage('demo.ckeditor5.' + field) } },
       },
     },
   } satisfies EditorConfig & { formulaNext: FormulaNextCKEditor5Options };
   const editor = await ClassicEditor.create(container, config);
   const like = editor as unknown as DemoEditorLike;
-  tracked[field] = { editor: like, ready: true };
+  const plugin = editor.plugins.get(FormulaNext);
+  plugin.setFontOptions(getFont());
+  tracked[field] = { editor: like, ready: true, setFontOptions: font => plugin.setFontOptions(font) };
   like.model.document.on('change:data', () => {
     scheduleReadonlyRefresh();
   });
@@ -295,6 +337,7 @@ window.__fxHostTestApi = {
     const entry = tracked[field];
     tracked[field] = null;
     if (field === 'a') {
+      for (const spot of readonlySpots) clearReadonlySpot(spot);
       readonlyMetrics?.destroy();
       readonlyMetrics = undefined;
     }
@@ -308,6 +351,13 @@ window.__fxHostTestApi = {
     }
   },
 };
+
+fontSelector.addEventListener('change', () => {
+  const font = getFont();
+  for (const entry of Object.values(tracked)) entry?.setFontOptions(font);
+  for (const spot of readonlySpots) clearReadonlySpot(spot);
+  scheduleReadonlyRefresh();
+});
 
 queryRequiredElement<HTMLButtonElement>('#external-modify').addEventListener('click', () => {
   window.__fxHostTestApi.externalModify('a', 'y+9');

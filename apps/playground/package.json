@@ -9,6 +9,7 @@
     "dev": "vite"
   },
   "dependencies": {
-    "@formulaxjs/formula-editor": "workspace:*"
+    "@formulaxjs/formula-editor": "workspace:*",
+    "@formulaxjs/formula-fonts": "workspace:*"
   }
 }

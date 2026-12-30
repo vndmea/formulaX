@@ -106,3 +106,10 @@
   font-size: 12px;
   color: #374151;
 }
+
+.fx-host-font-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}

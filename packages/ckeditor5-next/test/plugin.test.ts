@@ -71,7 +71,7 @@ function createMockEditor(config: Record<string, unknown> = {}) {
     },
     editing: {
       mapper: { on: vi.fn() },
-      view: { focus: vi.fn() },
+      view: { focus: vi.fn(), on: vi.fn(), off: vi.fn(), domRoots: new Map() },
     },
     commands: { add: vi.fn() },
     ui: {

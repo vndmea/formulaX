@@ -15,11 +15,22 @@
           <option value="full">Full</option>
           <option value="minimal">Minimal (10 actions)</option>
         </select>
+        <label for="formula-font">Math font</label>
+        <select id="formula-font">
+          <option value="katex">KaTeX</option>
+          <option value="system">System font</option>
+          <option value="custom">Custom example (x, y)</option>
+        </select>
+        <a id="formula-font-license">Font license</a>
         <button type="button" id="save-latex">Save LaTeX</button>
         <button type="button" id="reopen-latex">Reopen saved</button>
         <output id="saved-latex" aria-live="polite"></output>
       </div>
       <div id="editor"></div>
+      <section id="playground-preview" aria-label="Read-only formula preview">
+        <h2>Read-only formula preview</h2>
+        <div id="readonly-preview"></div>
+      </section>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

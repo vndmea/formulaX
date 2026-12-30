@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-export async function expectUnclippedInk(page: Page, svg: Locator): Promise<void> {
+export async function expectUnclippedInk(page: Page, svg: Locator, scale: 'css' | 'device' = 'css'): Promise<void> {
   await svg.scrollIntoViewIfNeeded();
   const bounds = await svg.boundingBox();
   if (!bounds) throw new Error('Missing formula SVG');
@@ -14,14 +14,14 @@ export async function expectUnclippedInk(page: Page, svg: Locator): Promise<void
     height: Math.min(viewport.height, Math.ceil(bounds.y + bounds.height) + 12) - y,
   };
   await expect(svg).toHaveCSS('overflow', 'hidden');
-  const clipped = await page.screenshot({ clip, animations: 'disabled', scale: 'css' });
+  const clipped = await page.screenshot({ clip, animations: 'disabled', scale });
   const previous = await svg.evaluate((element: SVGSVGElement) => {
     const previous = element.style.overflow;
     element.style.overflow = 'visible';
     return previous;
   });
   try {
-    const uncropped = await page.screenshot({ clip, animations: 'disabled', scale: 'css' });
+    const uncropped = await page.screenshot({ clip, animations: 'disabled', scale });
     if (clipped.equals(uncropped)) return;
     const lostPixels = await page.evaluate(async ({ first, second, bounds, clip }) => {
       async function pixels(base64: string) {
@@ -33,17 +33,21 @@ export async function expectUnclippedInk(page: Page, svg: Locator): Promise<void
         canvas.height = image.height;
         const context = canvas.getContext('2d')!;
         context.drawImage(image, 0, 0);
-        return context.getImageData(0, 0, canvas.width, canvas.height).data;
+        return { data: context.getImageData(0, 0, canvas.width, canvas.height).data, width: canvas.width, height: canvas.height };
       }
-      const [a, b] = await Promise.all([pixels(first), pixels(second)]);
+      const [firstImage, secondImage] = await Promise.all([pixels(first), pixels(second)]);
+      const { data: a, width, height } = firstImage;
+      const { data: b } = secondImage;
+      const pixelWidth = clip.width / width;
+      const pixelHeight = clip.height / height;
       let lost = 0;
       for (let i = 0; i < a.length; i += 4) {
-        const x = clip.x + (i / 4) % clip.width;
-        const y = clip.y + Math.floor(i / 4 / clip.width);
+        const x = clip.x + (i / 4) % width * pixelWidth;
+        const y = clip.y + Math.floor(i / 4 / width) * pixelHeight;
         // Changing SVG overflow can change antialiasing of curves inside its
         // viewport. Only edge pixels can have been lost to clipping.
-        const touchesEdge = x < bounds.x || x + 1 > bounds.x + bounds.width
-          || y < bounds.y || y + 1 > bounds.y + bounds.height;
+        const touchesEdge = x < bounds.x || x + pixelWidth > bounds.x + bounds.width
+          || y < bounds.y || y + pixelHeight > bounds.y + bounds.height;
         if (touchesEdge && (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] || a[i + 3] !== b[i + 3])) {
           lost++;
         }

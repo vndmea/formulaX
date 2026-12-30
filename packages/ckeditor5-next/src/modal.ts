@@ -115,7 +115,8 @@ function mountFormulaHostModal(input: FormulaHostModalInput, owner?: object): {
       const toolbar = resolveModalToolbar(input, dialog, HTMLElementClass, owner);
       handle = createFormulaEditor({
         el: host,
-        metrics: input.editor?.metrics ?? createCanvasMetrics(document),
+        metrics: input.editor?.metrics ?? (input.editor?.font ? undefined : createCanvasMetrics(document)),
+        font: input.editor?.font,
         plugins: toolbar ? [toolbar] : undefined,
       });
     } catch (error) {

@@ -6,8 +6,8 @@ import {
   toWidget,
   viewToModelPositionOutsideModelElement,
 } from 'ckeditor5';
-import { createBrowserMetrics } from '@formulaxjs/formula-editor/browser';
-import { renderFormula } from '@formulaxjs/formula-editor/readonly';
+import type { BrowserFontOptions } from '@formulaxjs/formula-editor/browser';
+import { FormulaWidgetRenders } from './widget-renders';
 import { resolveHostModalMessages, resolveToolbarLabel } from './messages';
 import { closeOwnedModal, openFormulaHostModalOwned } from './modal';
 import {
@@ -16,7 +16,6 @@ import {
   FORMULA_NEXT_WIDGET_FLAG_ATTRIBUTE,
 } from './names';
 import type {
-  FormulaHostMetrics,
   FormulaNextCKEditor5Options,
   RequiredFormulaNextConfig,
 } from './types';
@@ -41,6 +40,7 @@ export function resolveOptions(
     widgetFontSize: options.widgetFontSize ?? DEFAULT_WIDGET_FONT_SIZE,
     editor: {
       metrics: options.editor?.metrics,
+      font: options.editor?.font,
       toolbar: options.editor?.toolbar,
     },
     modal: options.modal ?? {},
@@ -68,7 +68,7 @@ export class FormulaNextCommand extends Command {
 
     void openFormulaHostModalOwned(this.owner, {
       initialLatex,
-      editor: this.options.editor,
+      editor: { ...this.options.editor },
       modal: this.options.modal,
     }).then((latex) => {
       if (latex === null) {
@@ -92,6 +92,12 @@ export class FormulaNextCommand extends Command {
 }
 
 export class FormulaNext extends Plugin {
+  private options?: RequiredFormulaNextConfig;
+  private readonly widgetRenders = new FormulaWidgetRenders();
+  private readonly removeDetachedWidgets = (): void => {
+    this.widgetRenders.removeDetached(this.editor.editing.view.domRoots.values());
+  };
+
   static get pluginName(): string {
     return 'FormulaNext';
   }
@@ -100,7 +106,19 @@ export class FormulaNext extends Plugin {
     return [Widget];
   }
 
+  /** Replace the font configuration for inline widgets and subsequent modal openings. */
+  setFontOptions(font?: BrowserFontOptions): void {
+    if (!this.options || this.options.editor.font === font) return;
+    this.options.editor.font = font;
+    this.widgetRenders.refresh(font !== undefined);
+  }
+
   override destroy(): void {
+    if (this.options) {
+      this.editor.editing.view.off('render', this.removeDetachedWidgets);
+      this.options = undefined;
+    }
+    this.widgetRenders.destroy();
     // AC28: tear down any still-open modal this plugin owns (cancel semantics),
     // so editor.destroy() leaves no dialog node or listeners on document.body.
     closeOwnedModal(this);
@@ -122,7 +140,9 @@ export class FormulaNext extends Plugin {
     }
 
     defineFormulaSchema(editor);
-    defineFormulaConverters(editor, options);
+    this.options = options;
+    defineFormulaConverters(editor, options, this.widgetRenders);
+    this.editor.editing.view.on('render', this.removeDetachedWidgets, { priority: 'lowest' });
     editor.editing.mapper.on(
       'viewToModelPosition',
       viewToModelPositionOutsideModelElement(editor.model, isFormulaWidgetView),
@@ -245,7 +265,7 @@ function defineFormulaSchema(editor: any): void {
   });
 }
 
-function defineFormulaConverters(editor: any, options: RequiredFormulaNextConfig): void {
+function defineFormulaConverters(editor: any, options: RequiredFormulaNextConfig, widgets: FormulaWidgetRenders): void {
   editor.conversion.for('upcast').elementToElement({
     view: {
       name: 'span',
@@ -289,72 +309,13 @@ function defineFormulaConverters(editor: any, options: RequiredFormulaNextConfig
         'span',
         { class: 'fx-next-formula__content', 'aria-hidden': 'false' },
         (domElement: HTMLElement) => {
-          renderFormulaIntoElement(domElement, latex, options);
-          bindFormulaWidgetDomEvents(domElement, editor, options.buttonName);
+          widgets.mount(domElement, latex, options, () => editor.execute(options.buttonName));
         },
       );
       writer.insert(writer.createPositionAt(widgetElement, 0), contentElement);
       return toWidget(widgetElement, writer, { label: 'Formula (formula-next)' });
     },
   });
-}
-
-function renderFormulaIntoElement(
-  domElement: HTMLElement,
-  latex: string,
-  options: RequiredFormulaNextConfig,
-): void {
-  domElement.innerHTML = '';
-  const document = domElement.ownerDocument;
-  const trimmed = latex.trim();
-  if (!trimmed) {
-    domElement.textContent = '\\square';
-    return;
-  }
-  // The CKEditor raw element can still be detached during downcast. Measure
-  // in its document and remove the probe as soon as the SVG has been drawn.
-  const browserMetrics = !options.editor.metrics && document.body
-    ? createBrowserMetrics(document.body)
-    : undefined;
-  try {
-    const result = renderFormula(trimmed, {
-      document,
-      metrics: options.editor.metrics ?? browserMetrics ?? createFallbackMetrics(),
-      fontSize: options.widgetFontSize,
-    });
-    if (result.ok) {
-      domElement.appendChild(result.element);
-    } else {
-      domElement.textContent = trimmed;
-    }
-  } finally {
-    browserMetrics?.destroy();
-  }
-}
-
-/**
- * Single click on the widget display reopens the edit modal (S4-C02,
- * EDITOR-007: 点 widget 重开弹窗). The dblclick reopen of the old adapter is
- * not part of the new contract.
- */
-function bindFormulaWidgetDomEvents(
-  domElement: HTMLElement,
-  editor: any,
-  buttonName: string,
-): void {
-  domElement.addEventListener('click', (event) => {
-    event.preventDefault();
-    editor.execute(buttonName);
-  });
-}
-
-function createFallbackMetrics(): FormulaHostMetrics {
-  return {
-    measureText: (text, style) => ({
-      width: text.length * style.fontSize * 0.5,
-      height: style.fontSize,
-    }),
-  };
 }
 
 function getSelectedFormulaModelElement(editor: any, modelName: string): any | null {

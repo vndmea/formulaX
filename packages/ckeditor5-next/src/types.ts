@@ -1,3 +1,4 @@
+import type { BrowserFontOptions } from '@formulaxjs/formula-editor/browser';
 import type { ToolbarOptions } from '@formulaxjs/formula-editor/toolbar';
 
 /**
@@ -33,6 +34,8 @@ export interface FormulaHostMetrics {
 export interface FormulaHostModalEditorOptions {
   /** Injected text metrics; defaults to a canvas-based measurer in browser contexts. */
   metrics?: FormulaHostMetrics;
+  /** Optional font configuration shared by the editing modal and inline widgets. */
+  font?: BrowserFontOptions;
   /** Formula editing toolbar. Defaults to the standard preset in the modal locale. */
   toolbar?: false | ToolbarOptions;
 }

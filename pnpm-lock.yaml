@@ -74,6 +74,9 @@ importers:
       '@formulaxjs/formula-editor':
         specifier: workspace:*
         version: link:../../packages/formula-editor
+      '@formulaxjs/formula-fonts':
+        specifier: workspace:*
+        version: link:../../packages/formula-fonts
       ckeditor5:
         specifier: ^46.1.1
         version: 46.1.1
@@ -83,6 +86,9 @@ importers:
       '@formulaxjs/formula-editor':
         specifier: workspace:*
         version: link:../../packages/formula-editor
+      '@formulaxjs/formula-fonts':
+        specifier: workspace:*
+        version: link:../../packages/formula-fonts
 
   packages/ckeditor5-next:
     dependencies:
