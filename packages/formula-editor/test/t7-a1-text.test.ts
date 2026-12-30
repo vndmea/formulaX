@@ -71,8 +71,8 @@ describe('T7-A1 text symbols', () => {
     const layout = layoutFormula(read(latex`\text{\textcircled{ABCD}}`), metrics, { fontSize: 56 });
     const circle = layout.root.children?.[0].children?.[0].children?.[0];
     const body = circle?.children?.[0];
-    expect(circle?.width).toBeCloseTo(124.32);
-    expect(circle?.height).toBeCloseTo(124.32);
+    expect(circle?.width).toBeCloseTo(Math.hypot(112, 56) + 12.32);
+    expect(circle?.height).toBeCloseTo(Math.hypot(112, 56) + 12.32);
     expect(body!.x + body!.width / 2).toBeCloseTo(circle!.x + circle!.width / 2);
     expect(body!.y + body!.height / 2).toBeCloseTo(circle!.y + circle!.height / 2);
     expect(circle?.decoration?.shapes[0]).toMatchObject({ kind: 'circle' });
@@ -117,7 +117,7 @@ describe('T7-A1 text decorations and verbatim', () => {
     const strike = layoutFormula(read(latex`\text{\sout{ab}}`), metrics, { fontSize: 56 }).root.children![0].children![0].children![0];
     expect(strike.width).toBe(56);
     expect(strike.marks?.[0].strokeWidth).toBeCloseTo(2.24);
-    expect(parseFloat(strike.marks![0].path.split(',')[1])).toBeCloseTo(28 - 12.068);
+    expect(parseFloat(strike.marks![0].path.split(',')[1])).toBeCloseTo(28 + 0.35 * 56 - 12.068);
   });
 
   it.each([

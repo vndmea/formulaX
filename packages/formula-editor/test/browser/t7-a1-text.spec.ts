@@ -94,3 +94,36 @@ test('T7-A1 crosses inline math and keeps typing and paste semantics distinct', 
   await page.getByRole('button', { name: 'Reopen saved formula' }).click();
   await saved(page, '\\textbf{a\\(z\\)cb~\\%}');
 });
+
+
+test('T7-A1 positions the strike from the rendered alphabetic baseline', async ({ page }) => {
+  for (const source of ['\\text{\\sout{x}}', '\\textsf{\\textbf{\\sout{x}}}']) {
+    await load(page, source);
+    const geometry = await svg(page).evaluate((element) => {
+      const letter = element.querySelector<SVGTextElement>('text')!;
+      const strike = element.querySelector<SVGPathElement>('path[data-fx-role="strikethrough"]')!;
+      const middleY = letter.getBBox().y;
+      letter.setAttribute('dominant-baseline', 'alphabetic');
+      const baselineOffset = middleY - letter.getBBox().y;
+      letter.setAttribute('dominant-baseline', 'middle');
+      const center = letter.y.baseVal.getItem(0).value + letter.dy.baseVal.getItem(0).value;
+      const baseline = new DOMPoint(0, center + baselineOffset).matrixTransform(letter.getCTM()!).y;
+      const lineY = strike.getPointAtLength(0).matrixTransform(strike.getCTM()!).y;
+      return { gap: baseline - lineY, fontSize: Number(letter.getAttribute('font-size')) };
+    });
+    expect(Math.abs(geometry.gap - 0.2155 * geometry.fontSize)).toBeLessThanOrEqual(0.05);
+  }
+});
+
+test('T7-A1 restores an expanded text and inline math selection after undo', async ({ page }) => {
+  const source = '\\text{ab\\(x\\)cd}';
+  await load(page, source);
+  await clickGlyph(page, 'b', 0.2);
+  for (let index = 0; index < 3; index++) await page.keyboard.press('Shift+ArrowRight');
+  expect(await clipboard(page)).toBe('b\\(x\\)');
+  await page.keyboard.press('Backspace');
+  await saved(page, '\\text{acd}');
+  await page.keyboard.press('Control+z');
+  await saved(page, source);
+  expect(await clipboard(page)).toBe('b\\(x\\)');
+});

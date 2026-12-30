@@ -1,4 +1,4 @@
-import { FORMULA_FONT_FAMILY } from '../layout/layout';
+import { FORMULA_FONT_FAMILY, SVG_TEXT_SHIFT_EM } from '../layout/layout';
 import type { FormulaLayout, FormulaLayoutBox, FormulaLayoutDecoration } from '../layout/types';
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
@@ -115,12 +115,12 @@ function appendBox(
         const part = document.createElementNS(SVG_NAMESPACE, 'tspan');
         part.setAttribute('x', String(glyph.x));
         part.setAttribute('y', String(glyph.y));
-        part.setAttribute('dy', '0.1em');
+        part.setAttribute('dy', SVG_TEXT_SHIFT_EM + 'em');
         part.textContent = glyph.text;
         text.appendChild(part);
       }
     } else {
-      text.setAttribute('dy', '0.1em');
+      text.setAttribute('dy', SVG_TEXT_SHIFT_EM + 'em');
       text.textContent = box.text;
     }
     if (box.stretch) {

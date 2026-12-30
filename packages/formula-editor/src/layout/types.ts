@@ -15,6 +15,8 @@ export interface FormulaMeasuredText {
 
 export interface FormulaMetrics {
   measureText(text: string, style: FormulaMetricsStyle): FormulaMeasuredText;
+  /** Vertical distance from the SVG middle anchor to the alphabetic baseline, before applying the glyph shift. */
+  measureBaselineOffset?(style: FormulaMetricsStyle): number | undefined;
   /** Visible ink offsets from the glyph's vertical center, when available. */
   measureInk?(text: string, style: FormulaMetricsStyle): { top: number; bottom: number } | undefined;
 }

@@ -47,6 +47,7 @@ import type {
 
 export const FORMULA_FONT_FAMILY = 'Cambria, Georgia, "Times New Roman", serif';
 export const DEFAULT_FONT_SIZE = 32;
+export const SVG_TEXT_SHIFT_EM = 0.1;
 
 /** \tfrac 文本档分子分母字号比例（display 档 1.0×）。 */
 const FRAC_TEXT_SCALE = 0.7;
@@ -635,11 +636,13 @@ function layoutNode(
       placeTextBox(box, contentBox, fontSize, {});
     }
     if (node.command === 'sout' && contentBox.width > 0 && node.content.children.length > 0) {
-      const y = contentBox.ascent - fontSize * 0.2155;
+      // Text rows align at the middle anchor; the visible letters use an alphabetic baseline below it.
+      const baselineOffset = metrics.measureBaselineOffset?.({ fontSize, ...contentStyle }) ?? fontSize * 0.25;
+      const y = contentBox.ascent + baselineOffset + fontSize * (SVG_TEXT_SHIFT_EM - 0.2155);
       box.marks = [{ role: 'strikethrough', path: 'M0,' + y + ' H' + contentBox.width, strokeWidth: fontSize * 0.04 }];
     }
     if (node.command === 'textcircled') {
-      const diameter = Math.max(fontSize * 0.8, Math.max(contentBox.width, contentBox.height) + fontSize * 0.22);
+      const diameter = Math.max(fontSize * 0.8, Math.hypot(contentBox.width, contentBox.height) + fontSize * 0.22);
       const center = diameter / 2;
       const strokeWidth = fontSize * 0.04;
       contentBox.x = center - contentBox.width / 2;
