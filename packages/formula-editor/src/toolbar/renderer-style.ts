@@ -336,17 +336,15 @@ export const TOOLBAR_CSS = `
   block-size: 16px;
   min-block-size: 0;
   padding: 0;
-  font-size: 9px;
-  line-height: 1;
 }
 .fx-toolbar__quick-controls > .fx-toolbar__button:disabled {
   color: #686862;
   opacity: .5;
   cursor: default;
 }
-.fx-toolbar__quick-controls > .fx-toolbar__special > svg {
-  inline-size: 16px;
-  block-size: 16px;
+.fx-toolbar__quick-controls > .fx-toolbar__button > svg {
+  inline-size: 12px;
+  block-size: 12px;
 }
 @container fx-toolbar (max-width: 310px) {
   .fx-toolbar__unit .fx-toolbar__special--presets { inline-size: 44px; }

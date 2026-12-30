@@ -18,7 +18,9 @@ test('T10 resize preserves focused logical groups, keyboard tabs, and a single s
   expect(keys.at(-1)).toBe('p.style');
   const presets = ribbon.getByRole('button', { name: 'Formula presets', exact: true });
   await expect(presets.locator('.fx-toolbar__button-label')).toHaveText('Presets');
-  await expect(presets.locator('svg text')).toHaveText('f');
+  await expect(presets.locator('svg path')).toHaveCount(1);
+  await expect(presets.locator('svg text')).toHaveCount(0);
+  await expect(presets.locator('svg')).toHaveAttribute('aria-hidden', 'true');
   await expect(presets.locator('.fx-toolbar__chevron')).toBeVisible();
   await expect(presets).toHaveCSS('display', 'grid');
   await expect(page.locator('.fx-toolbar__measurement')).toHaveAttribute('inert', '');
@@ -146,9 +148,14 @@ test.describe('T10 quick symbols at DPR 2', () => {
     expect(await previous.evaluate(appearance)).toEqual(disabledAppearance);
     await page.mouse.move(0, 0);
     await expect(next).toBeEnabled();
-    await expect(previous.locator('span')).toHaveText('▲');
-    await expect(next.locator('span')).toHaveText('▼');
-    await expect(expand.locator('svg path').first()).toHaveAttribute('stroke-width', '1.5');
+    const glyphs = ribbon.locator('.fx-toolbar__quick-controls svg path');
+    await expect(glyphs).toHaveCount(3);
+    const glyphDimensions = await glyphs.evaluateAll(paths =>
+      paths.map(path => {
+        const { width, height } = path.getBoundingClientRect();
+        return [width, height];
+      }));
+    expect(glyphDimensions).toEqual([[8, 6], [8, 6], [8, 6]]);
     await page.screenshot({ path: testInfo.outputPath('quick-symbols-first-page.png') });
     const gridId = await grid.getAttribute('id');
     if (!gridId) throw new Error('Quick symbol grid has no ID.');

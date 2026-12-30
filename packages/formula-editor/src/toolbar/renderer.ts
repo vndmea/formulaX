@@ -45,6 +45,31 @@ const MESSAGES = {
 const QUICK_PAGE_SIZE = 12;
 const QUICK_COLUMNS = 6;
 const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function toolbarGlyph(document: Document, viewBox: string, pathData: string): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  const path = document.createElementNS(SVG_NS, 'path');
+  svg.setAttribute('viewBox', viewBox);
+  path.setAttribute('d', pathData);
+  path.setAttribute('fill', 'currentColor');
+  svg.append(path);
+  return svg;
+}
+
+const presetsIcon = (document: Document) => toolbarGlyph(document, '0 0 22 23',
+  'M13.4 4.8c-.4-1-1.1-1.5-2-1.4-1.6.2-2.4 2.1-3 4.4L8 9.4h3.2l-.3 1H7.7L6 17c-.7 2.7-1.7 4-3.6 4.1' +
+  '-.8 0-1.5-.4-1.5-1.1 0-.5.4-.9.9-.9.6 0 1 .4 1 1 .8-.3 1.2-1.2 1.7-3.3l1.6-6.4H3.8l.3-1h2.2l.4-1.4' +
+  'c.9-3.6 2.5-5.6 5-5.6 1.3 0 2.5.6 2.6 1.4 0 .5-.4 1-.9 1Z' +
+  'M11.6 12.1c.2-.5.8-.9 1.4-.9 1.2 0 1.8 1.6 2.3 3.4 1.2-2 2.5-3.5 4-3.5.8 0 1.3.5 1.2 1.2' +
+  '-.1.5-.5.8-1 .8-.4 0-.8-.2-1-.6-.9.2-1.8 1.3-2.8 3l.4 1.6c.3 1.2.7 1.8 1.3 1.8.6 0 1.1-.5 1.5-1.1' +
+  'l.6.4c-.7 1.1-1.7 1.9-2.7 1.9-1.1 0-1.8-.9-2.1-2.2l-.2-.9c-1 1.5-2.4 3.1-3.7 3.1' +
+  '-.8 0-1.3-.5-1.2-1.1.1-.5.5-.8 1-.8.5 0 .8.2 1 .6.9-.4 1.8-1.5 2.5-2.8l-.4-1.6' +
+  'c-.3-1.2-.6-1.7-1.2-1.7-.4 0-.7.3-1 .7l-.6-.3Z');
+const previousSymbolsIcon = (document: Document) => toolbarGlyph(document, '0 0 12 12', 'M2 9 6 3l4 6Z');
+const nextSymbolsIcon = (document: Document) => toolbarGlyph(document, '0 0 12 12', 'M2 3h8l-4 6Z');
+const expandSymbolsIcon = (document: Document) => toolbarGlyph(document, '0 0 12 12',
+  'M2 3h8v1.25H2Z M2.5 5.25h7L6 9Z');
+
 const instanceCounts = new WeakMap<Document, number>();
 const PALETTE_CAPTIONS = new Map([
   ['Fractions and roots', 'Frac.'],
@@ -635,31 +660,9 @@ function renderToolbar(
     const items = document.createElement('div');
     element.append(heading, items);
     if (kind === 'presets') trigger.button.classList.add('fx-toolbar__button--palette');
-    updateButton(trigger, messages[kind], messages[kind], kind === 'more' ? undefined : (doc) => {
-      const svg = doc.createElementNS(SVG_NS, 'svg');
-      if (kind === 'symbols') {
-        svg.setAttribute('viewBox', '0 0 16 16');
-        const bar = doc.createElementNS(SVG_NS, 'path');
-        bar.setAttribute('d', 'M4 5h8');
-        bar.setAttribute('stroke', 'currentColor');
-        bar.setAttribute('stroke-width', '1.5');
-        const triangle = doc.createElementNS(SVG_NS, 'path');
-        triangle.setAttribute('d', 'M4 8h8l-4 5z');
-        triangle.setAttribute('fill', 'currentColor');
-        svg.append(bar, triangle);
-        return svg;
-      }
-      const text = doc.createElementNS(SVG_NS, 'text');
-      svg.setAttribute('viewBox', '0 0 24 24');
-      text.setAttribute('x', '12');
-      text.setAttribute('y', '17');
-      text.setAttribute('text-anchor', 'middle');
-      text.setAttribute('font-size', '20');
-      text.setAttribute('fill', 'currentColor');
-      text.textContent = 'f';
-      svg.append(text);
-      return svg;
-    }, kind === 'presets' ? messages.presetsCaption : messages[kind]);
+    const icon = kind === 'presets' ? presetsIcon : kind === 'symbols' ? expandSymbolsIcon : undefined;
+    updateButton(trigger, messages[kind], messages[kind], icon,
+      kind === 'presets' ? messages.presetsCaption : messages[kind]);
     const panel = { element, trigger, heading, items, special: kind };
     panels.set(key, panel);
     return panel;
@@ -754,14 +757,9 @@ function renderToolbar(
       seen.add(address);
       const control = buttonFor(address, (source) => () => pageQuickSymbols(direction, source));
       if (!control.label) {
-        control.label = label;
-        control.button.setAttribute('aria-label', label);
+        updateButton(control, label, '', previous ? previousSymbolsIcon : nextSymbolsIcon);
         control.button.setAttribute('aria-controls', grid.id);
         control.button.title = label;
-        const glyph = document.createElement('span');
-        glyph.setAttribute('aria-hidden', 'true');
-        glyph.textContent = previous ? '▲' : '▼';
-        control.button.append(glyph);
       }
       control.available = previous ? quickPage > 0 : quickPage < lastQuickPage(snapshot);
       control.button.disabled = !control.available;
