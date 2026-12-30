@@ -1,7 +1,7 @@
-import { builtins, itemKinds, presetLayout, sectionLabels } from './catalog';
+import { builtins, fullLayout, itemKinds, presetLayout, sectionLabels, symbolTabs } from './catalog';
 import type {
   ToolbarFrequentOptions, ToolbarGroup, ToolbarItem, ToolbarItemKind, ToolbarItemRef, ToolbarLocale,
-  ToolbarOptions, ToolbarPalette, ToolbarSection,
+  ToolbarOptions, ToolbarPalette, ToolbarSection, ToolbarSymbolPickerView,
 } from './types';
 
 type LayoutNode = ToolbarItemRef | ToolbarGroup | ToolbarPalette;
@@ -11,6 +11,7 @@ type ResolvedSection = StaticSection | FrequentSection;
 
 export interface ResolvedToolbar {
   locale: ToolbarLocale;
+  symbolPicker?: ToolbarSymbolPickerView;
   items: ReadonlyMap<string, ToolbarItem>;
   sections: readonly ResolvedSection[];
   staticIds: ReadonlySet<string>;
@@ -112,7 +113,7 @@ export function resolveToolbar(options: ToolbarOptions): ResolvedToolbar {
   const seenContainers = new Set<string>();
   const staticIds = new Set<string>();
   const defaults = presetLayout(preset, locale, custom);
-  const layout = options.layout === undefined ? defaults : validateList(options.layout, 'layout');
+  const layout = options.layout === undefined ? fullLayout(locale, custom) : validateList(options.layout, 'layout');
   const sections: ResolvedSection[] = [];
   let frequentSection: Extract<ToolbarSection, { id: 'frequent' }> | undefined;
 
@@ -198,7 +199,17 @@ export function resolveToolbar(options: ToolbarOptions): ResolvedToolbar {
     if (seenSeed.has(id)) invalid('frequent.seed[' + index + ']', 'duplicate seed ' + id);
     seenSeed.add(id);
   }
-  if (!frequentSection) return { locale, items, sections, staticIds };
+  const quickIds = [
+    's.times', 's.div', 's.pm', 's.cdot', 's.le', 's.ge',
+    's.neq', 's.approx', 's.infty', 's.pi', 's.alpha', 's.rightarrow',
+  ];
+  const symbolPicker = options.layout === undefined ? Object.freeze({
+    quickIds: Object.freeze(quickIds.map((id) => staticIds.has(id) ? id : null)),
+    tabs: Object.freeze(symbolTabs(locale, custom)
+      .map((tab) => Object.freeze({ ...tab, ids: Object.freeze(tab.ids.filter((id) => staticIds.has(id))) }))
+      .filter((tab) => tab.ids.length)),
+  }) : undefined;
+  if (!frequentSection) return { locale, items, sections, staticIds, symbolPicker };
 
   const ids = frequentSection.ids === undefined ? [...staticIds] : validateList(frequentSection.ids, 'layout.frequent.ids');
   const kinds = frequentSection.kinds === undefined ? itemKinds : validateList(frequentSection.kinds, 'layout.frequent.kinds');

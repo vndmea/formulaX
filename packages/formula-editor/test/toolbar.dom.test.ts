@@ -63,19 +63,39 @@ function entry(id: string, count: number, lastUsed: number) {
 }
 
 describe('toolbar registration and controlled actions', () => {
-  it('keeps all preset IDs and ordering with the standard as a subset', () => {
-    const standard = mount();
-    const full = mount({ preset: 'full' });
-    const flatten = (ui: ToolbarRendererContext) => ['templates', 'symbols', 'tools'].flatMap((id) => children(ui, id));
-    const standardIds = flatten(standard.ui);
-    const fullIds = flatten(full.ui);
-    expect(fullIds).toHaveLength(161);
-    expect(standardIds).toHaveLength(93);
-    expect(new Set(fullIds).size).toBe(161);
-    expect(fullIds.filter((id) => standardIds.includes(id))).toEqual(standardIds);
-    expect(standard.ui.getSnapshot().sections.map(({ id }) => id)).toEqual(['frequent', 'templates', 'symbols', 'tools']);
-    expect(children(standard.ui, 'frequent')).toEqual(['t.fraction', 't.root', 't.sup', 't.sub', 's.pi', 's.times', 's.le', 'u.undo']);
+  it('uses one complete layout by default and accepts the legacy standard name', () => {
+    const undef = mount();
+    const standard = mount({ preset: 'standard' });
+    const full = mount({ preset: 'full', exclude: ['s.times'], register: [{
+      id: 'demo.symbol', kind: 'symbols', label: 'Custom symbol', run: () => ({ status: 'applied' }),
+    }] });
+    const ids = (ui: ToolbarRendererContext) => ['templates', 'symbols', 'tools'].flatMap((id) => children(ui, id));
+    const defaults = ids(undef.ui);
+    expect(ids(standard.ui)).toEqual(defaults);
+    expect(new Set(defaults).size).toBe(defaults.length);
+    expect(defaults.length).toBeGreaterThan(526);
+    expect(undef.ui.getSnapshot().sections.map(({ id }) => id)).toEqual(['templates', 'symbols', 'tools']);
+    expect(children(undef.ui, 'tools')).toEqual([
+      'u.undo', 'u.redo', 'u.bold', 'u.italic', 'u.roman', 'u.sans', 'u.mono', 'u.mathbb', 'u.mathcal',
+    ]);
+    expect(full.ui.getSnapshot().symbolPicker?.quickIds[0]).toBeNull();
+    expect(full.ui.getSnapshot().symbolPicker?.quickIds).toHaveLength(12);
+    expect(full.ui.getSnapshot().symbolPicker?.tabs.at(-1)).toMatchObject({ id: 'custom', ids: ['demo.symbol'] });
+    expect(full.ui.getSnapshot().symbolPicker?.tabs.flatMap(({ ids }) => ids).sort()).toEqual(children(full.ui, 'symbols').sort());
+    expect(full.ui.presets).toBeUndefined();
   });
+
+  it('keeps the old shorthand for an explicit layout, and permits opting into presets', () => {
+    const standard = mount({ layout: [{ id: 'tools' }] });
+    const full = mount({ preset: 'full', layout: [{ id: 'tools' }], presets: {} });
+    expect(children(standard.ui, 'tools')).toContain('u.large');
+    expect(children(standard.ui, 'tools')).toContain('u.green');
+    expect(children(standard.ui, 'tools')).not.toContain('u.mono');
+    expect(children(full.ui, 'tools')).toContain('u.mono');
+    expect(full.ui.getSnapshot().symbolPicker).toBeUndefined();
+    expect(full.ui.presets?.getSnapshot().persistence.phase).toBe('loading');
+  });
+
 
   it('supports relocation, localization, override, exclusion and registration without storage', async () => {
     const storage = { load: vi.fn(), save: vi.fn() };

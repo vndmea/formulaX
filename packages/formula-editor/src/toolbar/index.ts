@@ -1,14 +1,16 @@
 import type { FormulaEditorMountedCommands, FormulaEditorMountPlugin, FormulaEditorPluginContext } from '../browser';
 import { resolveToolbar } from './layout';
 import type { ResolvedToolbar } from './layout';
+import { createPresetController } from './presets';
 import { createDefaultToolbarRenderer } from './renderer';
 import type {
-  ToolbarGroup, ToolbarInvokeResult, ToolbarOptions, ToolbarRenderer, ToolbarUsage,
+  ToolbarFormulaPresetOptions, ToolbarGroup, ToolbarInvokeResult, ToolbarOptions, ToolbarRenderer, ToolbarUsage,
   ToolbarViewGroup, ToolbarViewItem, ToolbarViewPalette, ToolbarViewSnapshot,
 } from './types';
 import { createToolbarUsage, getUsageCounter } from './usage';
 
 export type * from './types';
+export { createApiPresetStorage, createLocalStoragePresetStorage } from './presets';
 export { createLocalStorageUsageStorage, createToolbarUsage } from './usage';
 
 export function createFormulaToolbar(
@@ -19,11 +21,24 @@ export function createFormulaToolbar(
   if (lifetime.usage !== undefined && options.frequent?.storage !== undefined) {
     throw new TypeError('toolbar.frequent.storage cannot be used with a shared usage object.');
   }
-  const render = options.render ?? createDefaultToolbarRenderer(resolved.locale);
+  const automatic = options.layout === undefined && options.render === undefined;
+  const presetOptions = options.presets === false ? undefined : options.presets ?? (automatic ? {} : undefined);
+  if (presetOptions !== undefined && (typeof presetOptions !== 'object' || presetOptions === null ||
+    Array.isArray(presetOptions))) {
+    throw new TypeError('toolbar.presets: expected false or an object.');
+  }
+  const storage = presetOptions?.storage;
+  if (storage !== undefined && (!storage || typeof storage.load !== 'function' || typeof storage.save !== 'function')) {
+    throw new TypeError('toolbar.presets.storage: expected load and save functions.');
+  }
   return {
     id: 'formula-toolbar',
     slot: options.slot,
-    mount: (context) => mountToolbar(context, resolved, render, lifetime.usage),
+    mount: (context) => mountToolbar(
+      context, resolved,
+      options.render ?? createDefaultToolbarRenderer(resolved.locale, automatic, context.editor),
+      presetOptions, lifetime.usage,
+    ),
   };
 }
 
@@ -31,6 +46,7 @@ function mountToolbar(
   context: FormulaEditorPluginContext,
   configuration: ResolvedToolbar,
   render: ToolbarRenderer,
+  presetOptions?: ToolbarFormulaPresetOptions,
   sharedUsage?: ToolbarUsage,
 ): () => void {
   const { items, sections, staticIds, frequent } = configuration;
@@ -39,6 +55,9 @@ function mountToolbar(
   const document = context.container.ownerDocument;
   const controller = new (document.defaultView?.AbortController ?? globalThis.AbortController)();
   const { signal } = controller;
+  const presets = presetOptions
+    ? createPresetController(context, signal, configuration.locale, presetOptions.storage)
+    : undefined;
   const busy = new Set<string>();
   const listeners = new Set<(snapshot: ToolbarViewSnapshot) => void>();
   let visible = new Set(staticIds);
@@ -67,8 +86,7 @@ function mountToolbar(
     return [...new Set([...sorted.map(({ id }) => id), ...frequent.seed])].slice(0, frequent.limit);
   }
 
-  function enabled(id: string): boolean {
-    const state = context.getState();
+  function enabled(id: string, state = context.getState()): boolean {
     if (state.composing || busy.has(id)) return false;
     try {
       return items.get(id)?.enabled?.(state) ?? true;
@@ -82,11 +100,12 @@ function mountToolbar(
     const order = ranked();
     visible = new Set([...staticIds, ...order]);
     const viewItems = new Map<string, ToolbarViewItem>();
+    const state = context.getState();
     for (const id of visible) {
       const item = items.get(id)!;
       viewItems.set(id, Object.freeze({
         id, kind: item.kind, label: item.label, icon: item.icon, tooltip: item.tooltip,
-        disabled: !enabled(id), busy: busy.has(id),
+        disabled: !enabled(id, state), busy: busy.has(id),
       }));
     }
     const nextSignature = JSON.stringify([
@@ -103,6 +122,7 @@ function mountToolbar(
     }
 
     snapshot = Object.freeze({
+      symbolPicker: configuration.symbolPicker,
       sections: Object.freeze(sections.map((section) => {
         if (section.id === 'frequent') {
           return Object.freeze({ ...section, children: Object.freeze(order.map((id) => viewItems.get(id)!)) });
@@ -178,6 +198,7 @@ function mountToolbar(
     update();
     removeRenderer = render(Object.freeze({
       container: context.container,
+      presets,
       signal,
       getSnapshot: () => snapshot,
       subscribe(listener: (snapshot: ToolbarViewSnapshot) => void) {

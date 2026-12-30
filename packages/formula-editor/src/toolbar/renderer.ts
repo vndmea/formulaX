@@ -1,4 +1,10 @@
+import type { FormulaEditorPluginReadContext } from '../browser';
+import { fitToolbar } from './fit';
+import type { ToolbarFit } from './fit';
+import { createPresetPanel } from './preset-panel';
 import { TOOLBAR_CSS } from './renderer-style';
+import { createToolbarTabs } from './tabs';
+import type { ToolbarTabs } from './tabs';
 import type {
   ToolbarLocale,
   ToolbarRenderer,
@@ -13,12 +19,18 @@ const MESSAGES = {
   en: {
     name: 'Formula tools',
     reset: 'Reset frequent items',
+    presets: 'Formula presets',
+    symbols: 'Symbols',
+    more: 'More',
     rejected: 'This action cannot be applied here.',
     failed: 'The formula action failed.',
   },
   zh_CN: {
     name: '公式工具栏',
     reset: '重置常用项',
+    presets: '预设公式',
+    symbols: '符号',
+    more: '更多',
     rejected: '当前选区无法执行此操作。',
     failed: '公式操作失败。',
   },
@@ -33,6 +45,14 @@ const PALETTE_CAPTIONS = new Map([
   ['Functions', 'Funcs.'],
   ['Matrices and cases', 'Matrix'],
   ['Multiline', 'Lines'],
+  ['Accents and annotations', 'Accents'],
+  ['Stretch arrows', 'Arrows'],
+  ['Spacing, boxes and rules', 'Spacing'],
+  ['Text and letterforms', 'Fonts'],
+  ['修饰与注记', '修饰'],
+  ['拉伸箭头', '箭头'],
+  ['空白、盒与规则', '空白'],
+  ['文本与数学字形', '字形'],
   ['Lowercase Greek', 'Greek α'],
   ['Greek variants', 'Alt. Greek'],
   ['Uppercase Greek', 'Greek Δ'],
@@ -57,6 +77,7 @@ interface Control {
   available: boolean;
   label?: string;
   tooltip?: string;
+  caption?: string;
   icon?: ToolbarViewItem['icon'];
   activate(): void;
 }
@@ -66,6 +87,15 @@ interface Panel {
   heading: HTMLDivElement;
   items: HTMLDivElement;
   trigger: Control;
+  special?: 'presets' | 'symbols' | 'more';
+}
+
+interface RibbonUnit {
+  key: string;
+  label: string;
+  element: HTMLElement;
+  kind: 'templates' | 'tools' | 'presets' | 'symbols';
+  node?: ViewNode;
 }
 
 interface Frame {
@@ -195,12 +225,19 @@ function conceal(layer: HTMLElement): void {
   layer.hidden = true;
 }
 
-export function createDefaultToolbarRenderer(locale: ToolbarLocale): ToolbarRenderer {
-  const messages = MESSAGES[locale];
-  return (context) => renderToolbar(context, messages);
+export function createDefaultToolbarRenderer(
+  locale: ToolbarLocale, adaptive: boolean, read?: FormulaEditorPluginReadContext,
+): ToolbarRenderer {
+  return (context) => renderToolbar(context, locale, adaptive, read);
 }
 
-function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGES.en): () => void {
+function renderToolbar(
+  context: ToolbarRendererContext,
+  locale: ToolbarLocale,
+  adaptive: boolean,
+  read?: FormulaEditorPluginReadContext,
+): () => void {
+  const messages = MESSAGES[locale];
   const { container, signal } = context;
   const document = container.ownerDocument;
   const win = document.defaultView;
@@ -210,6 +247,7 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
   style.textContent = TOOLBAR_CSS;
   const root = document.createElement('div');
   root.className = 'fx-toolbar';
+  if (adaptive) root.classList.add('fx-toolbar--adaptive');
   root.id = instanceId(document);
   root.setAttribute('role', 'toolbar');
   root.setAttribute('aria-label', messages.name);
@@ -226,6 +264,30 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
   tooltip.setAttribute('role', 'tooltip');
   tooltip.hidden = true;
 
+  const strip = document.createElement('div');
+  strip.className = 'fx-toolbar__strip';
+  const measurement = document.createElement('div');
+  measurement.className = 'fx-toolbar__measurement';
+  measurement.inert = true;
+  measurement.setAttribute('aria-hidden', 'true');
+  const measurementRail = document.createElement('div');
+  measurementRail.className = 'fx-toolbar__strip';
+  measurement.append(measurementRail);
+  const presetPanel = context.presets ? createPresetPanel(
+    document, context.presets, locale, read,
+    () => { closePanel(false); context.focusEditor(); },
+  ) : undefined;
+  let mountedPresets: ReturnType<NonNullable<typeof presetPanel>['mount']> | undefined;
+  let moreTabs: ToolbarTabs | undefined;
+  let symbolTabs: ToolbarTabs | undefined;
+  let moreSelection = '';
+  let symbolSelection = '';
+  let units: RibbonUnit[] = [];
+  let overflow: RibbonUnit[] = [];
+  let fit: ToolbarFit = { count: 0, presets: false, symbols: 'more', more: true };
+  let measureFrame: number | undefined;
+  let measurementsKey: string | undefined;
+  let resizeObserver: ResizeObserver | undefined;
   const layoutNodes = new Map<string, HTMLElement>();
   const controls = new Map<string, Control>();
   const byButton = new WeakMap<Element, Control>();
@@ -252,16 +314,25 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
   }
 
   function mainControls(): Control[] {
-    return controlsIn(root).filter(({ button }) => !button.closest('.fx-toolbar__panel'));
+    return controlsIn(adaptive ? strip : root).filter(({ button }) => !button.closest('.fx-toolbar__panel'));
   }
 
   function updateStops(): void {
     const eligible = mainControls().filter((control) => control.available);
     if (!mainStop || !eligible.includes(mainStop)) mainStop = eligible[0];
-    const inside = openPanel ? controlsIn(openPanel.element).filter((control) => control.available) : [];
+    const scope = panelScope();
+    const inside = scope ? controlsIn(scope).filter((control) => control.available) : [];
     if (!panelStop || !inside.includes(panelStop)) panelStop = inside[0];
-    const stop = panelStop ?? mainStop;
-    for (const control of controls.values()) control.button.tabIndex = control === stop ? 0 : -1;
+    for (const control of controls.values()) {
+      const inline = !openPanel || openPanel.special !== undefined;
+      control.button.tabIndex = control === panelStop || (inline && control === mainStop) ? 0 : -1;
+    }
+  }
+
+  function panelScope(): HTMLElement | undefined {
+    if (openPanel?.special === 'more') return symbolTabs?.body ?? moreTabs?.body;
+    if (openPanel?.special === 'symbols') return symbolTabs?.body;
+    return openPanel?.element;
   }
 
   function focusControl(control?: Control): void {
@@ -296,7 +367,10 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
 
   function reposition(): void {
     frameId = undefined;
-    if (openPanel) placeLayer(openPanel.element, openPanel.trigger.button, { ideal: 328, maximum: true });
+    if (openPanel) {
+      const width = openPanel.special === 'more' ? 510 : openPanel.special ? 425 : 328;
+      placeLayer(openPanel.element, openPanel.trigger.button, { ideal: width, maximum: true });
+    }
     if (tooltipFor) placeLayer(tooltip, tooltipFor.button, { ideal: 230, maximum: false });
   }
 
@@ -315,6 +389,13 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
     panelStop = undefined;
     panel.trigger.button.setAttribute('aria-expanded', 'false');
     conceal(panel.element);
+    if (panel.special) {
+      mountedPresets?.dispose();
+      mountedPresets = undefined;
+      moreTabs = undefined;
+      symbolTabs = undefined;
+    }
+    panel.items.replaceChildren();
     if (restore) mainStop = panel.trigger;
     updateStops();
     if (restore) focusControl(panel.trigger);
@@ -330,10 +411,14 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
     openPanel = panel;
     mainStop = panel.trigger;
     panel.trigger.button.setAttribute('aria-expanded', 'true');
+    render(context.getSnapshot());
     reveal(panel.element);
     reposition();
     updateStops();
-    focusControl(panelStop ?? panel.trigger);
+    if (panel.special === 'more') moreTabs?.focus();
+    else if (panel.special === 'symbols') symbolTabs?.focus();
+    else if (panel.special === 'presets') mountedPresets?.focus();
+    else focusControl(panelStop ?? panel.trigger);
   }
 
   function runItem(id: string, control: Control): void {
@@ -347,7 +432,7 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
         context.focusEditor();
       } else if (result.status === 'rejected') {
         status.textContent = result.diagnostics?.[0]?.message ?? messages.rejected;
-      } else if (result.status === 'failed') {
+      } else if (result.status === 'failed' || result.status === 'noop' || result.status === 'unavailable') {
         status.textContent = messages.failed;
       }
     }).catch(() => {
@@ -366,12 +451,7 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
     control.activate = makeAction(control);
     controls.set(key, control);
     byButton.set(button, control);
-    button.addEventListener('click', () => {
-      if (control.available) control.activate();
-    }, listenerOptions);
-    button.addEventListener('pointerdown', (event) => {
-      if (!control.available) event.preventDefault();
-    }, listenerOptions);
+
     return control;
   }
 
@@ -382,7 +462,8 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
     icon: ToolbarViewItem['icon'],
     caption?: string,
   ): void {
-    if (control.label === label && control.tooltip === hint && control.icon === icon) return;
+    if (control.label === label && control.tooltip === hint && control.icon === icon && control.caption === caption) return;
+    control.caption = caption;
     control.label = label;
     control.tooltip = hint;
     control.icon = icon;
@@ -452,7 +533,9 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
     panel.heading.textContent = palette.label;
     updateButton(panel.trigger, palette.label, palette.tooltip ?? palette.label, palette.icon,
       PALETTE_CAPTIONS.get(palette.label) ?? palette.label);
-    orderChildren(panel.items, palette.children.map((node) => renderNode(node, key, seen)));
+    if (openPanel === panel) {
+      orderChildren(panel.items, palette.children.map((node) => renderNode(node, key, seen)));
+    }
     return layoutNodes.get(key)!;
   }
 
@@ -520,14 +603,308 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
     return holder;
   }
 
+  function specialPanel(kind: NonNullable<Panel['special']>, seen: Set<string>): Panel {
+    const key = 'special:' + kind;
+    seen.add(key);
+    const existing = panels.get(key);
+    if (existing) return existing;
+    const element = document.createElement('div');
+    element.id = root.id + '-' + kind;
+    element.className = 'fx-toolbar__panel fx-toolbar__panel--' + kind;
+    element.hidden = true;
+    element.setAttribute('role', kind === 'presets' || kind === 'more' ? 'dialog' : 'region');
+    const trigger = buttonFor(key, () => () => togglePanel(panels.get(key)!));
+    trigger.button.dataset.fxToolbarSpecial = kind;
+    trigger.button.classList.add('fx-toolbar__special', 'fx-toolbar__special--' + kind);
+    trigger.button.setAttribute('aria-expanded', 'false');
+    trigger.button.setAttribute('aria-controls', element.id);
+    if (kind !== 'symbols') trigger.button.setAttribute('aria-haspopup', 'dialog');
+    trigger.button.id = element.id + '-trigger';
+    element.setAttribute('aria-labelledby', trigger.button.id);
+    const heading = document.createElement('div');
+    heading.hidden = true;
+    const items = document.createElement('div');
+    element.append(heading, items);
+    const glyph = kind === 'presets' ? 'ƒ' : kind === 'symbols' ? 'Ω' : '⋯';
+    updateButton(trigger, messages[kind], messages[kind], (doc) => {
+      const svg = doc.createElementNS(SVG_NS, 'svg');
+      const text = doc.createElementNS(SVG_NS, 'text');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      text.setAttribute('x', '12');
+      text.setAttribute('y', '17');
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('font-size', '20');
+      text.setAttribute('fill', 'currentColor');
+      text.textContent = glyph;
+      svg.append(text);
+      return svg;
+    }, messages[kind]);
+    const panel = { element, trigger, heading, items, special: kind };
+    panels.set(key, panel);
+    return panel;
+  }
+
+  function ribbonUnit(key: string, kind: RibbonUnit['kind'], label: string, seen: Set<string>, node?: ViewNode): RibbonUnit {
+    const address = 'unit:' + key;
+    seen.add(address);
+    let element = layoutNodes.get(address);
+    if (!element) {
+      element = document.createElement('div');
+      element.className = 'fx-toolbar__unit';
+      element.dataset.fxToolbarUnit = key;
+      element.dataset.fxToolbarSection = kind;
+      layoutNodes.set(address, element);
+    }
+    return { key, kind, label, element, node };
+  }
+
+  function symbolGrid(snapshot: ToolbarViewSnapshot, itemById: ReadonlyMap<string, ToolbarViewItem>, seen: Set<string>): HTMLElement {
+    const key = 'ribbon:quick';
+    seen.add(key);
+    let grid = layoutNodes.get(key);
+    if (!grid) {
+      grid = document.createElement('div');
+      grid.className = 'fx-toolbar__quick';
+      grid.setAttribute('role', 'group');
+      grid.setAttribute('aria-label', messages.symbols);
+      layoutNodes.set(key, grid);
+    }
+    const buttons = (snapshot.symbolPicker?.quickIds ?? []).flatMap((id, index) => {
+      const item = id ? itemById.get(id) : undefined;
+      if (!item) return [];
+      const address = key + '/' + id;
+      seen.add(address);
+      const button = renderItem(item, address);
+      button.style.gridColumn = String(index % 6 + 1);
+      button.style.gridRow = String(Math.floor(index / 6) + 1);
+      return [button];
+    });
+    orderChildren(grid, buttons);
+    return grid;
+  }
+
+  function renderPresetContent(parent: HTMLElement): void {
+    if (!presetPanel) return;
+    mountedPresets ??= presetPanel.mount();
+    orderChildren(parent, [mountedPresets.element]);
+  }
+
+  function renderSymbolContent(
+    parent: HTMLElement, snapshot: ToolbarViewSnapshot, itemById: ReadonlyMap<string, ToolbarViewItem>,
+    seen: Set<string>, includeQuick = false,
+  ): void {
+    const tabs = snapshot.symbolPicker?.tabs ?? [];
+    const view = symbolTabs ??= createToolbarTabs(document, root.id + '-symbol', messages.symbols, false, (id) => {
+      symbolSelection = id;
+      render(context.getSnapshot());
+    });
+    view.update(tabs, symbolSelection);
+    symbolSelection = view.selected;
+    view.body.classList.add('fx-toolbar__items');
+    const tab = tabs.find(({ id }) => id === view.selected);
+    const buttons = (tab?.ids ?? []).flatMap((id) => {
+      const item = itemById.get(id);
+      if (!item) return [];
+      const key = 'symbol:' + id;
+      seen.add(key);
+      return [renderItem(item, key)];
+    });
+    orderChildren(view.body, buttons);
+    const quick = includeQuick ? symbolGrid(snapshot, itemById, seen) : undefined;
+    orderChildren(parent, quick ? [quick, view.element] : [view.element]);
+  }
+
+  function renderMoreContent(
+    panel: Panel, snapshot: ToolbarViewSnapshot, itemById: ReadonlyMap<string, ToolbarViewItem>, seen: Set<string>,
+  ): void {
+    const view = moreTabs ??= createToolbarTabs(document, root.id + '-overflow', messages.more, true, (id) => {
+      mountedPresets?.dispose();
+      mountedPresets = undefined;
+      symbolTabs = undefined;
+      moreSelection = id;
+      render(context.getSnapshot());
+    });
+    view.update(overflow.map(({ key, label }) => ({ id: key, label })), moreSelection);
+    moreSelection = view.selected;
+    orderChildren(panel.items, [view.element]);
+    view.body.classList.add('fx-toolbar__items');
+    const unit = overflow.find(({ key }) => key === view.selected);
+    if (!unit) return;
+    if (unit.kind === 'presets') renderPresetContent(view.body);
+    else if (unit.kind === 'symbols') renderSymbolContent(view.body, snapshot, itemById, seen, true);
+    else if (unit.node) {
+      const nodes = 'type' in unit.node ? unit.node.children : [unit.node];
+      orderChildren(view.body, nodes.map((node) => renderNode(node, 'more:' + unit.key, seen)));
+    }
+  }
+
+  function measure(): void {
+    measureFrame = undefined;
+    if (disposed || !strip.isConnected) return;
+    const width = strip.getBoundingClientRect().width;
+    if (!width) return;
+    const gap = Number.parseFloat(win?.getComputedStyle(strip).columnGap ?? '') || 0;
+    const sizes = new Map(Array.from(measurementRail.children, (cell) => [
+      (cell as HTMLElement).dataset.measure, cell.getBoundingClientRect().width,
+    ]));
+    const widths = units.filter(({ node }) => !!node).map(({ key }) => sizes.get(key) ?? 0);
+    const measured = fitToolbar(
+      width, gap, sizes.get('presets') ?? 0, sizes.get('symbols') ?? 0,
+      sizes.get('symbol-button') ?? 0, sizes.get('more') ?? 0, widths,
+    );
+    if (measured.count === fit.count && measured.presets === fit.presets && measured.symbols === fit.symbols &&
+      measured.more === fit.more) return;
+    fit = measured;
+    render(context.getSnapshot());
+  }
+
+  function scheduleMeasure(): void {
+    if (disposed || measureFrame !== undefined) return;
+    if (win?.requestAnimationFrame) measureFrame = win.requestAnimationFrame(measure);
+    else measure();
+  }
+
+  function measureClone(source: HTMLElement, key: string): HTMLElement {
+    const clone = source.cloneNode(true) as HTMLElement;
+    clone.dataset.measure = key;
+    for (const panel of Array.from(clone.querySelectorAll('.fx-toolbar__panel'))) panel.remove();
+    for (const node of [clone, ...Array.from(clone.querySelectorAll('*'))]) {
+      node.removeAttribute('id');
+      node.removeAttribute('data-fx-toolbar-item');
+      node.removeAttribute('data-fx-toolbar-palette');
+      node.removeAttribute('data-fx-toolbar-section');
+      node.removeAttribute('data-fx-toolbar-special');
+      node.removeAttribute('aria-controls');
+      node.removeAttribute('aria-describedby');
+      node.removeAttribute('aria-expanded');
+    }
+    return clone;
+  }
+
+  function renderRibbon(snapshot: ToolbarViewSnapshot, seen: Set<string>): void {
+    const itemById = new Map<string, ToolbarViewItem>();
+    function collect(node: ViewNode): void {
+      if ('type' in node) node.children.forEach(collect);
+      else itemById.set(node.id, node);
+    }
+    snapshot.sections.forEach(({ children }) => children.forEach(collect));
+    const templates = snapshot.sections.find(({ id }) => id === 'templates')?.children ?? [];
+    const tools = snapshot.sections.find(({ id }) => id === 'tools')?.children ?? [];
+    const hasSymbols = !!snapshot.symbolPicker?.tabs.length;
+    const focused = document.activeElement;
+    const focusInPanel = !!openPanel?.element.contains(focused) ||
+      openPanel?.trigger.button === focused;
+    const previousMoreIndex = overflow.findIndex(({ key }) => key === moreSelection);
+    const mainFocused = units.find(({ element }) => element.contains(focused));
+    const preset = presetPanel ? specialPanel('presets', seen) : undefined;
+    const symbols = hasSymbols ? specialPanel('symbols', seen) : undefined;
+    const more = specialPanel('more', seen);
+    units = [];
+    if (preset) {
+      const unit = ribbonUnit('presets', 'presets', messages.presets, seen);
+      orderChildren(unit.element, [preset.trigger.button]);
+      units.push(unit);
+    }
+    function addNodes(nodes: readonly ViewNode[], kind: 'templates' | 'tools'): void {
+      for (const node of nodes) {
+        const unit = ribbonUnit(node.id, kind, node.label ?? node.id, seen, node);
+        orderChildren(unit.element, [renderNode(node, 'strip', seen)]);
+        units.push(unit);
+      }
+    }
+    addNodes(templates, 'templates');
+    let symbolUnit: RibbonUnit | undefined;
+    if (symbols) {
+      symbolUnit = ribbonUnit('symbols', 'symbols', messages.symbols, seen);
+      // Keep the full grid on a separate measurement clone even in compact mode.
+      const quick = symbolGrid(snapshot, itemById, seen);
+      orderChildren(symbolUnit.element, fit.symbols === 'grid' ? [quick, symbols.trigger.button] : [symbols.trigger.button]);
+      units.push(symbolUnit);
+      symbols.trigger.button.classList.toggle('fx-toolbar__special--compact', fit.symbols === 'grid');
+    }
+    addNodes(tools, 'tools');
+    const nextMeasurementsKey = units.map(({ key, label }) => key + ':' + label).join('|');
+    if (measurementsKey !== nextMeasurementsKey) {
+      measurementsKey = nextMeasurementsKey;
+      const cells = units.map((unit) => {
+        if (unit !== symbolUnit || !symbols) return measureClone(unit.element, unit.key);
+        const grid = document.createElement('div');
+        grid.className = unit.element.className;
+        const trigger = measureClone(symbols.trigger.button, '');
+        trigger.classList.add('fx-toolbar__special--compact');
+        grid.append(measureClone(layoutNodes.get('ribbon:quick')!, ''), trigger);
+        return measureClone(grid, unit.key);
+      });
+      if (symbols) {
+        const wrapper = document.createElement('div');
+        wrapper.className = symbolUnit!.element.className;
+        const compact = measureClone(symbols.trigger.button, '');
+        compact.classList.remove('fx-toolbar__special--compact');
+        wrapper.append(compact);
+        cells.push(measureClone(wrapper, 'symbol-button'));
+      }
+      cells.push(measureClone(more.trigger.button, 'more'));
+      measurementRail.replaceChildren(...cells);
+      scheduleMeasure();
+    }
+    let count = 0;
+    const visibleUnits = units.filter(({ key, node }) => {
+      if (node) return count++ < fit.count;
+      return key === 'presets' ? fit.presets : fit.symbols !== 'more';
+    });
+    const visibleKeys = new Set(visibleUnits.map(({ key }) => key));
+    overflow = units.filter(({ key }) => !visibleKeys.has(key));
+    const showMore = overflow.length > 0;
+    more.trigger.button.classList.toggle('fx-toolbar__special--compact', visibleUnits.length === 0);
+    const activeMoved = openPanel === more && !overflow.some(({ key }) => key === moreSelection);
+    const restored = activeMoved ? visibleUnits.find(({ key }) => key === moreSelection) : undefined;
+    let transfer: HTMLElement | undefined;
+    let focusMoreTab = false;
+    if (openPanel === more && (!showMore || restored)) {
+      closePanel(false);
+      if (focusInPanel) transfer = restored?.element ?? visibleUnits.at(-1)?.element;
+    } else if (openPanel === more && activeMoved && overflow.length) {
+      moreSelection = overflow[Math.min(Math.max(previousMoreIndex, 0), overflow.length - 1)].key;
+      focusMoreTab = focusInPanel;
+      mountedPresets?.dispose();
+      mountedPresets = undefined;
+      symbolTabs = undefined;
+    } else if (openPanel && openPanel !== more &&
+      !visibleUnits.some(({ element }) => element.contains(openPanel!.trigger.button))) {
+      closePanel(false);
+      if (focusInPanel && showMore) transfer = more.trigger.button;
+    }
+    if (mainFocused && !visibleKeys.has(mainFocused.key) && showMore) transfer = more.trigger.button;
+
+    // Keep the focusable strip controls and their popup targets in the same dialog.
+    orderChildren(root, [strip, measurement, ...(preset ? [preset.element] : []),
+      ...(symbols ? [symbols.element] : []), more.element, status, tooltip]);
+    orderChildren(strip, [...visibleUnits.map(({ element }) => element), ...(showMore ? [more.trigger.button] : [])]);
+    root.hidden = units.length === 0;
+    if (openPanel === more) renderMoreContent(more, snapshot, itemById, seen);
+    else if (preset && openPanel === preset) renderPresetContent(preset.items);
+    else if (symbols && openPanel === symbols) renderSymbolContent(symbols.items, snapshot, itemById, seen);
+    if (focusMoreTab) moreTabs?.focus();
+    if (transfer) {
+      const target = transfer.matches('button') ? transfer : transfer.querySelector<HTMLElement>('button');
+      target?.focus({ preventScroll: true });
+    }
+  }
+
   function render(snapshot: ToolbarViewSnapshot): void {
     const previouslyFocused = controlAt(document.activeElement);
     const previousOrder = controlsIn(root);
     const previousIndex = previouslyFocused ? previousOrder.indexOf(previouslyFocused) : -1;
     const seen = new Set<string>();
-    const sections = snapshot.sections.map((section) => renderSection(section, seen));
-    orderChildren(root, [...sections, status, tooltip]);
-    root.hidden = sections.length === 0;
+    if (adaptive) renderRibbon(snapshot, seen);
+    else {
+      const sections = snapshot.sections.map((section) => renderSection(section, seen));
+      const presets = presetPanel ? specialPanel('presets', seen).trigger.button : undefined;
+      const presetElement = presets ? panels.get('special:presets')?.element : undefined;
+      orderChildren(root, [...(presets && presetElement ? [presets, presetElement] : []), ...sections, status, tooltip]);
+      if (openPanel?.special === 'presets') renderPresetContent(openPanel.items);
+      root.hidden = !presets && sections.length === 0;
+    }
     for (const [key, control] of controls) {
       if (!seen.has(key)) {
         if (openPanel && control === openPanel.trigger) closePanel(false);
@@ -543,7 +920,8 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
     }
     updateStops();
 
-    if (previouslyFocused && previousIndex !== -1) {
+    if (previouslyFocused && previousIndex !== -1 &&
+      (document.activeElement === previouslyFocused.button || document.activeElement === document.body)) {
       if (root.contains(previouslyFocused.button) && visible(previouslyFocused)) {
         if (previouslyFocused.button !== document.activeElement) focusControl(previouslyFocused);
       } else {
@@ -571,6 +949,8 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
     localLifecycle.abort();
     unsubscribe();
     if (frameId !== undefined) win?.cancelAnimationFrame(frameId);
+    if (measureFrame !== undefined) win?.cancelAnimationFrame(measureFrame);
+    resizeObserver?.disconnect();
     if (focusTimer !== undefined) win?.clearTimeout(focusTimer);
     closePanel(false);
     hideTooltip();
@@ -585,6 +965,26 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
     container.append(style, root);
     render(context.getSnapshot());
     unsubscribe = context.subscribe(render);
+    if (adaptive) {
+      if (win?.ResizeObserver) {
+        resizeObserver = new win.ResizeObserver(scheduleMeasure);
+        resizeObserver.observe(strip);
+        resizeObserver.observe(measurementRail);
+      }
+      win?.addEventListener('resize', scheduleMeasure, listenerOptions);
+      document.fonts?.addEventListener('loadingdone', scheduleMeasure, listenerOptions);
+      document.fonts?.addEventListener('loadingerror', scheduleMeasure, listenerOptions);
+      void document.fonts?.ready.then(scheduleMeasure);
+      scheduleMeasure();
+    }
+    root.addEventListener('click', (event) => {
+      const control = controlAt(event.target);
+      if (control?.available) control.activate();
+    }, listenerOptions);
+    root.addEventListener('pointerdown', (event) => {
+      const control = controlAt(event.target);
+      if (control && !control.available) event.preventDefault();
+    }, listenerOptions);
     signal.addEventListener('abort', destroy, { once: true });
     if (signal.aborted) {
       destroy();
@@ -630,7 +1030,19 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
       const control = controlAt(event.target);
       if (!control) return;
       const inPanel = openPanel && openPanel.element.contains(control.button);
-      const candidates = (inPanel ? controlsIn(openPanel!.element) : mainControls())
+      const grid = control.button.closest<HTMLElement>('.fx-toolbar__quick');
+      const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+      if (grid && vertical) {
+        event.preventDefault();
+        const column = Number(control.button.style.gridColumn);
+        const row = control.button.style.gridRow === '1' ? '2' : '1';
+        const nearest = controlsIn(grid).filter((entry) => entry.available && entry.button.style.gridRow === row)
+          .sort((first, second) => Math.abs(Number(first.button.style.gridColumn) - column) -
+            Math.abs(Number(second.button.style.gridColumn) - column))[0];
+        focusControl(nearest);
+        return;
+      }
+      const candidates = (inPanel ? controlsIn(panelScope() ?? openPanel!.element) : mainControls())
         .filter((entry) => entry.available);
       const next = nextControl(candidates, control, event.key);
       if (next) {
@@ -664,6 +1076,12 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
       if (!belongsToToolbar(event.target)) return;
       event.preventDefault();
       event.stopPropagation();
+      if (mountedPresets?.escape()) return;
+      if (openPanel.special === 'more' && moreTabs &&
+        ['presets', 'symbols'].includes(moreTabs.selected) && moreTabs.body.contains(event.target as Node)) {
+        moreTabs.focus();
+        return;
+      }
       closePanel(true);
     }, capture);
 

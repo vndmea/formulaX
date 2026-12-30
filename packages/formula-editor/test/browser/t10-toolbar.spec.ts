@@ -1,0 +1,98 @@
+import { expect, test } from '@playwright/test';
+
+const strip = '.fx-toolbar > .fx-toolbar__strip';
+const action = (id: string) => '[data-fx-toolbar-item="' + id + '"]';
+const popup = (id: string) => '[data-fx-toolbar-special="' + id + '"]';
+
+test('T10 resize preserves focused logical groups, keyboard tabs, and a single strip', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 780 });
+  await page.goto('/t10-toolbar.html');
+  const ribbon = page.locator(strip);
+  await expect(ribbon.locator('[data-fx-toolbar-unit]')).toHaveCount(15);
+  await expect(ribbon.locator(popup('more'))).toHaveCount(0);
+  await expect(ribbon.locator('.fx-toolbar__quick button')).toHaveCount(12);
+  await expect(page.locator('.fx-toolbar__measurement')).toHaveAttribute('inert', '');
+  await expect(page.locator('.fx-toolbar__panel button')).toHaveCount(0);
+
+  const style = ribbon.locator('[data-fx-toolbar-palette="p.style"]');
+  await style.focus();
+  await page.setViewportSize({ width: 768, height: 780 });
+  const more = ribbon.locator(popup('more'));
+  await expect(more).toBeFocused();
+  await more.press('Enter');
+  const menu = page.getByRole('dialog', { name: 'More' });
+  const menuTabs = menu.getByRole('tablist', { name: 'More' });
+  await expect(menuTabs).toHaveAttribute('aria-orientation', 'vertical');
+  await page.keyboard.press('End');
+  await expect(menuTabs.getByRole('tab', { name: 'Style' })).toBeFocused();
+  await expect(menu.locator(action('u.mathbb'))).toBeVisible();
+  await expect(menu.locator(action('u.mathcal'))).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 780 });
+  await expect(menu).toBeHidden();
+  await expect(style).toBeFocused();
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(more).toBeVisible();
+  await expect.poll(() => ribbon.evaluate((node) => ({
+    fits: node.scrollWidth <= node.clientWidth + 1,
+    rows: getComputedStyle(node).flexWrap,
+  }))).toEqual({ fits: true, rows: 'nowrap' });
+});
+
+test('T10 compact toolbar gives presets and symbols layered Escape in one More dialog', async ({ page }) => {
+  await page.setViewportSize({ width: 680, height: 740 });
+  await page.goto('/t10-toolbar.html');
+  await page.locator('#formula').evaluate((element) => { element.style.width = '105px'; });
+  const more = page.locator(strip).locator(popup('more'));
+  await expect(more).toBeVisible();
+  await expect(page.locator(strip).locator(popup('presets'))).toHaveCount(0);
+  await more.click();
+  const menu = page.getByRole('dialog', { name: 'More' });
+  const presets = menu.getByRole('tab', { name: 'Formula presets' });
+  await expect(presets).toBeFocused();
+  await expect(menu.getByRole('button', { name: 'Binomial theorem', exact: true })).toBeVisible();
+  await menu.getByRole('button', { name: 'Add preset' }).click();
+  const name = menu.getByRole('textbox', { name: 'Name' });
+  await expect(name).toBeFocused();
+  await name.fill('Draft');
+  await page.keyboard.press('Escape');
+  await expect(name).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(presets).toBeFocused();
+
+  await menu.getByRole('tab', { name: 'Symbols' }).click();
+  const inner = menu.getByRole('tablist', { name: 'Symbols' });
+  await inner.getByRole('tab', { name: 'Basic math' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(inner.getByRole('tab', { name: 'Greek' })).toBeFocused();
+  await expect(menu.locator(action('s.beta'))).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu.getByRole('tab', { name: 'Symbols' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await expect(menu).toBeHidden();
+});
+
+test('T10 quick symbols and lazy dialog insertion use the editor and release previews on close', async ({ page }) => {
+  await page.goto('/t10-toolbar.html?zh=1');
+  const root = page.getByRole('toolbar', { name: '公式工具栏' });
+  const ribbon = root.locator('.fx-toolbar__strip').first();
+  await expect(ribbon.locator(action('s.times'))).toBeVisible();
+  await ribbon.locator(action('s.times')).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(ribbon.locator(action('s.neq'))).toBeFocused();
+  await ribbon.locator(popup('symbols')).click();
+  const symbols = root.getByRole('region', { name: '符号' });
+  await symbols.getByRole('tab', { name: '希腊字母' }).click();
+  await symbols.locator(action('s.beta')).click();
+  await expect.poll(() => page.evaluate(() => window.t10Editor.getLatex())).toContain('\\beta');
+  await expect(symbols).toBeHidden();
+  const trigger = ribbon.locator(popup('presets'));
+  await trigger.click();
+  const presets = root.getByRole('dialog', { name: '预设公式' });
+  await expect(presets.getByRole('button', { name: '勾股定理', exact: true })).toBeVisible();
+  await expect(presets.locator('[data-fx-preset-preview] svg')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await expect(root.locator('[data-fx-preset-preview] svg')).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
