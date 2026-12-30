@@ -51,6 +51,68 @@ export interface ToolbarFrequentOptions {
   seed?: readonly string[];
   storage?: ToolbarUsageStorage;
 }
+export interface ToolbarFormulaPreset {
+  readonly id: string;
+  readonly name: string;
+  readonly latex: string;
+}
+export interface ToolbarPresetSnapshot {
+  readonly version: 1;
+  readonly entries: readonly ToolbarFormulaPreset[];
+}
+export interface ToolbarPresetStorage {
+  load(signal: AbortSignal): unknown | Promise<unknown>;
+  save(snapshot: ToolbarPresetSnapshot): void | Promise<void>;
+}
+export interface ToolbarApiPresetStorageOptions {
+  readonly url: string | URL;
+  readonly request?: typeof fetch;
+}
+export interface ToolbarFormulaPresetOptions {
+  readonly storage?: ToolbarPresetStorage;
+}
+export type ToolbarPresetPersistenceState =
+  | { readonly phase: 'loading' | 'ready' | 'saving' }
+  | { readonly phase: 'error'; readonly operation: 'load' | 'save' };
+export interface ToolbarPresetViewSnapshot {
+  readonly entries: readonly ToolbarFormulaPreset[];
+  readonly persistence: ToolbarPresetPersistenceState;
+  readonly canInsert: boolean;
+  readonly canCapture: boolean;
+}
+export interface ToolbarPresetDraft {
+  readonly name: string;
+  readonly latex: string;
+}
+export type ToolbarPresetMutation =
+  | { readonly type: 'add'; readonly draft: ToolbarPresetDraft }
+  | { readonly type: 'edit'; readonly id: string; readonly draft: ToolbarPresetDraft }
+  | { readonly type: 'delete'; readonly id: string }
+  | { readonly type: 'restore-defaults' };
+export type ToolbarPresetMutationResult =
+  | { readonly status: 'saved' | 'unavailable' | 'failed' | 'conflict' }
+  | { readonly status: 'invalid'; readonly field: 'name' | 'latex';
+      readonly diagnostics?: readonly FormulaDiagnostic[] };
+export interface ToolbarPresetController {
+  getSnapshot(): ToolbarPresetViewSnapshot;
+  subscribe(listener: (snapshot: ToolbarPresetViewSnapshot) => void): () => void;
+  load(): Promise<void>;
+  captureCurrent(): string | null;
+  insert(id: string): Promise<ToolbarInvokeResult>;
+  mutate(mutation: ToolbarPresetMutation): Promise<ToolbarPresetMutationResult>;
+}
+export type ToolbarSymbolTabId =
+  | 'basic' | 'greek' | 'operations' | 'relations' | 'sets' | 'arrows' | 'misc' | 'custom';
+export interface ToolbarSymbolTab {
+  readonly id: ToolbarSymbolTabId;
+  readonly label: string;
+  readonly ids: readonly string[];
+}
+export interface ToolbarSymbolPickerView {
+  readonly quickIds: readonly (string | null)[];
+  readonly tabs: readonly ToolbarSymbolTab[];
+}
+
 export interface ToolbarOptions {
   preset?: ToolbarPreset;
   layout?: readonly ToolbarSection[];
@@ -61,6 +123,7 @@ export interface ToolbarOptions {
   locale?: ToolbarLocale;
   slot?: FormulaEditorPluginSlot;
   render?: ToolbarRenderer;
+  presets?: false | ToolbarFormulaPresetOptions;
 }
 export interface ToolbarUsage {
   reset(): void;
@@ -78,6 +141,7 @@ export type ToolbarViewPalette = Omit<ToolbarPalette, 'children'> & {
   readonly children: readonly (ToolbarViewItem | ToolbarViewGroup)[];
 };
 export interface ToolbarViewSnapshot {
+  readonly symbolPicker?: ToolbarSymbolPickerView;
   readonly sections: readonly {
     readonly id: ToolbarSectionId;
     readonly label: string;
@@ -85,6 +149,7 @@ export interface ToolbarViewSnapshot {
   }[];
 }
 export interface ToolbarRendererContext {
+  readonly presets?: ToolbarPresetController;
   readonly container: HTMLElement;
   readonly signal: AbortSignal;
   getSnapshot(): ToolbarViewSnapshot;

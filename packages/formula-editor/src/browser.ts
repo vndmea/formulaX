@@ -62,7 +62,14 @@ export interface FormulaEditorMountedCommands {
   getSelectedMathLatex(): string | null;
 }
 
+export interface FormulaEditorPluginReadContext {
+  getLatex(): string;
+  readonly font?: BrowserFontOptions;
+  readonly metrics?: FormulaMetrics;
+}
+
 export interface FormulaEditorPluginContext {
+  readonly editor?: FormulaEditorPluginReadContext;
   readonly container: HTMLElement;
   readonly signal: AbortSignal;
   readonly commands: FormulaEditorMountedCommands;
@@ -751,6 +758,11 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
         container,
         signal: lifecycle.signal,
         commands,
+        editor: Object.freeze<FormulaEditorPluginReadContext>({
+          getLatex: () => lifecycle.signal.aborted ? '' : getLatex(),
+          font: options.font,
+          metrics: injectedMetrics,
+        }),
         getState: () => pluginState,
         subscribe(listener) {
           const notify = (state: FormulaEditorPluginState) => listener(state);
