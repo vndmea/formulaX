@@ -1,0 +1,2 @@
+# The metrics compiler checks the generated JSON byte for byte.
+src/katex-metrics.json text eol=lf
