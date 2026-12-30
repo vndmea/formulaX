@@ -31,7 +31,7 @@ const tscBin = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
 // glm 钉死的判据：readonly 用 {Document, SVGElement, Element} 是 dist 实际出现
 // {Document, SVGElement} 的可接受超集（Element 不实际出现，仅防未来扩面误判）。
 const ENTRY_DOM_NAMES = {
-  browser: new Set(['HTMLElement']),
+  browser: new Set(['HTMLElement', 'AbortSignal']),
   readonly: new Set(['Document', 'SVGElement', 'Element']),
 };
 const ENTRY_DTS = {

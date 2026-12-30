@@ -35,6 +35,11 @@
       "types": "./dist/readonly.d.ts",
       "import": "./dist/readonly.js",
       "require": "./dist/readonly.cjs"
+    },
+    "./toolbar": {
+      "types": "./dist/toolbar.d.ts",
+      "import": "./dist/toolbar.js",
+      "require": "./dist/toolbar.cjs"
     }
   },
   "files": [
