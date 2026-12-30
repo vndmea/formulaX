@@ -1,3 +1,4 @@
+import type { FontPaint } from '../layout/font-types';
 import { FORMULA_FONT_FAMILY, SVG_TEXT_SHIFT_EM } from '../layout/layout';
 import type { FormulaLayout, FormulaLayoutBox, FormulaLayoutDecoration } from '../layout/types';
 import { type BoxBounds, drawsText } from './geometry';
@@ -132,16 +133,23 @@ function appendBox(
       text.setAttribute('style', 'text-shadow: ' + shadow);
     }
     text.setAttribute('fill', ink);
-    if (box.kind === 'verbatim') text.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+    if (box.kind === 'verbatim' || box.fontPaint?.run) text.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
     if (box.glyphs) {
       for (const glyph of box.glyphs) {
         const part = document.createElementNS(SVG_NAMESPACE, 'tspan');
         part.setAttribute('x', String(glyph.x));
         part.setAttribute('y', String(glyph.y));
-        part.setAttribute('dy', SVG_TEXT_SHIFT_EM + 'em');
-        part.textContent = glyph.text;
+        if (glyph.fontPaint) {
+          paintGlyph(part, glyph.fontPaint, glyph.text, glyph.x, glyph.y, box.fontSize ?? fontSize);
+        } else {
+          part.setAttribute('dy', SVG_TEXT_SHIFT_EM + 'em');
+          part.textContent = glyph.text;
+        }
         text.appendChild(part);
       }
+    } else if (box.fontPaint) {
+      paintGlyph(text, box.fontPaint, box.text, box.textX ?? box.width / 2,
+        0, box.fontSize ?? fontSize, box.stretch ? box.width : undefined);
     } else {
       text.setAttribute('dy', SVG_TEXT_SHIFT_EM + 'em');
       text.textContent = box.text;
@@ -207,11 +215,13 @@ function appendBox(
       text.setAttribute('text-anchor', 'middle');
       text.setAttribute('dominant-baseline', 'middle');
       text.setAttribute('font-size', String(mark.glyphFontSize ?? fontSize));
-      text.setAttribute('font-family', FORMULA_FONT_FAMILY);
+      if (mark.glyphFontFamily) text.setAttribute('font-family', mark.glyphFontFamily);
       text.setAttribute('font-style', 'normal');
       text.setAttribute('fill', ink);
       text.setAttribute('data-fx-role', mark.role);
-      text.textContent = mark.glyph;
+      if (mark.fontPaint) paintGlyph(text, mark.fontPaint, mark.glyph,
+        mark.glyphX ?? 0, mark.glyphY ?? 0, mark.glyphFontSize ?? fontSize);
+      else text.textContent = mark.glyph;
       group.appendChild(text);
       continue;
     }
@@ -248,6 +258,29 @@ function appendBox(
     group.appendChild(createSvgLine(document, 0, box.ruleY - box.y, box.width, box.ruleY - box.y, ink, 'frac-rule'));
   }
   return group;
+}
+
+function paintGlyph(
+  element: SVGTextElement | SVGTSpanElement, paint: FontPaint, legacyText: string,
+  center: number, top: number, fontSize: number, stretchWidth?: number,
+): void {
+  element.setAttribute('dominant-baseline', 'alphabetic');
+  element.setAttribute('y', String(top + paint.baseline));
+  const run = paint.run;
+  if (!run) {
+    element.textContent = legacyText;
+    return;
+  }
+  element.setAttribute('text-anchor', 'start');
+  element.setAttribute('x', String(center - (stretchWidth ?? run.metrics.advance * fontSize) / 2));
+  element.setAttribute('font-family', run.fontFamily);
+  element.setAttribute('font-style', run.fontStyle);
+  element.setAttribute('font-weight', String(run.fontWeight));
+  element.style.setProperty('font-synthesis', 'none');
+  element.style.setProperty('font-kerning', 'none');
+  element.style.setProperty('font-variant-ligatures', 'none');
+  if (run.faceId !== undefined) element.setAttribute('data-fx-font-face', run.faceId);
+  element.textContent = run.text;
 }
 
 function drawDecoration(document: Document, decoration: FormulaLayoutDecoration, ink: string): SVGGElement {

@@ -28,8 +28,10 @@ import { layoutOperatorNode, placeOperatorLimits, placeSideScripts } from './ope
 import { layoutOverUnderNode } from './overunder';
 import { layoutStretchyArrow } from './stretchy-arrow';
 import { layoutMathAnnotation, layoutRule } from './math-annotations';
-import { MONO_FAMILY, textStyleOf } from './text';
+import { MONO_FAMILY, textFamilyOf, textStyleOf } from './text';
 import type { TextStyle } from './text';
+import type { FontPaint } from './font-types';
+import { measureGlyph, measureSystemGlyph, scaleFontRun, usesFontProvider } from './typography';
 import {
   demotedBinaryIndices,
   isRaisedColon,
@@ -416,14 +418,17 @@ function measureRaisedColon(
   let ascent = 0;
   let descent = 0;
   const glyphs = Array.from(text, (glyph, index) => {
-    const measured = metrics.measureText(glyph, style);
+    const measured = measureGlyph(metrics, glyph, style, { role: 'math-symbol' });
     const raise = glyph === ':' ? rise : 0;
     if (index > 0) width -= style.fontSize * (index === 1 ? 1.2 : 0.9) / 18;
     const x = width + measured.width / 2;
     width += measured.width;
-    ascent = Math.max(ascent, measured.height / 2 + raise);
-    descent = Math.max(descent, measured.height / 2 - raise);
-    return { text: glyph, x, y: -raise };
+    ascent = Math.max(ascent, measured.ascent + raise);
+    descent = Math.max(descent, measured.height - measured.ascent - raise);
+    return {
+      text: glyph, x, y: -raise,
+      ...(measured.fontPaint && { fontPaint: { ...measured.fontPaint, baseline: 0 } }),
+    };
   });
   return {
     width, height: ascent + descent, ascent,
@@ -514,7 +519,7 @@ function layoutNode(
       ...textStyle,
     };
     const offset = metrics.measureBaselineOffset?.(style);
-    const baseline = (offset !== undefined && Number.isFinite(offset) ? offset : fontSize * 0.25)
+    const baseline = usesFontProvider(metrics) ? 0 : (offset !== undefined && Number.isFinite(offset) ? offset : fontSize * 0.25)
       + fontSize * SVG_TEXT_SHIFT_EM;
     const width = texLengthPixels(node.width, rootFontSize, fontSize);
     const height = texLengthPixels(node.height, rootFontSize, fontSize);
@@ -542,22 +547,21 @@ function layoutNode(
       return node.starred ? '\u2423' : ' '; // U+2423 OPEN BOX
     });
     const style = { fontSize, fontFamily: MONO_FAMILY, fontStyle: 'normal' as const };
-    const measured = metrics.measureText(text || ' ', style);
-    return { ...box, ...style, ...measured, text, ascent: measured.height / 2 };
+    const measured = measureGlyph(metrics, text || ' ', style, { role: 'verbatim', textFamily: 'mono' });
+    return { ...box, ...style, ...measured, text };
   }
   if (node.type === 'symbol') {
     // 文本模式：字符按文本样式（字体族/字重/体式）度量，正体默认（与数学模式
     // 变量的斜体区分）。每字符一个盒子，供 svg 命中/光标按字符几何定位。
     if (textStyle) {
-      const text = metrics.measureText(node.value, {
+      const text = measureGlyph(metrics, node.value, {
         fontSize,
         fontFamily: textStyle.fontFamily,
         fontStyle: textStyle.fontStyle,
         fontWeight: textStyle.fontWeight,
-      });
+      }, { role: 'text', command: node.command, textFamily: textFamilyOf(textStyle), displayMode });
       return {
         ...box, ...text,
-        ascent: text.height / 2,
         text: node.value,
         fontSize,
         fontStyle: textStyle.fontStyle,
@@ -588,15 +592,19 @@ function layoutNode(
     };
     if (raisedColon) return { ...glyphBox, ...measureRaisedColon(glyph, style, metrics) };
 
-    const measured = metrics.measureText(glyph, style);
-    const naturalAscent = measured.height / 2;
+    const measured = measureGlyph(metrics, glyph, style, {
+      role: 'math-symbol', command, mathFamily, displayMode: displayMode && !scriptStyle,
+      text: glyph === resolved.glyph ? node.value : glyph,
+    });
+    const naturalAscent = measured.ascent;
     const ascent = command === 'vdots' ? Math.max(naturalAscent, 1.5 * fontSize) : naturalAscent;
     const padding = command === 'bmod' ? fontSize * (scriptStyle ? 5 : 1) / 18 : 0;
     return {
       ...glyphBox,
       width: measured.width + padding * 2,
-      height: ascent + naturalAscent,
+      height: ascent + measured.height - naturalAscent,
       ascent,
+      ...(measured.fontPaint && { fontPaint: { ...measured.fontPaint, baseline: ascent } }),
       ...(command === 'vdots' ? { textY: ascent } : {}),
     };
   }
@@ -604,15 +612,14 @@ function layoutNode(
     // 函数原子：正体、整字号、以函数名为文本的单文字原子。
     // 数学字族语境覆盖字体族/字重（函数名恒正体，不随 \mathit 斜体）。
     const resolved = resolveFunctionFont(mathFamily);
-    const text = metrics.measureText(node.name, {
+    const text = measureGlyph(metrics, node.name, {
       fontSize,
       fontFamily: resolved.fontFamily ?? FORMULA_FONT_FAMILY,
       fontStyle: 'normal',
       fontWeight: resolved.fontWeight,
-    });
+    }, { role: 'function', command: node.name, mathFamily, displayMode: displayMode && !scriptStyle });
     return {
       ...box, ...text,
-      ascent: text.height / 2,
       text: node.name,
       fontSize,
       fontStyle: 'normal',
@@ -631,7 +638,7 @@ function layoutNode(
       node.sup, 'sup', fontSize * 0.68, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily,
       false, innerMiddleHeight, true, false, displayMode, limitStyle,
     ).box : undefined;
-    if (node.type === 'operator') return layoutOperatorNode(node, subBox, supBox, fontSize, metrics, activeStyle?.style);
+    if (node.type === 'operator') return layoutOperatorNode(node, subBox, supBox, fontSize, metrics, activeStyle?.style, displayMode && !scriptStyle);
     const nameStyle: TextStyle | undefined = node.command === 'mathop'
       ? undefined
       : { fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' };
@@ -729,8 +736,10 @@ function layoutNode(
       return { ...box, horizontalSpacing: true, width: texLengthPixels(node.length, rootFontSize, fontSize) };
     }
     if (textStyle && horizontal.text === 'space') {
-      const text = metrics.measureText(' ', { fontSize, ...textStyle });
-      return { ...box, horizontalSpacing: true, ...text, ascent: text.height / 2 };
+      const { width, height, ascent } = measureGlyph(metrics, ' ', { fontSize, ...textStyle }, {
+        role: 'text', textFamily: textFamilyOf(textStyle), displayMode,
+      });
+      return { ...box, horizontalSpacing: true, width, height, ascent };
     }
     const em = textStyle && typeof horizontal.text === 'number' ? horizontal.text : horizontal.em ?? 0;
     return { ...box, horizontalSpacing: true, width: scaleSpacingEm(em, fontSize) };
@@ -778,7 +787,8 @@ function layoutNode(
     if (node.command === 'sout' && contentBox.width > 0 && node.content.children.length > 0) {
       // Text rows align at the middle anchor; the visible letters use an alphabetic baseline below it.
       const baselineOffset = metrics.measureBaselineOffset?.({ fontSize, ...contentStyle }) ?? fontSize * 0.25;
-      const y = contentBox.ascent + baselineOffset + fontSize * (SVG_TEXT_SHIFT_EM - 0.2155);
+      const y = usesFontProvider(metrics) ? contentBox.ascent - fontSize * 0.2155
+        : contentBox.ascent + baselineOffset + fontSize * (SVG_TEXT_SHIFT_EM - 0.2155);
       box.marks = [{ role: 'strikethrough', path: 'M0,' + y + ' H' + contentBox.width, strokeWidth: fontSize * 0.04 }];
     }
     if (node.command === 'textcircled') {
@@ -924,10 +934,10 @@ function layoutNode(
       if (node.command) {
         const upright = { fontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' as const };
         const token = (text: string): MeasuredBox => {
-          const measure = metrics.measureText(text, upright);
+          const measure = measureGlyph(metrics, text, upright, { role: 'label', displayMode });
           return {
             kind: 'symbol', nodeId: node.id, x: 0, y: 0, ...measure, ...upright,
-            text, ascent: measure.height / 2,
+            text,
           };
         };
         const open = token('(');
@@ -945,13 +955,13 @@ function layoutNode(
         box.children = children;
         break;
       }
-      const measured = metrics.measureText('mod', {
+      const measured = measureGlyph(metrics, 'mod', {
         fontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal',
-      });
+      }, { role: 'function', displayMode });
       const preGap = scriptStyle && activeStyle ? 1 / 3 : displayMode && !scriptStyle ? 1 : 2 / 3;
       const label: MeasuredBox = {
         kind: 'function', nodeId: node.id, x: fontSize * preGap,
-        y: 0, width: measured.width, height: measured.height, ascent: measured.height / 2,
+        y: 0, ...measured,
         fontSize, text: 'mod', fontStyle: 'normal',
       };
       box.ascent = Math.max(label.ascent, first.ascent);
@@ -1007,7 +1017,7 @@ function layoutNode(
         box.children = [body];
       }
       const height = middleTarget ?? (node.stretchy ? body.height + fontSize * 0.2 : fontSize);
-      if (isLegacyParenDelimiter(node.open) && isLegacyParenDelimiter(node.close)) {
+      if (!usesFontProvider(metrics) && isLegacyParenDelimiter(node.open) && isLegacyParenDelimiter(node.close)) {
         // 存量路径（`(`/`[` 组，含 \left/\right 伸缩）：SVG 路径绘制，几何与 5-I11 前逐位一致。
         const markWidth = fontSize * 0.3;
         const markY = Math.max(0, body.ascent - height / 2);
@@ -1030,11 +1040,11 @@ function layoutNode(
       // T5-A：`.`（null delimiter）字形为空——零宽、不产生 mark/DOM text，仅保留占位。
       const targetHeight = node.stretchy ? height : undefined;
       const openGlyph = openEntry.glyph === ''
-        ? { width: 0, height: 0, fontSize }
-        : measureDelimiterGlyph(openEntry.glyph, fontSize, targetHeight, metrics);
+        ? emptyDelimiter(fontSize)
+        : measureDelimiterGlyph(openEntry.glyph, fontSize, targetHeight, metrics, node.open);
       const closeGlyph = closeEntry.glyph === ''
-        ? { width: 0, height: 0, fontSize }
-        : measureDelimiterGlyph(closeEntry.glyph, fontSize, targetHeight, metrics);
+        ? emptyDelimiter(fontSize)
+        : measureDelimiterGlyph(closeEntry.glyph, fontSize, targetHeight, metrics, node.close);
       const glyphHeight = Math.max(openGlyph.height, closeGlyph.height);
       const center = Math.max(body.ascent, glyphHeight / 2);
       body.y = center - body.ascent;
@@ -1051,6 +1061,8 @@ function layoutNode(
           glyphX: openGlyph.width / 2,
           glyphY: center,
           glyphFontSize: openGlyph.fontSize,
+          glyphFontFamily: FORMULA_FONT_FAMILY,
+          ...delimiterPaint(openGlyph),
         });
       }
       if (closeEntry.glyph !== '') {
@@ -1061,6 +1073,8 @@ function layoutNode(
           glyphX: box.width - closeGlyph.width / 2,
           glyphY: center,
           glyphFontSize: closeGlyph.fontSize,
+          glyphFontFamily: FORMULA_FONT_FAMILY,
+          ...delimiterPaint(closeGlyph),
         });
       }
       break;
@@ -1080,12 +1094,13 @@ function layoutNode(
         box.ascent = box.height / 2;
         break;
       }
-      const glyph = measureDelimiterGlyph(delimiter.glyph, fontSize, fontSize * SIZE_TO_MAX_HEIGHT_EM[entry.level], metrics);
+      const glyph = measureDelimiterGlyph(delimiter.glyph, fontSize, fontSize * SIZE_TO_MAX_HEIGHT_EM[entry.level], metrics, node.delimiter, entry.level);
       box.width = glyph.width;
       box.height = glyph.height;
       box.ascent = glyph.height / 2;
       box.text = delimiter.glyph;
       box.fontSize = glyph.fontSize;
+      if (glyph.fontPaint) box.fontPaint = glyph.fontPaint;
       box.fontStyle = 'normal';
       box.fontFamily = FORMULA_FONT_FAMILY;
       break;
@@ -1101,12 +1116,13 @@ function layoutNode(
       if (entry.glyph === '') {
         break;
       }
-      const glyph = measureDelimiterGlyph(entry.glyph, fontSize, middleHeight, metrics);
+      const glyph = measureDelimiterGlyph(entry.glyph, fontSize, middleHeight, metrics, node.delimiter);
       box.width = glyph.width;
       box.height = glyph.height;
       box.ascent = glyph.height / 2;
       box.text = entry.glyph;
       box.fontSize = glyph.fontSize;
+      if (glyph.fontPaint) box.fontPaint = glyph.fontPaint;
       box.fontStyle = 'normal';
       box.fontFamily = FORMULA_FONT_FAMILY;
       break;
@@ -1227,16 +1243,51 @@ function measureDelimiterGlyph(
   baseFontSize: number,
   targetHeight: number | undefined,
   metrics: FormulaMetrics,
-): { width: number; height: number; fontSize: number } {
+  command: string,
+  level?: 1 | 2 | 3 | 4,
+): DelimiterGlyph {
   const style = { fontSize: baseFontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' as const };
-  const natural = metrics.measureText(glyph, style);
-  if (targetHeight === undefined || natural.height <= 0 || targetHeight <= natural.height) {
-    return { width: natural.width, height: natural.height, fontSize: baseFontSize };
+  const sizeLevel = level ?? (targetHeight === undefined ? undefined : delimiterLevel(targetHeight / baseFontSize));
+  const request = { role: 'delimiter' as const, command, sizeLevel };
+  const natural = measureGlyph(metrics, glyph, style, request);
+  const run = natural.fontPaint?.run;
+  const ink = run?.metrics.ink;
+  const extent = ink ? (ink.bottom - ink.top) * baseFontSize : natural.height;
+  const scaledFontSize = targetHeight !== undefined && extent > 0 && targetHeight > extent
+    ? baseFontSize * targetHeight / extent : baseFontSize;
+  if (run) {
+    const scaled = scaleFontRun(run, scaledFontSize);
+    if (!ink) return { ...scaled, fontSize: scaledFontSize };
+    const height = (ink.bottom - ink.top) * scaledFontSize;
+    return { width: scaled.width, height, fontSize: scaledFontSize,
+      fontPaint: { run, baseline: -ink.top * scaledFontSize } };
   }
-  // KaTeX 用 size 变体/叠拼实现伸缩；此处按字号同比放大（已登记限制）。
-  const scaledFontSize = baseFontSize * (targetHeight / natural.height);
-  const scaled = metrics.measureText(glyph, { ...style, fontSize: scaledFontSize });
-  return { width: scaled.width, height: scaled.height, fontSize: scaledFontSize };
+  const scaled = scaledFontSize === baseFontSize ? natural
+    : measureSystemGlyph(metrics, glyph, { ...style, fontSize: scaledFontSize }, natural.fontPaint?.requiredFaceId);
+  return { ...scaled, fontSize: scaledFontSize };
+}
+
+interface DelimiterGlyph {
+  width: number;
+  height: number;
+  fontSize: number;
+  fontPaint?: FontPaint;
+}
+
+function emptyDelimiter(fontSize: number): DelimiterGlyph {
+  return { width: 0, height: 0, fontSize };
+}
+
+function delimiterLevel(heightEm: number): 1 | 2 | 3 | 4 {
+  if (heightEm <= SIZE_TO_MAX_HEIGHT_EM[1]) return 1;
+  if (heightEm <= SIZE_TO_MAX_HEIGHT_EM[2]) return 2;
+  return heightEm <= SIZE_TO_MAX_HEIGHT_EM[3] ? 3 : 4;
+}
+
+function delimiterPaint(glyph: DelimiterGlyph): { fontPaint?: FontPaint } {
+  return glyph.fontPaint
+    ? { fontPaint: { ...glyph.fontPaint, baseline: glyph.fontPaint.baseline - glyph.height / 2 } }
+    : {};
 }
 
 function layoutGeneralFraction(
@@ -1322,7 +1373,7 @@ function fractionDelimiter(
 ): { width: number; height: number; mark(x: number, center: number): FormulaLayoutMark } | undefined {
   if (!delimiter) return undefined;
   const role = left ? 'delimiter-open' : 'delimiter-close';
-  if (isLegacyParenDelimiter(delimiter)) {
+  if (!usesFontProvider(metrics) && isLegacyParenDelimiter(delimiter)) {
     const width = fontSize * 0.3;
     return {
       width, height,
@@ -1330,11 +1381,13 @@ function fractionDelimiter(
     };
   }
   const glyph = getDelimiter(delimiter)!.glyph;
-  const measured = measureDelimiterGlyph(glyph, fontSize, height, metrics);
+  const measured = measureDelimiterGlyph(glyph, fontSize, height, metrics, delimiter);
   return {
     width: measured.width, height: Math.max(height, measured.height),
     mark: (x, center) => ({
       role, path: '', glyph, glyphX: x + measured.width / 2, glyphY: center, glyphFontSize: measured.fontSize,
+      glyphFontFamily: FORMULA_FONT_FAMILY,
+      ...delimiterPaint(measured),
     }),
   };
 }
@@ -1359,8 +1412,8 @@ function collapseReadonlyDecorationPlaceholder(node: FormulaNode, baseBox: Measu
 
 function layoutLabelGlyph(text: string, nodeId: string, fontSize: number, metrics: FormulaMetrics): MeasuredBox {
   const style = { fontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' as const };
-  const dimension = metrics.measureText(text, style);
-  return { kind: 'symbol', nodeId, x: 0, y: 0, ...dimension, ascent: dimension.height / 2, text, ...style };
+  const dimension = measureGlyph(metrics, text, style, { role: 'label' });
+  return { kind: 'symbol', nodeId, x: 0, y: 0, ...dimension, text, ...style };
 }
 
 function absoluteBox(box: MeasuredBox, parentX: number, parentY: number): FormulaLayoutBox {

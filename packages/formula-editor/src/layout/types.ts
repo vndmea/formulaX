@@ -1,3 +1,4 @@
+import type { FontPaint } from './font-types';
 import type { AccentCommand, FormulaNode, FormulaRowRole, OverUnderCommand } from '../kernel/types';
 
 export interface FormulaMetricsStyle {
@@ -59,6 +60,8 @@ export interface FormulaLayoutMark {
   glyphY?: number;
   /** 字形记号字号（伸缩定界符按目标高度同比放大）。 */
   glyphFontSize?: number;
+  glyphFontFamily?: string;
+  fontPaint?: FontPaint;
 }
 
 /** Geometry inside a decoration box, using local pixel coordinates. */
@@ -91,7 +94,8 @@ export interface FormulaLayoutBox {
   /** Vertical glyph center in box coordinates when the box reserves extra ascent. */
   textY?: number;
   /** Centers of the individually positioned glyphs in one text atom. */
-  glyphs?: readonly { text: string; x: number; y: number }[];
+  glyphs?: readonly { text: string; x: number; y: number; fontPaint?: FontPaint }[];
+  fontPaint?: FontPaint;
   fontSize?: number;
   fontStyle?: 'italic' | 'normal';
   /** 字体族覆盖（文本模式），缺省时 draw 用公式正文 FORMULA_FONT_FAMILY。 */

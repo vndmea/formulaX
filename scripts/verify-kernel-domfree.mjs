@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 /**
  * 4-I3 探针：内核入口在无 DOM lib 下可编译（AC30「内核入口类型面不要求 DOM lib」）。
@@ -31,15 +32,15 @@ const tscBin = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
 // glm 钉死的判据：readonly 用 {Document, SVGElement, Element} 是 dist 实际出现
 // {Document, SVGElement} 的可接受超集（Element 不实际出现，仅防未来扩面误判）。
 const ENTRY_DOM_NAMES = {
-  browser: new Set(['HTMLElement', 'AbortSignal']),
-  readonly: new Set(['Document', 'SVGElement', 'Element']),
+  browser: new Set(['HTMLElement', 'AbortSignal', 'Document']),
+  readonly: new Set(['Document', 'SVGElement', 'Element', 'HTMLElement']),
 };
 const ENTRY_DTS = {
   browser: path.join('packages', 'formula-editor', 'dist', 'browser.d.ts'),
   readonly: path.join('packages', 'formula-editor', 'dist', 'readonly.d.ts'),
 };
 
-const requiredDistFiles = ['index.d.ts', 'browser.d.ts', 'readonly.d.ts'];
+const requiredDistFiles = ['index.d.ts', 'browser.d.ts', 'readonly.d.ts', 'layout.d.ts'];
 const missing = requiredDistFiles.filter(
   (file) => !fs.existsSync(path.join(distDir, file)),
 );
@@ -87,9 +88,21 @@ function parseErrorLines(output) {
 
 /**
  * 「纯预期」判定：输出必须至少含一条 error 行，且每一条 error 行都同时
- * (a) 点名 domNames 中的某个 DOM 全局名，且 (b) 位于发布产物 dtsRel 内。
+ * (a) 点名 domNames 中的某个 DOM 全局名，且 (b) 位于发布产物 dtsRel 的本地声明依赖图内。
  * 任一 error 行不满足任一条件即返回 fail + detail。
  */
+function declarationGraph(entry, visited = new Set()) {
+  if (visited.has(entry)) return visited;
+  visited.add(entry);
+  const source = fs.readFileSync(entry, 'utf8');
+  for (const { fileName } of ts.preProcessFile(source, true).importedFiles) {
+    if (!fileName.startsWith('./') || !fileName.endsWith('.js')) continue;
+    const child = path.resolve(path.dirname(entry), fileName.replace(/\.js$/, '.d.ts'));
+    if (path.dirname(child) === distDir) declarationGraph(child, visited);
+  }
+  return visited;
+}
+
 function isPureExpected(output, domNames, dtsRel) {
   const lines = parseErrorLines(output);
   if (lines.length === 0) {
@@ -99,9 +112,9 @@ function isPureExpected(output, domNames, dtsRel) {
     };
   }
   const violations = [];
-  // AC30 追加（检查点 5 补充）：诊断落点须与对应 FormulaX dist 声明绝对路径严格相等，
+  // AC30 追加（检查点 5 补充）：诊断落点须与对应 FormulaX dist 声明依赖图内，
   // 拒绝其它目录的同名声明（packages/other/dist/browser.d.ts）混过后缀匹配。
-  const expectedAbs = path.resolve(repoRoot, dtsRel);
+  const expected = declarationGraph(path.resolve(repoRoot, dtsRel));
   for (const line of lines) {
     if (!line.names.some((name) => domNames.has(name))) {
       violations.push(
@@ -109,7 +122,7 @@ function isPureExpected(output, domNames, dtsRel) {
       );
     }
     const absFile = line.file ? path.resolve(repoRoot, line.file) : '';
-    if (absFile !== expectedAbs) {
+    if (!expected.has(absFile)) {
       violations.push(
         `diagnostic not located in ${dtsRel} (file=${line.file || 'unknown'}): ${line.raw}`,
       );
@@ -178,13 +191,13 @@ function selfTest() {
 
 selfTest();
 
-function checkDot() {
-  const result = runTsc('tsconfig.kernel.json');
+function checkDomfree(entry, project) {
+  const result = runTsc(project);
   if (result.ok) {
-    console.log('[pass] dot entry (.) compiles with lib=ES2022 only (no DOM lib).');
+    console.log(`[pass] ${entry} compiles with lib=ES2022 only (no DOM lib).`);
     return;
   }
-  failures.push('dot entry (.) should compile without DOM lib, but tsc failed:');
+  failures.push(`${entry} should compile without DOM lib, but tsc failed:`);
   failures.push(...result.output.trim().split('\n').map((line) => `  ${line}`));
 }
 
@@ -210,7 +223,8 @@ function checkControl(entry) {
   failures.push(`./${entry} control failed for unexpected/mixed reason: ${check.detail}`);
 }
 
-checkDot();
+checkDomfree('.', 'tsconfig.kernel.json');
+checkDomfree('./layout', 'tsconfig.layout.json');
 checkControl('browser');
 checkControl('readonly');
 
@@ -223,5 +237,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  'verify-kernel-domfree: PASS — dot entry (.) types are DOM-free; ./browser and ./readonly each independently require DOM types.',
+  'verify-kernel-domfree: PASS — . and ./layout types are DOM-free; ./browser and ./readonly each independently require DOM types.',
 );

@@ -3,6 +3,7 @@ import { defineConfig } from 'tsup';
 export default defineConfig({
   entry: {
     index: 'src/index.ts',
+    layout: 'src/layout/index.ts',
     browser: 'src/browser.ts',
     readonly: 'src/readonly.ts',
     toolbar: 'src/toolbar/index.ts',

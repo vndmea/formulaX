@@ -4,6 +4,7 @@ import type { FormulaOperatorNode } from '../kernel/types';
 import { FORMULA_FONT_FAMILY } from './layout';
 import { clampFontSize } from './declarations';
 import type { MathStyle } from './declarations';
+import { measureGlyph } from './typography';
 import type { FormulaMetrics, FormulaLayoutMark, MeasuredLayoutBox } from './types';
 
 /** Position editable side scripts with the regular script geometry. */
@@ -61,24 +62,22 @@ export function layoutOperatorNode(
   fontSize: number,
   metrics: FormulaMetrics,
   declaredStyle?: MathStyle,
+  displayMode = true,
 ): MeasuredLayoutBox {
   const spec = getBigOperator(node.command)!;
   const inline = declaredStyle !== undefined && declaredStyle !== 'display';
   const glyphScale = inline ? Math.min(1, spec.glyphScale) : spec.glyphScale;
-  const glyphFontSize = declaredStyle ? clampFontSize(fontSize * glyphScale) : fontSize * glyphScale;
-  const measured = metrics.measureText(spec.glyph, {
-    fontSize: glyphFontSize,
-    fontFamily: FORMULA_FONT_FAMILY,
-    fontStyle: 'normal',
-  });
+  const legacySize = declaredStyle ? clampFontSize(fontSize * glyphScale) : fontSize * glyphScale;
+  const request = { role: 'operator' as const, command: node.command, displayMode: displayMode && !inline };
+  const style = { fontSize, fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' as const };
+  const measured = measureGlyph(metrics, spec.glyph, style, request, legacySize);
+  const glyphFontSize = measured.fontPaint?.run ? fontSize : legacySize;
   const glyph: MeasuredLayoutBox = {
     kind: 'symbol',
     nodeId: node.id,
     x: 0,
     y: 0,
-    width: measured.width,
-    height: measured.height,
-    ascent: measured.height / 2,
+    ...measured,
     text: spec.glyph,
     fontSize: glyphFontSize,
     fontStyle: 'normal',
@@ -151,19 +150,18 @@ export function layoutOperatorNode(
         });
       } else if (mark === 'underrightarrow' || mark === 'underleftarrow') {
         const arrowText = mark === 'underrightarrow' ? '→' : '←';
-        const arrowMeasured = metrics.measureText(arrowText, {
+        const arrowMeasured = measureGlyph(metrics, arrowText, {
           fontSize,
           fontFamily: FORMULA_FONT_FAMILY,
           fontStyle: 'normal',
-        });
+        }, { role: 'math-symbol' });
         arrowBox = {
           kind: 'symbol',
           nodeId: node.id,
           x: glyph.x,
           y: below + markGap,
+          ...arrowMeasured,
           width: glyph.width,
-          height: arrowMeasured.height,
-          ascent: arrowMeasured.height / 2,
           text: arrowText,
           fontSize,
           fontStyle: 'normal',
@@ -214,19 +212,18 @@ export function layoutOperatorNode(
     } else if (mark === 'underrightarrow' || mark === 'underleftarrow') {
       // 箭头取内核既有箭头字形，按字形宽度横向拉伸（stretch）——与宽体重音同绘制口径。
       const arrowText = mark === 'underrightarrow' ? '→' : '←';
-      const arrowMeasured = metrics.measureText(arrowText, {
+      const arrowMeasured = measureGlyph(metrics, arrowText, {
         fontSize,
         fontFamily: FORMULA_FONT_FAMILY,
         fontStyle: 'normal',
-      });
+      }, { role: 'math-symbol' });
       arrowBox = {
         kind: 'symbol',
         nodeId: node.id,
         x: 0,
         y: below + markGap,
+        ...arrowMeasured,
         width: glyph.width,
-        height: arrowMeasured.height,
-        ascent: arrowMeasured.height / 2,
         text: arrowText,
         fontSize,
         fontStyle: 'normal',

@@ -1,4 +1,4 @@
-import type { FormulaTextCommandEntry } from '../kernel/text';
+import type { FormulaTextCommandEntry, TextFontFamily } from '../kernel/text';
 import { FORMULA_FONT_FAMILY } from './layout';
 
 /**
@@ -19,6 +19,11 @@ export interface TextStyle {
 }
 
 /** 把文本命令注册项映射为具体样式（字体族/字重/体式）。 */
+export function textFamilyOf(style: Pick<TextStyle, 'fontFamily'>): TextFontFamily {
+  if (style.fontFamily === SANS_FAMILY) return 'sans';
+  return style.fontFamily === MONO_FAMILY ? 'mono' : 'serif';
+}
+
 export function textStyleOf(entry: FormulaTextCommandEntry, parent?: TextStyle): TextStyle {
   const fontFamily = entry.fontFamily === 'sans' ? SANS_FAMILY
     : entry.fontFamily === 'mono' ? MONO_FAMILY

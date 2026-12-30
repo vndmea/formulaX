@@ -12,9 +12,11 @@ import type {
   FormulaStructure,
 } from './kernel/types';
 import type { FormulaMetrics } from './layout/types';
+import { createFontController, type BrowserFontOptions } from './metrics/font-controller';
 import { createBrowserMetrics } from './metrics/browser';
 import { createSvgView } from './view/svg';
 
+export type { BrowserFontOptions, FontLease, FontLoader } from './metrics/font-controller';
 export { createBrowserMetrics } from './metrics/browser';
 
 export interface FormulaEditorPluginCommands {
@@ -90,7 +92,10 @@ export interface FormulaEditorOptions {
   layout?: FormulaEditorLayoutOptions;
   plugins?: (FormulaEditorPlugin | FormulaEditorMountPlugin)[];
   metrics?: FormulaMetrics;
+  font?: BrowserFontOptions;
 }
+
+export type FontEditorOptions = FormulaEditorOptions;
 
 export interface FormulaEditorHandle extends FormulaEditorPluginCommands {
   loadLatex(source: string): FormulaLoadResult;
@@ -224,7 +229,13 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   } else {
     metrics = injectedMetrics;
   }
-  const view = createSvgView(document, metrics, { displayMode: resolvedLayout.displayMode });
+  const fonts = options.font && createFontController(document, options.font, (relayout) => {
+    view.refreshFonts(relayout);
+    if (relayout) syncView();
+  }, () => composing);
+  const view = createSvgView(document, fonts?.metrics(metrics, resolvedLayout.displayMode) ?? metrics, {
+    displayMode: resolvedLayout.displayMode, fonts,
+  });
   surface.appendChild(view.getElement());
   const caretStyle = document.createElement('style');
   caretStyle.textContent = CARET_STYLES;
@@ -327,6 +338,7 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     completedComposition = event.data;
     input.value = '';
     if (event.data) commitText(event.data, false);
+    fonts?.resume();
     publishPluginState();
   }, eventOptions);
 
@@ -769,6 +781,7 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     }
     for (const container of pluginContainers.splice(0)) container.remove();
     resizeObserver?.disconnect();
+    fonts?.destroy();
     liveEditors.delete(el);
     unsubscribe();
     view.destroy();

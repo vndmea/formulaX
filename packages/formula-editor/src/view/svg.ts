@@ -1,15 +1,19 @@
 import { isNumberingControl } from '../kernel/multiline-env';
 import { getSelectionRange } from '../kernel/selection';
 import type { FormulaCaretSelection, FormulaDoc, FormulaSelection } from '../kernel/types';
+import { paintedFaceIds } from '../layout/typography';
+import type { FontController } from '../metrics/font-controller';
+import { readonlyViewBounds } from './readonly-geometry';
 import { DEFAULT_FONT_SIZE, layoutFormula } from '../layout/layout';
 import type { FormulaLayout, FormulaLayoutBox, FormulaMetrics, FormulaVisualLine } from '../layout/types';
 import { applyFormulaSvgSize, createPlaceholder, createSvgLine, drawFormulaContent, stylePlaceholder } from './draw';
-import { type BoxBounds, boxBounds, childrenX, containsPoint, displayX, measureViewGeometry, sourceX, viewBounds } from './geometry';
+import { type BoxBounds, boxBounds, childrenX, containsPoint, displayX, measureViewGeometry, sourceX, unionBounds, viewBounds } from './geometry';
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 export interface SvgView {
   getElement(): SVGSVGElement;
+  refreshFonts(relayout: boolean): void;
   sync(doc: FormulaDoc, selection: FormulaSelection, maxWidth?: number): void;
   hitTest(clientX: number, clientY: number, extendLineEnd?: boolean): FormulaCaretSelection | null;
   hitStructure(clientX: number, clientY: number): { start: FormulaCaretSelection; end: FormulaCaretSelection } | null;
@@ -22,6 +26,7 @@ export interface SvgView {
 export interface SvgViewOptions {
   displayMode?: boolean;
   fontSize?: number;
+  fonts?: FontController;
 }
 
 export function createSvgView(document: Document, metrics: FormulaMetrics, options: SvgViewOptions = {}): SvgView {
@@ -32,12 +37,14 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
   svg.style.flexShrink = '0';
   const highlights = document.createElementNS(SVG_NAMESPACE, 'g');
   const content = document.createElementNS(SVG_NAMESPACE, 'g');
+  if (options.fonts) content.setAttribute('data-fx-formula-paint', '');
   const adornments = document.createElementNS(SVG_NAMESPACE, 'g');
   highlights.setAttribute('pointer-events', 'none');
   adornments.setAttribute('pointer-events', 'none');
   svg.append(highlights, content, adornments);
   let placeholders: Map<string, SVGRectElement> = new Map();
   let layout: FormulaLayout | null = null;
+  let inkBounds: BoxBounds | undefined;
   let geometry: ReturnType<typeof measureViewGeometry> | undefined;
   let renderedDoc: FormulaDoc | undefined;
   let renderedWidth: number | undefined;
@@ -58,6 +65,10 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
       placeholders = drawn.placeholders;
       activePlaceholder = undefined;
       content.replaceChildren(drawn.content);
+      if (options.fonts) {
+        inkBounds = readonlyViewBounds(document, layout, metrics, fontSize);
+        options.fonts.commit(svg, paintedFaceIds(layout.root));
+      }
     }
 
     highlights.replaceChildren();
@@ -120,7 +131,8 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
       adornments.appendChild(createSvgLine(document, x, y, x, bottom, '#2563eb', 'caret'));
       if (bottom > layout.height && !height) focusBounds = { left: x, top: y, right: x, bottom };
     }
-    const bounds = viewBounds(layout, geometry, focusBounds);
+    const logical = viewBounds(layout, geometry, focusBounds);
+    const bounds = unionBounds(logical, inkBounds) ?? logical;
     if (hasInvisibleItems) bounds.right = Math.max(bounds.right, bounds.left + 2);
     applyFormulaSvgSize(svg, bounds);
   }
@@ -279,6 +291,10 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
 
   return {
     getElement: () => svg,
+    refreshFonts(relayout) {
+      if (relayout) renderedDoc = undefined;
+      else options.fonts?.reveal(svg);
+    },
     sync,
     hitTest,
     hitStructure,

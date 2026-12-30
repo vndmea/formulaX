@@ -2,6 +2,7 @@ import { getOverUnder } from '../kernel/accents';
 import type { FormulaOverUnderNode } from '../kernel/types';
 import { layoutOverUnderDecoration } from './decoration';
 import { FORMULA_FONT_FAMILY } from './layout';
+import { measureGlyph } from './typography';
 import type { FormulaMetrics, MeasuredLayoutBox } from './types';
 
 /**
@@ -32,7 +33,7 @@ export function layoutOverUnderNode(
     return layoutLine(entry.above, baseBox, box, fontSize, gap);
   }
   if (entry.kind === 'brace') {
-    return layoutBrace(entry.above, entry.glyph!, baseBox, noteBox, box, fontSize, metrics, gap);
+    return layoutBrace(node.command, entry.above, entry.glyph!, baseBox, noteBox, box, fontSize, metrics, gap);
   }
   return layoutStack(entry.above, baseBox, noteBox, box, fontSize, gap);
 }
@@ -66,6 +67,7 @@ function layoutLine(
 }
 
 function layoutBrace(
+  command: FormulaOverUnderNode['command'],
   above: boolean,
   glyphText: string,
   baseBox: MeasuredLayoutBox,
@@ -75,11 +77,11 @@ function layoutBrace(
   metrics: FormulaMetrics,
   gap: number,
 ): MeasuredLayoutBox {
-  const measured = metrics.measureText(glyphText, {
+  const measured = measureGlyph(metrics, glyphText, {
     fontSize,
     fontFamily: FORMULA_FONT_FAMILY,
     fontStyle: 'normal',
-  });
+  }, { role: 'accent', command });
   const width = Math.max(baseBox.width, noteBox?.width ?? 0);
   // 花括号字形盒：宽 = base 宽（拉满），竖直方向取字形自然高。
   const brace: MeasuredLayoutBox = {
@@ -87,9 +89,8 @@ function layoutBrace(
     nodeId: box.nodeId,
     x: (width - baseBox.width) / 2,
     y: 0,
+    ...measured,
     width: baseBox.width,
-    height: measured.height,
-    ascent: measured.height / 2,
     text: glyphText,
     fontSize,
     fontStyle: 'normal',
