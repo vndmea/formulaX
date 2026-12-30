@@ -58,6 +58,7 @@ export function serializeTextRow(row: FormulaRow, keepEdges = false): string {
       (previous?.type === 'symbol' && previous.command !== 'textbackslash')
       || previous?.type === 'declaration'
       || (previous?.type === 'spacing' && !previous.length && !previous.shorthand)
+      || (previous?.type === 'box' && previous.command === 'mathstrut')
     )
       && /^[A-Za-z]+$/.test(previous.command ?? '');
     const atEdge = index === 0 || index === nodes.length - 1;
@@ -135,6 +136,13 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
     case 'rule': {
       const raise = node.raise ? '[' + node.raise.decimal + node.raise.unit + ']' : '';
       return '\\rule' + raise + lengthArgument(node.width) + lengthArgument(node.height);
+    }
+    case 'box': {
+      const command = '\\' + node.command;
+      if (node.command === 'mathstrut') return command;
+      const option = node.command === 'smash' && node.option !== undefined ? '[' + node.option + ']' : '';
+      const body = node.bodyMode === 'text' ? serializeTextRow(node.body) : serializeRow(node.body);
+      return command + option + '{' + body + '}';
     }
     case 'inlineMath':
       return '\\(' + serializeRow(node.body) + '\\)';
@@ -297,7 +305,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       // \color 隐式体在行尾（isLast）裸出 `\color{c} body`，否则花括号包裹
       // `{\color{c} body}`，阻止再解析把后继项吞进隐式体。
       if (node.command === 'textcolor') {
-        return '\\textcolor{' + node.color + '}' + braced(node.body);
+        return '\\textcolor{' + node.color + '}' + (node.textBody ? '{' + serializeTextRow(node.body) + '}' : braced(node.body));
       }
       // `\color{red}x` 紧邻（} 自定界，无需分隔空格，QA 往返口径：\color{red}x）。
       const body = serializeRow(node.body);

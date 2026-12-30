@@ -7,6 +7,7 @@ import { getDelimiter, getSizeCommand, SIZE_TO_MAX_HEIGHT_EM } from '../kernel/d
 import { getText, isOrdinaryTextSpace } from '../kernel/text';
 import type { FormulaDoc, FormulaFractionNode, FormulaFractionVariant, FormulaNode, FormulaRow, FormulaRowRole, MathFontFamily } from '../kernel/types';
 import { layoutAccentNode } from './accent';
+import { layoutUnaryBox } from './boxes';
 import {
   applyDeclaration,
   fontSizeForStyle,
@@ -419,6 +420,20 @@ function layoutNode(
     : fontSizeForStyle(activeStyle, rootFontSize, inheritedFontSize);
   const box: MeasuredBox = { kind: node.type, nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
   if (node.type === 'declaration') return box;
+  if (node.type === 'box') {
+    if (node.command === 'mathstrut') {
+      const paren = layoutNode({ type: 'symbol', id: node.id, value: '(' }, fontSize, metrics, rootFontSize, textStyle, mathFamily);
+      return layoutUnaryBox(node, paren);
+    }
+    const style = node.bodyMode === 'text'
+      ? textStyle ?? { fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' as const }
+      : undefined;
+    const body = layoutRow(
+      node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, style, mathFamily,
+      false, undefined, scriptStyle, false, displayMode, activeStyle,
+    ).box;
+    return layoutUnaryBox(node, body);
+  }
   // T5-B1：`middleHeight`（外层 `\left` 组的目标高度）只在同一 delimiters 组内
   // 向 body 递归透传；止于 `\frac` 实参、矩阵类（matrix/multiline/substack）与
   // 嵌套 `delimiters`——那些上下文里的 `\middle` 取自然高度、不加 0.05em（§7.1）。
@@ -695,7 +710,8 @@ function layoutNode(
     // 整体包一层 'color' 盒、fill 记录前景色——后代 glyph/记号 fill 继承此色。
     // 间距类透传（\color 隐式体对外首/末边缘）由 spacing.ts 边缘函数处理。
     // 数学字族语境穿过 color 节点继续向体传播（ink 与字体两管道彼此独立）。
-    const bodyBox = layoutRow(node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode, activeStyle).box;
+    const bodyBox = layoutRow(node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY,
+      node.textBody ? textStyle : undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode, activeStyle).box;
     box.width = bodyBox.width;
     box.height = bodyBox.height;
     box.ascent = bodyBox.ascent;
@@ -707,9 +723,9 @@ function layoutNode(
     // 色盒：体 = 文本模式（正体衬线、无自动间距，KaTeX hbox 同口径）。
     // 几何：fboxsep 0.3em、fboxrule 0.04em（fcolorbox）；padding = fboxsep + fboxrule。
     // 背景/边框矩形先绘、内容按 padding 偏移（draw.ts 负责矩形）。
-    const textStyle: TextStyle = { fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' };
+    const contentStyle: TextStyle = textStyle ?? { fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' };
     const contentBox = layoutRow(
-      node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, textStyle, undefined,
+      node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, contentStyle, undefined,
       false, undefined, scriptStyle, false, displayMode, activeStyle,
     ).box;
     placeTextBox(box, contentBox, fontSize, node.border === undefined ? undefined : { color: node.border });

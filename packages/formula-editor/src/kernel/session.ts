@@ -28,6 +28,7 @@ import {
   sameSelection,
   textSelectionMode,
   isActuarialTextSelection,
+  textBoxSelectionScope,
 } from './selection';
 import type {
   FormulaCaretSelection,
@@ -258,7 +259,8 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
         return { ok: true };
       }
       if (mode === 'text' || mode === 'colorBox') {
-        const parsed = parseTextFragment(source, mode === 'colorBox', isActuarialTextSelection(doc, selection));
+      const parsed = parseTextFragment(source, mode === 'colorBox', isActuarialTextSelection(doc, selection),
+        textBoxSelectionScope(doc, selection));
         if (!parsed.ok) return parsed;
         const nodes = parsed.row.children;
         if (nodes.length === 0) return { ok: true };

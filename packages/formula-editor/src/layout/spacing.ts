@@ -235,7 +235,7 @@ export function leftMathClassOfNode(node: FormulaNode): MathClass {
   // 裁定 6（修订）：\color 隐式体节点间距类透传（KaTeX makeFragment 语义），
   // 对外前边界取体内首元素的有效左缘间距类，`\color{red} 2 + 3` 与 `2 + 3`
   // 间距同行为；\textcolor（显式体）与 colorBox 保持 Ord（落到默认）。
-  if (node.type === 'color' && node.command === 'color') {
+  if ((node.type === 'color' && node.command === 'color') || (node.type === 'box' && node.command === 'phantom')) {
     const first = node.body.children.find((child) => child.type !== 'declaration');
     return first === undefined ? 'ord' : leftMathClassOfNode(first);
   }
@@ -251,7 +251,7 @@ export function rightMathClassOfNode(node: FormulaNode): MathClass {
     const atom = onlyMathAtom(node.body);
     return atom ? rightMathClassOfNode(atom) : 'ord';
   }
-  if (node.type === 'color' && node.command === 'color') {
+  if ((node.type === 'color' && node.command === 'color') || (node.type === 'box' && node.command === 'phantom')) {
     for (let index = node.body.children.length - 1; index >= 0; index -= 1) {
       const child = node.body.children[index];
       if (child.type !== 'declaration') return rightMathClassOfNode(child);

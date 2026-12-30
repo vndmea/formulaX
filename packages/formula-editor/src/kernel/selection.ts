@@ -54,7 +54,7 @@ export function collectRequiredEmptyRows(doc: FormulaDoc): FormulaRow[] {
     const node = parent?.node;
     const emptyAccent = node?.type === 'accent' && getTextAccent(node.command);
     const emptyPrimeBase = node?.type === 'scripts' && node.base === row && isLiteralPrime(node.sup?.children[0]);
-    if (node?.type !== 'group' && !emptyAccent && !emptyPrimeBase) slots.push(row);
+    if (node?.type !== 'group' && node?.type !== 'box' && !emptyAccent && !emptyPrimeBase) slots.push(row);
   }
   return slots;
 }
@@ -131,12 +131,29 @@ export function isActuarialTextSelection(doc: FormulaDoc, selection: FormulaSele
   return node?.type === 'mathAnnotation' && node.command === 'angl';
 }
 
+export function textBoxSelectionScope(doc: FormulaDoc, selection: FormulaSelection): 'ambient' | 'explicit' | undefined {
+  const range = getSelectionRange(doc, selection);
+  const path = pathToRow(doc, range ? { rowId: range.row.id, offset: 0 } : selection).reverse();
+  let scope: 'ambient' | undefined;
+  for (const { parent } of path) {
+    const node = parent?.node;
+    if (node?.type === 'inlineMath') break;
+    if (node?.type === 'box' && node.command !== 'mathstrut' && node.bodyMode === 'text') {
+      if (node.command === 'llap' || node.command === 'rlap') return 'explicit';
+      scope = 'ambient';
+    }
+  }
+  return scope;
+}
+
 export function textSelectionMode(doc: FormulaDoc, selection: FormulaSelection): 'text' | 'colorBox' | 'operatorName' | undefined {
   const entry = selectionRowOwner(doc, selection);
   const parentType = entry?.parent?.node.type;
   if (parentType === 'text' && entry?.role === 'content') return 'text';
   if (parentType === 'colorBox' && entry?.role === 'body') return 'colorBox';
   const node = entry?.parent?.node;
+  if (node?.type === 'color' && node.textBody) return 'text';
+  if (node?.type === 'box' && node.command !== 'mathstrut' && node.bodyMode === 'text') return 'text';
   if (node?.type === 'mathAnnotation' && node.command === 'angl' && entry?.role === 'body') return 'text';
   if (node?.type === 'overunder' && node.command === 'underbar' && entry?.role === 'base') return 'text';
   if (node?.type === 'accent' && getTextAccent(node.command) && entry?.role === 'base') return 'text';

@@ -77,6 +77,8 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
       return [{ role: 'body', row: node.body }];
     case 'mathAnnotation':
       return node.command === 'angln' ? [] : [{ role: 'body', row: node.body }];
+    case 'box':
+      return node.command === 'mathstrut' ? [] : [{ role: 'body', row: node.body }];
     case 'accent':
       return [{ role: 'base', row: node.base }];
     case 'overunder': {

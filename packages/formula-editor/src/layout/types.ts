@@ -99,6 +99,12 @@ export interface FormulaLayoutBox {
   /** 字重覆盖（\textbf = 700），缺省时继承默认字重。 */
   fontWeight?: number;
   children?: FormulaLayoutBox[];
+  /** Imported box command retained for renderer inspection and editor geometry probes. */
+  boxCommand?: string;
+  /** Preserve child layout and editing without rendering the child's ink. */
+  hiddenContent?: boolean;
+  /** Visible descendants can extend beyond the wrapper's logical advance or height. */
+  paintOverflow?: boolean;
   placeholderRole?: FormulaRowRole;
   /** Editable horizontal glue may have a signed advance and no glyph. */
   horizontalSpacing?: boolean;

@@ -2,7 +2,8 @@ import { getSelectionRange } from '../kernel/selection';
 import type { FormulaCaretSelection, FormulaDoc, FormulaSelection } from '../kernel/types';
 import { DEFAULT_FONT_SIZE, layoutFormula } from '../layout/layout';
 import type { FormulaLayout, FormulaLayoutBox, FormulaMetrics, FormulaVisualLine } from '../layout/types';
-import { applyFormulaSvgSize, createSvgLine, drawFormulaContent, stylePlaceholder } from './draw';
+import { applyFormulaSvgSize, createPlaceholder, createSvgLine, drawFormulaContent, stylePlaceholder } from './draw';
+import { type BoxBounds, boxBounds, containsPoint, measureViewGeometry, viewBounds } from './geometry';
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
@@ -34,28 +35,35 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
   svg.append(highlights, content, adornments);
   let placeholders: Map<string, SVGRectElement> = new Map();
   let layout: FormulaLayout | null = null;
+  let geometry: ReturnType<typeof measureViewGeometry> | undefined;
   let renderedDoc: FormulaDoc | undefined;
   let renderedWidth: number | undefined;
   let activePlaceholder: SVGRectElement | undefined;
+  let activeRowId: string | undefined;
   let affinity: { offset: number; line: number } | undefined;
 
   function sync(doc: FormulaDoc, selection: FormulaSelection, maxWidth?: number): void {
-    if (!layout || renderedDoc !== doc || renderedWidth !== maxWidth) {
+    if (!layout || !geometry || renderedDoc !== doc || renderedWidth !== maxWidth) {
       layout = layoutFormula(doc, metrics, { fontSize, maxWidth, displayMode: options.displayMode });
+      geometry = measureViewGeometry(layout.root);
       renderedDoc = doc;
       renderedWidth = maxWidth;
-      const hasInvisibleItems = [...rows(layout.root)].some((row) => row.children?.some(isInvisibleItem));
-      svg.style.overflow = hasInvisibleItems ? 'visible' : '';
-      applyFormulaSvgSize(svg, hasInvisibleItems && layout.width < 2 ? { ...layout, width: 2 } : layout);
       const drawn = drawFormulaContent(document, layout, fontSize);
       placeholders = drawn.placeholders;
       activePlaceholder = undefined;
       content.replaceChildren(drawn.content);
     }
 
+    const hasInvisibleItems = [...geometry.rows.values()].some((row) => row.children?.some(isInvisibleItem));
+    svg.style.overflow = hasInvisibleItems || geometry.hasBoxEffects ? 'visible' : '';
     highlights.replaceChildren();
     adornments.replaceChildren();
     const range = getSelectionRange(doc, selection);
+    activeRowId = selection.rowId;
+    const rowId = range?.row.id ?? selection.rowId;
+    const row = geometry.rows.get(rowId);
+    const hiddenRow = row && geometry.hiddenRows.has(rowId) ? row : undefined;
+    let focusBounds: BoxBounds | undefined = hiddenRow ? boxBounds(hiddenRow) : undefined;
     if (activePlaceholder) {
       stylePlaceholder(activePlaceholder, false);
     }
@@ -63,8 +71,16 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     if (activePlaceholder) {
       stylePlaceholder(activePlaceholder, true);
     }
+    if (hiddenRow && !range) {
+      const placeholder = hiddenRow.children?.find((child) => child.kind === 'placeholder');
+      if (placeholder) {
+        const rect = createPlaceholder(document, placeholder, placeholder.x, placeholder.y);
+        rect.setAttribute('data-fx-role', 'hidden-placeholder');
+        stylePlaceholder(rect, true);
+        adornments.appendChild(rect);
+      }
+    }
     if (range) {
-      const row = [...rows(layout.root)].find((box) => box.nodeId === range.row.id);
       const selected = row ? modelItems(row).slice(range.start, range.end) : [];
       for (const [index, item] of selected.entries()) {
         const rect = document.createElementNS(SVG_NAMESPACE, 'rect');
@@ -74,32 +90,28 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
           ? layout.lines.find((candidate) => offset >= candidate.start && offset < candidate.end) : undefined;
         const spacingY = line?.y ?? row?.y ?? item.y;
         const spacingHeight = line?.height ?? row?.height ?? item.height;
-        rect.setAttribute('x', String(invisible ? Math.min(item.x, item.x + item.width) : item.x));
-        rect.setAttribute('y', String(invisible ? spacingY : item.y));
-        rect.setAttribute('width', String(invisible ? Math.abs(item.width) || 1 : item.width));
-        rect.setAttribute('height', String(invisible ? spacingHeight : item.height));
+        const ink = geometry.overflowBoxes.get(item);
+        rect.setAttribute('x', String(ink?.left ?? (invisible ? Math.min(item.x, item.x + item.width) : item.x)));
+        rect.setAttribute('y', String(ink?.top ?? (invisible ? spacingY : item.y)));
+        rect.setAttribute('width', String(ink ? ink.right - ink.left : (invisible ? Math.abs(item.width) || 1 : item.width)));
+        rect.setAttribute('height', String(ink ? ink.bottom - ink.top : (invisible ? spacingHeight : item.height)));
         rect.setAttribute('fill', 'rgba(37, 99, 235, 0.18)');
         rect.setAttribute('data-fx-role', 'selection');
         highlights.appendChild(rect);
       }
-    } else {
-      const caret = buildCaret(layout, selection);
-      if (caret) {
-        adornments.appendChild(caret);
-      }
+    } else if (row) {
+      const lineIndex = row === layout.root ? lineForOffset(layout, selection.offset) : -1;
+      const visualLine = layout.lines[lineIndex];
+      const x = offsetX(row, selection.offset, visualLine);
+      const y = visualLine?.y ?? row.y;
+      const height = visualLine?.height ?? row.height;
+      const bottom = y + (height || (geometry.hasBoxEffects ? fontSize : 0));
+      adornments.appendChild(createSvgLine(document, x, y, x, bottom, '#2563eb', 'caret'));
+      if (bottom > layout.height && !height) focusBounds = { left: x, top: y, right: x, bottom };
     }
-  }
-
-  function buildCaret(current: FormulaLayout, selection: FormulaCaretSelection): SVGElement | null {
-    const row = [...rows(current.root)].find((box) => box.nodeId === selection.rowId);
-    if (!row) {
-      return null;
-    }
-    const lineIndex = row === current.root ? lineForOffset(current, selection.offset) : -1;
-    const visualLine = current.lines[lineIndex];
-    const x = offsetX(row, selection.offset, visualLine);
-    const y = visualLine?.y ?? row.y;
-    return createSvgLine(document, x, y, x, y + (visualLine?.height ?? row.height), '#2563eb', 'caret');
+    const bounds = viewBounds(layout, geometry, focusBounds);
+    if (hasInvisibleItems) bounds.right = Math.max(bounds.right, bounds.left + 2);
+    applyFormulaSvgSize(svg, bounds);
   }
 
   function coordinates(clientX: number, clientY: number): DOMPoint | null {
@@ -118,16 +130,22 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
 
   function hitTest(clientX: number, clientY: number, extendLineEnd = true): FormulaCaretSelection | null {
     const point = coordinates(clientX, clientY);
-    if (!layout || !point) {
+    if (!layout || !geometry || !point) {
       return null;
     }
     let best = layout.root;
     let smallest = Number.POSITIVE_INFINITY;
-    for (const row of rows(layout.root)) {
+    for (const row of geometry.rows.values()) {
       const area = row.width * row.height;
-      if (contains(row, point) && area <= smallest) {
+      if (!geometry.hiddenRows.has(row.nodeId) && contains(row, point) && area <= smallest) {
         smallest = area;
         best = row;
+      }
+    }
+    if (geometry.overflowBounds && containsPoint(geometry.overflowBounds, point)) {
+      const paint = geometry.paintHits.filter(({ bounds }) => containsPoint(bounds, point));
+      if (paint.some(({ overflow }) => overflow)) {
+        best = (paint.find(({ row }) => row.nodeId === activeRowId && row !== layout?.root) ?? paint.at(-1))?.row ?? best;
       }
     }
     if (best !== layout.root) {
@@ -150,15 +168,16 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
 
   function hitStructure(clientX: number, clientY: number): { start: FormulaCaretSelection; end: FormulaCaretSelection } | null {
     const point = coordinates(clientX, clientY);
-    if (!layout || !point) {
+    if (!layout || !geometry || !point) {
       return null;
     }
-    for (const row of [...rows(layout.root)].reverse()) {
+    for (const row of [...geometry.rows.values()].reverse()) {
+      if (geometry.hiddenRows.has(row.nodeId)) continue;
       for (const [index, node] of modelItems(row).entries()) {
         // symbol/function 是文字原子（无子行）：不作为结构命中目标；
         // operator 的字形盒是 symbol kind，但 operator 盒本身带子行，仍可命中。
         if (node.kind !== 'symbol' && node.kind !== 'function' && node.kind !== 'declaration'
-          && contains(node, point) && !node.children?.some((child) => contains(child, point))) {
+          && contains(node, point) && (node.hiddenContent || !node.children?.some((child) => contains(child, point)))) {
           return {
             start: { rowId: row.nodeId, offset: index },
             end: { rowId: row.nodeId, offset: index + 1 },
@@ -206,19 +225,12 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
       svg.replaceChildren();
       placeholders.clear();
       activePlaceholder = undefined;
+      activeRowId = undefined;
+      geometry = undefined;
       renderedDoc = undefined;
       layout = null;
     },
   };
-}
-
-function* rows(box: FormulaLayoutBox): Generator<FormulaLayoutBox> {
-  if (box.kind === 'row') {
-    yield box;
-  }
-  for (const child of box.children ?? []) {
-    yield* rows(child);
-  }
 }
 
 function modelItems(row: FormulaLayoutBox): FormulaLayoutBox[] {
@@ -226,7 +238,8 @@ function modelItems(row: FormulaLayoutBox): FormulaLayoutBox[] {
 }
 
 function isInvisibleItem(box: FormulaLayoutBox): boolean {
-  return box.kind === 'declaration' || box.horizontalSpacing === true;
+  return box.kind === 'declaration' || box.hiddenContent === true || box.horizontalSpacing === true
+    || (box.kind === 'box' && box.width === 0);
 }
 
 function alignmentLineEnd(

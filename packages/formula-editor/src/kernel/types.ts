@@ -168,6 +168,16 @@ export interface FormulaRuleNode {
   height: FractionLength;
 }
 
+export type FormulaBoxNode = { type: 'box'; id: FormulaNodeId } & (
+  | { command: 'mathstrut' }
+  | { command: 'smash'; body: FormulaRow; bodyMode: 'math' | 'text'; option?: string }
+  | {
+    command: 'phantom' | 'hphantom' | 'vphantom' | 'mathllap' | 'mathrlap' | 'mathclap' | 'llap' | 'rlap';
+    body: FormulaRow;
+    bodyMode: 'math' | 'text';
+  }
+);
+
 export type FormulaMatrixEnv =
   | 'matrix' | 'pmatrix' | 'bmatrix' | 'cases'
   | 'Bmatrix' | 'vmatrix' | 'Vmatrix'
@@ -289,6 +299,7 @@ export interface FormulaColorNode {
   command: 'textcolor' | 'color';
   color: string;
   body: FormulaRow;
+  textBody?: true;
 }
 
 /**
@@ -463,6 +474,7 @@ export type FormulaNode =
   | FormulaModNode
   | FormulaMathAnnotationNode
   | FormulaRuleNode
+  | FormulaBoxNode
   | FormulaMatrixNode
   | FormulaSpacingNode
   | FormulaAccentNode

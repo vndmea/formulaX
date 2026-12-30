@@ -609,14 +609,14 @@ function editableCommandRows(doc: FormulaDoc, row: FormulaRow, node: FormulaNode
     return getChildRows(node).filter((slot) => slot.role !== 'base' || slot.row.children.length > 0);
   }
   if (node?.type === 'mathClass' || node?.type === 'mod' || node?.type === 'customOperator' || node?.type === 'inlineMath'
-    || node?.type === 'mathAnnotation'
+    || node?.type === 'mathAnnotation' || node?.type === 'box'
     || (node?.type === 'overunder' && node.command === 'stackrel')
     || (node?.type === 'frac' && node.variant) || (node && hasGeometricDecoration(node))
     || (node?.type === 'accent' && getTextAccent(node.command))) {
     return getChildRows(node);
   }
   if (node?.type === 'text' && (node.command === 'textmd' || node.command === 'textup' || getText(node.command)?.bareArgument
-    || node.content.children.some((child) => child.type === 'declaration' || child.type === 'group' || child.type === 'text' || child.type === 'inlineMath'
+    || node.content.children.some((child) => child.type === 'declaration' || child.type === 'group' || child.type === 'text' || child.type === 'inlineMath' || child.type === 'box'
       || (child.type === 'accent' && getTextAccent(child.command))))) {
     return getChildRows(node);
   }
@@ -661,7 +661,7 @@ function moveCommandTab(
   const childTarget = forward ? childSlots?.[0]?.row : childSlots?.at(-1)?.row;
   const parent = entry.parent && decorationParent(doc, entry);
   // Within a text scope, enter an adjacent nested wrapper or group before leaving the parent.
-  if (childTarget && (nodeAtCaret?.type === 'text' || nodeAtCaret?.type === 'group'
+  if (childTarget && (nodeAtCaret?.type === 'text' || nodeAtCaret?.type === 'group' || nodeAtCaret?.type === 'box'
     || (nodeAtCaret?.type === 'overunder' && nodeAtCaret.command === 'underbar'))
     && textSelectionMode(doc, { rowId: entry.row.id, offset }) === 'text') {
     return { rowId: childTarget.id, offset: 0 };

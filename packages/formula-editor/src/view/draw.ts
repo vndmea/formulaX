@@ -1,5 +1,6 @@
 import { FORMULA_FONT_FAMILY, SVG_TEXT_SHIFT_EM } from '../layout/layout';
 import type { FormulaLayout, FormulaLayoutBox, FormulaLayoutDecoration } from '../layout/types';
+import { type BoxBounds, viewBounds } from './geometry';
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
@@ -11,15 +12,17 @@ export interface DrawnFormula {
   placeholders: Map<string, SVGRectElement>;
 }
 
-export function applyFormulaSvgSize(svg: SVGSVGElement, layout: FormulaLayout): void {
-  svg.setAttribute('width', String(layout.width));
-  svg.setAttribute('height', String(layout.height));
-  svg.setAttribute('viewBox', '0 0 ' + layout.width + ' ' + layout.height);
+export function applyFormulaSvgSize(svg: SVGSVGElement, bounds: BoxBounds): void {
+  const width = bounds.right - bounds.left;
+  const height = bounds.bottom - bounds.top;
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
+  svg.setAttribute('viewBox', `${bounds.left} ${bounds.top} ${width} ${height}`);
 }
 
 export function createFormulaSvgRoot(document: Document, layout: FormulaLayout): SVGSVGElement {
   const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
-  applyFormulaSvgSize(svg, layout);
+  applyFormulaSvgSize(svg, viewBounds(layout));
   return svg;
 }
 
@@ -48,6 +51,22 @@ export function stylePlaceholder(rect: SVGRectElement, active: boolean): void {
   rect.setAttribute('stroke', active ? '#2563eb' : '#9ca3af');
 }
 
+export function createPlaceholder(document: Document, box: FormulaLayoutBox, x = 0, y = 0): SVGRectElement {
+  const rect = document.createElementNS(SVG_NAMESPACE, 'rect');
+  // Arrow labels can sit flush against the outer SVG. Keep their outline inside the box.
+  const inset = box.placeholderRole === 'above' || box.placeholderRole === 'below'
+    ? Math.min(0.5, box.width / 2, box.height / 2)
+    : 0;
+  if (x + inset !== 0) rect.setAttribute('x', String(x + inset));
+  if (y + inset !== 0) rect.setAttribute('y', String(y + inset));
+  rect.setAttribute('width', String(box.width - inset * 2));
+  rect.setAttribute('height', String(box.height - inset * 2));
+  rect.setAttribute('rx', '3');
+  stylePlaceholder(rect, false);
+  rect.setAttribute('stroke-dasharray', '4 3');
+  return rect;
+}
+
 export function drawFormulaContent(
   document: Document,
   layout: FormulaLayout,
@@ -73,6 +92,8 @@ function appendBox(
   group.setAttribute('data-fx-box', box.kind);
   group.setAttribute('data-fx-node-id', box.nodeId);
   group.setAttribute('transform', 'translate(' + (box.x - parentX) + ', ' + (box.y - parentY) + ')');
+  if (box.boxCommand !== undefined) group.setAttribute('data-fx-command', box.boxCommand);
+  if (box.hiddenContent) return group;
 
   // 有效墨色：color 节点把自己的 fill 传给后代 glyph/记号，否则沿用上层继承色。
   const ink = box.fill ?? inheritedFill;
@@ -132,21 +153,8 @@ function appendBox(
     return group;
   }
   if (box.kind === 'placeholder') {
-    const rect = document.createElementNS(SVG_NAMESPACE, 'rect');
-    // Arrow labels can sit flush against the outer SVG. Keep their outline inside the box.
-    const inset = box.placeholderRole === 'above' || box.placeholderRole === 'below'
-      ? Math.min(0.5, box.width / 2, box.height / 2)
-      : 0;
-    if (inset > 0) {
-      rect.setAttribute('x', String(inset));
-      rect.setAttribute('y', String(inset));
-    }
-    rect.setAttribute('width', String(box.width - inset * 2));
-    rect.setAttribute('height', String(box.height - inset * 2));
-    rect.setAttribute('rx', '3');
-    stylePlaceholder(rect, false);
+    const rect = createPlaceholder(document, box);
     placeholders.set(box.nodeId, rect);
-    rect.setAttribute('stroke-dasharray', '4 3');
     group.appendChild(rect);
     return group;
   }
