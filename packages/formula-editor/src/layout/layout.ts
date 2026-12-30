@@ -24,6 +24,7 @@ import { SUBSTACK_FONT_SCALE, isCenteredEnv } from '../kernel/multiline-env';
 import { layoutOperatorNode, placeOperatorLimits, placeSideScripts } from './operators';
 import { layoutOverUnderNode } from './overunder';
 import { layoutStretchyArrow } from './stretchy-arrow';
+import { layoutMathAnnotation, layoutRule } from './math-annotations';
 import { MONO_FAMILY, textStyleOf } from './text';
 import type { TextStyle } from './text';
 import {
@@ -428,6 +429,38 @@ function layoutNode(
       false, undefined, false, false, false, applyDeclaration('textstyle', undefined, 'text'),
     ).box;
     return { ...box, width: bodyBox.width, height: bodyBox.height, ascent: bodyBox.ascent, children: [bodyBox] };
+  }
+  if (node.type === 'rule') {
+    const resolved = resolveSymbolGlyph({ type: 'symbol', id: node.id, value: 'x' }, mathFamily);
+    const style = {
+      fontSize,
+      fontFamily: resolved.fontFamily ?? FORMULA_FONT_FAMILY,
+      fontStyle: resolved.fontStyle,
+      fontWeight: resolved.fontWeight,
+      ...textStyle,
+    };
+    const offset = metrics.measureBaselineOffset?.(style);
+    const baseline = (offset !== undefined && Number.isFinite(offset) ? offset : fontSize * 0.25)
+      + fontSize * SVG_TEXT_SHIFT_EM;
+    const width = texLengthPixels(node.width, rootFontSize, fontSize);
+    const height = texLengthPixels(node.height, rootFontSize, fontSize);
+    const raise = node.raise ? texLengthPixels(node.raise, rootFontSize, fontSize) : 0;
+    return layoutRule(node.id, width, height, raise, baseline);
+  }
+  if (node.type === 'mathAnnotation') {
+    const actuarialStyle = { fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' as const };
+    if (node.command === 'angln') {
+      const content = layoutNode({ type: 'symbol', id: node.id, value: 'n' }, fontSize, metrics, rootFontSize, actuarialStyle);
+      return layoutMathAnnotation(node.id, node.command, content, fontSize);
+    }
+    const boxed = node.command === 'boxed';
+    const actuarial = node.command === 'angl';
+    const content = layoutRow(
+      node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY,
+      actuarial ? actuarialStyle : textStyle, actuarial ? undefined : mathFamily,
+      false, undefined, !boxed && scriptStyle, false, boxed || displayMode, boxed ? undefined : activeStyle,
+    ).box;
+    return layoutMathAnnotation(node.id, node.command, content, fontSize);
   }
   if (node.type === 'verbatim') {
     const text = node.value.replace(/[ \t]/g, (space) => {

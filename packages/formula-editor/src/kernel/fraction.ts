@@ -57,7 +57,7 @@ export function readFractionLength(text: string, complete: boolean): ReadLength 
 export function readTexLength(
   text: string,
   complete: boolean,
-  kind: 'fraction' | 'spacing',
+  kind: 'fraction' | 'spacing' | 'rule',
   units?: 'mu' | 'non-mu',
 ): ReadLength {
   const number = DECIMAL.exec(text);

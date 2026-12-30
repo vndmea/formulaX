@@ -117,16 +117,27 @@ export function getSelectionRange(doc: FormulaDoc, selection: FormulaSelection):
   };
 }
 
-export function textSelectionMode(doc: FormulaDoc, selection: FormulaSelection): 'text' | 'colorBox' | 'operatorName' | undefined {
+function selectionRowOwner(doc: FormulaDoc, selection: FormulaSelection): FormulaRowEntry | undefined {
   const row = getSelectionRange(doc, selection)?.row;
   let entry = findRowEntry(doc.root, row?.id ?? clampSelection(doc, selection).rowId);
   while (entry?.parent?.node.type === 'group') {
     entry = findRowEntry(doc.root, entry.parent.row.id);
   }
+  return entry;
+}
+
+export function isActuarialTextSelection(doc: FormulaDoc, selection: FormulaSelection): boolean {
+  const node = selectionRowOwner(doc, selection)?.parent?.node;
+  return node?.type === 'mathAnnotation' && node.command === 'angl';
+}
+
+export function textSelectionMode(doc: FormulaDoc, selection: FormulaSelection): 'text' | 'colorBox' | 'operatorName' | undefined {
+  const entry = selectionRowOwner(doc, selection);
   const parentType = entry?.parent?.node.type;
   if (parentType === 'text' && entry?.role === 'content') return 'text';
   if (parentType === 'colorBox' && entry?.role === 'body') return 'colorBox';
   const node = entry?.parent?.node;
+  if (node?.type === 'mathAnnotation' && node.command === 'angl' && entry?.role === 'body') return 'text';
   if (node?.type === 'overunder' && node.command === 'underbar' && entry?.role === 'base') return 'text';
   if (node?.type === 'accent' && getTextAccent(node.command) && entry?.role === 'base') return 'text';
   if (node?.type === 'customOperator' && node.command !== 'mathop' && entry?.role === 'body') return 'operatorName';

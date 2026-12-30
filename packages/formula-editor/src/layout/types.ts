@@ -40,6 +40,7 @@ export interface FormulaLayoutMark {
     | 'underline'
     | 'stretchy-arrow'
     | 'strikethrough'
+    | 'boxed' | 'cancel' | 'bcancel' | 'xcancel' | 'angl' | 'angln' | 'phase' | 'rule'
     /** 矩阵/array 行级横线（\hline 实线 / \hdashline 虚线，批次四 5-P8）。 */
     | 'hline'
     | 'hdashline'

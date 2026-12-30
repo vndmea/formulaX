@@ -155,6 +155,19 @@ export interface FormulaModNode {
   body: FormulaRow;
 }
 
+export type FormulaMathAnnotationNode = { type: 'mathAnnotation'; id: FormulaNodeId } & (
+  | { command: 'angln' }
+  | { command: 'boxed' | 'cancel' | 'bcancel' | 'xcancel' | 'angl' | 'phase'; body: FormulaRow }
+);
+
+export interface FormulaRuleNode {
+  type: 'rule';
+  id: FormulaNodeId;
+  raise?: FractionLength;
+  width: FractionLength;
+  height: FractionLength;
+}
+
 export type FormulaMatrixEnv =
   | 'matrix' | 'pmatrix' | 'bmatrix' | 'cases'
   | 'Bmatrix' | 'vmatrix' | 'Vmatrix'
@@ -448,6 +461,8 @@ export type FormulaNode =
   | FormulaMathClassNode
   | FormulaCustomOperatorNode
   | FormulaModNode
+  | FormulaMathAnnotationNode
+  | FormulaRuleNode
   | FormulaMatrixNode
   | FormulaSpacingNode
   | FormulaAccentNode

@@ -127,6 +127,15 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       if (node.command === 'char') return '\\char' + node.value.codePointAt(0);
       if (node.command === 'textbackslash') return '\\textbackslash{}';
       return node.command ? '\\' + node.command : node.value;
+    case 'mathAnnotation': {
+      const command = '\\' + node.command;
+      if (node.command === 'angln') return command;
+      return command + (node.command === 'angl' ? '{' + serializeTextRow(node.body) + '}' : braced(node.body));
+    }
+    case 'rule': {
+      const raise = node.raise ? '[' + node.raise.decimal + node.raise.unit + ']' : '';
+      return '\\rule' + raise + lengthArgument(node.width) + lengthArgument(node.height);
+    }
     case 'inlineMath':
       return '\\(' + serializeRow(node.body) + '\\)';
     case 'verbatim':

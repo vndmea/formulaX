@@ -18,7 +18,7 @@ import { getBigOperator, getFunctionAtom, getSymbol } from './symbols';
 import { getDelimiter, getSizeCommand } from './delimiters';
 import { createTextSymbol, getText, isTextCharacter, isTextInputCharacter } from './text';
 import { isMatrixEnv } from './matrix-env';
-import { clampSelection, findRowEntry, getSelectionRange, textSelectionMode, updateRow } from './selection';
+import { clampSelection, findRowEntry, getSelectionRange, isActuarialTextSelection, textSelectionMode, updateRow } from './selection';
 import type { FormulaRowEntry } from './selection';
 import type {
   FormulaCaretSelection,
@@ -68,7 +68,8 @@ export function insertTextAtSelection(
   const isCharacter = mode === 'text' ? isTextInputCharacter
     : mode === 'colorBox' ? (glyph: string) => isTextCharacter(glyph) || glyph === '%' || glyph === '~' || glyph === '\u00A0'
     : mode === 'operatorName' ? isOperatorNameCharacter : isFormulaCharacter;
-  if (!characters.every(isCharacter)) {
+  const allowPlus = mode === 'text' && isActuarialTextSelection(doc, selection);
+  if (!characters.every((character) => isCharacter(character) || (allowPlus && character === '+'))) {
     return { doc, selection, changed: false };
   }
   if (!mode && characters.includes("'")) return insertMathWithPrimes(doc, selection, characters);
@@ -608,6 +609,7 @@ function editableCommandRows(doc: FormulaDoc, row: FormulaRow, node: FormulaNode
     return getChildRows(node).filter((slot) => slot.role !== 'base' || slot.row.children.length > 0);
   }
   if (node?.type === 'mathClass' || node?.type === 'mod' || node?.type === 'customOperator' || node?.type === 'inlineMath'
+    || node?.type === 'mathAnnotation'
     || (node?.type === 'overunder' && node.command === 'stackrel')
     || (node?.type === 'frac' && node.variant) || (node && hasGeometricDecoration(node))
     || (node?.type === 'accent' && getTextAccent(node.command))) {

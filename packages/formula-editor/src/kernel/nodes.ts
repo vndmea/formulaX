@@ -28,6 +28,7 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
   switch (node.type) {
     case 'symbol':
     case 'verbatim':
+    case 'rule':
     case 'function':
     case 'declaration':
     case 'spacing':
@@ -74,6 +75,8 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
     case 'mathClass':
     case 'mod':
       return [{ role: 'body', row: node.body }];
+    case 'mathAnnotation':
+      return node.command === 'angln' ? [] : [{ role: 'body', row: node.body }];
     case 'accent':
       return [{ role: 'base', row: node.base }];
     case 'overunder': {

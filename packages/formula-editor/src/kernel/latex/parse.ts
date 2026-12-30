@@ -1,7 +1,7 @@
 import { createNodeId } from '../ids';
 import { getDeclaration } from '../declarations';
 import { readCharCode } from '../char-code';
-import { FRACTION_INFIX_COMMANDS, readFractionLength, ZERO_FRACTION_LENGTH } from '../fraction';
+import { FRACTION_INFIX_COMMANDS, readFractionLength, readTexLength, ZERO_FRACTION_LENGTH } from '../fraction';
 import type { FractionLength } from '../fraction';
 import {
   canAttachLiteralPrime,
@@ -49,6 +49,7 @@ import type {
   FormulaOperatorNode,
   FormulaOverUnderNode,
   FormulaRow,
+  FormulaRuleNode,
   FormulaScriptRole,
   MatrixAlign,
   MatrixHline,
@@ -82,8 +83,8 @@ type ParseTextFragmentResult =
   | { ok: true; row: FormulaRow }
   | { ok: false; diagnostics: FormulaDiagnostic[] };
 
-export function parseTextFragment(source: string, literal = false): ParseTextFragmentResult {
-  const result = parseSource(source, literal ? 'literal' : 'paste');
+export function parseTextFragment(source: string, literal = false, allowPlus = false): ParseTextFragmentResult {
+  const result = parseSource(source, literal ? 'literal' : 'paste', allowPlus);
   if (!result.ok) return result;
   const row = result.doc.root;
   const first = source.search(/\S/);
@@ -159,6 +160,7 @@ function readTextCommand(source: string, offset: number, mode: TextReadMode, rea
     return { node: { type: 'text', id: createNodeId('text'), command: text.command, content: group.row }, end: group.end };
   }
   if (mode === 'literal') return undefined;
+  if (command === 'rule') return readRule(source, end);
 
   const declaration = getDeclaration(command);
   if (declaration) {
@@ -169,6 +171,46 @@ function readTextCommand(source: string, offset: number, mode: TextReadMode, rea
     return { node: { type: 'text', id: createNodeId('text'), command: text.command, content: group.row }, end: group.end };
   }
   return undefined;
+}
+
+const RULE_WHITESPACE = /^[ \t\r\n\f\v]*/;
+const RULE_FIELD_BOUNDARY = /^(?:[}\]&)]|\\\\|\\\)|\\(?:right|middle|end)(?![A-Za-z]))/;
+
+function readRule(source: string, offset: number): { node: FormulaRuleNode; end: number } {
+  let cursor = offset;
+  const skipWhitespace = () => { cursor += RULE_WHITESPACE.exec(source.slice(cursor))![0].length; };
+
+  function readLength(field: 'raise' | 'width' | 'height'): FractionLength {
+    skipWhitespace();
+    const first = source[cursor];
+    const closing = field === 'raise' ? ']' : first === '{' ? '}' : undefined;
+    if (first === undefined || RULE_FIELD_BOUNDARY.test(source.slice(cursor))) {
+      throw new ParseError('unclosed-group', cursor, 'expected a rule ' + field);
+    }
+    if (closing) {
+      cursor += 1;
+      skipWhitespace();
+    }
+    const end = closing ? source.indexOf(closing, cursor) : source.length;
+    if (end < 0) throw new ParseError('unclosed-group', source.length, 'expected ' + closing + ' to close the rule ' + field);
+    if (cursor === end && field !== 'raise' && closing) {
+      cursor = end + 1;
+      return ZERO_FRACTION_LENGTH;
+    }
+    const parsed = readTexLength(source.slice(cursor, end), closing !== undefined, 'rule');
+    if ('error' in parsed) throw new ParseError('invalid-character', cursor + parsed.error, parsed.message);
+    if (field !== 'raise' && parsed.length.coefficient < 0) {
+      throw new ParseError('invalid-character', cursor, 'rule ' + field + ' cannot be negative');
+    }
+    cursor = closing ? end + 1 : cursor + parsed.consumed;
+    return parsed.length;
+  }
+
+  skipWhitespace();
+  const raise = source[cursor] === '[' ? readLength('raise') : undefined;
+  const width = readLength('width');
+  const height = readLength('height');
+  return { node: { type: 'rule', id: createNodeId('rule'), width, height, ...(raise ? { raise } : {}) }, end: cursor };
 }
 
 function readVerbatim(source: string, offset: number): { node: FormulaNode; end: number } {
@@ -201,7 +243,9 @@ function readTextAccentArgument(source: string, offset: number, mode: TextReadMo
   throw new ParseError('invalid-character', offset, 'expected a supported text character');
 }
 
-function readTextRow(source: string, offset: number, mode: TextReadMode, braced: boolean, readInline: InlineMathReader): TextReadResult {
+function readTextRow(
+  source: string, offset: number, mode: TextReadMode, braced: boolean, readInline: InlineMathReader, allowPlus = false,
+): TextReadResult {
   const nodes: FormulaNode[] = [];
   const end = braced ? source.length : source.trimEnd().length;
   let cursor = offset;
@@ -211,7 +255,7 @@ function readTextRow(source: string, offset: number, mode: TextReadMode, braced:
       return { row: createRow(foldTextAtoms(nodes)), end: cursor + 1 };
     }
     if (mode !== 'literal' && glyph === '{') {
-      const group = readTextRow(source, cursor + 1, mode, true, readInline);
+      const group = readTextRow(source, cursor + 1, mode, true, readInline, allowPlus);
       nodes.push({ type: 'group', id: createNodeId('group'), body: group.row });
       cursor = group.end;
       continue;
@@ -222,7 +266,9 @@ function readTextRow(source: string, offset: number, mode: TextReadMode, braced:
       cursor = command.end;
       continue;
     }
-    const atom = readTextAtom(source, cursor, mode);
+    const atom = glyph === '+' && allowPlus
+      ? { node: createSymbol(glyph), end: cursor + 1 }
+      : readTextAtom(source, cursor, mode);
     if (atom && 'diagnostic' in atom) {
       const { type, position, message } = atom.diagnostic;
       throw new ParseError(type, position, message);
@@ -250,7 +296,7 @@ export function parseLatex(source: string): ParseLatexResult {
   return parseSource(source);
 }
 
-function parseSource(source: string, textMode?: TextReadMode): ParseLatexResult {
+function parseSource(source: string, textMode?: TextReadMode, allowPlus = false): ParseLatexResult {
   const expansion = expandLatex(source ?? '');
   if (!expansion.ok) {
     return { ok: false, diagnostics: expansion.diagnostics };
@@ -508,7 +554,7 @@ function parseSource(source: string, textMode?: TextReadMode): ParseLatexResult 
           type: 'stretchyArrow',
           id: createNodeId('stretchyArrow'),
           command,
-          above: parseArgument(stops),
+          above: newGeometry ? parseRequiredArgument(stops) : parseArgument(stops),
           below,
         };
       }
@@ -566,6 +612,28 @@ function parseSource(source: string, textMode?: TextReadMode): ParseLatexResult 
         return parseSubstack();
       case 'end':
         throw new ParseError('unexpected-close', start, 'unexpected \\end');
+      case 'rule': {
+        const rule = readRule(src, cursor);
+        cursor = rule.end;
+        return rule.node;
+      }
+      case 'boxed':
+      case 'cancel':
+      case 'bcancel':
+      case 'xcancel':
+      case 'phase':
+        return { type: 'mathAnnotation', id: createNodeId('mathAnnotation'), command, body: parseRequiredArgument(stops) };
+      case 'angl': {
+        skipWhitespace();
+        const char = src[cursor];
+        const body = char === '{' ? readTextRow(src, cursor + 1, 'latex', true, readInlineMath, true)
+          : char === '+' ? { row: createRow([createSymbol(char)]), end: cursor + 1 }
+          : readTextAccentArgument(src, cursor, 'latex', readInlineMath);
+        cursor = body.end;
+        return { type: 'mathAnnotation', id: createNodeId('mathAnnotation'), command, body: body.row };
+      }
+      case 'angln':
+        return { type: 'mathAnnotation', id: createNodeId('mathAnnotation'), command };
       case 'mathop':
         return parseCustomOperator(command, parseRequiredArgument(stops), stops);
       case 'mod':
@@ -1450,7 +1518,7 @@ function parseSource(source: string, textMode?: TextReadMode): ParseLatexResult 
 
   try {
     const root = textMode
-      ? readTextRow(src, src.length - src.trimStart().length, textMode, false, readInlineMath).row
+      ? readTextRow(src, src.length - src.trimStart().length, textMode, false, readInlineMath, allowPlus).row
       : parseRow([], {}, true);
     return { ok: true, doc: { type: 'doc', id: createNodeId('doc'), root } };
   } catch (error) {

@@ -204,7 +204,16 @@ function appendBox(
     path.setAttribute('stroke', ink);
     // 规则线（hline/vline 等）由 mark 带 0.04em 线宽；定界符等沿用默认 1.25。
     path.setAttribute('stroke-width', mark.strokeWidth !== undefined ? String(mark.strokeWidth) : '1.25');
-    if (mark.role === 'stretchy-arrow') {
+    if (box.kind === 'mathAnnotation' || box.kind === 'rule') {
+      path.setAttribute('data-math-mark', mark.role);
+    }
+    if (mark.role === 'rule') {
+      path.setAttribute('fill', ink);
+      path.removeAttribute('stroke');
+      path.removeAttribute('stroke-width');
+    }
+    if (mark.role === 'stretchy-arrow' || mark.role === 'cancel' || mark.role === 'bcancel'
+      || mark.role === 'xcancel' || mark.role === 'phase') {
       path.setAttribute('stroke-linecap', 'round');
       path.setAttribute('stroke-linejoin', 'round');
     }
