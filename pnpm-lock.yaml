@@ -96,6 +96,12 @@ importers:
 
   packages/formula-editor: {}
 
+  packages/formula-fonts:
+    dependencies:
+      '@formulaxjs/formula-editor':
+        specifier: workspace:*
+        version: link:../formula-editor
+
 packages:
 
   '@ampproject/remapping@2.3.0':

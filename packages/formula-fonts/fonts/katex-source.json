@@ -1,0 +1,404 @@
+{
+  "schema": 1,
+  "version": "katex-0.19.1-metrics-1",
+  "faces": [
+    {
+      "id": "AMS-Regular",
+      "path": "KaTeX_AMS-Regular.woff2",
+      "family": "KaTeX_AMS",
+      "style": "normal",
+      "weight": 400,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol",
+        "operator",
+        "delimiter",
+        "accent",
+        "text-accent"
+      ]
+    },
+    {
+      "id": "Caligraphic-Bold",
+      "path": "KaTeX_Caligraphic-Bold.woff2",
+      "family": "KaTeX_Caligraphic",
+      "style": "normal",
+      "weight": 700,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol"
+      ]
+    },
+    {
+      "id": "Caligraphic-Regular",
+      "path": "KaTeX_Caligraphic-Regular.woff2",
+      "family": "KaTeX_Caligraphic",
+      "style": "normal",
+      "weight": 400,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol"
+      ]
+    },
+    {
+      "id": "Fraktur-Bold",
+      "path": "KaTeX_Fraktur-Bold.woff2",
+      "family": "KaTeX_Fraktur",
+      "style": "normal",
+      "weight": 700,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol"
+      ]
+    },
+    {
+      "id": "Fraktur-Regular",
+      "path": "KaTeX_Fraktur-Regular.woff2",
+      "family": "KaTeX_Fraktur",
+      "style": "normal",
+      "weight": 400,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol"
+      ]
+    },
+    {
+      "id": "Main-Bold",
+      "path": "KaTeX_Main-Bold.woff2",
+      "family": "KaTeX_Main",
+      "style": "normal",
+      "weight": 700,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol",
+        "text",
+        "verbatim",
+        "label",
+        "function",
+        "operator",
+        "delimiter",
+        "accent",
+        "text-accent"
+      ]
+    },
+    {
+      "id": "Main-BoldItalic",
+      "path": "KaTeX_Main-BoldItalic.woff2",
+      "family": "KaTeX_Main",
+      "style": "italic",
+      "weight": 700,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol",
+        "text",
+        "verbatim",
+        "label",
+        "function",
+        "operator",
+        "delimiter",
+        "accent",
+        "text-accent"
+      ]
+    },
+    {
+      "id": "Main-Italic",
+      "path": "KaTeX_Main-Italic.woff2",
+      "family": "KaTeX_Main",
+      "style": "italic",
+      "weight": 400,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol",
+        "text",
+        "verbatim",
+        "label",
+        "function",
+        "operator",
+        "delimiter",
+        "accent",
+        "text-accent"
+      ]
+    },
+    {
+      "id": "Main-Regular",
+      "path": "KaTeX_Main-Regular.woff2",
+      "family": "KaTeX_Main",
+      "style": "normal",
+      "weight": 400,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol",
+        "text",
+        "verbatim",
+        "label",
+        "function",
+        "operator",
+        "delimiter",
+        "accent",
+        "text-accent"
+      ]
+    },
+    {
+      "id": "Math-BoldItalic",
+      "path": "KaTeX_Math-BoldItalic.woff2",
+      "family": "KaTeX_Math",
+      "style": "italic",
+      "weight": 700,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol"
+      ]
+    },
+    {
+      "id": "Math-Italic",
+      "path": "KaTeX_Math-Italic.woff2",
+      "family": "KaTeX_Math",
+      "style": "italic",
+      "weight": 400,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol"
+      ]
+    },
+    {
+      "id": "SansSerif-Bold",
+      "path": "KaTeX_SansSerif-Bold.woff2",
+      "family": "KaTeX_SansSerif",
+      "style": "normal",
+      "weight": 700,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol",
+        "text",
+        "verbatim",
+        "label",
+        "function"
+      ]
+    },
+    {
+      "id": "SansSerif-Italic",
+      "path": "KaTeX_SansSerif-Italic.woff2",
+      "family": "KaTeX_SansSerif",
+      "style": "italic",
+      "weight": 400,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol",
+        "text",
+        "verbatim",
+        "label",
+        "function"
+      ]
+    },
+    {
+      "id": "SansSerif-Regular",
+      "path": "KaTeX_SansSerif-Regular.woff2",
+      "family": "KaTeX_SansSerif",
+      "style": "normal",
+      "weight": 400,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol",
+        "text",
+        "verbatim",
+        "label",
+        "function"
+      ]
+    },
+    {
+      "id": "Script-Regular",
+      "path": "KaTeX_Script-Regular.woff2",
+      "family": "KaTeX_Script",
+      "style": "normal",
+      "weight": 400,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol"
+      ]
+    },
+    {
+      "id": "Size1-Regular",
+      "path": "KaTeX_Size1-Regular.woff2",
+      "family": "KaTeX_Size1",
+      "style": "normal",
+      "weight": 400,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol",
+        "operator",
+        "delimiter",
+        "accent",
+        "text-accent"
+      ]
+    },
+    {
+      "id": "Size2-Regular",
+      "path": "KaTeX_Size2-Regular.woff2",
+      "family": "KaTeX_Size2",
+      "style": "normal",
+      "weight": 400,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol",
+        "operator",
+        "delimiter",
+        "accent",
+        "text-accent"
+      ]
+    },
+    {
+      "id": "Size3-Regular",
+      "path": "KaTeX_Size3-Regular.woff2",
+      "family": "KaTeX_Size3",
+      "style": "normal",
+      "weight": 400,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol",
+        "operator",
+        "delimiter",
+        "accent",
+        "text-accent"
+      ]
+    },
+    {
+      "id": "Size4-Regular",
+      "path": "KaTeX_Size4-Regular.woff2",
+      "family": "KaTeX_Size4",
+      "style": "normal",
+      "weight": 400,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol",
+        "operator",
+        "delimiter",
+        "accent",
+        "text-accent"
+      ]
+    },
+    {
+      "id": "Typewriter-Regular",
+      "path": "KaTeX_Typewriter-Regular.woff2",
+      "family": "KaTeX_Typewriter",
+      "style": "normal",
+      "weight": 400,
+      "license": "OFL-1.1",
+      "roles": [
+        "math-symbol",
+        "text",
+        "verbatim",
+        "label",
+        "function"
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "role": "math-symbol",
+      "faces": [
+        "AMS-Regular"
+      ],
+      "aliases": {
+        "\ue006": "\ue006",
+        "\ue007": "\ue007",
+        "\ue008": "\ue008",
+        "\ue009": "\ue009",
+        "\ue00c": "\ue00c",
+        "\ue00d": "\ue00d",
+        "\ue00e": "\ue00e",
+        "\ue00f": "\ue00f",
+        "\ue010": "\ue010",
+        "\ue011": "\ue011",
+        "\ue016": "\ue016",
+        "\ue017": "\ue017",
+        "\ue018": "\ue018",
+        "\ue019": "\ue019",
+        "\ue01a": "\ue01a",
+        "\ue01b": "\ue01b"
+      }
+    },
+    {
+      "role": "math-symbol",
+      "faces": [
+        "Fraktur-Bold"
+      ],
+      "aliases": {
+        "\ue301": "\ue301",
+        "\ue302": "\ue302",
+        "\ue303": "\ue303",
+        "\ue304": "\ue304",
+        "\ue305": "\ue305",
+        "\ue308": "\ue308",
+        "\ue309": "\ue309"
+      }
+    },
+    {
+      "role": "math-symbol",
+      "faces": [
+        "Fraktur-Regular"
+      ],
+      "aliases": {
+        "\ue300": "\ue300",
+        "\ue301": "\ue301",
+        "\ue302": "\ue302",
+        "\ue303": "\ue303",
+        "\ue304": "\ue304",
+        "\ue305": "\ue305",
+        "\ue306": "\ue306",
+        "\ue307": "\ue307"
+      }
+    },
+    {
+      "role": "math-symbol",
+      "faces": [
+        "Main-Bold"
+      ],
+      "aliases": {
+        "\ue020": "\ue020"
+      }
+    },
+    {
+      "role": "math-symbol",
+      "faces": [
+        "Main-Regular"
+      ],
+      "aliases": {
+        "\ue020": "\ue020"
+      }
+    },
+    {
+      "role": "math-symbol",
+      "faces": [
+        "Math-BoldItalic"
+      ],
+      "aliases": {
+        "\ue131": "\ue131",
+        "\ue237": "\ue237"
+      }
+    },
+    {
+      "role": "math-symbol",
+      "faces": [
+        "Math-Italic"
+      ],
+      "aliases": {
+        "\ue131": "\ue131",
+        "\ue237": "\ue237"
+      }
+    },
+    {
+      "role": "math-symbol",
+      "faces": [
+        "Size4-Regular"
+      ],
+      "aliases": {
+        "\ue000": "\ue000",
+        "\ue001": "\ue001",
+        "\ue150": "\ue150",
+        "\ue151": "\ue151",
+        "\ue152": "\ue152",
+        "\ue153": "\ue153",
+        "\ue154": "\ue154"
+      }
+    }
+  ]
+}
