@@ -1,24 +1,6 @@
-import { URL, fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
-const fromRoot = (path) => fileURLToPath(new URL(path, import.meta.url));
-
 export default defineConfig({
-  resolve: {
-    alias: {
-      '@formulaxjs/core': fromRoot('./packages/core/src/index.ts'),
-      '@formulaxjs/editor': fromRoot('./packages/editor/src/index.ts'),
-      '@formulaxjs/runtime-kity/canvg-runtime': fromRoot('./packages/runtime-kity/src/canvg-runtime.ts'),
-      '@formulaxjs/renderer/image': fromRoot('./packages/renderer/src/image/index.ts'),
-      '@formulaxjs/renderer/kity': fromRoot('./packages/renderer/src/kity/index.ts'),
-      '@formulaxjs/renderer/standard': fromRoot('./packages/renderer/src/standard/index.ts'),
-      '@formulaxjs/renderer': fromRoot('./packages/renderer/src/index.ts'),
-      '@formulaxjs/runtime': fromRoot('./packages/runtime/src/index.ts'),
-      '@formulaxjs/tiptap': fromRoot('./packages/tiptap/src/index.ts'),
-      '@formulaxjs/tinymce': fromRoot('./packages/tinymce/src/index.ts'),
-      '@formulaxjs/runtime-kity': fromRoot('./packages/runtime-kity/src/index.ts'),
-    },
-  },
   test: {
     coverage: {
       reporter: ['text', 'html'],

@@ -7,10 +7,5 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": [
-    "@formulaxjs/playground",
-    "@formulaxjs/ckeditor5-demo",
-    "@formulaxjs/tiptap-demo",
-    "@formulaxjs/tinymce-demo"
-  ]
+  "ignore": ["@formulaxjs/playground"]
 }
