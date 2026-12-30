@@ -10,7 +10,7 @@ import { isMultilineEnv } from '../multiline-env';
 import { getBigOperator, getFunctionAtom } from '../symbols';
 import { getAccent, getOverUnder, getTextAccent } from '../accents';
 import { getFontEntry, isPmbCommand } from '../font';
-import { getText } from '../text';
+import { getText, isTextSymbolCommand } from '../text';
 import { getDeclaration } from '../declarations';
 import { getSpacing } from '../spacing';
 import { FRACTION_INFIX_COMMANDS } from '../fraction';
@@ -363,7 +363,7 @@ function emit(t: GulletToken, ctx: ExpandContext, pos = t.pos, fromBuiltin = fal
   if (isControlWord(t)) {
     const name = commandName(t);
     const decorated = getAccent(name)?.decoration !== undefined || getOverUnder(name)?.decoration !== undefined
-      || getTextAccent(name) !== undefined;
+      || getTextAccent(name) !== undefined || isTextSymbolCommand(name) || getText(name)?.bareArgument;
     ctx.controlWordTail = builtinOutput || decorated || isStyleOrTextResetCommand(t) ? 'separated-output' : 'original';
   } else {
     ctx.controlWordTail = undefined;
@@ -611,7 +611,7 @@ function isExpandableToken(tok: GulletToken, ctx: ExpandContext): boolean {
     || getOverUnder(name) !== undefined
     || getFontEntry(name) !== undefined
     || isPmbCommand(name)
-    || getText(name) !== undefined
+    || (getText(name) !== undefined && !getText(name)?.bareArgument)
     || getDeclaration(name)?.kind === 'size'
   );
 }

@@ -59,12 +59,12 @@ export interface FormulaLayoutMark {
 
 /** Geometry inside a decoration box, using local pixel coordinates. */
 export type FormulaDecorationShape =
-  | { kind: 'circle'; cx: number; cy: number; radius: number }
+  | { kind: 'circle'; cx: number; cy: number; radius: number; strokeWidth?: number }
   | { kind: 'rect'; x: number; y: number; width: number; height: number }
   | { kind: 'path'; path: string; strokeWidth: number };
 
 export interface FormulaLayoutDecoration {
-  command: AccentCommand | OverUnderCommand;
+  command: AccentCommand | OverUnderCommand | 'textcircled';
   /** Offset from the containing node's layout box. */
   x: number;
   y: number;

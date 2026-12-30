@@ -183,6 +183,7 @@ export interface FormulaSpacingNode {
   id: FormulaNodeId;
   command: SpacingCommand;
   length?: FractionLength;
+  shorthand?: '~';
 }
 
 /**
@@ -237,11 +238,13 @@ export type TextFontCommand =
   | 'text' | 'textbf' | 'textit' | 'textnormal'
   | 'textrm' | 'textsf' | 'texttt' | 'textmd' | 'textup';
 
+export type TextCommand = TextFontCommand | 'textcircled';
+
 /** 文本模式节点：内容为单一子行，整体按 Ord 参与六类间距。 */
 export interface FormulaTextNode {
   type: 'text';
   id: FormulaNodeId;
-  command: TextFontCommand;
+  command: TextCommand;
   content: FormulaRow;
 }
 

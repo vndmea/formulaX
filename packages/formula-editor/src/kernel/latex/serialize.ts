@@ -125,6 +125,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       }
       // 命令式符号保留原始拼写（\to 与 \rightarrow 同字形不同命令）。
       if (node.command === 'char') return '\\char' + node.value.codePointAt(0);
+      if (node.command === 'textbackslash') return '\\textbackslash{}';
       return node.command ? '\\' + node.command : node.value;
     case 'function':
       // 表内函数保留命令拼写（\sin）；表外名称（如 \operatorname{foo} 导入的
@@ -209,7 +210,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
     case 'cr':
       return '\\\\';
     case 'spacing':
-      return '\\' + node.command + (node.length ? lengthArgument(node.length) : '');
+      return node.shorthand ?? '\\' + node.command + (node.length ? lengthArgument(node.length) : '');
     case 'frac':
       return serializeFraction(node);
     case 'radical':

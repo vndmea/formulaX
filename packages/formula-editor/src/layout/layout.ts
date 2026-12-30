@@ -600,6 +600,20 @@ function layoutNode(
     box.height = contentBox.height;
     box.ascent = contentBox.ascent;
     box.children = [contentBox];
+    if (node.command === 'textcircled') {
+      const diameter = Math.max(fontSize * 0.8, Math.max(contentBox.width, contentBox.height) + fontSize * 0.22);
+      const center = diameter / 2;
+      const strokeWidth = fontSize * 0.04;
+      contentBox.x = center - contentBox.width / 2;
+      contentBox.y = center - contentBox.height / 2;
+      box.width = diameter;
+      box.height = diameter;
+      box.ascent = contentBox.y + contentBox.ascent;
+      box.decoration = {
+        command: node.command, x: 0, y: 0, width: diameter, height: diameter, fontSize,
+        shapes: [{ kind: 'circle', cx: center, cy: center, radius: center - strokeWidth / 2, strokeWidth }],
+      };
+    }
     return box;
   }
   if (node.type === 'color') {

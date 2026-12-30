@@ -241,6 +241,11 @@ function drawDecoration(document: Document, decoration: FormulaLayoutDecoration,
         element.setAttribute('cx', String(shape.cx));
         element.setAttribute('cy', String(shape.cy));
         element.setAttribute('r', String(shape.radius));
+        if (shape.strokeWidth !== undefined) {
+          element.setAttribute('fill', 'none');
+          element.setAttribute('stroke', ink);
+          element.setAttribute('stroke-width', String(shape.strokeWidth));
+        }
         break;
       case 'rect':
         element.setAttribute('x', String(shape.x));

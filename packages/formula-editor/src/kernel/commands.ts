@@ -66,7 +66,7 @@ export function insertTextAtSelection(
   // （含空格、! ? , 等数学模式不可键入的字面），而非数学字面集（EDITOR-008 文本条目）。
   const mode = textSelectionMode(doc, selection);
   const isCharacter = mode === 'text' ? isTextInputCharacter
-    : mode === 'colorBox' ? isTextCharacter
+    : mode === 'colorBox' ? (glyph: string) => isTextCharacter(glyph) || glyph === '~' || glyph === '\u00A0'
     : mode === 'operatorName' ? isOperatorNameCharacter : isFormulaCharacter;
   if (!characters.every(isCharacter)) {
     return { doc, selection, changed: false };

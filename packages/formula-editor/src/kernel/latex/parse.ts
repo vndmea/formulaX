@@ -149,13 +149,17 @@ function readTextCommand(source: string, offset: number, mode: TextReadMode): {
     return { node: { type: 'accent', id: createNodeId('accent'), command: accent, base: argument.row }, end: argument.end };
   }
   if (command === 'underbar') return readUnderbar(source, end, mode);
+  const text = getText(command);
+  if (text?.bareArgument) {
+    const group = readTextAccentArgument(source, end, mode === 'paste' ? 'paste' : 'latex');
+    return { node: { type: 'text', id: createNodeId('text'), command: text.command, content: group.row }, end: group.end };
+  }
   if (mode === 'literal') return undefined;
 
   const declaration = getDeclaration(command);
   if (declaration) {
     return { node: { type: 'declaration', id: createNodeId('declaration'), command: declaration.command }, end };
   }
-  const text = getText(command);
   if (text) {
     const group = readBracedTextRow(source, end, mode);
     return { node: { type: 'text', id: createNodeId('text'), command: text.command, content: group.row }, end: group.end };
@@ -608,7 +612,7 @@ export function parseLatex(source: string): ParseLatexResult {
           return parseOverUnder(overUnder, stops);
         }
         const text = getText(command);
-        if (text) {
+        if (text && !text.textOnly) {
           return { type: 'text', id: createNodeId('text'), command: text.command, content: parseTextContent(true) };
         }
         const horizontal = readHorizontalSpacing(src, start, 'math');
