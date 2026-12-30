@@ -1,9 +1,11 @@
 import { moveCaretLeft, moveCaretRight, replaceSelection } from './kernel/commands';
+import { isNumberingControl, isNumberingEnv } from './kernel/multiline-env';
 import { createKernelSession } from './kernel/session';
 import { findRowEntry, getSelectionRange, textSelectionMode } from './kernel/selection';
 import { serializeFormulaDoc } from './kernel/latex/serialize';
 import type {
   FormulaCaretSelection,
+  FormulaDiagnostic,
   FormulaLoadResult,
   FormulaSaveResult,
   FormulaSelection,
@@ -32,6 +34,46 @@ export interface FormulaEditorPlugin {
   actions: FormulaEditorPluginAction[];
 }
 
+export type FormulaEditorPluginSlot = 'top' | 'bottom' | HTMLElement;
+export type FormulaEditorMode = 'math' | 'text' | 'colorBox' | 'operatorName' | 'formulaTag';
+
+export interface FormulaEditorPluginState {
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  readonly mode: FormulaEditorMode;
+  readonly selection: 'caret' | 'range';
+  readonly hasSingleMathRange: boolean;
+  readonly composing: boolean;
+}
+
+export type FormulaEditorInsertResult =
+  | { ok: true; changed: boolean }
+  | { ok: false; reason: 'invalid'; diagnostics: readonly FormulaDiagnostic[] }
+  | { ok: false; reason: 'composing' | 'disposed' };
+
+export interface FormulaEditorMountedCommands {
+  insertStructure(structure: FormulaStructure): boolean;
+  insertLatex(source: string): FormulaEditorInsertResult;
+  undo(): boolean;
+  redo(): boolean;
+  focus(): void;
+  getSelectedMathLatex(): string | null;
+}
+
+export interface FormulaEditorPluginContext {
+  readonly container: HTMLElement;
+  readonly signal: AbortSignal;
+  readonly commands: FormulaEditorMountedCommands;
+  getState(): FormulaEditorPluginState;
+  subscribe(listener: (state: FormulaEditorPluginState) => void): () => void;
+}
+
+export interface FormulaEditorMountPlugin {
+  id: string;
+  slot?: FormulaEditorPluginSlot;
+  mount(ctx: FormulaEditorPluginContext): () => void;
+}
+
 export interface FormulaEditorToolbarLayout {
   visible?: boolean;
   position?: 'top' | 'bottom';
@@ -46,7 +88,7 @@ export interface FormulaEditorLayoutOptions {
 export interface FormulaEditorOptions {
   el: HTMLElement;
   layout?: FormulaEditorLayoutOptions;
-  plugins?: FormulaEditorPlugin[];
+  plugins?: (FormulaEditorPlugin | FormulaEditorMountPlugin)[];
   metrics?: FormulaMetrics;
 }
 
@@ -97,7 +139,7 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     throw new TypeError('createFormulaEditor requires options.el to be an HTMLElement.');
   }
   const resolvedLayout = validateLayout(options.layout);
-  const plugins = validatePlugins(options.plugins);
+  const plugins = validatePlugins(options.plugins, el.ownerDocument);
   if (options.metrics !== undefined
     && (typeof options.metrics !== 'object' || options.metrics === null || typeof options.metrics.measureText !== 'function')) {
     throw new TypeError('createFormulaEditor metrics must be an object providing measureText.');
@@ -170,55 +212,9 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   feedback.setAttribute('data-fx-role', 'feedback');
   const pluginCommands: FormulaEditorPluginCommands = Object.freeze({ insertFraction, insertStructure, focus });
 
-  const showToolbar = resolvedLayout.toolbarVisible && plugins.some((plugin) => plugin.actions.length > 0);
-  let toolbar: HTMLDivElement | null = null;
-  if (showToolbar) {
-    toolbar = document.createElement('div');
-    toolbar.className = 'formula-editor__toolbar';
-    toolbar.setAttribute('data-fx-role', 'toolbar');
-    Object.assign(toolbar.style, {
-      display: 'flex',
-      flexWrap: 'wrap',
-      gap: '6px',
-    } satisfies Partial<CSSStyleDeclaration>);
-    for (const plugin of plugins) {
-      for (const action of plugin.actions) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'formula-editor__toolbar-button';
-        button.textContent = action.label;
-        button.setAttribute('aria-label', action.label);
-        Object.assign(button.style, {
-          fontSize: '13px',
-          lineHeight: '1.4',
-          padding: '2px 10px',
-          border: '1px solid #d1d5db',
-          borderRadius: '4px',
-          background: '#f9fafb',
-          color: '#111827',
-          cursor: 'pointer',
-        } satisfies Partial<CSSStyleDeclaration>);
-        const { run } = action;
-        button.addEventListener('click', () => {
-          run(pluginCommands);
-        }, eventOptions);
-        toolbar.appendChild(button);
-      }
-    }
-  }
-
   surface.appendChild(input);
-  if (toolbar) {
-    if (resolvedLayout.toolbarPosition === 'bottom') {
-      root.appendChild(surface);
-      root.appendChild(toolbar);
-    } else {
-      root.appendChild(toolbar);
-      root.appendChild(surface);
-    }
-  } else {
-    root.appendChild(surface);
-  }
+  const bottomSlot = document.createComment('formula-editor bottom slot');
+  root.append(surface, bottomSlot);
   const injectedMetrics = options.metrics;
   let browserMetrics: ReturnType<typeof createBrowserMetrics> | null = null;
   let metrics: FormulaMetrics;
@@ -235,38 +231,103 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   root.append(feedback, caretStyle);
   el.appendChild(root);
 
+  let composing = false;
+  let completedComposition: string | undefined;
+  let dragStart: FormulaCaretSelection | null = null;
+  let dragPointer: number | null = null;
+  const disposers: (() => void)[] = [];
+  const pluginContainers: HTMLElement[] = [];
+  const pluginListeners = new Set<(state: FormulaEditorPluginState) => void>();
+  const hasMountedPlugins = resolvedLayout.toolbarVisible && plugins.some((plugin) => 'mount' in plugin);
+  let pluginState: FormulaEditorPluginState;
+
+  function hasSingleMathRange(): boolean {
+    const doc = session.getDoc();
+    const selection = session.getSelection();
+    if (!selection.anchor || selection.anchor.rowId !== selection.rowId || textSelectionMode(doc, selection)) {
+      return false;
+    }
+    const range = getSelectionRange(doc, selection);
+    return !!range && range.end > range.start && !range.followingCells
+      && !range.row.children.slice(range.start, range.end).some((node) =>
+        isNumberingControl(node) || node.type === 'cr'
+        || (node.type === 'multiline' && isNumberingEnv(node.env)),
+      );
+  }
+
+  function readPluginState(): FormulaEditorPluginState {
+    return Object.freeze({
+      canUndo: session.canUndo(),
+      canRedo: session.canRedo(),
+      mode: textSelectionMode(session.getDoc(), session.getSelection()) ?? 'math',
+      selection: session.getSelection().anchor ? 'range' : 'caret',
+      hasSingleMathRange: hasSingleMathRange(),
+      composing,
+    });
+  }
+
+  if (hasMountedPlugins) pluginState = readPluginState();
+
+  const pendingStates: FormulaEditorPluginState[] = [];
+  let notifyingPlugins = false;
+
+  function publishPluginState(): void {
+    if (!hasMountedPlugins || lifecycle.signal.aborted) return;
+    const next = readPluginState();
+    if (next.canUndo === pluginState.canUndo && next.canRedo === pluginState.canRedo
+      && next.mode === pluginState.mode && next.selection === pluginState.selection
+      && next.hasSingleMathRange === pluginState.hasSingleMathRange && next.composing === pluginState.composing) return;
+    pluginState = next;
+    pendingStates.push(next);
+    if (notifyingPlugins) return;
+
+    notifyingPlugins = true;
+    try {
+      while (pendingStates.length) {
+        const state = pendingStates.shift()!;
+        for (const listener of [...pluginListeners]) {
+          if (!pluginListeners.has(listener)) continue;
+          try {
+            listener(state);
+          } catch {
+            // Subscriber failures must not interrupt editor commands or other plugins.
+          }
+        }
+      }
+    } finally {
+      notifyingPlugins = false;
+    }
+  }
+
   function syncView(): void {
     const style = document.defaultView?.getComputedStyle(surface);
     const padding = (Number.parseFloat(style?.paddingLeft ?? '') || 0)
       + (Number.parseFloat(style?.paddingRight ?? '') || 0);
     view.sync(session.getDoc(), session.getSelection(), surface.clientWidth - padding);
   }
-  const unsubscribe = session.subscribe(syncView);
+  const unsubscribe = session.subscribe(() => {
+    syncView();
+    publishPluginState();
+  });
   const ResizeObserverClass = document.defaultView?.ResizeObserver;
   const resizeObserver = ResizeObserverClass ? new ResizeObserverClass(syncView) : undefined;
   resizeObserver?.observe(surface);
   syncView();
-
-  let composing = false;
-  let completedComposition: string | undefined;
-  let dragStart: FormulaCaretSelection | null = null;
-  let dragPointer: number | null = null;
 
   input.addEventListener('compositionstart', () => {
     composing = true;
     completedComposition = undefined;
     input.value = '';
     feedback.textContent = '';
+    publishPluginState();
   }, eventOptions);
 
   input.addEventListener('compositionend', (event) => {
     composing = false;
     completedComposition = event.data;
     input.value = '';
-    if (!event.data) {
-      return;
-    }
-    commitText(event.data, false);
+    if (event.data) commitText(event.data, false);
+    publishPluginState();
   }, eventOptions);
 
   input.addEventListener('beforeinput', (event) => {
@@ -598,11 +659,115 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     return session.canRedo();
   }
 
+  function mountPlugins(): void {
+    if (!resolvedLayout.toolbarVisible) return;
+    const commands: FormulaEditorMountedCommands = Object.freeze({
+      insertStructure(structure: FormulaStructure) {
+        if (lifecycle.signal.aborted || composing) return false;
+        const before = session.getDoc();
+        if (session.insertStructure(structure)) focus();
+        return before !== session.getDoc();
+      },
+      insertLatex(source: string): FormulaEditorInsertResult {
+        if (lifecycle.signal.aborted) return { ok: false, reason: 'disposed' };
+        if (composing) return { ok: false, reason: 'composing' };
+        const before = session.getDoc();
+        const result = session.pasteLatex(source);
+        if (!result.ok) return { ok: false, reason: 'invalid', diagnostics: result.diagnostics };
+        const changed = before !== session.getDoc();
+        if (changed) focus();
+        return { ok: true, changed };
+      },
+      undo: () => editHistory('undo'),
+      redo: () => editHistory('redo'),
+      focus() {
+        if (!composing) focus();
+      },
+      getSelectedMathLatex() {
+        if (composing || lifecycle.signal.aborted || !hasSingleMathRange()) return null;
+        const result = session.copySelection();
+        return result.ok ? result.latex || null : null;
+      },
+    });
+
+    function editHistory(action: 'undo' | 'redo'): boolean {
+      if (lifecycle.signal.aborted || composing || !session[action]()) return false;
+      focus();
+      return true;
+    }
+
+    function place(container: HTMLElement, slot: FormulaEditorPluginSlot): void {
+      if (typeof slot === 'string') root.insertBefore(container, slot === 'top' ? surface : bottomSlot);
+      else slot.appendChild(container);
+      pluginContainers.push(container);
+    }
+
+    let legacyToolbar: HTMLDivElement | undefined;
+    for (const plugin of plugins) {
+      if ('actions' in plugin) {
+        if (plugin.actions.length === 0) continue;
+        if (!legacyToolbar) {
+          legacyToolbar = document.createElement('div');
+          legacyToolbar.className = 'formula-editor__toolbar';
+          legacyToolbar.setAttribute('data-fx-role', 'toolbar');
+          Object.assign(legacyToolbar.style, { display: 'flex', flexWrap: 'wrap', gap: '6px' });
+          place(legacyToolbar, resolvedLayout.toolbarPosition);
+        }
+        for (const { label, run } of plugin.actions) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'formula-editor__toolbar-button';
+          button.textContent = label;
+          button.setAttribute('aria-label', label);
+          Object.assign(button.style, {
+            fontSize: '13px', lineHeight: '1.4', padding: '2px 10px', border: '1px solid #d1d5db',
+            borderRadius: '4px', background: '#f9fafb', color: '#111827', cursor: 'pointer',
+          });
+          button.addEventListener('click', () => run(pluginCommands), eventOptions);
+          legacyToolbar.appendChild(button);
+        }
+        continue;
+      }
+
+      legacyToolbar = undefined;
+      const container = document.createElement('div');
+      container.className = 'formula-editor__plugin';
+      container.dataset.fxPlugin = plugin.id;
+      place(container, plugin.slot ?? resolvedLayout.toolbarPosition);
+
+      const dispose = plugin.mount(Object.freeze<FormulaEditorPluginContext>({
+        container,
+        signal: lifecycle.signal,
+        commands,
+        getState: () => pluginState,
+        subscribe(listener) {
+          const notify = (state: FormulaEditorPluginState) => listener(state);
+          if (!lifecycle.signal.aborted) pluginListeners.add(notify);
+          return () => { pluginListeners.delete(notify); };
+        },
+      }));
+      if (typeof dispose !== 'function') {
+        throw new TypeError('plugin ' + plugin.id + ' mount must return a disposal function.');
+      }
+      disposers.push(dispose);
+    }
+  }
+
   function destroy(): void {
     if (lifecycle.signal.aborted) {
       return;
     }
     lifecycle.abort();
+    pluginListeners.clear();
+    pendingStates.length = 0;
+    for (const dispose of disposers.splice(0).reverse()) {
+      try {
+        dispose();
+      } catch {
+        // A failing plugin must not prevent cleanup of other plugins or the editor.
+      }
+    }
+    for (const container of pluginContainers.splice(0)) container.remove();
     resizeObserver?.disconnect();
     liveEditors.delete(el);
     unsubscribe();
@@ -626,6 +791,12 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     canRedo,
   };
   liveEditors.set(el, handle);
+  try {
+    mountPlugins();
+  } catch (error) {
+    destroy();
+    throw error;
+  }
   return handle;
 }
 
@@ -673,7 +844,10 @@ function validateLayout(layout?: FormulaEditorLayoutOptions): ResolvedLayout {
   };
 }
 
-function validatePlugins(plugins?: FormulaEditorPlugin[]): FormulaEditorPlugin[] {
+function validatePlugins(
+  plugins: FormulaEditorOptions['plugins'],
+  document: Document,
+): NonNullable<FormulaEditorOptions['plugins']> {
   if (plugins === undefined) {
     return [];
   }
@@ -692,6 +866,19 @@ function validatePlugins(plugins?: FormulaEditorPlugin[]): FormulaEditorPlugin[]
       throw new TypeError(`duplicate formula editor plugin id: ${plugin.id}.`);
     }
     seenPluginIds.add(plugin.id);
+    if ('mount' in plugin) {
+      if ('actions' in plugin || typeof plugin.mount !== 'function') {
+        throw new TypeError('plugin ' + plugin.id + ' requires either mount or actions.');
+      }
+      const slot = plugin.slot;
+      if (slot !== undefined && slot !== 'top' && slot !== 'bottom') {
+        const ElementClass = document.defaultView?.HTMLElement ?? globalThis.HTMLElement;
+        if (!ElementClass || !(slot instanceof ElementClass) || !slot.isConnected || slot.ownerDocument !== document) {
+          throw new TypeError('plugin ' + plugin.id + ' slot requires a connected HTMLElement in the editor document.');
+        }
+      }
+      continue;
+    }
     if (!Array.isArray(plugin.actions)) {
       throw new TypeError(`plugin ${plugin.id} requires an actions array.`);
     }
