@@ -36,6 +36,9 @@ jobs:
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile
 
+      - name: Build packages
+        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/ckeditor5-next build
+
       - name: Typecheck
         run: corepack pnpm typecheck
 
