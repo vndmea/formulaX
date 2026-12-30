@@ -15,7 +15,8 @@ import { createFontPack, createKaTeXFontPack } from '@formulaxjs/formula-fonts';
 import { createFontLoader } from '@formulaxjs/formula-fonts/browser';
 import { bindDemoFonts } from '../../demo-fonts/settings';
 import { customManifest } from '../../demo-fonts/custom-manifest';
-import { createLocalStorageUsageStorage } from '@formulaxjs/formula-editor/toolbar';
+import { createApiPresetStorage, createLocalStorageUsageStorage } from '@formulaxjs/formula-editor/toolbar';
+import { createDemoPresetApi } from '../../demo-presets/storage';
 import './style.css';
 
 /**
@@ -101,12 +102,12 @@ app.innerHTML = `
     </header>
 
     <section class="fx-host-field" aria-label="宿主字段 A">
-      <h2>字段 A</h2>
+      <h2>字段 A · 浏览器预设</h2>
       <div id="editor-a"></div>
     </section>
 
     <section class="fx-host-field" aria-label="宿主字段 B">
-      <h2>字段 B</h2>
+      <h2>字段 B · API 预设</h2>
       <div id="editor-b"></div>
     </section>
 
@@ -146,6 +147,9 @@ function setStatus(message: string): void {
  * （旧适配器同此约定，EDITOR-007「模型元素（属性存 LaTeX）」）。
  */
 const LATEX_ATTRIBUTE = 'latex';
+const api = createDemoPresetApi();
+const apiStorage = createApiPresetStorage({ url: '/demo/formula-presets', request: api.request });
+const showFrequentExample = new URLSearchParams(window.location.search).has('frequent');
 
 interface TrackedEditor {
   editor: DemoEditorLike;
@@ -274,7 +278,13 @@ async function createFieldEditor(container: HTMLElement, field: FieldId): Promis
     formulaNext: {
       editor: {
         font: getFont(),
-        toolbar: { frequent: { storage: createLocalStorageUsageStorage('demo.ckeditor5.' + field) } },
+        toolbar: {
+          presets: field === 'b' ? { storage: apiStorage } : showFrequentExample ? {} : undefined,
+          ...(showFrequentExample ? {
+            layout: [{ id: 'frequent' }, { id: 'templates' }, { id: 'symbols' }, { id: 'tools' }],
+            frequent: { storage: createLocalStorageUsageStorage('demo.ckeditor5.' + field) },
+          } : {}),
+        },
       },
     },
   } satisfies EditorConfig & { formulaNext: FormulaNextCKEditor5Options };

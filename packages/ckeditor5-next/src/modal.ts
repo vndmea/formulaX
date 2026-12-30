@@ -286,8 +286,8 @@ function resolveModalToolbar(
     throw new TypeError('[formula-next] editor.toolbar.slot must be inside the current dialog.');
   }
 
-  const hasFrequent = options.layout === undefined
-    || (Array.isArray(options.layout) && options.layout.some((section) => section?.id === 'frequent'));
+  const hasFrequent = Array.isArray(options.layout)
+    && options.layout.some((section) => section?.id === 'frequent');
   if (!owner || !hasFrequent) return createFormulaToolbar(options);
 
   const frequent = options.frequent;

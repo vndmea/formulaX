@@ -11,10 +11,20 @@
       <div id="playground-controls">
         <label for="toolbar-layout">Toolbar layout</label>
         <select id="toolbar-layout">
-          <option value="standard">Standard</option>
-          <option value="full">Full</option>
-          <option value="minimal">Minimal (10 actions)</option>
+          <option value="default">Default complete toolbar</option>
+          <option value="minimal">Custom minimal toolbar</option>
         </select>
+        <label><input id="toolbar-frequent" type="checkbox" /> Show Frequent example</label>
+        <label for="preset-storage">Preset storage</label>
+        <select id="preset-storage">
+          <option value="local">This browser</option>
+          <option value="api">Demo API</option>
+        </select>
+        <span id="preset-api-controls" hidden>
+          <button type="button" id="fail-preset-read">Fail next API read</button>
+          <button type="button" id="fail-preset-write">Fail next API write</button>
+          <output id="preset-api-status" aria-live="polite"></output>
+        </span>
         <label for="formula-font">Math font</label>
         <select id="formula-font">
           <option value="katex">KaTeX</option>

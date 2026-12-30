@@ -12,10 +12,10 @@ test('PG-01 playground mounts the refactored editor and round-trips a save', asy
 
   const surface = page.locator('.formula-editor__surface');
   await expect(surface).toBeVisible();
-  const sections = page.getByRole('toolbar').locator('[data-fx-toolbar-section]');
-  await expect(sections).toHaveCount(4);
-  expect(await sections.evaluateAll((elements) =>
-    new Set(elements.map((element) => Math.round(element.getBoundingClientRect().top))).size)).toBe(1);
+  const toolbar = page.getByRole('toolbar');
+  await expect(toolbar.getByRole('button', { name: 'Formula presets', exact: true })).toBeVisible();
+  await expect(toolbar.locator('[data-fx-toolbar-section="frequent"]')).toHaveCount(0);
+  expect(await toolbar.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('playground-desktop.png'), fullPage: true });
 
   // 1) 初始 LaTeX 已载入
@@ -63,13 +63,15 @@ test('PG-01 playground mounts the refactored editor and round-trips a save', asy
   expect(reopened).toBe(savedText);
   await expect(page.locator('.formula-editor__surface')).toBeVisible();
 });
-test('T8-B switches layouts in place and restores frequent order after reload', async ({ page }) => {
+test('T10 switches layouts in place and preserves explicit Frequent order after reload', async ({ page }) => {
   await page.goto('/');
   const selector = page.getByLabel('Toolbar layout');
   const frequent = page.locator('[data-fx-toolbar-section="frequent"]');
   const layout = page.getByRole('toolbar');
   const handle = await page.evaluateHandle(() => window.playgroundEditor);
   await page.evaluate(() => window.playgroundEditor.loadLatex('x'));
+  const example = page.getByRole('checkbox', { name: 'Show Frequent example' });
+  await example.check();
 
   await frequent.getByRole('button', { name: 'Pi', exact: true }).click();
   const chosen = await page.evaluate(() => window.playgroundEditor.getLatex());
@@ -81,8 +83,8 @@ test('T8-B switches layouts in place and restores frequent order after reload', 
   }));
   const edited = await state();
 
-  await selector.selectOption('full');
-  await expect(layout.getByRole('button', { name: 'Multiline editing', exact: true })).toBeVisible();
+  await example.uncheck();
+  await expect(layout.getByRole('button', { name: 'Formula presets', exact: true })).toBeVisible();
   await selector.selectOption('minimal');
   await expect(frequent).toHaveCount(0);
   await expect(layout.locator('button[data-fx-toolbar-item]')).toHaveCount(10);
@@ -94,10 +96,12 @@ test('T8-B switches layouts in place and restores frequent order after reload', 
   await layout.getByRole('button', { name: 'Redo', exact: true }).click();
   expect(await page.evaluate(() => window.playgroundEditor.getLatex())).toBe(chosen);
 
-  await selector.selectOption('standard');
+  await selector.selectOption('default');
+  await example.check();
   const ranked = frequent.locator('button[data-fx-toolbar-item]').first();
   await expect(ranked).toHaveAccessibleName('Pi');
   await page.reload();
+  await example.check();
   await expect(ranked).toHaveAccessibleName('Pi');
   await handle.dispose();
 });
