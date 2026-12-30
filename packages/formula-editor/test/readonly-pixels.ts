@@ -14,14 +14,22 @@ export async function expectUnclippedInk(page: Page, svg: Locator, scale: 'css' 
     height: Math.min(viewport.height, Math.ceil(bounds.y + bounds.height) + 12) - y,
   };
   await expect(svg).toHaveCSS('overflow', 'hidden');
-  const clipped = await page.screenshot({ clip, animations: 'disabled', scale });
-  const previous = await svg.evaluate((element: SVGSVGElement) => {
-    const previous = element.style.overflow;
-    element.style.overflow = 'visible';
-    return previous;
+  const target = '[data-fx-ink-probe]';
+  const screenshotOptions = {
+    clip,
+    animations: 'disabled' as const,
+    scale,
+    // The screenshot margin may include nearby text or another formula.
+    style: `body :not(${target}, ${target} *, :has(${target})) { visibility: hidden !important; }`,
+  };
+  const previousOverflow = await svg.evaluate((element: SVGSVGElement) => {
+    element.setAttribute('data-fx-ink-probe', '');
+    return element.style.overflow;
   });
   try {
-    const uncropped = await page.screenshot({ clip, animations: 'disabled', scale });
+    const clipped = await page.screenshot(screenshotOptions);
+    await svg.evaluate((element: SVGSVGElement) => { element.style.overflow = 'visible'; });
+    const uncropped = await page.screenshot(screenshotOptions);
     if (clipped.equals(uncropped)) return;
     const lostPixels = await page.evaluate(async ({ first, second, bounds, clip }) => {
       async function pixels(base64: string) {
@@ -56,6 +64,9 @@ export async function expectUnclippedInk(page: Page, svg: Locator, scale: 'css' 
     }, { first: clipped.toString('base64'), second: uncropped.toString('base64'), bounds, clip });
     expect(lostPixels).toBe(0);
   } finally {
-    await svg.evaluate((element: SVGSVGElement, overflow) => { element.style.overflow = overflow; }, previous);
+    await svg.evaluate((element: SVGSVGElement, overflow) => {
+      element.style.overflow = overflow;
+      element.removeAttribute('data-fx-ink-probe');
+    }, previousOverflow);
   }
 }
