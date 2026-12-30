@@ -1,4 +1,5 @@
 import { createNodeId } from './ids';
+import { cdChildRows } from './cd';
 import { getDelimiter, legacyCloseDelimiter } from './delimiters';
 import type {
   FormulaDelimiter,
@@ -109,6 +110,8 @@ export function getChildRows(node: FormulaNode): FormulaChildRow[] {
       return [{ role: 'body', row: node.body }];
     case 'matrix':
       return node.cells.map((row) => ({ role: 'cell' as const, row }));
+    case 'cd':
+      return cdChildRows(node);
     case 'multiline':
       // 行主序展平（rows[r][c] 顺序），与矩阵 cells 同口径：Tab 顺行序移动。
       return node.rows.flat().map((row) => ({ role: 'cell' as const, row }));

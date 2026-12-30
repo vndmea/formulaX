@@ -1,5 +1,6 @@
 import type { FormulaDoc, FormulaFractionNode, FormulaNode, FormulaRow } from '../types';
 import type { FractionLength } from '../fraction';
+import { serializeCd } from '../cd';
 import { canAttachLiteralPrime, canAttachScript, isLiteralPrime, isPostfixPrime } from '../nodes';
 import { getFunctionAtom } from '../symbols';
 import { bracketNoteRole, getOverUnder, getTextAccent } from '../accents';
@@ -147,6 +148,8 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
     }
     case 'breakControl':
       return '\\' + node.command;
+    case 'cd':
+      return serializeCd(node, serializeRow);
     case 'inlineMath':
       return '\\(' + serializeRow(node.body) + '\\)';
     case 'verbatim':

@@ -8,6 +8,7 @@ import { getText, isOrdinaryTextSpace } from '../kernel/text';
 import type { FormulaDoc, FormulaFractionNode, FormulaFractionVariant, FormulaNode, FormulaRow, FormulaRowRole, MathFontFamily } from '../kernel/types';
 import { layoutAccentNode } from './accent';
 import { layoutUnaryBox } from './boxes';
+import { layoutCdNode } from './cd';
 import { isRowTransparent, rowBreakControls } from './break-controls';
 import {
   applyDeclaration,
@@ -87,7 +88,7 @@ function collectBoundaryBoxes(box: MeasuredBox, into = new Map<string, MeasuredB
 
 /** 边界节点的盒种类（与 {@link isMiddleBoundary} 一一对应）。 */
 function isMiddleBoundaryKind(kind: string): boolean {
-  return kind === 'frac' || kind === 'matrix' || kind === 'multiline' || kind === 'substack' || kind === 'delimiters';
+  return kind === 'frac' || kind === 'matrix' || kind === 'multiline' || kind === 'substack' || kind === 'delimiters' || kind === 'cd';
 }
 
 export function layoutFormula(
@@ -445,6 +446,12 @@ function layoutNode(
     : fontSizeForStyle(activeStyle, rootFontSize, inheritedFontSize);
   const box: MeasuredBox = { kind: node.type, nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
   if (node.type === 'declaration' || node.type === 'breakControl') return box;
+  if (node.type === 'cd') {
+    return layoutCdNode(node, fontSize, (row, label) => layoutRow(
+      row, 'cell', label ? fontSize * 0.68 : fontSize, metrics, rootFontSize,
+      Number.POSITIVE_INFINITY, undefined, mathFamily, false, undefined, label, false, true,
+    ).box, readonlyLayout);
+  }
   if (node.type === 'box') {
     if (node.command === 'mathstrut') {
       const paren = layoutNode({ type: 'symbol', id: node.id, value: '(' }, fontSize, metrics, rootFontSize, textStyle, mathFamily);
@@ -1095,6 +1102,7 @@ const MIDDLE_GAP_EM = 0.05;
  */
 function isMiddleBoundary(node: FormulaNode): boolean {
   switch (node.type) {
+    case 'cd':
     case 'frac':
     case 'matrix':
     case 'multiline':

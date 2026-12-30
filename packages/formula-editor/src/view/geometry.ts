@@ -10,7 +10,12 @@ export interface BoxBounds {
 interface PaintHit {
   bounds: BoxBounds;
   row: FormulaLayoutBox;
-  overflow: boolean;
+}
+
+interface DiagramGeometry {
+  box: FormulaLayoutBox;
+  outer: FormulaLayoutBox;
+  slots: FormulaLayoutBox[];
 }
 
 interface ViewX {
@@ -63,23 +68,30 @@ export function measureViewGeometry(root: FormulaLayoutBox) {
   const rows = new Map<string, FormulaLayoutBox>();
   const rowMaps = new Map<string, ViewX>();
   const hiddenRows = new Set<string>();
+  const diagrams = new Map<string, DiagramGeometry>();
   const paintHits: PaintHit[] = [];
   const overflowBoxes = new Map<FormulaLayoutBox, BoxBounds>();
   let overflowBounds: BoxBounds | undefined;
   let hasBoxEffects = false;
 
-  function visit(box: FormulaLayoutBox, row: FormulaLayoutBox, map: ViewX, hidden: boolean, overflow: boolean): BoxBounds | undefined {
+  function visit(box: FormulaLayoutBox, row: FormulaLayoutBox, map: ViewX, hidden: boolean,
+    diagram?: DiagramGeometry): BoxBounds | undefined {
+    if (box.kind === 'cd') diagram = { box, outer: row, slots: [] };
     if (box.kind === 'row') {
       row = box;
       rows.set(box.nodeId, box);
       rowMaps.set(box.nodeId, map);
       if (hidden) hiddenRows.add(box.nodeId);
+      if (diagram) {
+        diagram.slots.push(box);
+        diagrams.set(box.nodeId, diagram);
+        diagram = undefined;
+      }
     }
-    overflow ||= box.paintOverflow === true;
     hasBoxEffects ||= box.boxCommand !== undefined;
     const childMap = childrenX(box, map);
     if (hidden || box.hiddenContent) {
-      for (const child of box.children ?? []) visit(child, row, childMap, true, overflow);
+      for (const child of box.children ?? []) visit(child, row, childMap, true, diagram);
       return undefined;
     }
 
@@ -87,17 +99,25 @@ export function measureViewGeometry(root: FormulaLayoutBox) {
     let bounds: BoxBounds | undefined;
     if (box.background !== undefined || box.border !== undefined || box.kind === 'placeholder' || box.text?.trim()) {
       bounds = boxBounds(box, 0, map);
-      paintHits.push({ row, bounds, overflow });
+      paintHits.push({ row, bounds });
     }
-    for (const child of box.children ?? []) {
-      bounds = unionBounds(bounds, visit(child, row, childMap, false, overflow));
-    }
-    if (box.marks?.length || box.decoration?.shapes.length || box.ruleY !== undefined) {
+    if (box.marks?.length || box.decoration?.shapes.length) {
       const outset = (box.marks ?? []).reduce((max, { role, strokeWidth }) =>
-        Math.max(max, role === 'rule' ? 0 : (strokeWidth ?? 1.25) / 2), box.ruleY === undefined ? 0 : 0.5);
+        Math.max(max, role === 'rule' ? 0 : (strokeWidth ?? 1.25) / 2), 0);
       const ink = boxBounds(box, outset, map);
       bounds = unionBounds(bounds, ink);
-      paintHits.push({ row, bounds: ink, overflow });
+      // A mark's envelope includes the child rows. Keep it behind their concrete hits.
+      paintHits.push({ row, bounds: ink });
+    }
+    for (const child of box.children ?? []) {
+      bounds = unionBounds(bounds, visit(child, row, childMap, false, diagram));
+    }
+    if (box.ruleY !== undefined) {
+      const rule = boxBounds(box, 0, map);
+      rule.top = box.ruleY - 0.5;
+      rule.bottom = box.ruleY + 0.5;
+      bounds = unionBounds(bounds, rule);
+      paintHits.push({ row, bounds: rule });
     }
     if (box.paintOverflow && bounds) {
       overflowBoxes.set(box, bounds);
@@ -106,8 +126,8 @@ export function measureViewGeometry(root: FormulaLayoutBox) {
     return bounds;
   }
 
-  visit(root, root, INITIAL_X, false, false);
-  return { rows, rowMaps, hiddenRows, overflowBoxes, overflowBounds, hasBoxEffects, paintHits };
+  visit(root, root, INITIAL_X, false);
+  return { rows, rowMaps, hiddenRows, diagrams, overflowBoxes, overflowBounds, hasBoxEffects, paintHits };
 }
 
 export function viewBounds(layout: FormulaLayout, geometry = measureViewGeometry(layout.root), focus?: BoxBounds): BoxBounds {

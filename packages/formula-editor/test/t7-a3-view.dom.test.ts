@@ -102,3 +102,18 @@ it('enters, crosses and exits a mirrored row from the visual side', () => {
   editor.destroy();
   host.remove();
 });
+
+it('navigates a diagram by positioned cells without changing their source order', () => {
+  const parsed = parseLatex(String.raw`\begin{CD}A @= B\\ @| @|\\ C @= D\end{CD}`);
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.diagnostics));
+  const { doc } = parsed;
+  const [a, b, c] = getChildRows(doc.root.children[0]).map(({ row }) => row.id);
+  const view = createSvgView(document, metrics, { fontSize: 56 });
+  view.sync(doc, { rowId: a, offset: 0 });
+  expect(view.moveVisualLine({ rowId: a, offset: 0 }, 1)).toEqual({ rowId: c, offset: 0 });
+  expect(view.moveVisualLine({ rowId: c, offset: 1 }, -1)).toEqual({ rowId: a, offset: 1 });
+  expect(view.moveDiagramHorizontal({ rowId: a, offset: 1 }, 1)).toEqual({ rowId: b, offset: 0 });
+  expect(view.moveDiagramHorizontal({ rowId: a, offset: 0 }, -1)).toEqual({ rowId: doc.root.id, offset: 0 });
+  expect(view.moveDiagramHorizontal({ rowId: a, offset: 0 }, 1)).toBeNull();
+  view.destroy();
+});

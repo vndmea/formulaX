@@ -1,6 +1,7 @@
 import { createNodeId } from '../ids';
 import { getDeclaration } from '../declarations';
 import { boxBodyMode, getBoxCommand } from '../box';
+import { parseCd } from '../cd';
 import { readCharCode } from '../char-code';
 import { FRACTION_INFIX_COMMANDS, readFractionLength, readTexLength, ZERO_FRACTION_LENGTH } from '../fraction';
 import type { FractionLength } from '../fraction';
@@ -348,7 +349,8 @@ function makeBox(
   body: FormulaRow, bodyMode: 'math' | 'text', option?: string,
 ): FormulaBoxNode {
   const box = { type: 'box' as const, id: createNodeId('box'), body, bodyMode };
-  return command === 'smash' && option !== undefined ? { ...box, command, option } : { ...box, command };
+  if (command === 'smash') return { ...box, command, option };
+  return { ...box, command };
 }
 
 function readTextRow(
@@ -423,6 +425,9 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
   let cursor = 0;
   const infixRows = new WeakSet<FormulaRow>();
   let inArrowLabel = false;
+  let inlineMathDepth = 0;
+  let cdRowDepth = 0;
+  let cdLabelDelimiter: string | undefined;
   // T5-B1：未闭合 `\left` 的深度计数（KaTeX delimsizing.ts 同口径）。
   // 深度在同一闭包内天然穿透花括号组、`\frac`/矩阵实参与环境体——`\middle`
   // 在这些位置合法（§7.1 oracle），仅布局层的伸缩传递止于它们。
@@ -453,7 +458,14 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
    * 不能套用 matches 对 \end 的字母护栏。
    */
   function matchStop(token: string): boolean {
-    return token === '\\\\' ? src.startsWith(token, cursor) : matches(token);
+    if (token === '\\\\') return src.startsWith(token, cursor);
+    if (cdRowDepth > 0 && (token === '\\cr' || token === '\\end') && src.startsWith(token, cursor)
+      && tokenSeam(cursor + token.length)) return true;
+    return matches(token);
+  }
+
+  function tokenSeam(offset: number): boolean {
+    return offset > 0 && offset < src.length && posMap[offset] !== posMap[offset - 1] + 1;
   }
 
   function parseRow(
@@ -572,6 +584,10 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
     if (char === '{') {
       const body = parseBracedRow();
       return infixRows.has(body) ? body.children[0] : { type: 'group', id: createNodeId('group'), body };
+    }
+    if (char === '[' && cdRowDepth > 0 && stops.includes('}') && /^\s*}/.test(src.slice(cursor + 1))) {
+      cursor += 1;
+      return createSymbol(char);
     }
     if (char === '(' || char === '[') {
       cursor += 1;
@@ -730,6 +746,35 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
       }
       case 'begin': {
         const envName = readGroupName();
+        if (envName === 'CD') {
+          if (inlineMathDepth > 0) throw new ParseError('unsupported-command', start, 'CD cannot occur inside text');
+          const result = parseCd(src, cursor, {
+            readRow(offset, boundaries, delimiter) {
+              const previousDelimiter = cdLabelDelimiter;
+              cdLabelDelimiter = delimiter;
+              cdRowDepth += 1;
+              cursor = offset;
+              try {
+                const row = parseRow(boundaries, { consume: false, eofReturns: true });
+                return { row, end: cursor };
+              } finally {
+                cdLabelDelimiter = previousDelimiter;
+                cdRowDepth -= 1;
+              }
+            },
+            readEnd(offset) {
+              cursor = offset + '\\end'.length;
+              const name = readGroupName();
+              return { name, end: cursor };
+            },
+            isTokenBoundary: tokenSeam,
+            fail(type, position, message) {
+              throw new ParseError(type, position, message);
+            },
+          });
+          cursor = result.end;
+          return result.node;
+        }
         if (isMatrixEnv(envName)) {
           return parseEnvironment(start, envName);
         }
@@ -1528,6 +1573,7 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
   function readInlineMath(offset: number, closer: '\\)' | '$' = '\\)'): TextReadResult {
     const previousDepth = leftRightDepth;
     leftRightDepth = 0;
+    inlineMathDepth += 1;
     cursor = offset;
     try {
       const row = parseRow([closer, '}'], { consume: false });
@@ -1536,6 +1582,7 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
       }
       return { row, end: cursor + closer.length };
     } finally {
+      inlineMathDepth -= 1;
       leftRightDepth = previousDepth;
     }
   }
@@ -1624,6 +1671,7 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
       cursor += 1;
     } else {
       while (cursor < src.length && LETTER.test(src[cursor])) {
+        if (cursor > start && src[cursor] === cdLabelDelimiter && tokenSeam(cursor)) break;
         cursor += 1;
       }
     }

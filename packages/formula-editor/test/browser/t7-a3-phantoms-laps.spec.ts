@@ -114,3 +114,20 @@ test('T7-A3 explicit empty content saves and can be filled through its slot', as
   await page.keyboard.type('q');
   expect(await saved(page)).toBe(String.raw`a\llap{q}b`);
 });
+
+
+test('T7-A3 hits the numerator and denominator inside a smashed fraction', async ({ page }) => {
+  const original = 'a\\smash[t]{\\frac{p}{q}}b';
+  await load(page, original);
+  const svg = formula(page);
+  for (const [symbol, replacement] of [['p', 'x'], ['q', 'y']]) {
+    const target = glyph(svg, symbol);
+    const row = await target.evaluate((element) => element.closest('[data-fx-row-id]')?.getAttribute('data-fx-row-id'));
+    await clickGlyph(page, target, .8);
+    expect(await selection(page)).toMatchObject({ rowId: row, offset: 1 });
+    await page.keyboard.press('Shift+ArrowLeft');
+    expect(await clipboard(page)).toBe(symbol);
+    await clipboard(page, replacement);
+  }
+  expect(await saved(page)).toBe('a\\smash[t]{\\frac{x}{y}}b');
+});

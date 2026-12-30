@@ -1,5 +1,6 @@
 import { getTextAccent } from './accents';
 import { boxBodyMode } from './box';
+import { updateCdRows } from './cd';
 import { getChildRows, isLiteralPrime, slotRequired } from './nodes';
 import type {
   FormulaCaretSelection,
@@ -192,6 +193,7 @@ function updateRowWithin(
     return updater(row);
   }
   const children = row.children.map((node) => {
+    if (node.type === 'cd') return updateCdRows(node, (cell) => updateRowWithin(cell, rowId, updater));
     if (node.type === 'matrix') {
       const cells = node.cells.map((cell) => updateRowWithin(cell, rowId, updater));
       return cells.some((cell, index) => cell !== node.cells[index]) ? { ...node, cells } : node;

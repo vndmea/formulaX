@@ -1,6 +1,7 @@
 import type { FractionInfixCommand, FractionLength } from './fraction';
 import type { FormulaDelimiter, SizeCommandLevel } from './delimiters';
 import type { BigOperatorCommand } from './symbols';
+import type { FormulaCdNode } from './cd';
 
 export type { FormulaDelimiter } from './delimiters';
 
@@ -484,6 +485,7 @@ export type FormulaNode =
   | FormulaRuleNode
   | FormulaBoxNode
   | FormulaBreakControlNode
+  | FormulaCdNode
   | FormulaMatrixNode
   | FormulaSpacingNode
   | FormulaAccentNode

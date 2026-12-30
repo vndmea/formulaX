@@ -364,6 +364,11 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
       session.setCaret(range.row.id, offset);
       return;
     }
+    const diagramTarget = view.moveDiagramHorizontal(selection, right ? 1 : -1);
+    if (diagramTarget) {
+      session.setCaret(diagramTarget.rowId, diagramTarget.offset, extend);
+      return;
+    }
 
     const reflected = view.isReflected(selection.rowId);
     const move = right !== reflected ? moveCaretRight : moveCaretLeft;

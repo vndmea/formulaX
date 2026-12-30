@@ -13,6 +13,7 @@ export interface SvgView {
   hitTest(clientX: number, clientY: number, extendLineEnd?: boolean): FormulaCaretSelection | null;
   hitStructure(clientX: number, clientY: number): { start: FormulaCaretSelection; end: FormulaCaretSelection } | null;
   isReflected(rowId: string): boolean;
+  moveDiagramHorizontal(selection: FormulaCaretSelection, direction: -1 | 1): FormulaCaretSelection | null;
   moveVisualLine(selection: FormulaCaretSelection, direction: -1 | 1): FormulaCaretSelection | null;
   destroy(): void;
 }
@@ -39,6 +40,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
   let geometry: ReturnType<typeof measureViewGeometry> | undefined;
   let renderedDoc: FormulaDoc | undefined;
   let renderedWidth: number | undefined;
+  let hasInvisibleItems = false;
   let activePlaceholder: SVGRectElement | undefined;
   let activeRowId: string | undefined;
   let affinity: { offset: number; line: number } | undefined;
@@ -47,6 +49,8 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     if (!layout || !geometry || renderedDoc !== doc || renderedWidth !== maxWidth) {
       layout = layoutFormula(doc, metrics, { fontSize, maxWidth, displayMode: options.displayMode });
       geometry = measureViewGeometry(layout.root);
+      hasInvisibleItems = [...geometry.rows.values()].some((row) => row.children?.some(isInvisibleItem));
+      svg.style.overflow = hasInvisibleItems || geometry.hasBoxEffects ? 'visible' : '';
       renderedDoc = doc;
       renderedWidth = maxWidth;
       const drawn = drawFormulaContent(document, layout, fontSize);
@@ -55,8 +59,6 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
       content.replaceChildren(drawn.content);
     }
 
-    const hasInvisibleItems = [...geometry.rows.values()].some((row) => row.children?.some(isInvisibleItem));
-    svg.style.overflow = hasInvisibleItems || geometry.hasBoxEffects ? 'visible' : '';
     highlights.replaceChildren();
     adornments.replaceChildren();
     const range = getSelectionRange(doc, selection);
@@ -147,7 +149,8 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     }
     if (geometry.overflowBounds && containsPoint(geometry.overflowBounds, point)) {
       const paint = geometry.paintHits.filter(({ bounds }) => containsPoint(bounds, point));
-      if (paint.some(({ overflow }) => overflow)) {
+      // A reserved space inside an overlap can expose ink from a neighboring row.
+      if (paint.length) {
         best = (paint.find(({ row }) => row.nodeId === activeRowId && row !== layout?.root) ?? paint.at(-1))?.row ?? best;
       }
     }
@@ -181,7 +184,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
       for (const [index, node] of modelItems(row).entries()) {
         // symbol/function 是文字原子（无子行）：不作为结构命中目标；
         // operator 的字形盒是 symbol kind，但 operator 盒本身带子行，仍可命中。
-        if (node.kind !== 'symbol' && node.kind !== 'function' && node.kind !== 'declaration' && node.kind !== 'breakControl'
+        if (node.kind !== 'symbol' && node.kind !== 'function' && node.kind !== 'declaration' && node.kind !== 'breakControl' && node.width >= 0
           && containsPoint(boxBounds(node, 0, map), point, 1)
           && (node.hiddenContent || !node.children?.some((child) => containsPoint(boxBounds(child, 0, childrenX(node, map)), point, 1)))) {
           return {
@@ -195,6 +198,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
   }
 
   function moveVisualLine(selection: FormulaCaretSelection, direction: -1 | 1): FormulaCaretSelection | null {
+    if (geometry?.diagrams.has(selection.rowId)) return moveInDiagram(selection, direction, 'vertical');
     if (!layout || layout.root.nodeId !== selection.rowId) {
       return null;
     }
@@ -208,6 +212,51 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     const offset = offsetNearX(layout.root, x, target);
     affinity = { offset, line: index };
     return { rowId: selection.rowId, offset };
+  }
+
+  function moveInDiagram(
+    selection: FormulaCaretSelection, direction: -1 | 1, axis: 'horizontal' | 'vertical',
+  ): FormulaCaretSelection | null {
+    const diagram = geometry?.diagrams.get(selection.rowId);
+    const row = geometry?.rows.get(selection.rowId);
+    if (!geometry || !diagram || !row) return null;
+    const vertical = axis === 'vertical';
+    const map = geometry.rowMaps.get(row.nodeId);
+    const sourceForward = (map?.direction ?? 1) === direction;
+    if (!vertical && selection.offset !== (sourceForward ? modelItems(row).length : 0)) return null;
+
+    const bounds = boxBounds(row, 0, map);
+    const x = displayX(offsetX(row, selection.offset), map);
+    const centerX = (bounds.left + bounds.right) / 2;
+    const centerY = (bounds.top + bounds.bottom) / 2;
+    let nearest: FormulaLayoutBox | undefined;
+    let score = Number.POSITIVE_INFINITY;
+    for (const slot of diagram.slots) {
+      if (slot === row) continue;
+      const rect = boxBounds(slot, 0, geometry.rowMaps.get(slot.nodeId));
+      const ahead = direction * (vertical
+        ? (rect.top + rect.bottom) / 2 - centerY
+        : (rect.left + rect.right) / 2 - centerX);
+      if (ahead <= 0.001) continue;
+      const cross = vertical
+        ? Math.max(rect.left - x, x - rect.right, 0)
+        : Math.max(rect.top - centerY, centerY - rect.bottom, 0);
+      const distance = ahead ** 2 + cross ** 2;
+      if (distance < score) {
+        nearest = slot;
+        score = distance;
+      }
+    }
+    if (nearest) {
+      const targetMap = geometry.rowMaps.get(nearest.nodeId);
+      const offset = vertical ? offsetNearX(nearest, sourceX(x, targetMap))
+        : (targetMap?.direction ?? 1) === direction ? 0 : modelItems(nearest).length;
+      return { rowId: nearest.nodeId, offset };
+    }
+    if (vertical) return null;
+    const index = modelItems(diagram.outer).indexOf(diagram.box);
+    const outerDirection = geometry.rowMaps.get(diagram.outer.nodeId)?.direction ?? 1;
+    return index < 0 ? null : { rowId: diagram.outer.nodeId, offset: index + Number(direction === outerDirection) };
   }
 
   function lineForOffset(current: FormulaLayout, offset: number): number {
@@ -227,6 +276,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     hitTest,
     hitStructure,
     isReflected(rowId) { return geometry?.rowMaps.get(rowId)?.direction === -1; },
+    moveDiagramHorizontal(selection, direction) { return moveInDiagram(selection, direction, 'horizontal'); },
     moveVisualLine,
     destroy() {
       svg.replaceChildren();

@@ -15,9 +15,11 @@ export interface DrawnFormula {
 export function applyFormulaSvgSize(svg: SVGSVGElement, bounds: BoxBounds): void {
   const width = bounds.right - bounds.left;
   const height = bounds.bottom - bounds.top;
+  const viewBox = `${bounds.left} ${bounds.top} ${width} ${height}`;
+  if (svg.getAttribute('viewBox') === viewBox) return;
   svg.setAttribute('width', String(width));
   svg.setAttribute('height', String(height));
-  svg.setAttribute('viewBox', `${bounds.left} ${bounds.top} ${width} ${height}`);
+  svg.setAttribute('viewBox', viewBox);
 }
 
 export function createFormulaSvgRoot(document: Document, layout: FormulaLayout): SVGSVGElement {

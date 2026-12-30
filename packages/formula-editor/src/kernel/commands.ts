@@ -609,7 +609,7 @@ function editableCommandRows(doc: FormulaDoc, row: FormulaRow, node: FormulaNode
     return getChildRows(node).filter((slot) => slot.role !== 'base' || slot.row.children.length > 0);
   }
   if (node?.type === 'mathClass' || node?.type === 'mod' || node?.type === 'customOperator' || node?.type === 'inlineMath'
-    || node?.type === 'mathAnnotation' || node?.type === 'box'
+    || node?.type === 'mathAnnotation' || node?.type === 'box' || node?.type === 'cd'
     || (node?.type === 'overunder' && node.command === 'stackrel')
     || (node?.type === 'frac' && node.variant) || (node && hasGeometricDecoration(node))
     || (node?.type === 'accent' && getTextAccent(node.command))) {

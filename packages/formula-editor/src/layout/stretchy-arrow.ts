@@ -1,5 +1,5 @@
 import type { FormulaStretchyArrowNode } from '../kernel/types';
-import type { MeasuredLayoutBox } from './types';
+import type { FormulaLayoutMark, MeasuredLayoutBox } from './types';
 
 type Direction = 'left' | 'right';
 type HeadDirection = Direction | 'both';
@@ -110,6 +110,17 @@ function twoHeadPath(
     + ' L ' + x(tip + tipDepth) + ' ' + (center + tipHeight)
   ));
   return [shaft, ...tips].join(' ');
+}
+
+/** Draw the same contour as a standalone arrow, with width and position supplied by the CD cell. */
+export function layoutHorizontalArrowMark(
+  command: 'xleftarrow' | 'xrightarrow' | 'xlongequal', width: number, top: number, fontSize: number,
+): { mark: FormulaLayoutMark; height: number } {
+  const shape = arrowGeometry[command];
+  const height = fontSize * shape.height;
+  const strokeWidth = fontSize * 0.04;
+  const path = arrowPath(shape, width, top, height, fontSize, strokeWidth / 2);
+  return { mark: { role: 'stretchy-arrow', path, strokeWidth }, height };
 }
 
 export function layoutStretchyArrow(
