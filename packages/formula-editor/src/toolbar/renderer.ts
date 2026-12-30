@@ -26,6 +26,27 @@ const MESSAGES = {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const instanceCounts = new WeakMap<Document, number>();
+const PALETTE_CAPTIONS = new Map([
+  ['Fractions and roots', 'Frac.'],
+  ['Delimiters', 'Fences'],
+  ['Large operators', 'Large ops'],
+  ['Functions', 'Funcs.'],
+  ['Matrices and cases', 'Matrix'],
+  ['Multiline', 'Lines'],
+  ['Lowercase Greek', 'Greek α'],
+  ['Greek variants', 'Alt. Greek'],
+  ['Uppercase Greek', 'Greek Δ'],
+  ['Arithmetic', 'Math ops'],
+  ['Relations', 'Rel.'],
+  ['Logic and sets', 'Sets'],
+  ['Multiline editing', 'Edit rows'],
+  ['分式与根号', '分式'],
+  ['矩阵与分段', '矩阵'],
+  ['小写希腊字母', '希腊 α'],
+  ['希腊字母变体', '希腊变体'],
+  ['大写希腊字母', '希腊 Δ'],
+  ['逻辑与集合', '集合'],
+]);
 
 type ViewNode = ToolbarViewItem | ToolbarViewGroup | ToolbarViewPalette;
 type ToolbarSection = ToolbarViewSnapshot['sections'][number];
@@ -42,6 +63,7 @@ interface Control {
 
 interface Panel {
   element: HTMLDivElement;
+  heading: HTMLDivElement;
   items: HTMLDivElement;
   trigger: Control;
 }
@@ -358,7 +380,7 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
     label: string,
     hint: string,
     icon: ToolbarViewItem['icon'],
-    withChevron = false,
+    caption?: string,
   ): void {
     if (control.label === label && control.tooltip === hint && control.icon === icon) return;
     control.label = label;
@@ -374,21 +396,16 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
     }
     const colorItem = control.button.dataset.fxToolbarItem?.startsWith('u.') &&
       ['black', 'red', 'blue', 'green', 'orange', 'purple'].includes(control.button.dataset.fxToolbarItem.slice(2));
-    if (!icon || colorItem) children.push(document.createTextNode(label));
-    if (withChevron) {
-      const chevron = document.createElementNS(SVG_NS, 'svg');
-      chevron.setAttribute('viewBox', '0 0 20 20');
+    if (!icon || colorItem || caption !== undefined) {
+      const text = document.createElement('span');
+      text.className = 'fx-toolbar__button-label';
+      text.textContent = caption ?? label;
+      children.push(text);
+    }
+    if (caption !== undefined) {
+      const chevron = document.createElement('span');
       chevron.setAttribute('aria-hidden', 'true');
-      chevron.setAttribute('focusable', 'false');
-      chevron.classList.add('fx-toolbar__chevron');
-      const path = document.createElementNS(SVG_NS, 'path');
-      path.setAttribute('d', 'M6 8l4 4 4-4');
-      path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', 'currentColor');
-      path.setAttribute('stroke-linecap', 'round');
-      path.setAttribute('stroke-linejoin', 'round');
-      path.setAttribute('stroke-width', '1.6');
-      chevron.append(path);
+      chevron.className = 'fx-toolbar__chevron';
       children.push(chevron);
     }
     control.button.replaceChildren(...children);
@@ -412,23 +429,29 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
       element.className = 'fx-toolbar__panel';
       element.setAttribute('role', 'region');
       element.hidden = true;
+      const heading = document.createElement('div');
+      heading.className = 'fx-toolbar__panel-title';
+      heading.setAttribute('aria-hidden', 'true');
       const items = document.createElement('div');
       items.className = 'fx-toolbar__items';
-      element.append(items);
+      element.append(heading, items);
       const trigger = buttonFor(key, () => () => togglePanel(panels.get(key)!));
+      trigger.button.classList.add('fx-toolbar__button--palette');
       trigger.button.id = element.id + '-trigger';
       trigger.button.dataset.fxToolbarPalette = palette.id;
       trigger.button.setAttribute('aria-controls', element.id);
       trigger.button.setAttribute('aria-expanded', 'false');
       element.setAttribute('aria-labelledby', trigger.button.id);
-      panel = { element, items, trigger };
+      panel = { element, heading, items, trigger };
       panels.set(key, panel);
       const holder = document.createElement('div');
-      holder.className = 'fx-toolbar__group';
+      holder.className = 'fx-toolbar__group fx-toolbar__palette';
       holder.append(trigger.button, element);
       layoutNodes.set(key, holder);
     }
-    updateButton(panel.trigger, palette.label, palette.tooltip ?? palette.label, palette.icon, true);
+    panel.heading.textContent = palette.label;
+    updateButton(panel.trigger, palette.label, palette.tooltip ?? palette.label, palette.icon,
+      PALETTE_CAPTIONS.get(palette.label) ?? palette.label);
     orderChildren(panel.items, palette.children.map((node) => renderNode(node, key, seen)));
     return layoutNodes.get(key)!;
   }
@@ -438,6 +461,7 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
     if (!holder) {
       holder = document.createElement('div');
       holder.className = 'fx-toolbar__group';
+      holder.dataset.fxToolbarGroup = group.id;
       holder.setAttribute('role', 'group');
       const label = document.createElement('div');
       label.className = 'fx-toolbar__group-label';
@@ -488,8 +512,9 @@ function renderToolbar(context: ToolbarRendererContext, messages: typeof MESSAGE
       const resetKey = key + '/reset';
       seen.add(resetKey);
       const reset = buttonFor(resetKey, () => () => context.resetFrequent());
+      reset.button.classList.add('fx-toolbar__button--reset');
       updateButton(reset, messages.reset, messages.reset, resetIcon);
-      rendered.push(reset.button);
+      if (reset.button.parentElement !== holder) holder.append(reset.button);
     }
     orderChildren(items, rendered);
     return holder;

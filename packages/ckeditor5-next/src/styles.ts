@@ -32,6 +32,9 @@ dialog.fx-host-modal {
 dialog.fx-host-modal::backdrop {
   background: rgba(15, 23, 42, 0.4);
 }
+dialog.fx-host-modal:has(.fx-toolbar:not([hidden])) {
+  width: min(1040px, 98vw);
+}
 .fx-host-modal__header {
   display: flex;
   align-items: center;
@@ -60,6 +63,9 @@ dialog.fx-host-modal::backdrop {
 }
 .fx-host-modal__body {
   padding: 12px 16px;
+}
+.fx-host-modal__body:has(.fx-toolbar:not([hidden])) {
+  padding-inline: 8px;
 }
 .fx-host-modal__editor-host {
   display: block;

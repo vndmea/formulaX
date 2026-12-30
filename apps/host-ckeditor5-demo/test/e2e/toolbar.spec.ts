@@ -9,6 +9,8 @@ import {
   typeInModalEditor,
 } from './helpers';
 
+test.use({ deviceScaleFactor: 2 });
+
 for (const width of [320, 768, 1280]) {
   test('T8-B keeps the panel in the CKEditor dialog at ' + width + ' px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 760 });
@@ -16,9 +18,35 @@ for (const width of [320, 768, 1280]) {
     await openModalOnField(page, 'a');
 
     const modal = dialog(page);
+    const toolbar = modal.getByRole('toolbar');
+    const sections = toolbar.locator('[data-fx-toolbar-section]');
+    await expect(sections).toHaveCount(4);
+    const ribbon = await sections.evaluateAll((elements) => {
+      const toolbar = elements[0]?.closest('.fx-toolbar');
+      const bounds = toolbar?.getBoundingClientRect();
+      return {
+        rows: new Set(elements.map((element) => Math.round(element.getBoundingClientRect().top))).size,
+        fits: !!bounds && elements.every((element) => {
+          const section = element.getBoundingClientRect();
+          return section.left >= bounds.left && section.right <= bounds.right;
+        }),
+        overflows: !!toolbar && toolbar.scrollWidth > toolbar.clientWidth,
+      };
+    });
+    await page.mouse.move(0, 0);
+    await page.screenshot({ path: testInfo.outputPath('toolbar-default-' + width + '.png') });
+    expect(ribbon.fits).toBe(true);
+    expect(ribbon.overflows).toBe(false);
+    if (width === 320) expect(ribbon.rows).toBeGreaterThan(1);
+    else expect(ribbon.rows).toBe(1);
+
     const group = modal.getByRole('button', { name: '分式与根号', exact: true });
+    await group.hover();
+    await expect(group).toHaveCSS('background-color', 'rgb(235, 247, 230)');
     await group.focus();
     await page.keyboard.press('Enter');
+    await expect(group).toHaveCSS('background-color', 'rgb(224, 240, 221)');
+    await page.mouse.move(0, 0);
     const panel = modal.getByRole('region', { name: '分式与根号', exact: true });
     await expect(panel).toBeVisible();
     await expect(panel.getByRole('button', { name: '分式', exact: true })).toBeFocused();

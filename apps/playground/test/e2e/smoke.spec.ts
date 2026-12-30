@@ -5,11 +5,18 @@ import { expect, test } from '@playwright/test';
 
 const COMPLETE_LATEX = 'x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}';
 
-test('PG-01 playground mounts the refactored editor and round-trips a save', async ({ page }) => {
+test.use({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: 2 });
+
+test('PG-01 playground mounts the refactored editor and round-trips a save', async ({ page }, testInfo) => {
   await page.goto('/');
 
   const surface = page.locator('.formula-editor__surface');
   await expect(surface).toBeVisible();
+  const sections = page.getByRole('toolbar').locator('[data-fx-toolbar-section]');
+  await expect(sections).toHaveCount(4);
+  expect(await sections.evaluateAll((elements) =>
+    new Set(elements.map((element) => Math.round(element.getBoundingClientRect().top))).size)).toBe(1);
+  await page.screenshot({ path: testInfo.outputPath('playground-desktop.png'), fullPage: true });
 
   // 1) 初始 LaTeX 已载入
   const initial = await page.evaluate(() => window.playgroundEditor.getLatex());
