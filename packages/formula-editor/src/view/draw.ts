@@ -1,5 +1,5 @@
 import { FORMULA_FONT_FAMILY } from '../layout/layout';
-import type { FormulaLayout, FormulaLayoutBox } from '../layout/types';
+import type { FormulaLayout, FormulaLayoutBox, FormulaLayoutDecoration } from '../layout/types';
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
@@ -214,8 +214,50 @@ function appendBox(
     path.setAttribute('data-fx-role', mark.role);
     group.appendChild(path);
   }
+  if (box.decoration?.shapes.length) {
+    group.appendChild(drawDecoration(document, box.decoration, ink));
+  }
   if (box.ruleY !== undefined) {
     group.appendChild(createSvgLine(document, 0, box.ruleY - box.y, box.width, box.ruleY - box.y, ink, 'frac-rule'));
+  }
+  return group;
+}
+
+function drawDecoration(document: Document, decoration: FormulaLayoutDecoration, ink: string): SVGGElement {
+  const group = document.createElementNS(SVG_NAMESPACE, 'g');
+  group.setAttribute('data-fx-role', 'decoration');
+  group.setAttribute('data-fx-command', decoration.command);
+  group.setAttribute('data-fx-width', String(decoration.width));
+  group.setAttribute('data-fx-height', String(decoration.height));
+  group.setAttribute('data-fx-font-size', String(decoration.fontSize));
+  group.setAttribute('transform', `translate(${decoration.x}, ${decoration.y})`);
+  group.setAttribute('pointer-events', 'none');
+  group.setAttribute('fill', ink);
+
+  for (const shape of decoration.shapes) {
+    const element = document.createElementNS(SVG_NAMESPACE, shape.kind);
+    switch (shape.kind) {
+      case 'circle':
+        element.setAttribute('cx', String(shape.cx));
+        element.setAttribute('cy', String(shape.cy));
+        element.setAttribute('r', String(shape.radius));
+        break;
+      case 'rect':
+        element.setAttribute('x', String(shape.x));
+        element.setAttribute('y', String(shape.y));
+        element.setAttribute('width', String(shape.width));
+        element.setAttribute('height', String(shape.height));
+        break;
+      case 'path':
+        element.setAttribute('d', shape.path);
+        element.setAttribute('fill', 'none');
+        element.setAttribute('stroke', ink);
+        element.setAttribute('stroke-width', String(shape.strokeWidth));
+        element.setAttribute('stroke-linecap', 'butt');
+        element.setAttribute('stroke-linejoin', 'round');
+        break;
+    }
+    group.appendChild(element);
   }
   return group;
 }

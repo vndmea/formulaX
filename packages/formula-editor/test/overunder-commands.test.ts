@@ -35,7 +35,7 @@ const metrics = {
 };
 
 describe('5-P4 over/under 族（overunder node）', () => {
-  it('registers 7 commands with the expected structure kind and direction', () => {
+  it('registers all 23 commands with the expected structure kind and direction', () => {
     expect(OVERUNDER_COMMANDS.map((entry) => [entry.command, entry.kind, entry.above])).toEqual([
       ['overline', 'line', true],
       ['underline', 'line', false],
@@ -44,6 +44,22 @@ describe('5-P4 over/under 族（overunder node）', () => {
       ['overset', 'stack', true],
       ['stackrel', 'stack', true],
       ['underset', 'stack', false],
+      ['underbar', 'line', false],
+      ['overbracket', 'brace', true],
+      ['underbracket', 'brace', false],
+      ['overgroup', 'line', true],
+      ['undergroup', 'line', false],
+      ['overlinesegment', 'line', true],
+      ['underlinesegment', 'line', false],
+      ['overleftarrow', 'line', true],
+      ['overrightarrow', 'line', true],
+      ['overleftrightarrow', 'line', true],
+      ['Overrightarrow', 'line', true],
+      ['overleftharpoon', 'line', true],
+      ['overrightharpoon', 'line', true],
+      ['underleftarrow', 'line', false],
+      ['underrightarrow', 'line', false],
+      ['underleftrightarrow', 'line', false],
     ]);
     expect(getOverUnder('overline')?.glyph).toBeNull();
     expect(getOverUnder('overbrace')?.glyph).toBeTruthy();

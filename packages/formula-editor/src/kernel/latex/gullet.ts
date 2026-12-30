@@ -361,7 +361,9 @@ function emit(t: GulletToken, ctx: ExpandContext, pos = t.pos, fromBuiltin = fal
     ctx.positions.push(Math.min(pos, ctx.end));
   }
   if (isControlWord(t)) {
-    ctx.controlWordTail = builtinOutput || isStyleOrTextResetCommand(t) ? 'separated-output' : 'original';
+    const name = commandName(t);
+    const decorated = getAccent(name)?.decoration !== undefined || getOverUnder(name)?.decoration !== undefined;
+    ctx.controlWordTail = builtinOutput || decorated || isStyleOrTextResetCommand(t) ? 'separated-output' : 'original';
   } else {
     ctx.controlWordTail = undefined;
   }

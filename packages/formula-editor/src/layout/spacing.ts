@@ -6,6 +6,7 @@
  */
 
 import type { FormulaNode, FormulaRow } from '../kernel/types';
+import { bracketNoteRole } from '../kernel/accents';
 import { wrappedMathClass } from '../kernel/math-class';
 import { getSymbol, greekLowercaseSymbols } from '../kernel/symbols';
 import { getDelimiter, getSizeCommand } from '../kernel/delimiters';
@@ -164,7 +165,7 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
       return node.value === '!' ? 'close' : 'ord';
     case 'scripts': {
       const base = onlyMathAtom(node.base);
-      if (base?.type === 'stretchyArrow' || (base?.type === 'overunder' && base.command === 'stackrel')) return 'rel';
+      if (base?.type === 'stretchyArrow' || base?.type === 'overunder') return mathClassOfNode(base);
       if (base?.type === 'mathClass') return wrappedMathClass(base.command);
       if (base?.type === 'symbol') {
         // Preserve the classes introduced in T7-B14 without changing older scripted atoms.
@@ -182,6 +183,7 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
     case 'stretchyArrow':
       return 'rel';
     case 'overunder':
+      if (bracketNoteRole(node.command)) return 'inner';
       return node.command === 'stackrel' ? 'rel' : 'ord';
     case 'mathClass':
       return wrappedMathClass(node.command);

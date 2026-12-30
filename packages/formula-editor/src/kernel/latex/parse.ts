@@ -18,7 +18,7 @@ import { getSpacing } from '../spacing';
 import { readHorizontalSpacing } from '../horizontal-spacing';
 import { isMathClassCommand } from '../math-class';
 import { getAccent, getOverUnder } from '../accents';
-import { foldTextAtoms, getText, readTextAtom } from '../text';
+import { foldTextAtoms, getText, isEscapedTextCharacter, readTextAtom } from '../text';
 import { getFontEntry, isPmbCommand } from '../font';
 import type { FormulaFontEntry } from '../font';
 import { parseColorValue } from '../color';
@@ -78,9 +78,11 @@ type ParseTextFragmentResult =
   | { ok: true; row: FormulaRow }
   | { ok: false; diagnostics: FormulaDiagnostic[] };
 
-export function parseTextFragment(source: string): ParseTextFragmentResult {
+export function parseTextFragment(source: string, literal = false): ParseTextFragmentResult {
   try {
-    const { row } = readTextRow(source, source.length - source.trimStart().length, 'paste', false);
+    const { row } = readTextRow(
+      source, source.length - source.trimStart().length, literal ? 'literal' : 'paste', false,
+    );
     return { ok: true, row };
   } catch (error) {
     if (error instanceof ParseError) {
@@ -100,9 +102,38 @@ function readBracedTextRow(source: string, offset: number, mode: TextReadMode): 
   return readTextRow(source, cursor + 1, mode, true);
 }
 
+function readUnderbar(source: string, offset: number, mode: TextReadMode): {
+  node: FormulaOverUnderNode;
+  end: number;
+} {
+  let cursor = offset;
+  while (cursor < source.length && WHITESPACE.test(source[cursor])) cursor += 1;
+  const glyph = source[cursor];
+  const textMode = mode === 'paste' ? 'paste' : 'latex';
+  const result = glyph === '{'
+    ? readTextRow(source, cursor + 1, textMode, true)
+    : readBareUnderbarBody(source, cursor);
+  return {
+    node: { type: 'overunder', id: createNodeId('overunder'), command: 'underbar', base: result.row },
+    end: result.end,
+  };
+}
+
+function readBareUnderbarBody(source: string, cursor: number): TextReadResult {
+  const glyph = source[cursor];
+  if (glyph === undefined || glyph === '}') {
+    throw new ParseError('unclosed-group', cursor, 'expected a text argument');
+  }
+  if (glyph !== '\\' || isEscapedTextCharacter(source[cursor + 1] ?? '') || source[cursor + 1] === ' ') {
+    const atom = readTextAtom(source, cursor, 'latex');
+    if (atom && 'node' in atom) return { row: createRow([atom.node]), end: atom.end };
+  }
+  throw new ParseError('invalid-character', cursor, 'expected one literal text character or a braced argument');
+}
+
 function readTextRow(source: string, offset: number, mode: TextReadMode, braced: boolean): TextReadResult {
   const nodes: FormulaNode[] = [];
-  const end = mode === 'paste' && !braced ? source.trimEnd().length : source.length;
+  const end = braced ? source.length : source.trimEnd().length;
   let cursor = offset;
   while (cursor < end) {
     const glyph = source[cursor];
@@ -115,12 +146,18 @@ function readTextRow(source: string, offset: number, mode: TextReadMode, braced:
       cursor = group.end;
       continue;
     }
-    if (mode !== 'literal' && glyph === '\\') {
+    if (glyph === '\\') {
       const word = TEXT_CONTROL_WORD.exec(source.slice(cursor));
       if (word) {
         const commandEnd = cursor + word[0].length;
-        const declaration = getDeclaration(word[1]);
-        const text = getText(word[1]);
+        if (word[1] === 'underbar') {
+          const result = readUnderbar(source, commandEnd, mode);
+          nodes.push(result.node);
+          cursor = result.end;
+          continue;
+        }
+        const declaration = mode !== 'literal' && getDeclaration(word[1]);
+        const text = mode !== 'literal' && getText(word[1]);
         if (declaration) {
           nodes.push({ type: 'declaration', id: createNodeId('declaration'), command: declaration.command });
           cursor = commandEnd;
@@ -144,7 +181,7 @@ function readTextRow(source: string, offset: number, mode: TextReadMode, braced:
       cursor = atom.end;
       continue;
     }
-    if (mode === 'paste') {
+    if (!braced || mode === 'paste') {
       throw new ParseError('invalid-character', cursor, 'cannot paste this content in text mode');
     }
     if (glyph === '\\') {
@@ -532,7 +569,8 @@ export function parseLatex(source: string): ParseLatexResult {
         }
         const accent = getAccent(command);
         if (accent) {
-          return { type: 'accent', id: createNodeId('accent'), command: accent.command, base: parseArgument(stops) };
+          const base = accent.decoration ? parseRequiredArgument(stops) : parseArgument(stops);
+          return { type: 'accent', id: createNodeId('accent'), command: accent.command, base };
         }
         const overUnder = getOverUnder(command);
         if (overUnder) {
@@ -1189,10 +1227,17 @@ export function parseLatex(source: string): ParseLatexResult {
    *    缺省时合法（注记槽空）。
    *  - stack（overset/underset）：注记槽前置且必填，随后 base 槽。
    */
-  function parseOverUnder(entry: FormulaOverUnderEntry, stops: readonly string[]): FormulaOverUnderNode {
+  function parseOverUnder(entry: FormulaOverUnderEntry, stops: readonly string[]): FormulaNode {
     const { command, kind } = entry;
+    if (entry.decoration === 'underbar') {
+      const result = readUnderbar(src, cursor, 'latex');
+      cursor = result.end;
+      return result.node;
+    }
+    if (entry.decoration === 'bracket') return parseBracket(entry, stops);
     if (kind === 'line') {
-      return { type: 'overunder', id: createNodeId('overunder'), command, base: parseArgument(stops) };
+      const base = entry.decoration ? parseRequiredArgument(stops) : parseArgument(stops);
+      return { type: 'overunder', id: createNodeId('overunder'), command, base };
     }
     if (kind === 'brace') {
       const base = parseArgument(stops);
@@ -1213,6 +1258,37 @@ export function parseLatex(source: string): ParseLatexResult {
     const note = read(stops);
     const base = read(stops);
     return { type: 'overunder', id: createNodeId('overunder'), command, note, base };
+  }
+
+  function parseBracket(entry: FormulaOverUnderEntry, stops: readonly string[]): FormulaNode {
+    skipWhitespace();
+    if (src[cursor] === '[') {
+      throw new ParseError('invalid-character', cursor, 'a bracket decoration has no optional arguments');
+    }
+    const base = parseRequiredArgument(stops);
+    const bracket: FormulaOverUnderNode = { type: 'overunder', id: createNodeId('overunder'), command: entry.command, base };
+    const noteToken = entry.above ? '^' : '_';
+    let opposite: FormulaRow | undefined;
+    for (;;) {
+      skipWhitespace();
+      const token = src[cursor];
+      if (token !== '^' && token !== '_') break;
+      const position = cursor++;
+      const isNote = token === noteToken;
+      if (isNote ? bracket.note : opposite) {
+        throw new ParseError('duplicate-script', position, 'the bracket already has this script');
+      }
+      const script = parseRequiredArgument(stops);
+      if (isNote) bracket.note = script;
+      else opposite = script;
+    }
+    if (!opposite) return bracket;
+    return {
+      type: 'scripts',
+      id: createNodeId('scripts'),
+      base: createRow([bracket]),
+      ...(entry.above ? { sub: opposite } : { sup: opposite }),
+    };
   }
 
   function readCommandName(): string {

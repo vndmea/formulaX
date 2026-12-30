@@ -125,6 +125,7 @@ export function textSelectionMode(doc: FormulaDoc, selection: FormulaSelection):
   if (parentType === 'text' && entry?.role === 'content') return 'text';
   if (parentType === 'colorBox' && entry?.role === 'body') return 'colorBox';
   const node = entry?.parent?.node;
+  if (node?.type === 'overunder' && node.command === 'underbar' && entry?.role === 'base') return 'text';
   if (node?.type === 'customOperator' && node.command !== 'mathop' && entry?.role === 'body') return 'operatorName';
   return undefined;
 }

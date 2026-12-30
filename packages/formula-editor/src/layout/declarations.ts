@@ -1,3 +1,4 @@
+import { hasGeometricDecoration } from '../kernel/accents';
 import { getDeclaration } from '../kernel/declarations';
 import { getChildRows } from '../kernel/nodes';
 import type { FormulaRow } from '../kernel/types';
@@ -47,7 +48,7 @@ export function rootSizeForDeclarations(row: FormulaRow, requested: number, fall
   while (pending.length > 0) {
     const current = pending.pop()!;
     for (const node of current.children) {
-      if (node.type === 'declaration') {
+      if (node.type === 'declaration' || hasGeometricDecoration(node)) {
         return Number.isFinite(requested) && requested > 0 ? clampFontSize(requested) : fallback;
       }
       for (const { row: child } of getChildRows(node)) pending.push(child);

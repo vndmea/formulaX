@@ -27,7 +27,6 @@ import {
   sameSelection,
   textSelectionMode,
 } from './selection';
-import { foldTextAtoms, readTextAtom } from './text';
 import type {
   FormulaCaretSelection,
   FormulaCommandResult,
@@ -36,7 +35,6 @@ import type {
   FormulaLoadResult,
   FormulaRow,
   FormulaSaveResult,
-  FormulaNode,
   FormulaSelection,
   FormulaStructure,
 } from './types';
@@ -254,39 +252,12 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       if (!source.trim()) {
         return { ok: true };
       }
-      if (mode === 'text') {
-        const parsed = parseTextFragment(source);
+      if (mode === 'text' || mode === 'colorBox') {
+        const parsed = parseTextFragment(source, mode === 'colorBox');
         if (!parsed.ok) return parsed;
         const nodes = parsed.row.children;
-        const structural = nodes.some((node) => node.type === 'declaration' || node.type === 'text' || node.type === 'group');
+        const structural = nodes.some((node) => node.type !== 'symbol' && node.type !== 'spacing');
         applyCommand(replaceSelection(doc, selection, nodes), selection.anchor || structural ? 'structure' : 'insert');
-        return { ok: true };
-      }
-      if (mode === 'colorBox') {
-        const nodes: FormulaNode[] = [];
-        // Skip edge whitespace without changing the source offsets used by diagnostics.
-        const end = source.trimEnd().length;
-        let index = source.length - source.trimStart().length;
-        while (index < end) {
-          const atom = readTextAtom(source, index, 'literal');
-          if (!atom) {
-            return {
-              ok: false,
-              diagnostics: [{
-                type: 'invalid-character',
-                position: index,
-                message: 'cannot paste this content in text mode',
-              }],
-            };
-          }
-          if ('diagnostic' in atom) return { ok: false, diagnostics: [atom.diagnostic] };
-          nodes.push(atom.node);
-          index = atom.end;
-        }
-        applyCommand(
-          replaceSelection(doc, selection, foldTextAtoms(nodes)),
-          selection.anchor ? 'structure' : 'insert',
-        );
         return { ok: true };
       }
       const parsed = parseLatex(source);

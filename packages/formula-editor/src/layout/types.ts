@@ -1,4 +1,4 @@
-import type { FormulaNode, FormulaRowRole } from '../kernel/types';
+import type { AccentCommand, FormulaNode, FormulaRowRole, OverUnderCommand } from '../kernel/types';
 
 export interface FormulaMetricsStyle {
   fontSize: number;
@@ -55,6 +55,23 @@ export interface FormulaLayoutMark {
   glyphFontSize?: number;
 }
 
+/** Geometry inside a decoration box, using local pixel coordinates. */
+export type FormulaDecorationShape =
+  | { kind: 'circle'; cx: number; cy: number; radius: number }
+  | { kind: 'rect'; x: number; y: number; width: number; height: number }
+  | { kind: 'path'; path: string; strokeWidth: number };
+
+export interface FormulaLayoutDecoration {
+  command: AccentCommand | OverUnderCommand;
+  /** Offset from the containing node's layout box. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fontSize: number;
+  shapes: readonly FormulaDecorationShape[];
+}
+
 export interface FormulaLayoutBox {
   kind: FormulaBoxKind;
   nodeId: string;
@@ -79,6 +96,8 @@ export interface FormulaLayoutBox {
   horizontalSpacing?: boolean;
   ruleY?: number;
   marks?: FormulaLayoutMark[];
+  /** An SVG mark with its own geometry box and no editable rows. */
+  decoration?: FormulaLayoutDecoration;
   /** 宽体重音/花括号：字形按盒宽伸缩（draw 用 textLength 拉满）。 */
   stretch?: boolean;
   /** 前景色（color 节点）：后代 glyph/记号 fill 继承此色。 */

@@ -1,5 +1,6 @@
 import { getAccent } from '../kernel/accents';
 import type { FormulaAccentNode } from '../kernel/types';
+import { layoutAccentDecoration } from './decoration';
 import { FORMULA_FONT_FAMILY } from './layout';
 import type { FormulaMetrics, MeasuredLayoutBox } from './types';
 
@@ -17,6 +18,9 @@ export function layoutAccentNode(
   metrics: FormulaMetrics,
 ): MeasuredLayoutBox {
   const spec = getAccent(node.command)!;
+  if (spec.decoration !== undefined) {
+    return layoutAccentDecoration(node, spec.decoration, baseBox, fontSize);
+  }
   const measured = metrics.measureText(spec.glyph, {
     fontSize,
     fontFamily: FORMULA_FONT_FAMILY,

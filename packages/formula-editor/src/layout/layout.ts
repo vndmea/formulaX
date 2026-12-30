@@ -1,3 +1,4 @@
+import { hasGeometricDecoration } from '../kernel/accents';
 import { getChildRows } from '../kernel/nodes';
 import { fractionRuleWidth, scaleSpacingEm, texLengthPixels } from '../kernel/fraction';
 import { getHorizontalSpacing } from '../kernel/horizontal-spacing';
@@ -63,6 +64,7 @@ type MeasuredBox = MeasuredLayoutBox;
  * 同一调用内嵌套组各自的两遍布局仍彼此独立（见 `delimiters` 分支的保存/恢复）。
  */
 let boundaryReuse: Map<string, MeasuredBox> | undefined;
+let readonlyLayout = false;
 
 /**
  * 从第一遍盒树收集边界节点的盒（键为 nodeId）。
@@ -88,13 +90,16 @@ export function layoutFormula(
   doc: FormulaDoc,
   metrics: FormulaMetrics,
   options: FormulaLayoutOptions = {},
+  readonly = false,
 ): FormulaLayout {
   const fontSize = rootSizeForDeclarations(doc.root, options.fontSize ?? DEFAULT_FONT_SIZE, DEFAULT_FONT_SIZE);
   const maxWidth = options.maxWidth && options.maxWidth > 0 ? options.maxWidth : Number.POSITIVE_INFINITY;
   // T5-B1：边界复用表只在本次顶层布局内有效。`measureText` 若重入本函数
   // （同文档不同字号、或另一份文档），内层调用必须从空表开始，不能继承外层的盒。
   const outerReuse = boundaryReuse;
+  const outerReadonly = readonlyLayout;
   boundaryReuse = undefined;
+  readonlyLayout = readonly;
   try {
     const { box, lines } = layoutRow(
       doc.root, 'root', fontSize, metrics, fontSize, maxWidth, undefined, undefined, false,
@@ -104,6 +109,7 @@ export function layoutFormula(
     return { root, width: root.width, height: root.height, lines };
   } finally {
     boundaryReuse = outerReuse;
+    readonlyLayout = outerReadonly;
   }
 }
 
@@ -542,11 +548,16 @@ function layoutNode(
   if (node.type === 'accent') {
     // 重音：base 整字号布好，字形与定位由 accent 模块完成（宽体字形随 base 拉满）。
     const baseBox = layoutRow(node.base, 'base', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode, activeStyle).box;
+    collapseReadonlyDecorationPlaceholder(node, baseBox);
     return layoutAccentNode(node, baseBox, fontSize, metrics);
   }
   if (node.type === 'overunder') {
     // over/under：base 整字号、注记槽 0.68 倍字号布好，定位由 overunder 模块完成。
-    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode, activeStyle).box;
+    const baseStyle = node.command === 'underbar'
+      ? textStyle ?? { fontFamily: FORMULA_FONT_FAMILY, fontStyle: 'normal' as const }
+      : undefined;
+    const baseBox = layoutRow(node.base, 'base', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, baseStyle, mathFamily, false, innerMiddleHeight, scriptStyle, false, displayMode, activeStyle).box;
+    collapseReadonlyDecorationPlaceholder(node, baseBox);
     const noteBox = node.note
       ? layoutRow(node.note, 'note', fontSize * 0.68, metrics, rootFontSize, Number.POSITIVE_INFINITY, undefined, mathFamily, false, innerMiddleHeight, true, false, displayMode, forScript(activeStyle)).box
       : undefined;
@@ -1102,6 +1113,13 @@ function delimiterPath(open: '(' | '[', x: number, width: number, y: number, hei
   }
   const control = x + width * (left ? -0.12 : 1.12);
   return start + ' Q ' + control + ' ' + (y + height / 2) + ' ' + inner + ' ' + (y + height - 1);
+}
+
+function collapseReadonlyDecorationPlaceholder(node: FormulaNode, baseBox: MeasuredBox): void {
+  if (!readonlyLayout || !hasGeometricDecoration(node)
+    || !baseBox.children?.some((child) => child.kind === 'placeholder')) return;
+  baseBox.width = 0;
+  baseBox.children = baseBox.children.filter((child) => child.kind !== 'placeholder');
 }
 
 function absoluteBox(box: MeasuredBox, parentX: number, parentY: number): FormulaLayoutBox {

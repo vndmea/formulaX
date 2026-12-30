@@ -40,9 +40,14 @@ const COMMANDS = [
 ];
 
 describe('5-P4 重音命令（accent node）', () => {
-  it('registers 13 accent commands with a glyph and the draft wide flag', () => {
-    expect(ACCENTS.map((entry) => entry.command)).toEqual(COMMANDS);
-    expect(ACCENTS.every((entry) => entry.glyph.length > 0)).toBe(true);
+  it('preserves the 13 glyph accents and registers the four geometric accents', () => {
+    expect(ACCENTS.filter((entry) => entry.decoration === undefined).map((entry) => entry.command)).toEqual(COMMANDS);
+    expect(ACCENTS.filter((entry) => entry.decoration === undefined).every((entry) => entry.glyph.length > 0)).toBe(true);
+    expect(ACCENTS.flatMap((entry) => entry.decoration ? [[entry.command, entry.decoration, entry.wide]] : []))
+      .toEqual([
+        ['dddot', 'dots', false], ['ddddot', 'dots', false],
+        ['widecheck', 'check', true], ['utilde', 'tilde', true],
+      ]);
     expect(getAccent('hat')?.wide).toBe(false);
     expect(getAccent('widehat')?.wide).toBe(true);
     expect(getAccent('widetilde')?.wide).toBe(true);

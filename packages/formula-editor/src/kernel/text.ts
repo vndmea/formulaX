@@ -140,10 +140,3 @@ export function foldTextAtoms<T extends FormulaNode>(nodes: readonly T[], keepEd
   if (keepEdges && pendingSpace) result.push(pendingSpace);
   return result;
 }
-
-/**
- * 色盒序列化沿用字面文本空白规则：首尾去除，连续空格折成一个。
- */
-export function foldTextWhitespace(value: string): string {
-  return value.trim().replace(/ +/g, ' ');
-}

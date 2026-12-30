@@ -2,8 +2,8 @@ import type { FormulaDoc, FormulaFractionNode, FormulaNode, FormulaRow } from '.
 import type { FractionLength } from '../fraction';
 import { canAttachScript, isPostfixPrime } from '../nodes';
 import { getFunctionAtom } from '../symbols';
-import { getOverUnder } from '../accents';
-import { foldTextAtoms, foldTextWhitespace, isOrdinaryTextSpace } from '../text';
+import { bracketNoteRole, getOverUnder } from '../accents';
+import { foldTextAtoms, isOrdinaryTextSpace } from '../text';
 
 const LETTER = /^[A-Za-z]$/;
 
@@ -206,7 +206,9 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       return '\\sqrt' + (node.index ? '[' + serializeRow(node.index) + ']' : '') + braced(node.body);
     case 'scripts': {
       const [item] = node.base.children;
-      const bareBase = node.base.children.length === 1 && item?.type !== 'scripts' && canAttachScript(item);
+      const noteRole = item?.type === 'overunder' ? bracketNoteRole(item.command) : undefined;
+      const bareBase = node.base.children.length === 1 && item?.type !== 'scripts' && canAttachScript(item)
+        && !(noteRole && node[noteRole]);
       const base = bareBase ? serializeRow(node.base) : braced(node.base);
       const sub = node.sub ? '_' + braced(node.sub) : '';
       if (!node.sup) return base + sub;
@@ -254,6 +256,9 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       if (!entry) {
         throw new Error('unknown over/under command: ' + node.command);
       }
+      if (entry.decoration === 'underbar') {
+        return '\\underbar{' + serializeTextRow(node.base) + '}';
+      }
       if (entry.kind === 'line') {
         return '\\' + node.command + braced(node.base);
       }
@@ -279,7 +284,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
     }
     case 'colorBox': {
       // 体 = 文本模式（空格折叠后输出，保证往返稳定）；fcolorbox 边框色前置。
-      const body = foldTextWhitespace(serializeRow(node.body));
+      const body = serializeTextRow(node.body);
       if (node.border !== undefined) {
         return '\\fcolorbox{' + node.border + '}{' + node.background + '}{' + body + '}';
       }

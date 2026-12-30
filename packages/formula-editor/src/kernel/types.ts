@@ -193,7 +193,8 @@ export interface FormulaSpacingNode {
 export type AccentCommand =
   | 'hat' | 'tilde' | 'bar' | 'breve' | 'acute' | 'grave'
   | 'check' | 'mathring' | 'dot' | 'ddot' | 'vec'
-  | 'widehat' | 'widetilde';
+  | 'widehat' | 'widetilde'
+  | 'dddot' | 'ddddot' | 'widecheck' | 'utilde';
 
 export interface FormulaAccentNode {
   type: 'accent';
@@ -210,14 +211,19 @@ export interface FormulaAccentNode {
 export type OverUnderCommand =
   | 'overline' | 'underline'
   | 'overbrace' | 'underbrace'
-  | 'overset' | 'underset' | 'stackrel';
+  | 'overset' | 'underset' | 'stackrel'
+  | 'underbar' | 'overbracket' | 'underbracket'
+  | 'overgroup' | 'undergroup' | 'overlinesegment' | 'underlinesegment'
+  | 'overleftarrow' | 'overrightarrow' | 'overleftrightarrow' | 'Overrightarrow'
+  | 'overleftharpoon' | 'overrightharpoon'
+  | 'underleftarrow' | 'underrightarrow' | 'underleftrightarrow';
 
 export interface FormulaOverUnderNode {
   type: 'overunder';
   id: FormulaNodeId;
   command: OverUnderCommand;
   base: FormulaRow;
-  /** 可选注记槽：overbrace/underbrace 可缺省；overset/underset 必填。 */
+  /** 注记槽：方括号与花括号可缺省，叠排命令必填。 */
   note?: FormulaRow;
 }
 

@@ -1,4 +1,5 @@
 import { createNodeId } from './ids';
+import { bracketNoteRole, hasGeometricDecoration } from './accents';
 import {
   canAttachScript,
   closeDelimiterOf,
@@ -22,6 +23,7 @@ import type {
   FormulaMatrixNode,
   FormulaNode,
   FormulaOperatorNode,
+  FormulaOverUnderNode,
   FormulaRow,
   FormulaSelection,
   FormulaStructure,
@@ -164,6 +166,15 @@ export function insertStructureAtSelection(
         return { doc, selection, changed: false };
       }
       const script = createRow();
+      const bracket = bracketDecoration(item);
+      if (bracket && bracketNoteRole(bracket.command) === structure.role) {
+        if (bracket.note) return { doc, selection, changed: false };
+        const decorated = { ...bracket, note: script };
+        const node = item?.type === 'scripts'
+          ? { ...item, base: { ...item.base, children: [decorated] } }
+          : decorated;
+        return replaceItems(doc, row, baseStart, end, [node], { rowId: script.id, offset: 0 });
+      }
       const base = item?.type === 'group' ? item.body : createRow(baseItems);
       const node: FormulaNode = existing
         ? { ...existing, [structure.role]: script }
@@ -326,8 +337,8 @@ function moveHorizontally(
   if (!entry.parent) {
     return caret;
   }
-  const { node, row, index } = entry.parent;
-  const slots = getChildRows(node);
+  const { node, row, index } = decorationParent(doc, entry);
+  const slots = decoratedBracketSlots(node) ?? getChildRows(node);
   const slotIndex = slots.findIndex((slot) => slot.row.id === caret.rowId);
   const next = slots[slotIndex + direction]?.row;
   if (next) {
@@ -399,6 +410,13 @@ function moveVertically(
   }
   if (node.type === 'overunder' && node.command === 'stackrel' && entry.role === (up ? 'base' : 'note')) {
     target = up ? node.note : node.base;
+  }
+  if (node.type === 'overunder' && node.note) {
+    const noteRole = bracketNoteRole(node.command);
+    if (noteRole) {
+      const towardNote = up === (noteRole === 'sup');
+      if (entry.role === (towardNote ? 'base' : 'note')) target = towardNote ? node.note : node.base;
+    }
   }
   if (node.type === 'stretchyArrow' && entry.role === (up ? 'below' : 'above')) {
     target = up ? node.above : node.below;
@@ -479,9 +497,11 @@ export function movePreviousPlaceholderTarget(doc: FormulaDoc, selection: Formul
 }
 
 function editableCommandRows(doc: FormulaDoc, row: FormulaRow, node: FormulaNode | undefined) {
+  const bracketSlots = decoratedBracketSlots(node);
+  if (bracketSlots) return bracketSlots;
   if (node?.type === 'mathClass' || node?.type === 'mod' || node?.type === 'customOperator'
     || (node?.type === 'overunder' && node.command === 'stackrel')
-    || (node?.type === 'frac' && node.variant)) {
+    || (node?.type === 'frac' && node.variant) || (node && hasGeometricDecoration(node))) {
     return getChildRows(node);
   }
   if (node?.type === 'text' && (node.command === 'textmd' || node.command === 'textup'
@@ -494,6 +514,29 @@ function editableCommandRows(doc: FormulaDoc, row: FormulaRow, node: FormulaNode
   return undefined;
 }
 
+function bracketDecoration(node: FormulaNode | undefined): FormulaOverUnderNode | undefined {
+  const base = node?.type === 'scripts' && node.base.children.length === 1 ? node.base.children[0] : node;
+  if (base?.type !== 'overunder') return undefined;
+  const noteRole = bracketNoteRole(base.command);
+  return noteRole && !(node?.type === 'scripts' && node[noteRole]) ? base : undefined;
+}
+
+function decoratedBracketSlots(node: FormulaNode | undefined) {
+  if (node?.type !== 'scripts') return undefined;
+  const bracket = bracketDecoration(node);
+  if (!bracket) return undefined;
+  return [...getChildRows(bracket), ...getChildRows(node).slice(1)];
+}
+
+function decorationParent(doc: FormulaDoc, entry: FormulaRowEntry) {
+  const parent = entry.parent!;
+  if (bracketDecoration(parent.node)) {
+    const outer = findRowEntry(doc.root, parent.row.id)?.parent;
+    if (outer?.node.type === 'scripts' && bracketDecoration(outer.node) === parent.node) return outer;
+  }
+  return parent;
+}
+
 function moveCommandTab(
   doc: FormulaDoc,
   entry: FormulaRowEntry | undefined,
@@ -504,10 +547,11 @@ function moveCommandTab(
   const nodeAtCaret = entry.row.children[offset - Number(!forward)];
   const childSlots = editableCommandRows(doc, entry.row, nodeAtCaret);
   const childTarget = forward ? childSlots?.[0]?.row : childSlots?.at(-1)?.row;
-  const parent = entry.parent;
+  const parent = entry.parent && decorationParent(doc, entry);
   // Within a text scope, enter an adjacent nested wrapper or group before leaving the parent.
-  if (childTarget && (parent?.node.type === 'text' || parent?.node.type === 'group')
-    && (nodeAtCaret?.type === 'text' || nodeAtCaret?.type === 'group')) {
+  if (childTarget && (nodeAtCaret?.type === 'text' || nodeAtCaret?.type === 'group'
+    || (nodeAtCaret?.type === 'overunder' && nodeAtCaret.command === 'underbar'))
+    && textSelectionMode(doc, { rowId: entry.row.id, offset }) === 'text') {
     return { rowId: childTarget.id, offset: 0 };
   }
   if (parent) {
@@ -515,10 +559,12 @@ function moveCommandTab(
     const slots = node.type === 'stretchyArrow' ? getChildRows(node) : editableCommandRows(doc, row, node);
     if (slots) {
       const current = slots.findIndex((slot) => slot.row.id === entry.row.id);
-      const adjacent = slots[current + (forward ? 1 : -1)]?.row;
-      return adjacent
-        ? { rowId: adjacent.id, offset: 0 }
-        : { rowId: row.id, offset: index + Number(forward) };
+      if (current !== -1) {
+        const adjacent = slots[current + (forward ? 1 : -1)]?.row;
+        return adjacent
+          ? { rowId: adjacent.id, offset: 0 }
+          : { rowId: row.id, offset: index + Number(forward) };
+      }
     }
   }
   return childTarget ? { rowId: childTarget.id, offset: 0 } : null;

@@ -1,5 +1,6 @@
 import { getOverUnder } from '../kernel/accents';
 import type { FormulaOverUnderNode } from '../kernel/types';
+import { layoutOverUnderDecoration } from './decoration';
 import { FORMULA_FONT_FAMILY } from './layout';
 import type { FormulaMetrics, MeasuredLayoutBox } from './types';
 
@@ -21,6 +22,9 @@ export function layoutOverUnderNode(
   metrics: FormulaMetrics,
 ): MeasuredLayoutBox {
   const entry = getOverUnder(node.command)!;
+  if (entry.decoration !== undefined) {
+    return layoutOverUnderDecoration(node, entry.decoration, entry.above, baseBox, noteBox, fontSize);
+  }
   const box: MeasuredLayoutBox = { kind: 'overunder', nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
   const gap = fontSize * 0.05; // 草案拟值（待 QA 核准）
 
