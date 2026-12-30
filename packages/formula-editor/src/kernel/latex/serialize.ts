@@ -127,6 +127,8 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       if (node.command === 'char') return '\\char' + node.value.codePointAt(0);
       if (node.command === 'textbackslash') return '\\textbackslash{}';
       return node.command ? '\\' + node.command : node.value;
+    case 'verbatim':
+      return '\\verb' + (node.starred ? '*' : '') + node.delimiter + node.value + node.delimiter;
     case 'function':
       // 表内函数保留命令拼写（\sin）；表外名称（如 \operatorname{foo} 导入的
       // 原子）按 \operatorname{name} 输出——序列化按表成员身份判定，不记录

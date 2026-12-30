@@ -37,6 +37,7 @@ export interface FormulaLayoutMark {
     | 'overline'
     | 'underline'
     | 'stretchy-arrow'
+    | 'strikethrough'
     /** 矩阵/array 行级横线（\hline 实线 / \hdashline 虚线，批次四 5-P8）。 */
     | 'hline'
     | 'hdashline'
@@ -109,7 +110,7 @@ export interface FormulaLayoutBox {
   /** 背景色（colorBox 节点）：绘制背景矩形填充色。 */
   background?: string;
   /** 边框（fcolorbox 节点）：边框色 + 线宽（px）。存在即表 fcolorbox。 */
-  border?: { color: string; width: number };
+  border?: { color?: string; width: number };
   /** 文本投影（pmb 节点）：后代字形 text 元素叠加 text-shadow 近似粗体；不参与布局度量。 */
   textShadow?: string;
 }

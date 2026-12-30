@@ -83,7 +83,7 @@ function appendBox(
     group.setAttribute('data-fx-row-id', box.nodeId);
   }
   if (
-    (box.kind === 'symbol' || box.kind === 'function' || box.kind === 'delimiterSize' || box.kind === 'middle') &&
+    (box.kind === 'symbol' || box.kind === 'function' || box.kind === 'delimiterSize' || box.kind === 'middle' || box.kind === 'verbatim') &&
     box.text !== undefined
   ) {
     // 文字原子：symbol 为单字形，function 为函数名（sin/log 等），均以文本渲染。
@@ -109,6 +109,7 @@ function appendBox(
       text.setAttribute('style', 'text-shadow: ' + shadow);
     }
     text.setAttribute('fill', ink);
+    if (box.kind === 'verbatim') text.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
     if (box.glyphs) {
       for (const glyph of box.glyphs) {
         const part = document.createElementNS(SVG_NAMESPACE, 'tspan');
@@ -161,7 +162,7 @@ function appendBox(
       frame.setAttribute('width', String(box.width - box.border.width));
       frame.setAttribute('height', String(box.height - box.border.width));
       frame.setAttribute('fill', 'none');
-      frame.setAttribute('stroke', box.border.color);
+      frame.setAttribute('stroke', box.border.color ?? ink);
       frame.setAttribute('stroke-width', String(box.border.width));
       frame.setAttribute('data-fx-role', 'color-box-border');
       group.appendChild(frame);

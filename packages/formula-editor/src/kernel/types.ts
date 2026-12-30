@@ -238,7 +238,7 @@ export type TextFontCommand =
   | 'text' | 'textbf' | 'textit' | 'textnormal'
   | 'textrm' | 'textsf' | 'texttt' | 'textmd' | 'textup';
 
-export type TextCommand = TextFontCommand | 'textcircled';
+export type TextCommand = TextFontCommand | 'textcircled' | 'emph' | 'fbox' | 'sout';
 
 /** 文本模式节点：内容为单一子行，整体按 Ord 参与六类间距。 */
 export interface FormulaTextNode {
@@ -246,6 +246,14 @@ export interface FormulaTextNode {
   id: FormulaNodeId;
   command: TextCommand;
   content: FormulaRow;
+}
+
+export interface FormulaVerbatimNode {
+  type: 'verbatim';
+  id: FormulaNodeId;
+  delimiter: string;
+  starred: boolean;
+  value: string;
 }
 
 /**
@@ -434,6 +442,7 @@ export type FormulaNode =
   | FormulaOverUnderNode
   | FormulaStretchyArrowNode
   | FormulaTextNode
+  | FormulaVerbatimNode
   | FormulaColorNode
   | FormulaColorBoxNode
   | FormulaFontNode

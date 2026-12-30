@@ -27,6 +27,9 @@ const textCommands = [
   { command: 'textmd', fontWeight: 400 },
   { command: 'textup', fontStyle: 'normal' },
   { command: 'textcircled', textOnly: true, bareArgument: true },
+  { command: 'emph', bareArgument: true },
+  { command: 'fbox', bareArgument: true },
+  { command: 'sout', textOnly: true, bareArgument: true },
 ] as const satisfies readonly FormulaTextCommandEntry[];
 
 export const TEXT_COMMANDS: readonly FormulaTextCommandEntry[] = Object.freeze(

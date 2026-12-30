@@ -32,6 +32,7 @@ import {
   isTopLevelOnlyEnv,
 } from '../multiline-env';
 import { expandLatex } from './gullet';
+import { scanVerbatim } from './verbatim';
 import type { FormulaOverUnderEntry } from '../accents';
 import type {
   FormulaCustomOperatorNode,
@@ -149,6 +150,7 @@ function readTextCommand(source: string, offset: number, mode: TextReadMode): {
     return { node: { type: 'accent', id: createNodeId('accent'), command: accent, base: argument.row }, end: argument.end };
   }
   if (command === 'underbar') return readUnderbar(source, end, mode);
+  if (command === 'verb') return readVerbatim(source, offset + 5);
   const text = getText(command);
   if (text?.bareArgument) {
     const group = readTextAccentArgument(source, end, mode === 'paste' ? 'paste' : 'latex');
@@ -165,6 +167,16 @@ function readTextCommand(source: string, offset: number, mode: TextReadMode): {
     return { node: { type: 'text', id: createNodeId('text'), command: text.command, content: group.row }, end: group.end };
   }
   return undefined;
+}
+
+function readVerbatim(source: string, offset: number): { node: FormulaNode; end: number } {
+  const result = scanVerbatim(source, offset);
+  if ('diagnostic' in result) {
+    const { type, position, message } = result.diagnostic;
+    throw new ParseError(type, position, message);
+  }
+  const { end, ...literal } = result;
+  return { node: { type: 'verbatim', id: createNodeId('verbatim'), ...literal }, end };
 }
 
 function readTextAccentArgument(source: string, offset: number, mode: TextReadMode): TextReadResult {
@@ -554,6 +566,11 @@ export function parseLatex(source: string): ParseLatexResult {
         }
         return { type: 'function', id: createNodeId('func'), name };
       }
+      case 'verb': {
+        const { node, end } = readVerbatim(src, cursor);
+        cursor = end;
+        return node;
+      }
       case 'textcolor': {
         // 裁定 2/3：显式体为数学模式行槽（\textcolor{color}{body}）；节点按 Ord。
         const color = readColorParam();
@@ -613,7 +630,16 @@ export function parseLatex(source: string): ParseLatexResult {
         }
         const text = getText(command);
         if (text && !text.textOnly) {
-          return { type: 'text', id: createNodeId('text'), command: text.command, content: parseTextContent(true) };
+          let content: FormulaRow;
+          if (text.bareArgument) {
+            skipWhitespace();
+            const result = readTextAccentArgument(src, cursor, 'latex');
+            cursor = result.end;
+            content = result.row;
+          } else {
+            content = parseTextContent(true);
+          }
+          return { type: 'text', id: createNodeId('text'), command: text.command, content };
         }
         const horizontal = readHorizontalSpacing(src, start, 'math');
         if (horizontal) {

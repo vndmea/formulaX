@@ -375,6 +375,18 @@ function measureRaisedColon(
   };
 }
 
+function placeTextBox(box: MeasuredBox, content: MeasuredBox, fontSize: number, frame?: { color?: string }): void {
+  const rule = frame ? fontSize * 0.04 : 0;
+  const padding = fontSize * 0.3 + rule;
+  content.x = padding;
+  content.y = padding;
+  box.width = content.width + padding * 2;
+  box.height = content.height + padding * 2;
+  box.ascent = content.ascent + padding;
+  box.children = [content];
+  if (frame) box.border = { color: frame.color, width: rule };
+}
+
 function layoutNode(
   node: FormulaNode,
   inheritedFontSize: number,
@@ -407,6 +419,15 @@ function layoutNode(
   // 向 body 递归透传；止于 `\frac` 实参、矩阵类（matrix/multiline/substack）与
   // 嵌套 `delimiters`——那些上下文里的 `\middle` 取自然高度、不加 0.05em（§7.1）。
   const innerMiddleHeight = isMiddleBoundary(node) ? undefined : middleHeight;
+  if (node.type === 'verbatim') {
+    const text = node.value.replace(/[ \t]/g, (space) => {
+      if (space === '\t') return '    ';
+      return node.starred ? '\u2423' : ' '; // U+2423 OPEN BOX
+    });
+    const style = { fontSize, fontFamily: MONO_FAMILY, fontStyle: 'normal' as const };
+    const measured = metrics.measureText(text || ' ', style);
+    return { ...box, ...style, ...measured, text, ascent: measured.height / 2 };
+  }
   if (node.type === 'symbol') {
     // 文本模式：字符按文本样式（字体族/字重/体式）度量，正体默认（与数学模式
     // 变量的斜体区分）。每字符一个盒子，供 svg 命中/光标按字符几何定位。
@@ -600,6 +621,13 @@ function layoutNode(
     box.height = contentBox.height;
     box.ascent = contentBox.ascent;
     box.children = [contentBox];
+    if (node.command === 'fbox') {
+      placeTextBox(box, contentBox, fontSize, {});
+    }
+    if (node.command === 'sout' && contentBox.width > 0 && node.content.children.length > 0) {
+      const y = contentBox.ascent - fontSize * 0.2155;
+      box.marks = [{ role: 'strikethrough', path: 'M0,' + y + ' H' + contentBox.width, strokeWidth: fontSize * 0.04 }];
+    }
     if (node.command === 'textcircled') {
       const diameter = Math.max(fontSize * 0.8, Math.max(contentBox.width, contentBox.height) + fontSize * 0.22);
       const center = diameter / 2;
@@ -638,19 +666,8 @@ function layoutNode(
       node.body, 'body', fontSize, metrics, rootFontSize, Number.POSITIVE_INFINITY, textStyle, undefined,
       false, undefined, scriptStyle, false, displayMode, activeStyle,
     ).box;
-    const sep = fontSize * 0.3;
-    const rule = node.border !== undefined ? fontSize * 0.04 : 0;
-    const padding = sep + rule;
-    contentBox.x = padding;
-    contentBox.y = padding;
-    box.width = contentBox.width + padding * 2;
-    box.height = contentBox.height + padding * 2;
-    box.ascent = contentBox.ascent + padding;
-    box.children = [contentBox];
+    placeTextBox(box, contentBox, fontSize, node.border === undefined ? undefined : { color: node.border });
     box.background = node.background;
-    if (node.border !== undefined) {
-      box.border = { color: node.border, width: rule };
-    }
     return box;
   }
   if (node.type === 'font') {

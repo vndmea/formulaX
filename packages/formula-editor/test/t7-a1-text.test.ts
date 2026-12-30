@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseLatex } from '../src/kernel/latex/parse';
 import { serializeFormulaDoc } from '../src/kernel/latex/serialize';
 import { layoutFormula } from '../src/layout/layout';
+import type { FormulaLayoutBox } from '../src/layout/types';
 
 const latex = String.raw;
 const metrics = {
@@ -78,6 +79,71 @@ describe('T7-A1 text symbols', () => {
     expect(shape?.kind === 'circle' && shape.strokeWidth).toBeCloseTo(2.24);
     expect(parseLatex(latex`\text{\textcircled}`)).toMatchObject({
       ok: false, diagnostics: [{ type: 'unclosed-group', position: 18 }],
+    });
+  });
+});
+
+
+describe('T7-A1 text decorations and verbatim', () => {
+  it('inherits emphasis from the effective font and preserves text arguments', () => {
+    const source = latex`\textbf{\emph{a\emph{b\emph{c}}d}\textit{e\emph{f}}}`;
+    const layout = layoutFormula(read(source), metrics);
+    function glyphs(box: FormulaLayoutBox): Array<[string, string | undefined, number | undefined]> {
+      return box.text !== undefined
+        ? [[box.text, box.fontStyle, box.fontWeight]]
+        : (box.children ?? []).flatMap(glyphs);
+    }
+    expect(glyphs(layout.root)).toEqual([
+      ['a', 'italic', 700], ['b', 'normal', 700], ['c', 'italic', 700], ['d', 'italic', 700],
+      ['e', 'italic', 700], ['f', 'normal', 700],
+    ]);
+    expect(serializeFormulaDoc(read(latex`\emph a\fbox b\text{\sout c}`))).toBe(latex`\emph{a}\fbox{b}\text{\sout{c}}`);
+    expect(parseLatex(latex`\fbox{\alpha}`)).toMatchObject({
+      ok: false, diagnostics: [{ type: 'unsupported-command', position: 6 }],
+    });
+    expect(parseLatex(latex`x+\sout{a}`)).toMatchObject({
+      ok: false, diagnostics: [{ type: 'unsupported-command', position: 2 }],
+    });
+  });
+
+  it('aligns a transparent fbox and a strike with their editable text bodies', () => {
+    const frame = layoutFormula(read(latex`\fbox{a}`), metrics, { fontSize: 56 }).root.children![0];
+    expect(frame.children![0].x - frame.x).toBeCloseTo(19.04);
+    expect(frame.children![0].y - frame.y).toBeCloseTo(19.04);
+    expect(frame.width - frame.children![0].width).toBeCloseTo(38.08);
+    expect(frame.border?.width).toBeCloseTo(2.24);
+    expect(frame.background).toBeUndefined();
+    const strike = layoutFormula(read(latex`\text{\sout{ab}}`), metrics, { fontSize: 56 }).root.children![0].children![0].children![0];
+    expect(strike.width).toBe(56);
+    expect(strike.marks?.[0].strokeWidth).toBeCloseTo(2.24);
+    expect(parseFloat(strike.marks![0].path.split(',')[1])).toBeCloseTo(28 - 12.068);
+  });
+
+  it.each([
+    latex`\verb!\frac a b%{}~!`,
+    '\\verb*| A\t😀  |',
+    latex`\verb||`,
+    latex`\verb%body%`,
+    '\\verb\\{}\\',
+    latex`\verb*abca`,
+    latex`\verb abc `,
+    latex`\text{\verb|{}|}`,
+  ])('saves and reopens verbatim %s', (source) => {
+    expect(serializeFormulaDoc(read(source))).toBe(source);
+  });
+
+  it('keeps body tokens opaque through macros and selects the complete verbatim atom', () => {
+    expect(serializeFormulaDoc(read(latex`\def\V{\verb!\A!}\V`))).toBe(latex`\verb!\A!`);
+    expect(serializeFormulaDoc(read(latex`\def\verb{Q}\verb!x!`))).toBe(latex`\verb!x!`);
+    expect(serializeFormulaDoc(read(latex`\noexpand\verb!x!`))).toBe(latex`\verb!x!`);
+    const doc = read('\\verb*| A\t😀  |');
+    expect(doc.root.children).toHaveLength(1);
+    expect(layoutFormula(doc, metrics).root.children![0].text).toBe('\u2423A    😀\u2423\u2423');
+    expect(parseLatex(latex`\verb😀abc😀`)).toMatchObject({
+      ok: false, diagnostics: [{ type: 'invalid-character', position: 5 }],
+    });
+    expect(parseLatex('x+\\verb!abc')).toMatchObject({
+      ok: false, diagnostics: [{ type: 'unclosed-group', position: 11 }],
     });
   });
 });

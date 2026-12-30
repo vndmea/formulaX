@@ -14,9 +14,11 @@ import { getText, isTextSymbolCommand } from '../text';
 import { getDeclaration } from '../declarations';
 import { getSpacing } from '../spacing';
 import { FRACTION_INFIX_COMMANDS } from '../fraction';
+import { scanVerbatim } from './verbatim';
 
 export type GulletTokenKind =
   | 'command'     // \ + 字母串（控制字）或 \ + 单个非字母（控制符号，含 \\）
+  | 'verbatim'    // Complete literal atom, opaque to expansion and grouping.
   | 'groupStart'  // {
   | 'groupEnd'    // }
   | 'arg'         // #1..#9（# 后跟连续数字）
@@ -58,7 +60,18 @@ export function tokenizeLatex(source: string): GulletToken[] {
         while (j < len && LETTER.test(source[j])) {
           j += 1;
         }
-        tokens.push({ kind: 'command', raw: source.slice(i, j), pos });
+        const raw = source.slice(i, j);
+        if (raw === '\\verb' && !isDefinitionTarget(tokens)) {
+          const literal = scanVerbatim(source, j);
+          if ('diagnostic' in literal) {
+            const { type, position, message } = literal.diagnostic;
+            throw new ExpandError(type, position, message);
+          }
+          tokens.push({ kind: 'verbatim', raw: source.slice(i, literal.end), pos });
+          i = literal.end;
+          continue;
+        }
+        tokens.push({ kind: 'command', raw, pos });
         i = j;
       } else {
         // 控制符号：\ + 单个非字母（含孤立结尾 \）。
@@ -101,6 +114,21 @@ export function tokenizeLatex(source: string): GulletToken[] {
   }
 
   return tokens;
+}
+
+function isDefinitionTarget(tokens: GulletToken[]): boolean {
+  let index = tokens.length - 1;
+  while (isSpaceTok(tokens[index])) index -= 1;
+  const braced = tokens[index]?.kind === 'groupStart';
+  if (braced) {
+    index -= 1;
+    while (isSpaceTok(tokens[index])) index -= 1;
+  }
+  const previous = tokens[index];
+  if (previous?.kind !== 'command') return false;
+  const name = commandName(previous);
+  if (name === 'newcommand' || name === 'renewcommand' || name === 'providecommand') return true;
+  return !braced && (isDefCommandName(name) || name === 'let' || name === 'futurelet');
 }
 
 /** 一个宏定义：定义体 token 流 + 参数个数（0..9）。 */
@@ -376,7 +404,6 @@ function emit(t: GulletToken, ctx: ExpandContext, pos = t.pos, fromBuiltin = fal
 
 /** 宏展开入口：tokenize → 展开 → 产出文本 + 位置映射 + arraystretch 表。 */
 export function expandLatex(source: string): ExpandResult {
-  const tokens = tokenizeLatex(source);
   const ns = new Namespace();
   installBuiltinMacros(ns);
 
@@ -394,7 +421,7 @@ export function expandLatex(source: string): ExpandResult {
   };
 
   try {
-    run(tokens, ctx);
+    run(tokenizeLatex(source), ctx);
   } catch (error) {
     if (error instanceof ExpandError) {
       return {

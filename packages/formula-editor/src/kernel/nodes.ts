@@ -27,6 +27,7 @@ export function closeDelimiterOf(open: FormulaDelimiter): ')' | ']' | undefined 
 export function getChildRows(node: FormulaNode): FormulaChildRow[] {
   switch (node.type) {
     case 'symbol':
+    case 'verbatim':
     case 'function':
     case 'declaration':
     case 'spacing':

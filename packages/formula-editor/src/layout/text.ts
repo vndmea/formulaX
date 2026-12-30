@@ -27,6 +27,8 @@ export function textStyleOf(entry: FormulaTextCommandEntry, parent?: TextStyle):
   return {
     fontFamily,
     fontWeight: entry.fontWeight ?? parent?.fontWeight,
-    fontStyle: entry.fontStyle ?? parent?.fontStyle ?? 'normal',
+    fontStyle: entry.command === 'emph'
+      ? parent?.fontStyle === 'italic' ? 'normal' : 'italic'
+      : entry.fontStyle ?? parent?.fontStyle ?? 'normal',
   };
 }
