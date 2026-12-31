@@ -41,6 +41,10 @@
       "import": "./dist/readonly.js",
       "require": "./dist/readonly.cjs"
     },
+    "./host": {
+      "import": { "types": "./dist/host.d.ts", "default": "./dist/host.js" },
+      "require": { "types": "./dist/host.d.cts", "default": "./dist/host.cjs" }
+    },
     "./numbering": {
       "import": { "types": "./dist/numbering.d.ts", "default": "./dist/numbering.js" },
       "require": { "types": "./dist/numbering.d.cts", "default": "./dist/numbering.cjs" }

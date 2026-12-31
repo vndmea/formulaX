@@ -7,6 +7,7 @@ export default defineConfig({
     browser: 'src/browser.ts',
     readonly: 'src/readonly.ts',
     toolbar: 'src/toolbar/index.ts',
+    host: 'src/host/index.ts',
     numbering: 'src/numbering/index.ts',
     'numbering/core': 'src/numbering/core.ts',
   },

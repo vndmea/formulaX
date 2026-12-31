@@ -158,9 +158,9 @@ export function scanAndBindRefs(
   let active = true;
 
   function qualifies(span: HTMLSpanElement): boolean {
-    return !span.hasAttribute('data-formula-next') && !span.hasAttribute('data-latex')
-      && (span.getAttribute('data-fx-type') === 'ref'
-        || (typeof options.legacyType === 'string' && span.getAttribute('type') === options.legacyType));
+    const type = span.getAttribute('data-fx-type');
+    return !span.hasAttribute('data-latex') && (type === 'ref'
+      || (type === null && typeof options.legacyType === 'string' && span.getAttribute('type') === options.legacyType));
   }
 
   function refresh(): void {
@@ -187,7 +187,7 @@ export function scanAndBindRefs(
       Array.from(record.removedNodes).some((node) => node.nodeType === 1))) refresh();
   }) : undefined;
   observer?.observe(root, { subtree: true, childList: true, attributes: true,
-    attributeFilter: ['data-fx-target', 'data-fx-type', 'type', 'data-latex', 'data-formula-next'] });
+    attributeFilter: ['data-fx-target', 'data-fx-type', 'type', 'data-latex'] });
   const stopDisposal = onCoordinatorDestroy(coordinator, destroy);
   function destroy(): void {
     if (!active) return;
