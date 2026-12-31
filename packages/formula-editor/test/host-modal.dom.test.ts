@@ -359,7 +359,7 @@ describe('host modal: lifecycle robustness (S4-F01, F04, F05)', () => {
   });
 
   it('AC28 destroy safety: plugin-owned close settles the modal (cancel) and removes the dialog', async () => {
-    // Owned close is the mechanism FormulaNext.destroy() triggers; cancel
+    // Closing owned dialogs is how the host releases them on destroy; cancel
     // semantics = resolve(null), no writeback, listeners aborted, dialog gone.
     const owner = {};
     const result = openFormulaHostModalOwned(owner, baseInput());

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import ts from 'typescript';
@@ -27,6 +28,21 @@ const policy = FormulaXTiptap.configure(options);
 export { dialogs, options, FormulaX, policy, registerFormulaXTinyMCE };
 `;
 
+function verifyPeerInstallations() {
+  const peers = [
+    ['ckeditor5', 'ckeditor5/package.json'],
+    ['tiptap', '@tiptap/core'],
+    ['tiptap', '@tiptap/pm/state'],
+    ['tinymce', 'tinymce/package.json'],
+  ];
+  for (const [host, entry] of peers) {
+    const adapter = createRequire(resolve('packages', host, 'package.json'));
+    const demo = createRequire(resolve('apps', 'host-' + host + '-demo', 'package.json'));
+    assert.equal(realpathSync(adapter.resolve(entry)), realpathSync(demo.resolve(entry)), entry);
+  }
+  console.log('[pass] Each demo and adapter resolve the same installed host peer.');
+}
+
 function verifyPackagedEntries() {
   for (const folder of Object.values(names)) {
     const directory = resolve('packages', folder);
@@ -47,6 +63,7 @@ function verifyPackagedEntries() {
 }
 
 try {
+  verifyPeerInstallations();
   verifyPackagedEntries();
   mkdirSync(modules);
   for (const folder of Object.values(names)) link('@formulaxjs/' + folder, join('packages', folder));
