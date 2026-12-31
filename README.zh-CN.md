@@ -1,54 +1,38 @@
 # FormulaX
 
-[English](README.md) | 简体中文
+[English](README.md)
 
-FormulaX 在浏览器中编辑和渲染 LaTeX 公式。它可作为独立编辑器使用，也能嵌入 CKEditor 5 作为公式组件。编辑器支持多行公式、对齐、标号和编号，公式以 LaTeX 字符串保存。
+FormulaX 在浏览器中编辑 LaTeX 公式，可独立使用，也可接入 CKEditor 5、Tiptap 和 TinyMCE。文档可同时保存行内公式、带编号的块公式和正文引用，公式内容以 LaTeX 为准。
 
-## 工作区包与演示
+## 从源码启动
 
-| 项目 | 用途 |
-| --- | --- |
-| `@formulaxjs/formula-editor` | 公式解析与编辑、浏览器交互编辑和只读 SVG 渲染 |
-| `@formulaxjs/ckeditor5` | CKEditor 5 插件，打开 FormulaX 编辑公式，并在宿主文档中保存 LaTeX |
-| `@formulaxjs/tiptap` | Tiptap 公式与引用节点 |
-| `@formulaxjs/tinymce` | TinyMCE 公式与引用插件 |
-| [Playground](apps/playground) | 独立编辑器，可保存并重新打开 LaTeX |
-| [CKEditor 5 演示](apps/host-ckeditor5-demo) | 展示宿主中的可编辑公式组件和只读视图 |
-| [Tiptap 演示](apps/host-tiptap-demo) | 原生 Tiptap 编辑器中的公式节点和引用 |
-| [TinyMCE 演示](apps/host-tinymce-demo) | 本地 TinyMCE iframe 与行内编辑 |
-
-编辑器入口位于 [packages/formula-editor](packages/formula-editor)。[宿主演示](apps/host-ckeditor5-demo/src/main.ts) 展示如何注册 `FormulaX` 并调用编辑器的 `render` 入口生成只读视图。
-
-## 本地运行
-
-在工作区根目录使用 Node.js 22 和 Corepack。
+请使用 Node.js 22 或更高版本，并通过 Corepack 使用仓库配置的 pnpm。
 
 ```sh
 corepack pnpm install --frozen-lockfile
+corepack pnpm build:packages
 corepack pnpm dev
 ```
 
-CKEditor 5 演示读取工作区包的构建产物。启动演示前先构建两包。
+打开 Vite 打印的地址体验 [Playground](apps/playground)。本地 Pages 演示还包含 [CKEditor 5](apps/host-ckeditor5-demo)、[Tiptap](apps/host-tiptap-demo) 和 [TinyMCE](apps/host-tinymce-demo)。运行 `corepack pnpm build:pages` 可在 `.pages-dist` 中生成演示首页与四个演示。静态站点需挂在构建采用的仓库前缀下，默认是 `/formulaX/`。这些命令使用当前源码里的包，从其他项目使用构建产物时请阅读相应包文档。
 
-```sh
-corepack pnpm build:packages
-corepack pnpm dev:host-ckeditor5
-```
+## 选择包和入口
 
-## 构建与测试
-
-| 命令 | 用途 |
+| 包 | 用途 |
 | --- | --- |
-| `corepack pnpm build` | 构建新版两包和两个演示应用 |
-| `corepack pnpm build:pages` | 在 `.pages-dist` 生成本地静态演示站点，演示路径为 `playground/`、`ckeditor5/`、`tiptap/` 和 `tinymce/` |
-| `corepack pnpm lint` | 运行 ESLint |
-| `corepack pnpm typecheck` | 在包构建完成后检查工作区类型 |
-| `corepack pnpm test:kernel-domfree` | 在不含 DOM 类型的项目中检查内核产物的类型 |
-| `corepack pnpm exec vitest run packages/formula-editor packages/ckeditor5 packages/tiptap packages/tinymce --reporter=dot` | 运行编辑器和三个宿主包的单元测试 |
-| `corepack pnpm test:browser` | 运行 FormulaX 编辑器和 CKEditor 5 演示的浏览器测试 |
+| [`@formulaxjs/formula-editor`](packages/formula-editor/README.md) | LaTeX 解析、排版、独立编辑、只读渲染与宿主工具。 |
+| [`@formulaxjs/formula-fonts`](packages/formula-fonts/README.md) | 可选的 KaTeX 字体度量、WOFF2 文件和浏览器加载器。 |
+| [`@formulaxjs/ckeditor5`](packages/ckeditor5/README.md) | 在 CKEditor 5 中插入公式与引用。 |
+| [`@formulaxjs/tiptap`](packages/tiptap/README.md) | 在 Tiptap 中插入公式与引用。 |
+| [`@formulaxjs/tinymce`](packages/tinymce/README.md) | 在 TinyMCE 的 iframe 或行内编辑模式中插入公式与引用。 |
+| [`@formulaxjs/ai-tools`](packages/ai-tools/README.md) | 通过 Node 22 CLI、stdio MCP 或 TypeScript 校验 LaTeX、生成 SVG 预览和分析编号。 |
 
-首次运行浏览器测试前，用 `corepack pnpm exec playwright install chromium` 安装 Chromium。
+[公式编辑器入口表](packages/formula-editor/README.md#entry-points)列出浏览器入口，以及无需 DOM 的解析、排版、编号和静态 SVG 入口。
 
-## 致谢
+## 接入
 
-FormulaX 的早期版本使用了改编自百度 FEX 团队 [KityFormula](https://github.com/BaiduFE/kityformula) / kf-editor 生态的代码和资源。相关材料适用原版权和许可声明。
+- Slate、Lexical、Quill 或其他编辑器请参考[自定义宿主接入指南](docs/guides/custom-host-integration.md)。
+- 自动化接入与工具调用请参考 [Agent Skill](skills/formulax/SKILL.md)。
+- 宿主持久化 LaTeX 公式内容，可另存公式 ID、显示模式、编号状态和引用目标。SVG 在显示时生成。[存储决策](docs/adr/0002-latex-only-formula-storage.md)
+
+FormulaX 源码采用 [MIT 许可](LICENSE)。随包分发的 KaTeX 字体采用 [SIL Open Font License 1.1](packages/formula-fonts/fonts/OFL.txt)，详见[字体声明](packages/formula-fonts/fonts/NOTICE.txt)。

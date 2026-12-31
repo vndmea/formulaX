@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FormulaX custom hosts</title>
+    <style>
+      body { max-width: 48rem; margin: 2rem auto; padding: 0 1rem; font: 1rem system-ui; }
+      #controls, nav { display: flex; gap: .5rem; flex-wrap: wrap; margin: .75rem 0; }
+      #editor { border: 1px solid #aaa; padding: .75rem; }
+      .formula-widget { display: inline-flex; align-items: center; gap: .25rem; }
+      .formula-widget[data-display="block"] { display: flex; }
+      .formula-widget > span { min-width: 0; }
+      #saved { display: block; width: 100%; resize: vertical; box-sizing: border-box; }
+    </style>
+  </head>
+  <body>
+    <h1>FormulaX custom hosts</h1>
+    <nav aria-label="Editor examples">
+      <a href="?host=slate">Slate</a>
+      <a href="?host=lexical">Lexical</a>
+      <a href="?host=quill">Quill</a>
+    </nav>
+    <div id="controls">
+      <button type="button" data-action="insert-inline">Insert inline</button>
+      <button type="button" data-action="insert-block">Insert block</button>
+      <button type="button" data-action="reference">Reference first numbered block</button>
+      <button type="button" data-action="save">Save JSON</button>
+      <button type="button" data-action="restore">Restore JSON</button>
+      <button type="button" data-action="destroy">Destroy editor</button>
+    </div>
+    <div id="editor"></div>
+    <p>Document reference: <span id="reference">None</span></p>
+    <label for="saved">Saved JSON</label>
+    <textarea id="saved" rows="6" spellcheck="false"></textarea>
+    <output id="status" aria-live="polite"></output>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -1,5 +1,6 @@
 /* global document, window */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -157,15 +158,47 @@ try {
   browser = await chromium.launch();
   const index = await browser.newPage();
   const indexFailures = await watch(index, url);
-  await index.goto(url);
-  for (const route of ['playground', ...hosts.map((host) => host.path)]) {
-    assert.equal(await index.locator('a[href="' + prefix + route + '/"]').count(), 1);
+  const routes = ['playground', ...hosts.map((host) => host.path)];
+  for (const width of [320, 1280]) {
+    await index.setViewportSize({ width, height: 800 });
+    assert.equal((await index.goto(url)).status(), 200);
+    assert.ok(await index.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      'The hub must fit a viewport of ' + width + ' px.');
+    const links = index.getByRole('navigation', { name: 'Demos', exact: true }).getByRole('link');
+    assert.equal(await links.count(), routes.length);
+    for (const [position, route] of routes.entries()) {
+      assert.equal(await links.nth(position).getAttribute('href'), prefix + route + '/');
+      await index.keyboard.press('Tab');
+      assert.ok(await links.nth(position).evaluate((link) => document.activeElement === link),
+        'The demo link must be keyboard focusable: ' + route);
+    }
+  }
+  for (const name of ['OFL.txt', 'NOTICE.txt']) {
+    const link = index.locator('a[href="' + prefix + name + '"]');
+    assert.equal(await link.count(), 1);
+    const response = await index.request.get(url + name);
+    assert.equal(response.status(), 200);
+    assert.deepEqual(await response.body(), await readFile(resolve('packages/formula-fonts/fonts', name)));
+  }
+  const repoUrl = 'https://github.com/vndmea/formulaX';
+  const revision = (process.env.GITHUB_SHA ?? execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' })).trim();
+  assert.equal(await index.getByRole('link', { name: 'Source repository' }).getAttribute('href'), repoUrl);
+  for (const [name, path] of [
+    ['Developer documentation', 'README.md'],
+    ['Custom host integration', 'docs/guides/custom-host-integration.md'],
+  ]) {
+    const target = repoUrl + '/blob/' + revision + '/' + path;
+    assert.equal(await index.getByRole('link', { name, exact: true }).getAttribute('href'), target);
+    execFileSync('git', ['cat-file', '-e', revision + ':' + path]);
   }
   assert.deepEqual(indexFailures, []);
   const playground = await browser.newPage();
   const playgroundFailures = await watch(playground, url);
-  await playground.goto(url + 'playground/');
-  await playground.locator('.fx-toolbar').waitFor();
+  for (const width of [320, 1280]) {
+    await playground.setViewportSize({ width, height: 800 });
+    assert.equal((await playground.goto(url + 'playground/')).status(), 200);
+    await playground.locator('.fx-toolbar').waitFor();
+  }
   assert.deepEqual(playgroundFailures, []);
   console.log('[pass] Pages index and Playground at the repository subpath.');
 
@@ -174,8 +207,11 @@ try {
   for (const host of hosts) {
     const page = await browser.newPage();
     const failures = await watch(page, url);
-    await page.goto(url + host.path + '/' + (extensions ? '?hostExtensions=1' : ''));
-    await page.waitForFunction(({ hook, field }) => window[hook]?.ready(field), host);
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      assert.equal((await page.goto(url + host.path + '/' + (extensions ? '?hostExtensions=1' : ''))).status(), 200);
+      await page.waitForFunction(({ hook, field }) => window[hook]?.ready(field), host);
+    }
     const output = await saveReload(page, host, await createFixture(page));
     await inspectOutput(browser, output, host.path);
     assert.deepEqual(failures, [], host.path);
@@ -192,6 +228,17 @@ try {
       console.log('[pass] ' + label + ' HTML round trip.');
     }
   }
+  for (const [route, { page, failures }] of [['playground', {page: playground, failures: playgroundFailures}], ...pages]) {
+    const back = page.getByRole('link', { name: 'All FormulaX demos', exact: true });
+    assert.equal(await back.getAttribute('href'), prefix, route);
+    await back.focus();
+    const returned = page.waitForURL(url);
+    await page.keyboard.press('Enter');
+    await returned;
+    assert.equal(await page.getByRole('heading', { name: 'FormulaX demos', exact: true }).count(), 1);
+    assert.deepEqual(failures, [], route);
+  }
+  console.log('[pass] Keyboard-accessible Pages hub, four return links, and font license.');
 } finally {
   await browser?.close();
   server.close();

@@ -1,5 +1,7 @@
 # FormulaX math fonts
 
+Build from the workspace with `corepack pnpm build:packages`. For a separate project, run `corepack pnpm pack` in the built formula-editor and formula-fonts packages, then install both archives from the same checkout.
+
 This optional package supplies a table-driven provider, original KaTeX v0.19.1 WOFF2 files, and a browser loader. Importing the root performs no I/O. The browser loader fetches faces requested by layout and shares identical face loads within a document until the last lease is released.
 
 ```ts

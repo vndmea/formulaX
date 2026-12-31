@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -6,6 +6,9 @@ import { createRequire } from 'node:module';
 const root = resolve(process.cwd());
 const outputDir = join(root, '.pages-dist');
 const repoName = process.env.PAGES_REPO || process.env.GITHUB_REPOSITORY?.split('/')[1] || 'formulaX';
+if (!/^[A-Za-z0-9_.-]{1,100}$/u.test(repoName) || repoName === '.' || repoName === '..') {
+  throw new Error('Pages repository path must be one valid segment.');
+}
 const fontDir = join(root, 'packages/formula-fonts/fonts');
 const basePrefix = `/${repoName}`;
 
@@ -64,181 +67,79 @@ const buildApp = ({ dir, basePath, outputSubdir }) => {
   run(`corepack pnpm vite build --base ${basePath} --outDir "${outDir}" --emptyOutDir`, appDir);
 };
 
+const repository = 'https://github.com/vndmea/formulaX';
+const revision = (process.env.GITHUB_SHA ?? execSync('git rev-parse HEAD', { cwd: root, encoding: 'utf8' })).trim();
+if (!/^[0-9a-f]{40}$/u.test(revision)) throw new Error('Pages source revision must be a Git commit SHA.');
+const source = repository + '/blob/' + revision;
+
 const renderIndex = () => `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>FormulaX Demos</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FormulaX demos</title>
     <style>
-      :root {
-        color-scheme: light;
-        --bg: #f5f7fb;
-        --panel: rgba(255, 255, 255, 0.84);
-        --border: rgba(148, 163, 184, 0.24);
-        --text: #0f172a;
-        --muted: #475569;
-        --accent: #2563eb;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
-        color: var(--text);
-        background:
-          radial-gradient(circle at top left, rgba(96, 165, 250, 0.22), transparent 30%),
-          radial-gradient(circle at top right, rgba(250, 204, 21, 0.18), transparent 28%),
-          linear-gradient(180deg, #ffffff 0%, var(--bg) 100%);
-      }
-      main {
-        max-width: 1120px;
-        margin: 0 auto;
-        padding: 48px 24px 72px;
-      }
-      header {
-        display: grid;
-        gap: 12px;
-        margin-bottom: 32px;
-      }
-      .eyebrow {
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        font-size: 12px;
-        color: var(--muted);
-      }
-      h1 {
-        margin: 0;
-        font-size: clamp(36px, 6vw, 64px);
-        line-height: 1;
-      }
-      p.lead {
-        margin: 0;
-        max-width: 760px;
-        color: var(--muted);
-        font-size: 18px;
-        line-height: 1.7;
-      }
-      .table-shell {
-        overflow-x: auto;
-        border-radius: 24px;
-        border: 1px solid var(--border);
-        background: var(--panel);
-        backdrop-filter: blur(10px);
-        box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
-      }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        min-width: 720px;
-      }
-      thead th {
-        padding: 18px 20px;
-        text-align: left;
-        font-size: 13px;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--muted);
-        background: rgba(255, 255, 255, 0.72);
-      }
-      tbody td {
-        padding: 22px 20px;
-        vertical-align: top;
-        border-top: 1px solid var(--border);
-      }
-      tbody tr:hover {
-        background: rgba(255, 255, 255, 0.44);
-      }
-      .demo-name {
-        margin: 0;
-        font-size: 22px;
-        font-weight: 600;
-      }
-      .demo-desc {
-        margin: 0;
-        color: var(--muted);
-        line-height: 1.65;
-      }
-      a.button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 120px;
-        padding: 12px 16px;
-        border-radius: 999px;
-        background: var(--accent);
-        color: white;
-        text-decoration: none;
-        font-weight: 600;
-      }
-      footer {
-        margin-top: 28px;
-        color: var(--muted);
-      }
-      @media (max-width: 760px) {
-        main {
-          padding: 32px 16px 56px;
-        }
-        thead th,
-        tbody td {
-          padding: 16px;
-        }
-        .demo-name {
-          font-size: 18px;
-        }
-      }
+  :root { color-scheme: light; font: 1rem/1.5 system-ui, sans-serif; color: #172334; background: #f5f7fb; }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; }
+  main { width: min(64rem, 100%); margin-inline: auto; padding: clamp(1.25rem, 5vw, 4rem); }
+  h1 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.08; margin: 0 0 .75rem; }
+  h2 { font-size: 1.2rem; margin: 0 0 .4rem; }
+  p { margin: 0; color: #42536a; }
+  a { color: #1450a3; text-underline-offset: .2em; }
+  a:focus-visible { outline: .175rem solid #1450a3; outline-offset: .25rem; border-radius: .15rem; }
+  .demos { list-style: none; padding: 0; margin-block: 2rem; display: grid; gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); }
+  .demos li { padding: 1.25rem; border-radius: .75rem; border: 1px solid #d2dcea; background: #fff; }
+  footer nav { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; }
     </style>
   </head>
   <body>
     <main>
       <header>
-        <div class="eyebrow">FormulaX</div>
-        <h1>GitHub Pages Demo Hub</h1>
-        <p class="lead">
-          Explore the current FormulaX prototype across standalone editing and host-editor integrations.
-          Each demo is published as a static site and can be shared independently.
-        </p>
+        <h1>FormulaX demos</h1>
+        <p>Write, edit, and reuse LaTeX formulas in the standalone editor or a rich-text editor.</p>
       </header>
-      <section class="table-shell">
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Description</th>
-              <th>Demo</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${apps
-              .map(
-                (app) => `
-            <tr>
-              <td>
-                <p class="demo-name">${app.title}</p>
-              </td>
-              <td>
-                <p class="demo-desc">${app.description}</p>
-              </td>
-              <td>
-                <a class="button" href="${basePrefix}/${app.outputSubdir}/">Open demo</a>
-              </td>
-            </tr>`,
-              )
-              .join('')}
-          </tbody>
-        </table>
-      </section>
+      <nav aria-label="Demos">
+        <ul class="demos">
+          ${apps.map((app) => `
+            <li>
+              <h2><a href="${app.basePath}">${app.title}</a></h2>
+              <p>${app.description}</p>
+            </li>`).join('')}
+        </ul>
+      </nav>
       <footer>
-        Built from the FormulaX monorepo.
+        <nav aria-label="Documentation and license">
+          <a href="${repository}">Source repository</a>
+          <a href="${source}/README.md">Developer documentation</a>
+          <a href="${source}/docs/guides/custom-host-integration.md">Custom host integration</a>
+          <a href="${basePrefix}/OFL.txt">Math font license (OFL 1.1)</a>
+          <a href="${basePrefix}/NOTICE.txt">Font notices</a>
+        </nav>
       </footer>
     </main>
   </body>
 </html>`;
+
+function addHubNavigation(outDir, name) {
+  const indexPath = join(outDir, 'index.html');
+  const html = readFileSync(indexPath, 'utf8');
+  const body = /<body(?:\s[^>]*)?>/iu;
+  if (!body.test(html)) throw new Error('Cannot add hub navigation to ' + name);
+  const backLink = `
+    <nav aria-label="FormulaX demos" style="padding: .65rem 1rem; font: 600 .875rem/1.5 system-ui, sans-serif">
+      <a href="${basePrefix}/">All FormulaX demos</a>
+    </nav>`;
+  writeFileSync(indexPath, html.replace(body, (tag) => tag + backLink), 'utf8');
+}
 
 ensureCleanDir(outputDir);
 run('corepack pnpm build:packages');
 
 for (const app of apps) {
   buildApp(app);
+  addHubNavigation(join(outputDir, app.outputSubdir), app.name);
   const publishedFonts = join(outputDir, app.outputSubdir);
   const fonts = readdirSync(fontDir).filter(name => name.endsWith('.woff2'));
   if (fonts.length !== 20) throw new Error('Expected all 20 KaTeX WOFF2 assets');
@@ -268,6 +169,9 @@ for (const asset of tinyMceAssets) {
   }
 }
 
+for (const notice of ['OFL.txt', 'NOTICE.txt']) {
+  copyFileSync(join(fontDir, notice), join(outputDir, notice));
+}
 writeFileSync(join(outputDir, 'index.html'), renderIndex(), 'utf8');
 writeFileSync(join(outputDir, '.nojekyll'), '', 'utf8');
 

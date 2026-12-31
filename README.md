@@ -1,54 +1,38 @@
 # FormulaX
 
-English | [简体中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md)
 
-FormulaX edits and renders LaTeX formulas in the browser. It can run as a standalone editor or as a formula widget inside CKEditor 5, Tiptap, and TinyMCE. The editor supports multiline equations, alignment, labels, and numbering. It saves formulas as LaTeX strings.
+FormulaX edits LaTeX formulas in the browser. It supports standalone editing and integrations for CKEditor 5, Tiptap, and TinyMCE. The same document can keep inline formulas, numbered blocks, and links to formulas while storing LaTeX as the source.
 
-## Packages and demos
+## Run from source
 
-| Project | Purpose |
-| --- | --- |
-| `@formulaxjs/formula-editor` | Formula parsing and editing, an interactive browser editor, and read-only SVG rendering |
-| `@formulaxjs/ckeditor5` | CKEditor 5 plugin that opens FormulaX for editing and stores the LaTeX in the host document |
-| `@formulaxjs/tiptap` | Tiptap formula and reference nodes |
-| `@formulaxjs/tinymce` | TinyMCE formula and reference plugin |
-| [Playground](apps/playground) | Standalone editor with controls to save and reopen LaTeX |
-| [CKEditor 5 demo](apps/host-ckeditor5-demo) | Host integration with editable formula widgets and read-only views |
-| [Tiptap demo](apps/host-tiptap-demo) | Formula nodes and references in the native Tiptap editor |
-| [TinyMCE demo](apps/host-tinymce-demo) | Local TinyMCE iframe and inline editing |
-
-The source for the editor entry points is in [packages/formula-editor](packages/formula-editor). The [host demo](apps/host-ckeditor5-demo/src/main.ts) shows how to register `FormulaX` and use the editor's `render` entry point for read-only views.
-
-## Run locally
-
-Use Node.js 22 and Corepack from the workspace root.
+Use Node.js 22 or later and the workspace's Corepack-managed pnpm.
 
 ```sh
 corepack pnpm install --frozen-lockfile
+corepack pnpm build:packages
 corepack pnpm dev
 ```
 
-The CKEditor 5 demo uses the built workspace packages. Build them before starting the demo.
+Open the URL printed by Vite to try [Playground](apps/playground). The [CKEditor 5](apps/host-ckeditor5-demo), [Tiptap](apps/host-tiptap-demo), and [TinyMCE](apps/host-tinymce-demo) examples are also available in the local Pages build. Run `corepack pnpm build:pages` to generate the Hub and four demos in `.pages-dist`. Serve that directory under the build's repository prefix, `/formulaX/` by default. These instructions use this checkout's packages. To consume an individual build from another project, use the selected package README.
 
-```sh
-corepack pnpm build:packages
-corepack pnpm dev:host-ckeditor5
-```
+## Choose a package
 
-## Build and test
-
-| Command | Purpose |
+| Package | Use |
 | --- | --- |
-| `corepack pnpm build` | Build the packages and demos |
-| `corepack pnpm build:pages` | Generate the local static demo site in `.pages-dist`, with the demos at `playground/`, `ckeditor5/`, `tiptap/`, and `tinymce/` |
-| `corepack pnpm lint` | Run ESLint |
-| `corepack pnpm typecheck` | Type-check the workspace after building the packages |
-| `corepack pnpm test:kernel-domfree` | Check the built kernel types in a project without DOM types |
-| `corepack pnpm exec vitest run packages/formula-editor packages/ckeditor5 packages/tiptap packages/tinymce --reporter=dot` | Run unit tests for the editor and three host packages |
-| `corepack pnpm test:browser` | Run the FormulaX editor and three host demo browser suites |
+| [`@formulaxjs/formula-editor`](packages/formula-editor/README.md) | Core LaTeX parsing, layout, standalone editing, read-only rendering, and host utilities. |
+| [`@formulaxjs/formula-fonts`](packages/formula-fonts/README.md) | Optional precomputed KaTeX font metrics, WOFF2 files, and a browser loader. |
+| [`@formulaxjs/ckeditor5`](packages/ckeditor5/README.md) | CKEditor 5 formulas and references. |
+| [`@formulaxjs/tiptap`](packages/tiptap/README.md) | Tiptap formulas and references. |
+| [`@formulaxjs/tinymce`](packages/tinymce/README.md) | TinyMCE formulas and references in iframe or inline editors. |
+| [`@formulaxjs/ai-tools`](packages/ai-tools/README.md) | Node 22 CLI, stdio MCP server, and TypeScript calls for validation, SVG previews, and numbering analysis. |
 
-Install Chromium with `corepack pnpm exec playwright install chromium` before running the browser suites.
+The [formula-editor entry point table](packages/formula-editor/README.md#entry-points) separates browser operations from the DOM-free parser, layout, numbering core, and static SVG output.
 
-## Acknowledgements
+## Integrate FormulaX
 
-Earlier versions of FormulaX used code and assets adapted from Baidu FEX Team's [KityFormula](https://github.com/BaiduFE/kityformula) / kf-editor ecosystem. The original copyright and license notices apply to that material.
+- Use the [custom host guide](docs/guides/custom-host-integration.md) for Slate, Lexical, Quill, or another editor.
+- Follow the [Agent Skill](skills/formulax/SKILL.md) for automated integration and tool calls.
+- Persist LaTeX as the formula content. Host records can carry formula IDs, display mode, numbering flags, and reference targets. The SVG is generated on demand. [Storage decision](docs/adr/0002-latex-only-formula-storage.md)
+
+FormulaX source uses the [MIT license](LICENSE). The bundled KaTeX fonts use [SIL Open Font License 1.1](packages/formula-fonts/fonts/OFL.txt); see the [font notices](packages/formula-fonts/fonts/NOTICE.txt).
