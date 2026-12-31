@@ -178,14 +178,17 @@ const protectedDomain = (to) => to === browser || to === resolve(editor, 'readon
 ].some((dir) => isUnder(to, resolve(editor, dir))) || dirs.slice(1).some((dir) => isUnder(to, dir));
 for (const entry of [core, layout, numbered]) verifyReach(complete, entry, protectedDomain);
 verifyReach(runtime, browser, (to) => isUnder(to, resolve(editor, 'toolbar')));
-for (const [folder, entry] of [
+for (const [folder, entry, facade] of [
   ['kernel/latex/parse', 'kernel/latex/parse.ts'], ['kernel/latex/gullet', 'kernel/latex/gullet.ts'],
-  ['kernel/commands', 'kernel/commands.ts'], ['layout/layout', 'layout/layout.ts'],
+  ['kernel/commands', 'kernel/commands.ts'], ['layout', 'layout/layout.ts', 'layout/index.ts'],
   ['browser', 'browser.ts'], ['toolbar/render', 'toolbar/renderer.ts'],
 ]) {
-  for (const from of files) {
-    if (isUnder(from, resolve(editor, folder))) verifyReach(complete, from, (to) => to === resolve(editor, entry));
-  }
+  const directory = resolve(editor, folder);
+  const entryPath = resolve(editor, entry);
+  const facadePath = facade ? resolve(editor, facade) : undefined;
+  const members = [...files].filter((from) => isUnder(from, directory) && from !== entryPath && from !== facadePath);
+  assert.ok(members.length > 0, 'Missing modules for ' + folder);
+  for (const from of members) verifyReach(complete, from, (to) => to === entryPath);
 }
 const count = (graph) => [...graph.values()].reduce((total, edges) => total + edges.length, 0);
 console.log('Module graph: ' + files.size + ' modules, ' + count(runtime) + ' runtime and ' + count(onlyTypes)
