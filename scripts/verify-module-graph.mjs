@@ -4,7 +4,7 @@ import { relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 
 const root = process.cwd();
-const packages = ['formula-editor', 'ckeditor5', 'tiptap', 'tinymce'];
+const packages = ['formula-editor', 'ckeditor5', 'tiptap', 'tinymce', 'formula-fonts', 'ai-tools'];
 const dirs = packages.map((pkg) => resolve('packages', pkg, 'src'));
 const editor = dirs[0];
 const numbered = resolve(editor, 'numbering', 'core.ts');
@@ -12,9 +12,10 @@ const numbered = resolve(editor, 'numbering', 'core.ts');
 const subpaths = new Map([
   ['browser', 'browser.ts'], ['layout', 'layout/index.ts'], ['readonly', 'readonly.ts'],
   ['toolbar', 'toolbar/index.ts'], ['host', 'host/index.ts'], ['numbering', 'numbering/index.ts'],
-  ['numbering/core', 'numbering/core.ts'],
+  ['numbering/core', 'numbering/core.ts'], ['svg', 'svg/index.ts'],
 ]);
 const aliases = new Map(packages.map((pkg, index) => ['@formulaxjs/' + pkg, resolve(dirs[index], 'index.ts')]));
+aliases.set('@formulaxjs/formula-fonts/browser', resolve('packages', 'formula-fonts', 'src', 'browser.ts'));
 for (const [entry, file] of subpaths) aliases.set('@formulaxjs/formula-editor/' + entry, resolve(editor, file));
 
 function collectFiles(dir) {
@@ -141,7 +142,7 @@ function verifyReach(graph, entry, forbidden) {
 
 checkControls();
 const files = new Set(dirs.flatMap(collectFiles));
-const resolver = { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler };
+const resolver = { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, resolveJsonModule: true };
 const cache = ts.createModuleResolutionCache(root, (file) => file, resolver);
 const runtime = new Map();
 const complete = new Map();
@@ -157,6 +158,8 @@ for (const from of files) {
     const resolved = aliases.get(specifier) ?? ts.resolveModuleName(specifier, from, resolver, ts.sys, cache)
       .resolvedModule?.resolvedFileName;
     const to = resolved && resolve(resolved);
+    // Source JSON assets have no outgoing module edges.
+    if (to?.endsWith('.json') && isUnder(to, resolve('packages'))) continue;
     assert.ok(to && files.has(to), 'Unresolved internal edge ' + label(from) + ':' + line + ' ' + specifier);
     full.add(to);
     (onlyType ? types : js).add(to);
@@ -177,6 +180,20 @@ const protectedDomain = (to) => to === browser || to === resolve(editor, 'readon
   'browser', 'host', 'toolbar', 'view', 'metrics',
 ].some((dir) => isUnder(to, resolve(editor, dir))) || dirs.slice(1).some((dir) => isUnder(to, dir));
 for (const entry of [core, layout, numbered]) verifyReach(complete, entry, protectedDomain);
+const fonts = resolve('packages', 'formula-fonts', 'src');
+const svg = resolve(editor, 'svg', 'index.ts');
+const editorUi = (to) => to === browser || to === resolve(editor, 'readonly.ts')
+  || ['browser', 'host', 'toolbar', 'metrics'].some((dir) => isUnder(to, resolve(editor, dir)))
+  || ['draw.ts', 'ink-bounds.ts', 'svg.ts'].some((file) => to === resolve(editor, 'view', file))
+  || ['index.ts', 'coordinator.ts', 'refs.ts'].some((file) => to === resolve(editor, 'numbering', file));
+const adapters = ['ckeditor5', 'tiptap', 'tinymce'].map((pkg) => resolve('packages', pkg, 'src'));
+const headlessOnly = (to) => editorUi(to) || to === resolve(fonts, 'browser.ts')
+  || adapters.some((dir) => isUnder(to, dir));
+verifyReach(complete, svg, headlessOnly);
+for (const file of files) {
+  if (isUnder(file, resolve('packages', 'ai-tools', 'src'))) verifyReach(complete, file, headlessOnly);
+}
+
 verifyReach(runtime, browser, (to) => isUnder(to, resolve(editor, 'toolbar')));
 for (const [folder, entry, facade] of [
   ['kernel/latex/parse', 'kernel/latex/parse.ts'], ['kernel/latex/gullet', 'kernel/latex/gullet.ts'],

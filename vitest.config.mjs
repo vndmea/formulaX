@@ -13,6 +13,7 @@ export default defineConfig({
           include: [
             'packages/formula-editor/test/**/*.test.ts',
             'packages/formula-fonts/test/**/*.test.ts',
+            'packages/ai-tools/test/**/*.test.ts',
           ],
           exclude: ['packages/formula-editor/test/**/*.dom.test.ts'],
           environment: 'node',

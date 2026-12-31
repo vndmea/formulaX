@@ -101,7 +101,7 @@ jobs:
         run: corepack pnpm build:packages
 
       - name: Vitest
-        run: corepack pnpm exec vitest run packages/formula-editor packages/ckeditor5 packages/tiptap packages/tinymce --reporter=dot
+        run: corepack pnpm exec vitest run packages/formula-editor packages/ckeditor5 packages/tiptap packages/tinymce packages/ai-tools --reporter=dot
 
   package-build:
     name: Package build
@@ -137,6 +137,8 @@ jobs:
           node scripts/verify-t9-isolation.mjs
           node scripts/verify-t12-host-entries.mjs
           node scripts/verify-module-graph.mjs
+          node scripts/verify-t14-headless.mjs
+          node scripts/verify-t14-docs.mjs
           node scripts/verify-t13-names.mjs
           node scripts/verify-publish-types.mjs
           node scripts/verify-publish-unpkg.mjs
@@ -210,6 +212,19 @@ jobs:
         id: playwright-playground
         if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
         run: corepack pnpm exec playwright test --config apps/playground/test/playwright.config.ts --trace retain-on-failure --reporter list,html
+
+      - name: Verify standalone SVG in offline Chromium
+        if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
+        run: node scripts/verify-t14-svg-browser.mjs
+
+      - name: Verify the built Pages hub and host round trips
+        if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
+        env:
+          PAGES_REPO: formulaX-review
+        run: |
+          corepack pnpm build:pages
+          node scripts/verify-t12-pages.mjs
+          T13_CHECK_EXTENSIONS=1 node scripts/verify-t12-pages.mjs
 
       - name: Upload Playwright Playground artifacts
         if: ${{ !cancelled() && steps.playwright-playground.outcome == 'failure' }}

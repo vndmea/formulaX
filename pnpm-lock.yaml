@@ -123,6 +123,15 @@ importers:
         specifier: workspace:*
         version: link:../../packages/formula-fonts
 
+  packages/ai-tools:
+    dependencies:
+      '@formulaxjs/formula-editor':
+        specifier: workspace:*
+        version: link:../formula-editor
+      '@formulaxjs/formula-fonts':
+        specifier: workspace:*
+        version: link:../formula-fonts
+
   packages/ckeditor5:
     dependencies:
       '@formulaxjs/formula-editor':

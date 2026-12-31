@@ -1,0 +1,44 @@
+{
+  "name": "@formulaxjs/ai-tools",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "DOM-free FormulaX tooling for Node, CLI and local MCP clients.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vndmea/formulaX.git",
+    "directory": "packages/ai-tools"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "bin": {
+    "formulax-ai": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup --config ./tsup.config.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@formulaxjs/formula-editor": "workspace:*",
+    "@formulaxjs/formula-fonts": "workspace:*"
+  }
+}
