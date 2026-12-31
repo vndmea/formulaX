@@ -27,6 +27,9 @@ test('T11 CKEditor updates numbering and references through resizing, toggling, 
   await expect(label).toHaveText('(1)');
   await expect(ref).toHaveText('(1)');
   await expect(formula.locator('[data-fx-role="numbering-leader"]')).toHaveAttribute('stroke-linecap', 'round');
+  const overlayPaint = formula.locator('.formula-readonly__numbering [data-fx-formula-paint]');
+  await expect(overlayPaint).toBeAttached();
+  await expect(overlayPaint).toHaveCSS('opacity', '1');
   const wide = await body.evaluate((element) => element.getBoundingClientRect().height);
   await field.evaluate((editor) => { editor.style.inlineSize = '285px'; });
   await expect.poll(() => body.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(wide + 8);

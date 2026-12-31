@@ -137,13 +137,11 @@ export function createFontController(
   function reveal(svg: SVGSVGElement) {
     if (!reserve) return;
     const content = svg.querySelector('[data-fx-formula-paint]');
-    if (!shown) {
-      const settled = [...loads.keys()].every((id) => published.has(id));
-      if (!settled) content?.setAttribute('opacity', '0');
-      else {
-        content?.removeAttribute('opacity');
-        shown = Boolean(content?.querySelector('text, path'));
-      }
+    if (!shown && [...loads.keys()].some((id) => !published.has(id))) {
+      content?.setAttribute('opacity', '0');
+    } else {
+      content?.removeAttribute('opacity');
+      shown ||= Boolean(content?.querySelector('text, path'));
     }
     svg.querySelectorAll('[data-fx-font-face]').forEach((text) => {
       const id = text.getAttribute('data-fx-font-face');
