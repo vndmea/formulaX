@@ -214,6 +214,15 @@ test('T12-07 numbered dialog, reference picker, undo and back to focus', async (
   await expect(references(page)).toHaveAttribute('role', 'link');
 
   await page.locator('.tiptap').focus();
+  expect(await page.evaluate(() => window.__fxTiptapTestApi.selectFormula('observations'))).toBe(true);
+  await page.keyboard.press('Backspace');
+  await expect(existing).toHaveCount(0);
+  await expect(references(page)).toHaveText('[??]');
+  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  await expect(existing).toHaveAttribute('data-fx-id', 'observations');
+  await expect(references(page)).toHaveText('4');
+
+  await page.locator('.tiptap').focus();
   await page.keyboard.press('Control+End');
   const trigger = page.getByRole('button', { name: '插入公式引用', exact: true });
   await trigger.click();

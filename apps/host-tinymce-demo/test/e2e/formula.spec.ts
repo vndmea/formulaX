@@ -66,6 +66,19 @@ test('T12-03 and T12-07 Classic and inline own their dialogs, data and numbering
   await expect(editor.locator(referenceView)).toHaveText('[??]');
   await history(page, 'Undo');
 
+  await page.evaluate(() => {
+    const classicEditor = window.__fxTinyMceTestApi!.editor()!;
+    const formula = classicEditor.getBody().querySelector('[data-fx-id="long-example"]')!;
+    classicEditor.focus();
+    classicEditor.selection.select(formula);
+    classicEditor.execCommand('Delete');
+  });
+  await expect(long).toHaveCount(0);
+  await expect(editor.locator(referenceView)).toHaveText('[??]');
+  await history(page, 'Undo');
+  await expect(long).toHaveAttribute('data-fx-id', 'long-example');
+  await expect(editor.locator(referenceView)).toHaveText('[formula 3]');
+
   await editor.locator('p').last().click();
   await page.keyboard.press('End');
   await page.locator('#classic-panel').getByRole('button', { name: 'Insert formula reference', exact: true }).click();

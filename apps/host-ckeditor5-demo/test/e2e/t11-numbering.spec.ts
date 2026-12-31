@@ -57,6 +57,20 @@ test('T11 CKEditor updates numbering and references through resizing, toggling, 
   expect(html).toContain('data-fx-id="eq-one"');
   expect(html).toContain('data-fx-target="eq-one">(1)</span>');
   expect(html).not.toContain('<svg');
+
+  await page.evaluate((html) => window.__fxHostTestApi.setData('a', html), imported.replace(latex, 'x'));
+  await formula.locator('.fx-formula__content').click();
+  const surface = dialog(page).locator('.formula-editor__surface');
+  await surface.click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Backspace');
+  await expect(surface.locator('svg text').filter({ hasText: 'x' })).toHaveCount(0);
+  await confirmModal(page);
+  await expect(formula).toHaveCount(0);
+  await expect(ref).toHaveText('[??]');
+  await field.locator('.ck-editor__editable').press('Control+z');
+  await expect(formula).toHaveAttribute('data-fx-id', 'eq-one');
+  await expect(ref).toHaveText('(1)');
 });
 
 test('T11 reference picker previews a numbered block and inserts its stable target with Enter', async ({ page }) => {

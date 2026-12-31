@@ -73,7 +73,7 @@ try {
       module,
       moduleResolution: resolver,
       // CKEditor's transitive vanilla-colorful declarations omit NodeNext extensions.
-      skipLibCheck: true,
+      skipLibCheck: resolver === ts.ModuleResolutionKind.NodeNext,
       types: [],
       lib: ['lib.es2022.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'],
     });
@@ -89,8 +89,10 @@ try {
     const { window } = new JSDOM('<!doctype html>', { url: 'https://example.test/' });
     globalThis.window = window;
     globalThis.document = window.document;
-    for (const name of ['CustomEvent', 'customElements', 'DocumentFragment', 'Element', 'HTMLElement', 'MutationObserver', 'Node', 'ShadowRoot']) {
-      globalThis[name] = window[name];
+    for (const name of Object.getOwnPropertyNames(window)) {
+      if (!(name in globalThis)) {
+        Object.defineProperty(globalThis, name, Object.getOwnPropertyDescriptor(window, name));
+      }
     }
     const require = createRequire(import.meta.url);
     const entries = {
@@ -105,6 +107,11 @@ try {
       const kind = path.endsWith('/tiptap') ? 'object' : 'function';
       assert.equal(typeof esm[name], kind, path + ' ESM');
       assert.equal(typeof cjs[name], kind, path + ' CommonJS');
+      if (path.endsWith('/ckeditor5')) {
+        const { Plugin } = await import('ckeditor5');
+        assert.equal(Object.getPrototypeOf(esm[name]), Plugin, path + ' ESM peer identity');
+        assert.equal(Object.getPrototypeOf(cjs[name]), Plugin, path + ' CommonJS peer identity');
+      }
     }
     window.close();
     console.log('[pass] ESM and CommonJS imports expose the expected host and adapter APIs.');
