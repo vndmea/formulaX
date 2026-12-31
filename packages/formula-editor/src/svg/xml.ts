@@ -1,3 +1,5 @@
+import { escapeXml, utf8Length } from '../xml/encoding';
+
 type SvgTag = 'svg' | 'title' | 'g' | 'text' | 'tspan' | 'path' | 'line' | 'rect' | 'circle' | 'style';
 
 type SvgAttribute =
@@ -20,34 +22,9 @@ export class SvgOutputLimitError extends RangeError {
   }
 }
 
-const xmlCharacters: Readonly<Record<string, string>> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&apos;',
-  '\t': '&#9;',
-  '\n': '&#10;',
-  '\r': '&#13;',
-};
-
-function escapeXml(value: string, attribute = false): string {
-  const valid = value.replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '\uFFFD');
-  return valid.replace(attribute ? /[&<>"'\t\n\r]/gu : /[&<>\r]/gu, character => xmlCharacters[character]);
-}
-
 export function finite(value: number): number {
   if (!Number.isFinite(value)) throw new RangeError('SVG geometry must be finite.');
   return value === 0 ? 0 : value;
-}
-
-function utf8Length(text: string): number {
-  let size = 0;
-  for (const character of text) {
-    const code = character.codePointAt(0)!;
-    size += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
-  }
-  return size;
 }
 
 export class SvgWriter {

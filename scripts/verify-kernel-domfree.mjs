@@ -29,11 +29,11 @@ const domfreeDir = path.join(repoRoot, 'scripts', 'domfree');
 const distDir = path.join(repoRoot, 'packages', 'formula-editor', 'dist');
 const tscBin = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
 
-// glm 钉死的判据：readonly 用 {Document, SVGElement, Element} 是 dist 实际出现
-// {Document, SVGElement} 的可接受超集（Element 不实际出现，仅防未来扩面误判）。
+// Only names required by this entry and its actual public declarations may pass the control.
+// HTMLSpanElement is the optional accessible sibling returned by synchronous readonly rendering.
 const ENTRY_DOM_NAMES = {
   browser: new Set(['HTMLElement', 'AbortSignal', 'Document']),
-  readonly: new Set(['Document', 'SVGElement', 'Element', 'HTMLElement']),
+  readonly: new Set(['Document', 'SVGElement', 'Element', 'HTMLElement', 'HTMLSpanElement']),
 };
 const ENTRY_DTS = {
   browser: path.join('packages', 'formula-editor', 'dist', 'browser.d.ts'),

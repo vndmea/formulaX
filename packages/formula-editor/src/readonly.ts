@@ -14,6 +14,7 @@ import { createFontController, type BrowserFontOptions } from './metrics/font-co
 import type { FormulaDisplay } from './numbering/core';
 import { applyFormulaSvgSize, createFormulaSvgRoot, drawFormulaContent } from './view/draw';
 import { readonlyViewBounds } from './view/ink-bounds';
+import { createMathMLTrack, syncMathMLNumbering } from './view/mathml';
 
 export type { BrowserFontOptions, FontLease, FontLoader } from './metrics/font-controller';
 
@@ -23,6 +24,8 @@ export interface RenderOptions extends FormulaNumberingPlacement, FormulaLayoutW
   fontSize?: number;
   maxWidth?: number;
   displayMode?: boolean;
+  /** Return a visually hidden MathML sibling for the caller to append with the SVG. */
+  mathml?: boolean;
   fontProvider?: FontProvider;
   readyFaceIds?: ReadonlySet<string>;
 }
@@ -30,7 +33,9 @@ export interface RenderOptions extends FormulaNumberingPlacement, FormulaLayoutW
 export type SyncFontRenderOptions = RenderOptions;
 
 type Diagnostics = { ok: false; diagnostics: FormulaDiagnostic[] };
-export type RenderResult = { ok: true; element: SVGElement } | Diagnostics;
+export type RenderResult =
+  | { ok: true; element: SVGElement; mathmlElement?: HTMLSpanElement }
+  | Diagnostics;
 
 export interface MountReadonlyOptions extends Omit<RenderOptions,
   'document' | 'metrics' | 'fontProvider' | 'readyFaceIds'> {
@@ -43,6 +48,8 @@ export interface MountReadonlyOptions extends Omit<RenderOptions,
 }
 
 export interface ReadonlyUpdateOptions extends FormulaNumberingPlacement, FormulaLayoutWrapOptions {
+  /** Omit to keep the current accessibility mode. */
+  readonly mathml?: boolean;
   readonly maxWidth?: number;
   readonly display?: FormulaDisplay;
   readonly observeWidth?: boolean;
@@ -94,6 +101,15 @@ export function render(latex: string, options: RenderOptions): RenderResult {
   styleReadonly(svg);
   if (fontProvider) svg.setAttribute('aria-label', latex);
   svg.appendChild(drawFormulaContent(document, layout, fontSize).content);
+  if (options.mathml === true) {
+    const mathmlElement = createMathMLTrack(document, parsed.doc, options.displayMode === false ? 'inline' : 'block');
+    if (mathmlElement) {
+      syncMathMLNumbering(mathmlElement, svg);
+      svg.setAttribute('aria-hidden', 'true');
+      return { ok: true, element: svg, mathmlElement };
+    }
+    svg.setAttribute('aria-label', latex);
+  }
   return { ok: true, element: svg };
 }
 
@@ -132,6 +148,11 @@ export function mountReadonly(latex: string, options: MountReadonlyOptions): Mou
   let animationFrame: number | undefined;
   let fontRelayout = false;
   let wrapper: HTMLSpanElement | undefined;
+  let wrapperUsedByLayout = false;
+  let mathml = options.mathml === true;
+  let mathTrack: HTMLSpanElement | undefined;
+  let mathDoc: FormulaDoc | undefined;
+  let mathDisplay: FormulaDisplay | undefined;
   let overlay: SVGSVGElement | undefined;
   const svg = createFormulaSvgRoot(document, { left: 0, top: 0, right: 0, bottom: 0 });
   styleReadonly(svg);
@@ -168,7 +189,14 @@ export function mountReadonly(latex: string, options: MountReadonlyOptions): Mou
   function updateWrapper(width: number, placement: 'svg' | 'external'): void {
     const available = observedWidth ?? validWidth(settings.maxWidth);
     const controlled = settings.display !== undefined || measuresContainer(settings) || placement === 'external';
-    if (!controlled && !wrapper) return;
+    wrapperUsedByLayout ||= controlled;
+    if (!wrapperUsedByLayout && !mathTrack) {
+      if (wrapper) {
+        wrapper.replaceWith(svg);
+        wrapper = undefined;
+      }
+      return;
+    }
     const viewport = viewWrapper();
     const overflow = available !== undefined && width > available + 1;
     viewport.style.display = settings.display === 'block' ? 'block' : 'inline-block';
@@ -181,6 +209,26 @@ export function mountReadonly(latex: string, options: MountReadonlyOptions): Mou
       viewport.removeAttribute('tabindex');
       viewport.removeAttribute('role');
       viewport.removeAttribute('aria-label');
+    }
+  }
+
+  function syncMathML(): void {
+    if (!mathml && !mathDoc) return;
+    const display = settings.display ?? (displayMode === false ? 'inline' : 'block');
+    if (mathml && mathDoc === doc && mathDisplay === display) return;
+    mathTrack?.remove();
+    mathDoc = mathml ? doc : undefined;
+    mathDisplay = mathml ? display : undefined;
+    mathTrack = mathml ? createMathMLTrack(document, doc, display) : undefined;
+    if (mathTrack) {
+      viewWrapper().appendChild(mathTrack);
+      svg.setAttribute('aria-hidden', 'true');
+    } else {
+      svg.removeAttribute('aria-hidden');
+      if (!font) {
+        if (mathml) svg.setAttribute('aria-label', source);
+        else svg.removeAttribute('aria-label');
+      }
     }
   }
 
@@ -203,6 +251,7 @@ export function mountReadonly(latex: string, options: MountReadonlyOptions): Mou
     }
     svg.replaceChildren(content);
     const geometry = layout.numberingGeometry;
+    syncMathML();
     updateWrapper(bounds.right - bounds.left, geometry?.placement ?? 'svg');
     if (layout.externalDecoration) {
       overlay ??= createFormulaSvgRoot(document, bounds);
@@ -213,8 +262,13 @@ export function mountReadonly(latex: string, options: MountReadonlyOptions): Mou
       if (font) decoration.setAttribute('data-fx-formula-paint', '');
       overlay.replaceChildren(decoration);
       if (overlay.parentNode !== wrapper) viewWrapper().append(overlay);
+      if (mathTrack) overlay.setAttribute('aria-hidden', 'true');
+      else overlay.removeAttribute('aria-hidden');
     } else {
       overlay?.remove();
+    }
+    if (mathTrack) {
+      syncMathMLNumbering(mathTrack, svg, ...(layout.externalDecoration && overlay ? [overlay] : []));
     }
     if (fonts) {
       const faces = paintedFaceIds(layout.root);
@@ -298,6 +352,7 @@ export function mountReadonly(latex: string, options: MountReadonlyOptions): Mou
       if (nextOptions) {
         const wasMeasuring = measuresContainer(settings);
         settings = nextOptions;
+        mathml = nextOptions.mathml ?? mathml;
         if (wasMeasuring !== measuresContainer(settings)) {
           stopMeasuring();
           observedWidth = undefined;

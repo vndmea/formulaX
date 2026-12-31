@@ -2,8 +2,10 @@ import { readExpandedRow } from './parse/driver';
 import { ParseError } from './parse/cursor';
 import type { TextBoxScope, TextReadMode } from './parse/context';
 import type { FormulaDiagnostic, FormulaDoc, FormulaRow } from '../types';
-import { createNodeId } from '../ids';
+import { createNodeId, withIsolatedNodeIds } from '../ids';
+import { LatexBudget, LatexLimitError, maxFormulaNodes } from './budget';
 import { expandLatex } from './gullet';
+import { getChildRows } from '../nodes';
 
 export type ParseLatexResult =
   | { ok: true; doc: FormulaDoc }
@@ -28,8 +30,34 @@ export function parseLatex(source: string): ParseLatexResult {
   return parseSource(source);
 }
 
-function parseSource(source: string, textMode?: TextReadMode, allowPlus = false, boxScope?: TextBoxScope): ParseLatexResult {
-  const expansion = expandLatex(source ?? '');
+export function parseBoundedLatex(source: string): ParseLatexResult {
+  const budget = new LatexBudget();
+  try {
+    budget.checkSource(source);
+    return withIsolatedNodeIds(maxFormulaNodes, () => {
+      throw new LatexLimitError(0);
+    }, () => parseSource(source, undefined, false, undefined, budget));
+  } catch (error) {
+    if (!(error instanceof LatexLimitError)) throw error;
+    return {
+      ok: false,
+      diagnostics: [{ type: 'macro-expansion-limit', position: Math.min(source.length, error.position), message: error.message }],
+    };
+  }
+}
+
+function checkStructureDepth(row: FormulaRow, budget: LatexBudget, depth: number): void {
+  budget.assertDepth(depth, 0);
+  for (const node of row.children) {
+    budget.assertDepth(depth + 1, 0);
+    for (const child of getChildRows(node)) checkStructureDepth(child.row, budget, depth + 2);
+  }
+}
+
+function parseSource(
+  source: string, textMode?: TextReadMode, allowPlus = false, boxScope?: TextBoxScope, budget?: LatexBudget,
+): ParseLatexResult {
+  const expansion = expandLatex(source ?? '', budget);
   if (!expansion.ok) {
     return { ok: false, diagnostics: expansion.diagnostics };
   }
@@ -38,7 +66,8 @@ function parseSource(source: string, textMode?: TextReadMode, allowPlus = false,
   const stretchMap = expansion.stretchMap;
   const sourceEnd = (source ?? '').length;
   try {
-    const root = readExpandedRow(src, posMap, stretchMap, textMode, allowPlus, boxScope);
+    const root = readExpandedRow(src, posMap, stretchMap, textMode, allowPlus, boxScope, budget);
+    if (budget) checkStructureDepth(root, budget, 2);
     return { ok: true, doc: { type: 'doc', id: createNodeId('doc'), root } };
   } catch (error) {
     if (error instanceof ParseError) {

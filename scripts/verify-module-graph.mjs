@@ -12,7 +12,7 @@ const numbered = resolve(editor, 'numbering', 'core.ts');
 const subpaths = new Map([
   ['browser', 'browser.ts'], ['layout', 'layout/index.ts'], ['readonly', 'readonly.ts'],
   ['toolbar', 'toolbar/index.ts'], ['host', 'host/index.ts'], ['numbering', 'numbering/index.ts'],
-  ['numbering/core', 'numbering/core.ts'], ['svg', 'svg/index.ts'],
+  ['numbering/core', 'numbering/core.ts'], ['svg', 'svg/index.ts'], ['mathml', 'mathml/index.ts'],
 ]);
 const aliases = new Map(packages.map((pkg, index) => ['@formulaxjs/' + pkg, resolve(dirs[index], 'index.ts')]));
 aliases.set('@formulaxjs/formula-fonts/browser', resolve('packages', 'formula-fonts', 'src', 'browser.ts'));
@@ -190,6 +190,8 @@ const adapters = ['ckeditor5', 'tiptap', 'tinymce'].map((pkg) => resolve('packag
 const headlessOnly = (to) => editorUi(to) || to === resolve(fonts, 'browser.ts')
   || adapters.some((dir) => isUnder(to, dir));
 verifyReach(complete, svg, headlessOnly);
+verifyReach(complete, resolve(editor, 'mathml', 'index.ts'), (to) => headlessOnly(to)
+  || isUnder(to, resolve(editor, 'layout')) || isUnder(to, resolve(editor, 'svg')) || isUnder(to, fonts));
 for (const file of files) {
   if (isUnder(file, resolve('packages', 'ai-tools', 'src'))) verifyReach(complete, file, headlessOnly);
 }

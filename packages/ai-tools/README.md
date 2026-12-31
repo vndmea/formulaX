@@ -1,6 +1,6 @@
 # FormulaX AI tools
 
-`@formulaxjs/ai-tools` runs on Node.js 22 or newer. It validates FormulaX LaTeX, creates an SVG preview and analyzes formula numbering. These operations run locally without a browser or network access.
+`@formulaxjs/ai-tools` requires a maintained Node.js release satisfying `>=22.24.0 <23 || >=24.24.0 <25 || >=26.15.0`. [Security policy](../../SECURITY.md) It validates FormulaX LaTeX, creates an SVG preview and analyzes formula numbering. These operations run locally without a browser or network access.
 
 ## Use from the repository
 

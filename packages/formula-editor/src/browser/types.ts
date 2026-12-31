@@ -79,6 +79,10 @@ export interface FormulaEditorLayoutOptions extends FormulaNumberingPlacement, F
 
 export interface FormulaEditorOptions {
   el: HTMLElement;
+  /** Expose a parallel MathML accessibility tree. Defaults to false. */
+  mathml?: boolean;
+  /** Add Presentation MathML to a mathematical selection's copy and cut events. */
+  clipboardMathML?: boolean;
   layout?: FormulaEditorLayoutOptions;
   plugins?: (FormulaEditorPlugin | FormulaEditorMountPlugin)[];
   metrics?: FormulaMetrics;

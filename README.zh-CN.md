@@ -6,7 +6,7 @@ FormulaX 在浏览器中编辑 LaTeX 公式，可独立使用，也可接入 CKE
 
 ## 从源码启动
 
-请使用 Node.js 22 或更高版本，并通过 Corepack 使用仓库配置的 pnpm。
+请使用满足 `>=22.24.0 <23 || >=24.24.0 <25 || >=26.15.0` 的最新维护版 Node.js，并使用仓库指定的 pnpm。若 Node.js 未附带 Corepack，请先单独安装，再执行仓库命令。 [安全政策](SECURITY.md)
 
 ```sh
 corepack pnpm install --frozen-lockfile
@@ -25,9 +25,9 @@ corepack pnpm dev
 | [`@formulaxjs/ckeditor5`](packages/ckeditor5/README.md) | 在 CKEditor 5 中插入公式与引用。 |
 | [`@formulaxjs/tiptap`](packages/tiptap/README.md) | 在 Tiptap 中插入公式与引用。 |
 | [`@formulaxjs/tinymce`](packages/tinymce/README.md) | 在 TinyMCE 的 iframe 或行内编辑模式中插入公式与引用。 |
-| [`@formulaxjs/ai-tools`](packages/ai-tools/README.md) | 通过 Node 22 CLI、stdio MCP 或 TypeScript 校验 LaTeX、生成 SVG 预览和分析编号。 |
+| [`@formulaxjs/ai-tools`](packages/ai-tools/README.md) | 通过 Node.js CLI、stdio MCP 或 TypeScript 校验 LaTeX、生成 SVG 预览和分析编号。 |
 
-[公式编辑器入口表](packages/formula-editor/README.md#entry-points)列出浏览器入口，以及无需 DOM 的解析、排版、编号和静态 SVG 入口。
+[公式编辑器入口表](packages/formula-editor/README.md#entry-points)列出浏览器入口，以及无需 DOM 的解析、排版、编号、静态 SVG 和 [MathML 导入导出](packages/formula-editor/README.md#mathml-and-office-clipboard)入口。
 
 ## 接入
 

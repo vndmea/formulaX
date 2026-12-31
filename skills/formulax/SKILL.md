@@ -1,13 +1,13 @@
 ---
 name: formulax
-description: Integrate FormulaX LaTeX editing and rendering into browser hosts, persist formulas and references safely, or validate and preview formulas with the Node 22 CLI and MCP server.
+description: Integrate FormulaX LaTeX editing and rendering into browser hosts, persist formulas and references safely, or validate and preview formulas with the Node.js CLI and MCP server.
 ---
 
 # FormulaX integration
 
 1. Confirm which packages and entry points are available in the consuming project. Build this checkout with `corepack pnpm install --frozen-lockfile` and `corepack pnpm build:packages`. Use matching build artifacts when testing across projects.
 2. For browser editing, start with `createFormulaEditor` from `@formulaxjs/formula-editor/browser`. Use `createToolbar` from `/toolbar` for the default toolbar and `mountReadonly` from `/readonly` for rendered previews. Check `ok` before consuming results and call `destroy` from the host's unmount handler.
-3. For Node, use the package root to parse and serialize, `/layout` for geometry, `/numbering/core` for document numbering, and `/svg` or `@formulaxjs/ai-tools` for static SVG. These paths do not require browser globals. Browser font loading belongs to `@formulaxjs/formula-fonts/browser`.
+3. For Node, use the package root to parse and serialize, `/layout` for geometry, `/numbering/core` for document numbering, and `/svg` or `@formulaxjs/ai-tools` for static SVG. These paths do not require browser globals. Use `/mathml` for bounded Presentation MathML export and MathML or OMML import. Optional `mathml: true` renders an assistive MathML tree, and `clipboardMathML: true` adds a rich copy format in the editor. Persist LaTeX and review [the security policy](../../SECURITY.md) for Node and XML limits. Browser font loading belongs to `@formulaxjs/formula-fonts/browser`.
 
 ## Choose a host
 

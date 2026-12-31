@@ -25,6 +25,16 @@ function builtinOutputToken(t: GulletToken, position: number, ctx: ExpandContext
 function emitExpandedToken(
   t: GulletToken, guardPos: number, ctx: ExpandContext, sourceAnchor = t.pos, fromBuiltin = false,
 ): void {
+  if (ctx.budget) {
+    ctx.budget.withinDepth(guardPos, () => emitExpandedTokenBody(t, guardPos, ctx, sourceAnchor, fromBuiltin));
+  } else {
+    emitExpandedTokenBody(t, guardPos, ctx, sourceAnchor, fromBuiltin);
+  }
+}
+
+function emitExpandedTokenBody(
+  t: GulletToken, guardPos: number, ctx: ExpandContext, sourceAnchor: number, fromBuiltin: boolean,
+): void {
   const builtinOutput = fromBuiltin || ctx.builtinOutput.has(t);
   if (t.kind === 'command') {
     const nested = ctx.ns.get(commandName(t));
@@ -115,7 +125,17 @@ export function expandBuiltinWithArgs(
 export function expandBodyTokens(
   tokens: GulletToken[], guardPos: number, ctx: ExpandContext, fromBuiltin = false,
 ): GulletToken[] {
+  return ctx.budget
+    ? ctx.budget.withinDepth(guardPos, () => expandBody(tokens, guardPos, ctx, fromBuiltin))
+    : expandBody(tokens, guardPos, ctx, fromBuiltin);
+}
+
+function expandBody(tokens: GulletToken[], guardPos: number, ctx: ExpandContext, fromBuiltin: boolean): GulletToken[] {
   const out: GulletToken[] = [];
+  const append = (token: GulletToken) => {
+    ctx.budget?.append(token.raw, guardPos);
+    out.push(token);
+  };
   for (let i = 0; i < tokens.length; i += 1) {
     const t = tokens[i];
     if (t.kind === 'command' && commandName(t) === 'noexpand') {
@@ -128,7 +148,7 @@ export function expandBodyTokens(
       if (next === undefined) {
         throw new ExpandError('invalid-macro-definition', guardPos, 'expected a token after \\noexpand');
       }
-      out.push(fromBuiltin ? builtinOutputToken(next, next.pos, ctx) : next);
+      append(fromBuiltin ? builtinOutputToken(next, next.pos, ctx) : next);
       i = j;
       continue;
     }
@@ -141,12 +161,12 @@ export function expandBodyTokens(
           : d.tokens;
         const builtinOutput = !d.builtin && (fromBuiltin || ctx.builtinOutput.has(t));
         for (const e of expandBodyTokens(body, guardPos, ctx, builtinOutput)) {
-          out.push(e);
+          append(e);
         }
         continue;
       }
     }
-    out.push(fromBuiltin ? builtinOutputToken(t, t.pos, ctx) : t);
+    append(fromBuiltin ? builtinOutputToken(t, t.pos, ctx) : t);
   }
   return out;
 }

@@ -6,7 +6,7 @@ FormulaX edits LaTeX formulas in the browser. It supports standalone editing and
 
 ## Run from source
 
-Use Node.js 22 or later and the workspace's Corepack-managed pnpm.
+Use an up-to-date Node.js release that meets `>=22.24.0 <23 || >=24.24.0 <25 || >=26.15.0`. Install dependencies with the workspace's pinned pnpm version. On Node versions that do not bundle Corepack, install Corepack separately for the repository commands. [Security policy](SECURITY.md)
 
 ```sh
 corepack pnpm install --frozen-lockfile
@@ -25,9 +25,9 @@ Open the URL printed by Vite to try [Playground](apps/playground). The [CKEditor
 | [`@formulaxjs/ckeditor5`](packages/ckeditor5/README.md) | CKEditor 5 formulas and references. |
 | [`@formulaxjs/tiptap`](packages/tiptap/README.md) | Tiptap formulas and references. |
 | [`@formulaxjs/tinymce`](packages/tinymce/README.md) | TinyMCE formulas and references in iframe or inline editors. |
-| [`@formulaxjs/ai-tools`](packages/ai-tools/README.md) | Node 22 CLI, stdio MCP server, and TypeScript calls for validation, SVG previews, and numbering analysis. |
+| [`@formulaxjs/ai-tools`](packages/ai-tools/README.md) | Node.js CLI, stdio MCP server, and TypeScript calls for validation, SVG previews, and numbering analysis. |
 
-The [formula-editor entry point table](packages/formula-editor/README.md#entry-points) separates browser operations from the DOM-free parser, layout, numbering core, and static SVG output.
+The [formula-editor entry point table](packages/formula-editor/README.md#entry-points) separates browser operations from the DOM-free parser, layout, numbering core, static SVG output, and [MathML import and export](packages/formula-editor/README.md#mathml-and-office-clipboard).
 
 ## Integrate FormulaX
 

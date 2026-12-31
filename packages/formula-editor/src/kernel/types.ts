@@ -66,6 +66,8 @@ export interface FormulaScriptsNode {
   type: 'scripts';
   id: FormulaNodeId;
   base: FormulaRow;
+  /** A parsed empty group is a real prescript base, not an unfilled editor slot. */
+  explicitEmptyBase?: true;
   sub?: FormulaRow;
   sup?: FormulaRow;
 }

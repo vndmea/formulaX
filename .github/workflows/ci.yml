@@ -32,11 +32,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22.24.0'
           cache: pnpm
 
       - name: Install dependencies
-        run: corepack pnpm install --frozen-lockfile
+        run: |
+          node --version
+          corepack pnpm install --frozen-lockfile
 
       - name: Lint
         run: corepack pnpm lint
@@ -57,11 +59,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22.24.0'
           cache: pnpm
 
       - name: Install dependencies
-        run: corepack pnpm install --frozen-lockfile
+        run: |
+          node --version
+          corepack pnpm install --frozen-lockfile
 
       # Typecheck resolves the adapter package and its kernel subpath imports
       # (browser/readonly) in release form (dist, gitignored), so dist must
@@ -89,11 +93,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22.24.0'
           cache: pnpm
 
       - name: Install dependencies
-        run: corepack pnpm install --frozen-lockfile
+        run: |
+          node --version
+          corepack pnpm install --frozen-lockfile
 
       # Same dist-resolution requirement as typecheck: the adapter's vitest
       # suites import kernel subpath entries in release form.
@@ -119,11 +125,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22.24.0'
           cache: pnpm
 
       - name: Install dependencies
-        run: corepack pnpm install --frozen-lockfile
+        run: |
+          node --version
+          corepack pnpm install --frozen-lockfile
 
       - name: Build packages
         run: corepack pnpm build:packages
@@ -154,6 +162,35 @@ jobs:
           python packages/formula-fonts/tools/compile-metrics.py --manifest packages/formula-fonts/fonts/katex-source.json --out packages/formula-fonts/src/katex-metrics.json --check
           python -m unittest discover -s packages/formula-fonts/test -p test_compile_metrics.py
 
+  node-minimum:
+    name: Node.js minimum (${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['22.24.0', '24.24.0', '26.15.0']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: pnpm
+      - name: Install and build the Node toolchain
+        run: |
+          node --version
+          pnpm install --frozen-lockfile
+          pnpm -r --filter '@formulaxjs/ai-tools...' build
+      - name: Verify runtime and offline tools
+        env:
+          FORMULAX_EXPECTED_NODE: ${{ matrix.node-version }}
+        run: |
+          node scripts/verify-t15-node.mjs
+          node scripts/verify-t14-headless.mjs
+
   playwright-chromium:
     name: Playwright (Chromium)
     runs-on: ubuntu-24.04
@@ -170,11 +207,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22.24.0'
           cache: pnpm
 
       - name: Install dependencies
-        run: corepack pnpm install --frozen-lockfile
+        run: |
+          node --version
+          corepack pnpm install --frozen-lockfile
 
       - name: Install Chromium
         id: install-chromium

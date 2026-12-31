@@ -212,7 +212,7 @@ export function layoutScripts(
   fontSize: number,
 ): void {
   const base = slots[0];
-  if (node.base.children.length === 0 && isLiteralPrime(node.sup?.children[0])) {
+  if (node.base.children.length === 0 && (node.explicitEmptyBase || isLiteralPrime(node.sup?.children[0]))) {
     base.width = 0;
     base.children = [];
   }

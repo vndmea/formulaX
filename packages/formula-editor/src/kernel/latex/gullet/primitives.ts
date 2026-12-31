@@ -117,6 +117,9 @@ export function handleExpandafter(tokens: GulletToken[], i: number, ctx: ExpandC
     throw new ExpandError('invalid-macro-definition', ctx.end, 'expected two tokens after \\expandafter');
   }
   const expanded = singleTokenExpansion(second, ctx);
+  if (ctx.budget) {
+    for (const token of expanded ?? [second]) ctx.budget.append(token.raw, second.pos);
+  }
   const injected = expanded === null ? [first, second] : [first, ...expanded];
   tokens.splice(i, k - i + 1, ...injected);
   return i;
@@ -196,6 +199,9 @@ export function handleMathchoice(tokens: GulletToken[], i: number, ctx: ExpandCo
   guardExpansion(tokens[i].pos, ctx);
   const scopeStart: GulletToken = { kind: 'groupStart', raw: '', pos: openPos };
   const scopeEnd: GulletToken = { kind: 'groupEnd', raw: '', pos: closePos };
+  if (ctx.budget) {
+    for (const token of groups[0]) ctx.budget.append(token.raw, openPos);
+  }
   tokens.splice(i, j - i, scopeStart, ...groups[0], scopeEnd);
   return i;
 }

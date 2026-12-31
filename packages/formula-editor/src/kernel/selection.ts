@@ -66,9 +66,10 @@ export function collectRequiredEmptyRows(doc: FormulaDoc): FormulaRow[] {
 
     // An explicitly braced group may be empty. Required arguments of commands still need content.
     const emptyAccent = node?.type === 'accent' && getTextAccent(node.command);
-    const emptyPrimeBase = node?.type === 'scripts' && node.base === row && isLiteralPrime(node.sup?.children[0]);
+    const explicitScriptBase = node?.type === 'scripts' && node.base === row
+      && (node.explicitEmptyBase || isLiteralPrime(node.sup?.children[0]));
     if (slotRequired(role) && row.children.length === 0
-      && node?.type !== 'group' && node?.type !== 'box' && !emptyAccent && !emptyPrimeBase) {
+      && node?.type !== 'group' && node?.type !== 'box' && !emptyAccent && !explicitScriptBase) {
       slots.push(row);
     }
   }

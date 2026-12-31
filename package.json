@@ -4,6 +4,9 @@
   "private": true,
   "description": "A LaTeX formula editor workspace with standalone editing and integrations for CKEditor 5, Tiptap, and TinyMCE.",
   "packageManager": "pnpm@9.12.3",
+  "engines": {
+    "node": ">=22.24.0 <23 || >=24.24.0 <25 || >=26.15.0"
+  },
   "keywords": [
     "formula",
     "math",

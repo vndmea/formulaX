@@ -15,6 +15,7 @@ const entries = {
   '@formulaxjs/formula-editor/layout': ['formula-editor', './layout'],
   '@formulaxjs/formula-editor/numbering/core': ['formula-editor', './numbering/core'],
   '@formulaxjs/formula-editor/svg': ['formula-editor', './svg'],
+  '@formulaxjs/formula-editor/mathml': ['formula-editor', './mathml'],
   '@formulaxjs/formula-fonts': ['formula-fonts', '.'],
   '@formulaxjs/ai-tools': ['ai-tools', '.'],
 };
@@ -34,6 +35,7 @@ const sourceText = [
   "import { parseLatex } from '@formulaxjs/formula-editor';",
   "import { layoutFormula } from '@formulaxjs/formula-editor/layout';",
   "import { renderSvg } from '@formulaxjs/formula-editor/svg';",
+  "import { toMathML, importMathMarkup } from '@formulaxjs/formula-editor/mathml';",
   "import { computeFormulaNumbering } from '@formulaxjs/formula-editor/numbering/core';",
   "import { createKaTeXFontPack } from '@formulaxjs/formula-fonts';",
   "import { analyzeNumbering, renderFormulaSvg, validateLatex } from '@formulaxjs/ai-tools';",
@@ -42,6 +44,8 @@ const sourceText = [
   "if (parsed.ok) {",
   "  layoutFormula(parsed.doc, { fontProvider });",
   "  renderSvg(parsed.doc, { fontProvider });",
+  "  const output = toMathML(parsed.doc);",
+  "  if (output.ok) importMathMarkup(output.mathml);",
   "}",
   "computeFormulaNumbering([]);",
   "validateLatex({latex: 'x'});",
@@ -73,6 +77,18 @@ for (const condition of ['import', 'require']) {
   console.log('[pass] Pure entry declarations ' + condition + ' with strict ES2022 and no DOM lib');
 }
 
+const editorDir = resolve('packages', 'formula-editor');
+const editorFiles = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--offline'], {
+  cwd: editorDir,
+  encoding: 'utf8',
+  shell: process.platform === 'win32',
+}))[0].files;
+for (const condition of ['import', 'require']) {
+  for (const field of ['types', 'default']) {
+    const target = getExport('@formulaxjs/formula-editor/mathml', condition, field);
+    assert.ok(editorFiles.some(({ path }) => resolve(editorDir, path) === target), 'Pack must contain ' + target);
+  }
+}
 const aiDir = resolve('packages', 'ai-tools');
 const manifest = JSON.parse(readFileSync(resolve(aiDir, 'package.json'), 'utf8'));
 assert.deepEqual(Object.keys(manifest.dependencies).sort(), ['@formulaxjs/formula-editor', '@formulaxjs/formula-fonts']);
@@ -100,14 +116,21 @@ for (const condition of ['import', 'require']) {
     const path = getExport(name, condition, 'default');
     return condition === 'import' ? import(pathToFileURL(path)) : require(path);
   };
-  const [{parseLatex}, {renderSvg}, api] = await Promise.all([
+  const [{parseLatex}, {renderSvg}, mathml, api] = await Promise.all([
     read('@formulaxjs/formula-editor'),
     read('@formulaxjs/formula-editor/svg'),
+    read('@formulaxjs/formula-editor/mathml'),
     read('@formulaxjs/ai-tools'),
   ]);
   const x = parseLatex('x');
   assert.equal(x.ok, true);
   assert.match(renderSvg(x.doc, {title: 'a < b'}).svg, /a &lt; b/u);
+  const exportResult = mathml.toMathML(x.doc);
+  assert.equal(exportResult.ok, true, JSON.stringify(exportResult));
+  assert.match(exportResult.mathml, /<annotation encoding="application\/x-tex">x<\/annotation>/u);
+  assert.deepEqual(mathml.fromMathML(exportResult.mathml), { ok: true, latex: 'x', source: 'annotation', diagnostics: [] });
+  assert.equal(mathml.fromMathML('<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>').latex, 'x');
+  assert.equal(mathml.fromOmml('<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:r><m:t>x</m:t></m:r></m:oMath>').latex, 'x');
   const valid = api.validateLatex({latex: 'x'});
   assert.equal(valid.ok, true);
   assert.equal(valid.normalizedLatex, 'x');
@@ -120,5 +143,5 @@ for (const condition of ['import', 'require']) {
   });
   assert.equal(numbered.ok, true);
   assert.deepEqual(numbered.references.map(({status}) => status), ['resolved', 'missing']);
-  console.log('[pass] Published ' + condition + ' tool and SVG entries run with DOM and network blocked');
+  console.log('[pass] Published ' + condition + ' tool, SVG and MathML entries run with DOM and network blocked');
 }

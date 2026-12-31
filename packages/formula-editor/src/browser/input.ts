@@ -1,6 +1,12 @@
 import { replaceSelection } from '../kernel/commands';
 import type { KernelSession } from '../kernel/session';
 import { getSelectionRange, textSelectionMode } from '../kernel/selection';
+import { MATHML_NS, type MathMLTree } from '../mathml/contracts';
+import { buildMathMLTree, toMathML } from '../mathml/export';
+import { importMathMarkup } from '../mathml/import';
+import { readFormula, type XmlElement } from '../mathml/reader/markup';
+import { MAX_ANNOTATION_BYTES } from '../mathml/presentation/bounds';
+import { utf8Length } from '../xml/encoding';
 
 interface InputBridge {
   readonly input: HTMLInputElement;
@@ -8,6 +14,7 @@ interface InputBridge {
   readonly session: KernelSession;
   readonly eventOptions: AddEventListenerOptions;
   readonly composition: { active: boolean };
+  readonly clipboardMathML: boolean;
   publishPluginState(): void;
   resumeFonts(): void;
   moveHorizontalOnScreen(right: boolean, extend: boolean): void;
@@ -15,7 +22,7 @@ interface InputBridge {
 }
 
 export function bindInput({
-  input, feedback, session, eventOptions, composition,
+  input, feedback, session, eventOptions, composition, clipboardMathML,
   publishPluginState, resumeFonts, moveHorizontalOnScreen, moveVerticalOnScreen,
 }: InputBridge): void {
   let completedComposition: string | undefined;
@@ -62,14 +69,62 @@ export function bindInput({
       return;
     }
     event.preventDefault();
-    const result = session.pasteLatex(event.clipboardData?.getData('text/plain') ?? '');
+    const plain = event.clipboardData?.getData('text/plain') ?? '';
+    const html = event.clipboardData?.getData('text/html') ?? '';
+    const rich = html ? importMathMarkup(html) : undefined;
+    const richCode = rich?.ok === false ? rich.diagnostics[0]?.code : undefined;
+    const canMatchPlain = rich?.source === 'mathml' || richCode === 'UNSUPPORTED_STRUCTURE' || richCode === 'INVALID_LATEX';
+    // An independently regenerated presentation can prove the paired source even when
+    // the importer cannot reconstruct a visual style. Safety restrictions still apply.
+    if (canMatchPlain && pairedPresentation(html, plain)) {
+      pasteMarkup(plain);
+      return;
+    }
+    if (rich?.ok) {
+      pasteMarkup(rich.latex);
+      return;
+    }
+    if (plain.trimStart().startsWith('<')) {
+      const xml = importMathMarkup(plain);
+      if (xml.ok) {
+        pasteMarkup(xml.latex);
+        return;
+      }
+      if (xml.diagnostics[0]?.code !== 'NO_FORMULA') {
+        feedback.textContent = 'Cannot paste formula markup. ' + (xml.diagnostics[0]?.message ?? '');
+        return;
+      }
+    }
+    if (rich && richCode !== 'NO_FORMULA') {
+      if (!plain.trim()) {
+        feedback.textContent = 'Cannot paste formula markup. ' + (rich.diagnostics[0]?.message ?? '');
+        return;
+      }
+      if (plain.length > MAX_ANNOTATION_BYTES || utf8Length(plain) > MAX_ANNOTATION_BYTES) {
+        feedback.textContent = 'Cannot paste formula markup. The LaTeX fallback exceeds its byte limit.';
+        return;
+      }
+    }
+    pasteLatex(plain);
+  }, eventOptions);
+
+  function pasteMarkup(source: string): void {
+    if (textSelectionMode(session.getDoc(), session.getSelection()) !== undefined) {
+      feedback.textContent = 'Paste this formula in a mathematical slot.';
+      return;
+    }
+    pasteLatex(source);
+  }
+
+  function pasteLatex(source: string): void {
+    const result = session.pasteLatex(source);
     if (result.ok) {
       feedback.textContent = '';
     } else {
       const diagnostic = result.diagnostics[0];
       feedback.textContent = 'Cannot paste formula at character ' + (diagnostic.position + 1) + '. ' + diagnostic.message + '.';
     }
-  }, eventOptions);
+  }
 
   function copyToClipboard(event: ClipboardEvent, cut: boolean): void {
     if (composition.active) {
@@ -101,6 +156,17 @@ export function bindInput({
     } catch {
       feedback.textContent = 'The clipboard is unavailable.';
       return;
+    }
+    if (clipboardMathML && result.latex.trim()
+      && textSelectionMode(session.getDoc(), session.getSelection()) === undefined) {
+      const markup = toMathML(result.latex, { annotation: false });
+      if (markup.ok) {
+        try {
+          event.clipboardData.setData('text/html', markup.mathml);
+        } catch {
+          // The already-written LaTeX still supports copying and cutting.
+        }
+      }
     }
     feedback.textContent = '';
     if (cut) {
@@ -204,6 +270,32 @@ export function bindInput({
       moveVerticalOnScreen(keyEvent.key === 'ArrowUp', keyEvent.shiftKey);
     }
   }, eventOptions);
+}
+
+function pairedPresentation(html: string, plain: string): boolean {
+  if (!plain.trim()) return false;
+  const canonical = buildMathMLTree(plain, { annotation: false });
+  if (!canonical.ok) return false;
+  try {
+    return samePresentation(readFormula(html, false), canonical.tree);
+  } catch {
+    return false;
+  }
+}
+
+function samePresentation(actual: XmlElement, expected: MathMLTree): boolean {
+  if (actual.namespace !== MATHML_NS || actual.name !== expected.tag) return false;
+  const attributes = Object.entries(expected.attrs ?? {}).filter(([name]) => name !== 'xmlns');
+  if (actual.attributes.length !== attributes.length || !attributes.every(([name, value]) =>
+    actual.attributes.some(attribute => !attribute.namespace && attribute.name === name && attribute.value === value))) {
+    return false;
+  }
+  const children = expected.children ?? [];
+  return children.length === actual.children.length && children.every((child, index) => {
+    const received = actual.children[index];
+    return typeof child === 'string' ? child === received
+      : typeof received !== 'string' && samePresentation(received, child);
+  });
 }
 
 function normalizeMathCharacter(char: string): string {

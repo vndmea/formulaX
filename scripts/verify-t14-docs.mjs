@@ -4,7 +4,7 @@ import { dirname, resolve, sep } from 'node:path';
 
 const root = process.cwd();
 const docs = [
-  'README.md', 'README.zh-CN.md',
+  'README.md', 'README.zh-CN.md', 'SECURITY.md',
   'packages/formula-editor/README.md', 'packages/formula-fonts/README.md',
   'packages/ckeditor5/README.md', 'packages/tiptap/README.md', 'packages/tinymce/README.md',
   'packages/ai-tools/README.md', 'docs/guides/custom-host-integration.md', 'skills/formulax/SKILL.md',

@@ -8,6 +8,7 @@ import { createFractionReaders } from './frac';
 import { createTextReaders, readTextRow } from './text';
 import { createAnnotationReaders } from './annotations';
 import type { FormulaRow } from '../../types';
+import type { LatexBudget } from '../budget';
 import type { ParseReaders, ParseState, TextBoxScope, TextReadMode } from './context';
 
 export function readExpandedRow(
@@ -17,6 +18,7 @@ export function readExpandedRow(
   textMode?: TextReadMode,
   allowPlus = false,
   boxScope?: TextBoxScope,
+  budget?: LatexBudget,
 ): FormulaRow {
   const state: ParseState = {
     src,
@@ -45,6 +47,10 @@ export function readExpandedRow(
     ...createTextReaders(state, readers),
     ...createAnnotationReaders(state, readers),
   };
+  if (budget) {
+    const parseAtom = operations.parseAtom;
+    operations.parseAtom = (...args) => budget.withinDepth(posMap[state.cursor] ?? 0, () => parseAtom(...args));
+  }
   return textMode
     ? readTextRow(src, src.length - src.trimStart().length, textMode, false, operations.readInlineMath, allowPlus, boxScope).row
     : operations.parseRow([], { numbering: { scope: 'root' } }, true);

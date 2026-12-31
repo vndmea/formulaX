@@ -5,6 +5,7 @@ import { getAccent, getOverUnder, getTextAccent } from '../../accents';
 import { getText, isTextSymbolCommand } from '../../text';
 import { ExpandError } from './error';
 import { getDeclaration } from '../../declarations';
+import type { LatexBudget } from '../budget';
 
 export interface ExpandedLatex {
   text: string;
@@ -20,6 +21,7 @@ type GroupKind = 'brace' | 'env' | 'begingroup';
 /** 展开循环的共享状态。 */
 export interface ExpandContext {
   ns: Namespace;
+  readonly budget?: LatexBudget;
   /** 展开后文本（逐字符）。 */
   chunks: string[];
   /** 与 chunks 对齐的源位置。 */
@@ -44,6 +46,7 @@ export function emit(t: GulletToken, ctx: ExpandContext, pos = t.pos, fromBuilti
   const builtinOutput = fromBuiltin || ctx.builtinOutput.has(t);
   if (ctx.controlWordTail !== undefined && (builtinOutput || ctx.controlWordTail === 'separated-output')
     && LETTER.test(raw[0] ?? '')) {
+    ctx.budget?.append(' ', pos);
     ctx.chunks.push(' ');
     ctx.positions.push(Math.min(pos, ctx.end));
   }
@@ -55,6 +58,7 @@ export function emit(t: GulletToken, ctx: ExpandContext, pos = t.pos, fromBuilti
   } else {
     ctx.controlWordTail = undefined;
   }
+  ctx.budget?.append(raw, pos, ctx.chunks[ctx.chunks.length - 1]);
   for (let j = 0; j < raw.length; j += 1) {
     ctx.chunks.push(raw[j]);
     ctx.positions.push(Math.min(pos + j, ctx.end));

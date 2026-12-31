@@ -1,8 +1,23 @@
 let nextNodeId = 0;
+let nodeLimit: { count: number; exhausted: () => never } | undefined;
 
 export function createNodeId(prefix: string): string {
+  if (nodeLimit && nextNodeId >= nodeLimit.count) nodeLimit.exhausted();
   nextNodeId += 1;
   return `${prefix}-${nextNodeId}`;
+}
+
+export function withIsolatedNodeIds<T>(count: number, exhausted: () => never, run: () => T): T {
+  const saved = nextNodeId;
+  const previousLimit = nodeLimit;
+  nextNodeId = 0;
+  nodeLimit = { count, exhausted };
+  try {
+    return run();
+  } finally {
+    nodeLimit = previousLimit;
+    nextNodeId = saved;
+  }
 }
 
 export function resetNodeIdsForTests(): void {

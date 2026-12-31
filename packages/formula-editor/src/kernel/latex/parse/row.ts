@@ -107,7 +107,12 @@ export function createRowReaders(
         const script = parseArgument(stops);
         children[children.length - 1] = previous.type === 'scripts'
           ? { ...previous, [role]: script }
-          : { type: 'scripts', id: createNodeId('scripts'), base: previous.type === 'group' ? previous.body : createRow([previous]), [role]: script };
+          : {
+              type: 'scripts', id: createNodeId('scripts'),
+              base: previous.type === 'group' ? previous.body : createRow([previous]),
+              ...(previous.type === 'group' && previous.body.children.length === 0 ? { explicitEmptyBase: true } : {}),
+              [role]: script,
+            };
       } else {
         const start = state.cursor;
         const atom = readers().parseAtom(stops, topLevel, variant !== undefined, options.numbering);

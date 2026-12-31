@@ -8,6 +8,7 @@ export { Namespace } from './gullet/scope';
 export { installBuiltinMacros } from './gullet/builtins';
 
 import type { FormulaDiagnostic } from '../types';
+import type { LatexBudget } from './budget';
 import { Namespace } from './gullet/scope';
 import { installBuiltinMacros } from './gullet/builtins';
 import type { ExpandContext } from './gullet/context';
@@ -32,12 +33,13 @@ export type ExpandResult =
   | { ok: false; diagnostics: FormulaDiagnostic[] };
 
 /** 宏展开入口：tokenize → 展开 → 产出文本 + 位置映射 + arraystretch 表。 */
-export function expandLatex(source: string): ExpandResult {
+export function expandLatex(source: string, budget?: LatexBudget): ExpandResult {
   const ns = new Namespace();
   installBuiltinMacros(ns);
 
   const ctx: ExpandContext = {
     ns,
+    budget,
     chunks: [],
     positions: [],
     builtinOutput: new WeakSet(),
@@ -80,6 +82,7 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
     const tok = tokens[i];
 
     if (tok.kind === 'groupStart') {
+      ctx.budget?.assertDepth(ctx.groups.length + 1, tok.pos);
       ctx.ns.beginGroup();
       ctx.groups.push('brace');
       emit(tok, ctx);
@@ -108,6 +111,7 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
       if (name === 'begin') {
         recordMatrixStretch(tokens, i, ctx);
         // 架构裁定 3：环境体开本地宏作用域，\end 对应关闭（scopeMatrix 1）。
+        ctx.budget?.assertDepth(ctx.groups.length + 1, tok.pos);
         ctx.ns.beginGroup();
         ctx.groups.push('env');
       }
@@ -129,6 +133,7 @@ function run(tokens: GulletToken[], ctx: ExpandContext): void {
         continue;
       }
       if (name === 'begingroup') {
+        ctx.budget?.assertDepth(ctx.groups.length + 1, tok.pos);
         ctx.ns.beginGroup();
         ctx.groups.push('begingroup');
         i += 1;

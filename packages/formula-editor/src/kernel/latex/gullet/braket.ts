@@ -54,24 +54,24 @@ function emitHelper(
   kind: BraketHelperKind,
   arg: GulletToken[],
   base: number,
-  out: GulletToken[],
+  append: (...tokens: GulletToken[]) => void,
   ctx: ExpandContext,
 ): void {
   // 控制字后若紧跟字母会被读成更长的控制字（`\langlea`），故左定界符尾部留一个空格。
   if (kind === 'braket') {
-    out.push(...tokensAt('\\left\\langle ', base));
+    append(...tokensAt('\\left\\langle ', base));
   } else if (kind === 'set') {
-    out.push(...tokensAt('\\left\\{\\:', base));
+    append(...tokensAt('\\left\\{\\:', base));
   } else {
-    out.push(...tokensAt('\\{\\,', base));
+    append(...tokensAt('\\{\\,', base));
   }
-  scanBraketArg(arg, kind, out, ctx);
+  scanBraketArg(arg, kind, append, ctx);
   if (kind === 'braket') {
-    out.push(...tokensAt('\\right\\rangle', base));
+    append(...tokensAt('\\right\\rangle', base));
   } else if (kind === 'set') {
-    out.push(...tokensAt('\\:\\right\\}', base));
+    append(...tokensAt('\\:\\right\\}', base));
   } else {
-    out.push(...tokensAt('\\,\\}', base));
+    append(...tokensAt('\\,\\}', base));
   }
 }
 
@@ -87,7 +87,7 @@ function emitHelper(
 function scanBraketArg(
   source: GulletToken[],
   helper: BraketHelperKind,
-  out: GulletToken[],
+  append: (...tokens: GulletToken[]) => void,
   ctx: ExpandContext,
 ): void {
   let replaced = false;
@@ -102,20 +102,24 @@ function scanBraketArg(
         // 与顶层展开共用同一计数器：1001 次 helper 展开即 macro-expansion-limit。
         guardExpansion(tok.pos, ctx);
         const nested = readArg(source, k + 1);
-        emitHelper(nestedKind, nested.arg, tok.pos, out, ctx);
+        if (ctx.budget) {
+          ctx.budget.withinDepth(tok.pos, () => emitHelper(nestedKind, nested.arg, tok.pos, append, ctx));
+        } else {
+          emitHelper(nestedKind, nested.arg, tok.pos, append, ctx);
+        }
         k = nested.index - 1;
         continue;
       }
       if (DELIMITER_ARG_COMMANDS.has(name)) {
         // 守卫 (b)：命令本体 + 全部空白 + 紧随的 1 个定界符 token 原样保留。
-        out.push(tok);
+        append(tok);
         let m = k + 1;
         while (m < source.length && isSpaceTok(source[m])) {
-          out.push(source[m]);
+          append(source[m]);
           m += 1;
         }
         if (m < source.length) {
-          out.push(source[m]);
+          append(source[m]);
           k = m;
         }
         continue;
@@ -125,7 +129,7 @@ function scanBraketArg(
     const isBar = isBarTok(tok);
     const isVertBar = isVertCommandTok(tok);
     if (!isBar && !isVertBar) {
-      out.push(tok);
+      append(tok);
       continue;
     }
 
@@ -135,35 +139,35 @@ function scanBraketArg(
     if (helper === 'braket') {
       // professor 裁定 B2-03：只合并相邻**字面** `|`；两个 `\|` 命令各自出一个 middle。
       // KaTeX v0.19.1 实测（`<mo>` 计数）：| 1、|| 1、||| 2、\| 1、\|| 2、|\| 2、\|\| 2。
-      out.push(...tokensAt('\\,\\middle\\vert\\,', tok.pos));
+      append(...tokensAt('\\,\\middle\\vert\\,', tok.pos));
       if (isBar && isBarTok(adjacent)) {
         k += 1;
       }
       continue;
     }
     if (replaced) {
-      out.push(tok);
+      append(tok);
       continue;
     }
     if (helper === 'smallset') {
       if (!isBar) {
-        out.push(tok);
+        append(tok);
         continue;
       }
       replaced = true;
-      out.push(...tokensAt('\\mid ', tok.pos));
+      append(...tokensAt('\\mid ', tok.pos));
       continue;
     }
     // `\Set`：仅首个命中。
     replaced = true;
     if (isBar && paired) {
-      out.push(...tokensAt('\\;\\middle\\Vert\\;', tok.pos));
+      append(...tokensAt('\\;\\middle\\Vert\\;', tok.pos));
       k += 1;
     } else if (isBar) {
-      out.push(...tokensAt('\\;\\middle\\vert\\;', tok.pos));
+      append(...tokensAt('\\;\\middle\\vert\\;', tok.pos));
     } else {
       // 单个 `\|` 变 `\Vert` 但只消费一个：后续 `\|` 按普通 ∥ 保留（§7.1 实测）。
-      out.push(...tokensAt('\\;\\middle\\Vert\\;', tok.pos));
+      append(...tokensAt('\\;\\middle\\Vert\\;', tok.pos));
     }
   }
 }
@@ -185,7 +189,13 @@ export function expandBraketHelper(
   const helper = def.helper as BraketHelperKind;
   const read = readArg(tokens, i + 1);
   const out: GulletToken[] = [];
-  emitHelper(helper, read.arg, refTok.pos, out, ctx);
+  const append = (...items: GulletToken[]) => {
+    if (ctx.budget) {
+      for (const token of items) ctx.budget.append(token.raw, refTok.pos);
+    }
+    out.push(...items);
+  };
+  emitHelper(helper, read.arg, refTok.pos, append, ctx);
   tokens.splice(i, read.index - i, ...out);
   return i;
 }

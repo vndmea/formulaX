@@ -57,6 +57,10 @@
       "import": { "types": "./dist/svg.d.ts", "default": "./dist/svg.js" },
       "require": { "types": "./dist/svg.d.cts", "default": "./dist/svg.cjs" }
     },
+    "./mathml": {
+      "import": { "types": "./dist/mathml.d.ts", "default": "./dist/mathml.js" },
+      "require": { "types": "./dist/mathml.d.cts", "default": "./dist/mathml.cjs" }
+    },
     "./toolbar": {
       "types": "./dist/toolbar.d.ts",
       "import": "./dist/toolbar.js",

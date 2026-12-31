@@ -1,12 +1,13 @@
 import { isNumberingControl, isNumberingEnv } from '../kernel/multiline-env';
 import { createKernelSession } from '../kernel/session';
-import { getSelectionRange, textSelectionMode } from '../kernel/selection';
+import { collectRequiredEmptyRows, getSelectionRange, textSelectionMode } from '../kernel/selection';
 import { serializeFormulaDoc } from '../kernel/latex/serialize';
-import type { FormulaLoadResult, FormulaSaveResult, FormulaSelection, FormulaStructure } from '../kernel/types';
+import type { FormulaDoc, FormulaLoadResult, FormulaSaveResult, FormulaSelection, FormulaStructure } from '../kernel/types';
 import type { FormulaMetrics, FormulaNumberingPlacement } from '../layout/types';
 import { createFontController } from '../metrics/font-controller';
 import { createBrowserMetrics } from '../metrics/browser';
 import { createSvgView } from '../view/svg';
+import { createMathMLTrack, syncMathMLNumbering } from '../view/mathml';
 import { createSurfaceBridge } from './focus';
 import { bindInput } from './input';
 import { validateLayout, validatePlugins } from './options';
@@ -219,16 +220,44 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     }
   }
 
+  const mathml = options.mathml === true;
+  let mathDoc: FormulaDoc | undefined;
+  let mathTrack: HTMLSpanElement | undefined;
+
+  function syncMathML(doc: FormulaDoc): void {
+    if (mathDoc === doc) return;
+    mathDoc = doc;
+    mathTrack?.remove();
+    const svg = view.getElement();
+    const empty = doc.root.children.length === 0;
+    const incomplete = !empty && collectRequiredEmptyRows(doc).length > 0;
+    mathTrack = empty || incomplete ? undefined : createMathMLTrack(
+      document, doc, resolvedLayout.displayMode ? 'block' : 'inline',
+    );
+    if (mathTrack) {
+      surface.appendChild(mathTrack);
+      svg.setAttribute('aria-hidden', 'true');
+      svg.removeAttribute('aria-label');
+      syncMathMLNumbering(mathTrack, svg);
+    } else {
+      svg.removeAttribute('aria-hidden');
+      svg.setAttribute('aria-label', empty ? 'Empty formula' : incomplete ? 'Incomplete formula' : serializeFormulaDoc(doc));
+    }
+  }
+
   function syncView(): void {
     const style = document.defaultView?.getComputedStyle(surface);
     const padding = (Number.parseFloat(style?.paddingLeft ?? '') || 0)
       + (Number.parseFloat(style?.paddingRight ?? '') || 0);
-    view.sync(session.getDoc(), session.getSelection(), surface.clientWidth - padding);
+    const doc = session.getDoc();
+    view.sync(doc, session.getSelection(), surface.clientWidth - padding);
+    if (mathml) syncMathML(doc);
   }
   function setNumberingView(placement: FormulaNumberingPlacement): void {
     if (lifecycle.signal.aborted) return;
     view.setNumberingView({ ...placement, numberPlacement: 'svg' });
     syncView();
+    if (mathTrack) syncMathMLNumbering(mathTrack, view.getElement());
   }
   const unsubscribe = session.subscribe(() => {
     syncView();
@@ -244,6 +273,7 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
   });
   bindInput({
     input, feedback, session, eventOptions, composition, publishPluginState,
+    clipboardMathML: options.clipboardMathML === true,
     resumeFonts: () => fonts?.resume(),
     moveHorizontalOnScreen: navigation.moveHorizontalOnScreen,
     moveVerticalOnScreen: navigation.moveVerticalOnScreen,
