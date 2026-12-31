@@ -42,7 +42,7 @@ textarea { width: 100%; }
 #serialized { display: block; min-height: 70px; padding: 7px; border: 1px solid #a4b3c4; border-radius: 6px; }
 label[for="serialized"] { font-size: .875rem; }
 #inline { min-height: 105px; border: 1px solid #a4b3c4; border-radius: 6px; padding: 12px; }
-footer { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .84rem; }
+main > footer { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .84rem; }
 a { color: #155cb3; }
 
 @media (max-width: 420px) {

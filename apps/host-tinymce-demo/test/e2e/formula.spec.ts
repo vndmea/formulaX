@@ -193,4 +193,13 @@ test('T12-05 iframe viewport changes wrap, keeping identifier, label and bounds'
   await expect.poll(() => svg.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(wide + 10);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await expect(editor.locator(referenceView)).toHaveText('[formula 3]');
+  await widget.dblclick();
+  const modal = page.getByRole('dialog', { name: 'Formula Editor' });
+  const checkbox = modal.getByRole('checkbox', { name: 'Show number' });
+  const confirm = modal.getByRole('button', { name: 'Confirm', exact: true });
+  await expect(checkbox).toBeVisible();
+  const toggle = (await checkbox.boundingBox())!;
+  const button = (await confirm.boundingBox())!;
+  expect(toggle.x).toBeLessThan(button.x);
+  expect(Math.abs(toggle.y + toggle.height / 2 - (button.y + button.height / 2))).toBeLessThan(5);
 });

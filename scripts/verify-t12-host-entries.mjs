@@ -89,6 +89,9 @@ try {
     const { window } = new JSDOM('<!doctype html>', { url: 'https://example.test/' });
     globalThis.window = window;
     globalThis.document = window.document;
+    for (const name of ['CustomEvent', 'customElements', 'DocumentFragment', 'Element', 'HTMLElement', 'MutationObserver', 'Node', 'ShadowRoot']) {
+      globalThis[name] = window[name];
+    }
     const require = createRequire(import.meta.url);
     const entries = {
       '@formulaxjs/formula-editor/host': 'createFormulaHostDialogs',
