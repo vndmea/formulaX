@@ -1,0 +1,46 @@
+{
+  "name": "@formulaxjs/tinymce",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "description": "TinyMCE adapter for FormulaX LaTeX formulas and references.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vndmea/formulaX.git",
+    "directory": "packages/tinymce"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@formulaxjs/formula-editor": "workspace:*"
+  },
+  "peerDependencies": {
+    "tinymce": "8.12.0"
+  },
+  "devDependencies": {
+    "tinymce": "8.12.0"
+  }
+}

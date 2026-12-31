@@ -1,0 +1,17 @@
+{
+  "name": "@formulaxjs/host-tinymce-demo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@formulaxjs/formula-editor": "workspace:*",
+    "@formulaxjs/formula-fonts": "workspace:*",
+    "@formulaxjs/tinymce": "workspace:*",
+    "tinymce": "8.12.0"
+  }
+}
