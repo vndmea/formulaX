@@ -113,6 +113,7 @@ test('default browser and readonly paths request no font assets', async ({ page 
   const urls: string[] = [];
   page.on('request', (request) => { if (request.resourceType() === 'font') urls.push(request.url()); });
   await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.formulaDemo));
   await page.evaluate(() => {
     const mount = document.body.appendChild(document.createElement('section'));
     window.formulaDemo.renderReadonly('y+9', mount, 20, false, false);
