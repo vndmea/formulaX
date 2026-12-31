@@ -18,14 +18,14 @@ import {
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#editor-a + .ck-editor .ck-toolbar button')).toBeVisible();
+  await expect(page.locator('#editor-a + .ck-editor').getByRole('button', { name: '公式', exact: true })).toBeVisible();
 });
 
 test('AC14 键盘打开：编辑器获得焦点后 Alt+F10 进工具栏，Enter 触发公式按钮', async ({ page }) => {
   // 先把焦点放进字段 A 的编辑区（真实键盘链路的起点）。
   await page.locator('#editor-a + .ck-editor .ck-editor__editable').click();
   await page.keyboard.press('Alt+F10');
-  await expect(page.locator('#editor-a + .ck-editor .ck-toolbar button')).toBeFocused();
+  await expect(page.locator('#editor-a + .ck-editor').getByRole('button', { name: '公式', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
 
   await expect(dialog(page)).toBeVisible();

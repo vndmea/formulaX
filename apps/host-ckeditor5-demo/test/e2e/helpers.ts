@@ -5,6 +5,8 @@ declare global {
   interface Window {
     __fxHostTestApi: {
       ready(field: 'a' | 'b'): boolean;
+      getData(field: 'a' | 'b'): string;
+      setData(field: 'a' | 'b', html: string): void;
       getFormulaLatex(field: 'a' | 'b'): string | null;
       externalModify(field: 'a' | 'b', latex: string): void;
       getReadonlyState(): { ok: boolean; latex: string } | null;
@@ -33,7 +35,7 @@ export function fieldRoot(page: Page, field: FieldId): Locator {
   return page.locator(`#editor-${field} + .ck-editor`);
 }
 
-/** 每个字段的工具栏只有公式按钮（toolbar: [DEFAULT_BUTTON_NAME]），取首个按钮。 */
+/** 公式按钮排在引用按钮之前。 */
 export function formulaToolbarButton(page: Page, field: FieldId): Locator {
   return fieldRoot(page, field).locator('.ck-toolbar button').first();
 }

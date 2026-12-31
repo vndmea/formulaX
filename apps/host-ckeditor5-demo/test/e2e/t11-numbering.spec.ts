@@ -1,0 +1,79 @@
+import { expect, test } from '@playwright/test';
+import { cancelModal, confirmModal, dialog, fieldRoot, openModalOnField } from './helpers';
+
+const latex = 'S_n=\\frac{x^2+1}{2}+a_1b_1-a_2b_2+\\sqrt{1+x^2}+a_3b_3\\pm a_4b_4+a_5b_5+b_6+c_7+d_8';
+const imported = '<p>See <span data-fx-type="ref" data-fx-target="eq-one">(1)</span>.</p>'
+  + '<div data-formula-next="true" data-fx-display="block" data-fx-id="eq-one" data-latex="' + latex + '"></div>'
+  + '<p>End.</p>';
+
+test('T11 CKEditor updates numbering and references through resizing, toggling, and undo', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => window.__fxHostTestApi.ready('a'))).toBe(true);
+  await openModalOnField(page, 'a');
+  const checkbox = dialog(page).getByRole('checkbox', { name: '显示编号' });
+  await expect(checkbox).not.toBeChecked();
+  await cancelModal(page);
+  await page.locator('#insert-numbered-block').click();
+  await expect(checkbox).toBeChecked();
+  await cancelModal(page);
+  await page.evaluate((html) => window.__fxHostTestApi.setData('a', html), imported);
+
+  const field = fieldRoot(page, 'a');
+  const formula = field.locator('[data-fx-id="eq-one"]');
+  const label = formula.locator('[data-fx-box="equationNumber"]');
+  const ref = field.locator('[data-fx-target="eq-one"] .fx-next-reference__content');
+  const body = formula.locator('.formula-readonly__svg').first();
+  await expect(label).toHaveText('(1)');
+  await expect(ref).toHaveText('(1)');
+  await expect(formula.locator('[data-fx-box="numberingLeader"]')).toHaveCount(1);
+  const wide = await body.evaluate((element) => element.getBoundingClientRect().height);
+  await field.evaluate((editor) => { editor.style.inlineSize = '285px'; });
+  await expect.poll(() => body.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(wide + 8);
+  await expect(label).toHaveCount(1);
+  await expect(ref).toHaveText('(1)');
+  await field.evaluate((editor) => { editor.style.removeProperty('inline-size'); });
+  await expect.poll(() => body.evaluate((element) => element.getBoundingClientRect().height)).toBeCloseTo(wide, 0);
+
+  await formula.locator('.fx-next-formula__content').click();
+  await expect(checkbox).toBeChecked();
+  await checkbox.uncheck();
+  await cancelModal(page);
+  await expect(ref).toHaveText('(1)');
+  await formula.locator('.fx-next-formula__content').click();
+  await checkbox.uncheck();
+  await confirmModal(page);
+  await expect(ref).toHaveText('[??]');
+  await expect(label).toHaveCount(0);
+  await expect(formula).toHaveAttribute('data-latex', latex);
+  await expect(formula).toHaveAttribute('data-fx-numbered', 'false');
+  await field.locator('.ck-editor__editable').press('Control+z');
+  await expect(ref).toHaveText('(1)');
+  await expect(label).toHaveCount(1);
+  const html = await page.evaluate(() => window.__fxHostTestApi.getData('a'));
+  expect(html).toContain('data-fx-id="eq-one"');
+  expect(html).toContain('data-fx-target="eq-one">(1)</span>');
+  expect(html).not.toContain('<svg');
+});
+
+test('T11 reference picker previews a numbered block and inserts its stable target with Enter', async ({ page }) => {
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => window.__fxHostTestApi.ready('a'))).toBe(true);
+  const field = fieldRoot(page, 'a');
+  const pickerButton = field.getByRole('button', { name: '插入公式引用' });
+  await pickerButton.click();
+  const picker = page.getByRole('dialog', { name: '插入公式引用' });
+  await expect(picker.getByText('本文档暂无可引用的编号公式。')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+
+  await page.evaluate((html) => window.__fxHostTestApi.setData('a', html), imported);
+  await field.locator('.ck-editor__editable p').last().click();
+  await pickerButton.click();
+  const option = picker.getByRole('button', { name: '(1)' });
+  await expect(option).toBeFocused();
+  await expect(option.locator('svg')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(picker).toBeHidden();
+  await expect(field.locator('[data-fx-target="eq-one"]')).toHaveCount(2);
+});

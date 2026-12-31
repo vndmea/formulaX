@@ -9,6 +9,14 @@ export const DEFAULT_BUTTON_NAME = 'formulaNext';
 
 /** Model element name registered on the CKEditor 5 schema. */
 export const DEFAULT_MODEL_NAME = 'formulaNext';
+export const DEFAULT_BLOCK_MODEL_NAME = 'formulaNextBlock';
+export const DEFAULT_REFERENCE_MODEL_NAME = 'formulaNextReference';
+export const DEFAULT_REFERENCE_BUTTON_NAME = 'formulaNextReference';
 
 /** View attribute flagging formula widgets for upcast/downcast matching. */
 export const FORMULA_NEXT_WIDGET_FLAG_ATTRIBUTE = 'data-formula-next';
+export const FORMULA_DISPLAY_ATTRIBUTE = 'data-fx-display';
+export const FORMULA_ID_ATTRIBUTE = 'data-fx-id';
+export const FORMULA_NUMBERED_ATTRIBUTE = 'data-fx-numbered';
+export const FORMULA_REFERENCE_TYPE_ATTRIBUTE = 'data-fx-type';
+export const FORMULA_REFERENCE_TARGET_ATTRIBUTE = 'data-fx-target';

@@ -1,4 +1,7 @@
 import type { BrowserFontOptions } from '@formulaxjs/formula-editor/browser';
+import type { FormulaNumberingPlacement, FormulaSoftWrap } from '@formulaxjs/formula-editor/layout';
+import type { FormulaDisplay } from '@formulaxjs/formula-editor/numbering/core';
+import type { FormulaNumberingCoordinatorOptions, FormulaRefOptions } from '@formulaxjs/formula-editor/numbering';
 import type { ToolbarOptions } from '@formulaxjs/formula-editor/toolbar';
 
 /**
@@ -36,6 +39,8 @@ export interface FormulaHostModalEditorOptions {
   metrics?: FormulaHostMetrics;
   /** Optional font configuration shared by the editing modal and inline widgets. */
   font?: BrowserFontOptions;
+  /** Optional soft-wrap policy for the modal editor surface. */
+  wrap?: FormulaSoftWrap;
   /** Formula editing toolbar. Defaults to the standard preset in the modal locale. */
   toolbar?: false | ToolbarOptions;
 }
@@ -66,6 +71,37 @@ export interface FormulaHostModalInput {
   modal?: FormulaHostModalChromeOptions;
 }
 
+export interface FormulaHostNumberedModalInput extends FormulaHostModalInput {
+  readonly display: FormulaDisplay;
+  readonly initialNumbered?: boolean;
+  readonly numberedLabel?: string;
+}
+
+export interface FormulaHostNumberedModalResult extends FormulaNextPayload {
+  readonly numbered: boolean;
+}
+
+export interface FormulaNextExecuteOptions {
+  readonly display?: FormulaDisplay;
+}
+
+export interface FormulaNextReferenceExecuteOptions {
+  readonly targetId?: string;
+}
+
+export type FormulaHostNumberingOptions = FormulaNumberingCoordinatorOptions & FormulaRefOptions & {
+  readonly referenceButtonName?: string;
+  readonly defaultDisplay?: FormulaDisplay;
+};
+
+export interface FormulaHostWrapOptions {
+  readonly block?: FormulaSoftWrap;
+  readonly inline?: FormulaSoftWrap;
+}
+
+/** Package-internal preview policy derived from the current document snapshot. */
+export type FormulaModalNumberingPreview = (latex: string, numbered: boolean) => FormulaNumberingPlacement;
+
 /**
  * The only value the adapter persists (ADR-0002): a LaTeX string.
  *
@@ -86,6 +122,10 @@ export interface FormulaNextCKEditor5Options {
   tooltip?: string;
   /** Inline SVG icon markup for the toolbar button. */
   buttonIcon?: string;
+  /** Set false to disable numbering controls and keep references as static text. */
+  numbering?: false | FormulaHostNumberingOptions;
+  /** Override soft wrap by formula display mode. */
+  wrap?: FormulaHostWrapOptions;
   /** Widget readonly render font size in CSS pixels. Default: 20. */
   widgetFontSize?: number;
   /** Editor pass-through options for the modal. */
@@ -100,6 +140,8 @@ export interface RequiredFormulaNextConfig {
   toolbarText: string;
   tooltip: string;
   buttonIcon: string;
+  numbering: false | FormulaHostNumberingOptions;
+  wrap: FormulaHostWrapOptions;
   widgetFontSize: number;
   editor: FormulaHostModalEditorOptions;
   modal: FormulaHostModalChromeOptions;

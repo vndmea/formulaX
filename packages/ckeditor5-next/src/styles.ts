@@ -88,6 +88,13 @@ dialog.fx-host-modal:has(.fx-toolbar:not([hidden])) {
   padding: 12px 16px;
   border-top: 1px solid #e5e7eb;
 }
+.fx-host-modal__numbered {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
 .fx-host-modal__button {
   font-size: 13px;
   line-height: 1.4;
@@ -108,5 +115,34 @@ dialog.fx-host-modal:has(.fx-toolbar:not([hidden])) {
 }
 .fx-host-modal__button--primary:hover {
   background: #1e40af;
+}
+[data-fx-display="block"][data-formula-next],
+[data-fx-display="block"] > .fx-next-formula__content {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.fx-next-reference__content[role="link"] {
+  color: #1557a9;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.fx-next-reference__content.fx-ref--broken { color: #9b3535; }
+.fx-host-reference__list { display: grid; gap: 8px; }
+.fx-host-reference__choice {
+  display: flex;
+  align-items: center;
+  text-align: start;
+  gap: 14px;
+}
+.fx-host-reference__preview {
+  display: inline-grid;
+  min-inline-size: 0;
+  overflow-x: auto;
+}
+.fx-host-reference button:focus-visible,
+.fx-next-reference__content:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
 }
 `;

@@ -24,7 +24,7 @@ import {
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#editor-a + .ck-editor .ck-toolbar button')).toBeVisible();
+  await expect(page.locator('#editor-a + .ck-editor').getByRole('button', { name: '公式', exact: true })).toBeVisible();
 });
 
 async function writeFormulaToFieldA(page: Page, latex = 'x+1'): Promise<void> {

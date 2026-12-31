@@ -14,6 +14,7 @@ const closeOwnedModalMock = vi.hoisted(() => vi.fn());
 vi.mock('../src/modal', () => ({
   openFormulaHostModal: (...args: unknown[]) => openFormulaHostModalMock(...args),
   openFormulaHostModalOwned: (_owner: unknown, input: unknown) => openFormulaHostModalMock(input),
+  openFormulaHostNumberedModalOwned: (_owner: unknown, input: unknown) => openFormulaHostModalMock(input),
   closeOwnedModal: (owner: unknown) => closeOwnedModalMock(owner),
 }));
 
@@ -140,7 +141,7 @@ describe('FormulaNext plugin init', () => {
 
     expect(editor.model.schema.register).toHaveBeenCalledWith(
       DEFAULT_MODEL_NAME,
-      expect.objectContaining({ allowAttributes: ['latex'], isObject: true, isInline: true }),
+      expect.objectContaining({ allowAttributes: ['latex', 'fxId', 'fxNumbered'], inheritAllFrom: '$inlineObject' }),
     );
     expect(editor.conversion.for).toHaveBeenCalledWith('upcast');
     expect(editor.conversion.for).toHaveBeenCalledWith('dataDowncast');
@@ -201,7 +202,7 @@ describe('FormulaNextCommand', () => {
     expect(openFormulaHostModalMock).toHaveBeenCalledWith(
       expect.objectContaining({ editor: expect.objectContaining({ toolbar }) }),
     );
-    expect(editor.ui.ariaLiveAnnouncer.announce).toHaveBeenCalledWith('The formula editor could not be opened.');
+    await vi.waitFor(() => expect(editor.ui.ariaLiveAnnouncer.announce).toHaveBeenCalledWith('The formula editor could not be opened.'));
     expect(editor.model.change).not.toHaveBeenCalled();
   });
 
@@ -230,13 +231,13 @@ describe('FormulaNextCommand', () => {
     plugin.init();
     const command = getRegisteredCommand(editor);
 
-    openFormulaHostModalMock.mockResolvedValue('a+b');
+    openFormulaHostModalMock.mockResolvedValue({ latex: 'a+b', numbered: false });
     command.execute();
     await Promise.resolve();
     await Promise.resolve();
 
     expect(editor.model.change).toHaveBeenCalled();
-    expect(writer.createElement).toHaveBeenCalledWith(DEFAULT_MODEL_NAME, { latex: 'a+b' });
+    expect(writer.createElement).toHaveBeenCalledWith(DEFAULT_MODEL_NAME, { latex: 'a+b', fxId: expect.stringMatching(/^fx-/u), fxNumbered: false });
     expect(writer.insertObject).toHaveBeenCalled();
     // Focus return is unified through the modal layer's settle/focusTrigger;
     // the command continuation must not move focus itself.
@@ -252,7 +253,7 @@ describe('FormulaNextCommand', () => {
     const selected = { is: vi.fn((_kind: string, name: string) => name === DEFAULT_MODEL_NAME), getAttribute: vi.fn(() => 'x') };
     editor.model.document.selection.getSelectedElement = vi.fn(() => selected);
 
-    openFormulaHostModalMock.mockResolvedValue('y');
+    openFormulaHostModalMock.mockResolvedValue({ latex: 'y', numbered: false });
     command.execute();
     await Promise.resolve();
     await Promise.resolve();
@@ -270,7 +271,7 @@ describe('FormulaNextCommand', () => {
     const selected = { is: vi.fn((_kind: string, name: string) => name === DEFAULT_MODEL_NAME), getAttribute: vi.fn(() => 'x') };
     editor.model.document.selection.getSelectedElement = vi.fn(() => selected);
 
-    openFormulaHostModalMock.mockResolvedValue('   ');
+    openFormulaHostModalMock.mockResolvedValue({ latex: '   ', numbered: false });
     command.execute();
     await Promise.resolve();
     await Promise.resolve();

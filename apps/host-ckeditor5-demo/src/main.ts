@@ -4,6 +4,8 @@ import type { EditorConfig } from 'ckeditor5';
 import 'ckeditor5/ckeditor5.css';
 import {
   DEFAULT_BUTTON_NAME,
+  DEFAULT_BLOCK_MODEL_NAME,
+  DEFAULT_REFERENCE_BUTTON_NAME,
   DEFAULT_MODEL_NAME,
   FormulaNext,
 } from '@formulaxjs/ckeditor5-next';
@@ -25,7 +27,7 @@ import './style.css';
  *
  * 页面要素与验收场景对应：
  * - 两个宿主字段（#editor-a / #editor-b）：多字段隔离 AC26/F02；
- * - 每个字段一个 CKEditor 实例，工具栏只有公式按钮（触发器，焦点返回目标）；
+ * - 每个字段一个 CKEditor 实例，工具栏提供公式和引用按钮；
  * - 只读展示区两处（#readonly-primary / #readonly-secondary）：AC29 多处只读，
  *   渲染字段 A 的当前值（宿主文档变更时更新）；
  * - 外部改写按钮：AC27/F03 快照语义（弹窗打开期间宿主值被外部改写）；
@@ -42,12 +44,14 @@ interface DemoModelElement {
 
 interface DemoModelWriter {
   createElement(name: string, attrs: Record<string, unknown>): unknown;
-  remove(node: unknown): void;
+  setAttribute(name: string, value: unknown, node: unknown): void;
   append(node: unknown, parent: unknown): void;
 }
 
 interface DemoEditorLike {
   destroy: () => Promise<void>;
+  getData: () => string;
+  setData: (html: string) => void;
   model: {
     document: {
       on: (event: string, callback: () => void) => void;
@@ -66,6 +70,8 @@ declare global {
   interface Window {
     __fxHostTestApi: {
       ready(field: FieldId): boolean;
+      getData(field: FieldId): string;
+      setData(field: FieldId, html: string): void;
       getFormulaLatex(field: FieldId): string | null;
       externalModify(field: FieldId, latex: string): void;
       getReadonlyState(): ReadonlyState | null;
@@ -119,6 +125,7 @@ app.innerHTML = `
 
     <section class="fx-host-tools" aria-label="演示工具">
       <button id="external-modify" type="button">外部改写字段 A 为 y+9</button>
+      <button id="insert-numbered-block" type="button">插入块级公式</button>
       <button id="destroy-a" type="button">销毁编辑器 A</button>
       <p id="demo-status" class="fx-host-status" role="status" aria-live="polite"></p>
     </section>
@@ -193,7 +200,7 @@ function collectFormulaElements(nodes: Iterable<unknown>): DemoModelElement[] {
     if (!element || typeof element.is !== 'function') {
       continue;
     }
-    if (element.is('element', DEFAULT_MODEL_NAME)) {
+    if (element.is('element', DEFAULT_MODEL_NAME) || element.is('element', DEFAULT_BLOCK_MODEL_NAME)) {
       result.push(element);
       continue;
     }
@@ -274,8 +281,9 @@ async function createFieldEditor(container: HTMLElement, field: FieldId): Promis
   const config = {
     licenseKey: 'GPL',
     plugins: [Essentials, Paragraph, FormulaNext],
-    toolbar: [DEFAULT_BUTTON_NAME],
+    toolbar: [DEFAULT_BUTTON_NAME, DEFAULT_REFERENCE_BUTTON_NAME],
     formulaNext: {
+      numbering: { leader: 'dots' },
       editor: {
         font: getFont(),
         toolbar: {
@@ -292,6 +300,11 @@ async function createFieldEditor(container: HTMLElement, field: FieldId): Promis
   const like = editor as unknown as DemoEditorLike;
   const plugin = editor.plugins.get(FormulaNext);
   plugin.setFontOptions(getFont());
+  if (field === 'a') {
+    queryRequiredElement<HTMLButtonElement>('#insert-numbered-block').addEventListener('click', () => {
+      if (editor.state !== 'destroyed') editor.execute(DEFAULT_BUTTON_NAME, { display: 'block' });
+    });
+  }
   tracked[field] = { editor: like, ready: true, setFontOptions: font => plugin.setFontOptions(font) };
   like.model.document.on('change:data', () => {
     scheduleReadonlyRefresh();
@@ -302,6 +315,8 @@ async function createFieldEditor(container: HTMLElement, field: FieldId): Promis
 }
 
 window.__fxHostTestApi = {
+  getData(field) { return tracked[field]?.editor.getData() ?? ''; },
+  setData(field, html) { tracked[field]?.editor.setData(html); },
   ready(field) {
     return tracked[field]?.ready === true;
   },
@@ -319,9 +334,10 @@ window.__fxHostTestApi = {
       return;
     }
     entry.editor.model.change((writer) => {
-      // 移除所有既有公式元素（inline object，嵌套在 paragraph 内）。
-      for (const formula of collectFormulaElements(getRootChildren(entry.editor))) {
-        writer.remove(formula);
+      const [existing] = collectFormulaElements(getRootChildren(entry.editor));
+      if (existing) {
+        writer.setAttribute(LATEX_ATTRIBUTE, latex, existing);
+        return;
       }
       const paragraph = getRootChildren(entry.editor).find(
         (child) => (child as DemoModelElement).is?.('element', 'paragraph'),

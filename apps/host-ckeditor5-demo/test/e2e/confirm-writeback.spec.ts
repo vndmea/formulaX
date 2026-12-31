@@ -20,8 +20,8 @@ import {
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#editor-a + .ck-editor .ck-toolbar button')).toBeVisible();
-  await expect(page.locator('#editor-b + .ck-editor .ck-toolbar button')).toBeVisible();
+  await expect(page.locator('#editor-a + .ck-editor').getByRole('button', { name: '公式', exact: true })).toBeVisible();
+  await expect(page.locator('#editor-b + .ck-editor').getByRole('button', { name: '公式', exact: true })).toBeVisible();
 });
 
 test('AC01 确认后把 LaTeX 写回宿主字段', async ({ page }) => {

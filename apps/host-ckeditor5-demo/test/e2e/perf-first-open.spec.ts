@@ -77,13 +77,13 @@ test('AC21–AC24 冷启与热启首开记录（N≥10，中位数/p95，阈值�
   // E01 冷启：每次全新页面加载后的首次打开。
   for (let i = 0; i < SAMPLES_PER_STATE; i += 1) {
     await page.goto('/');
-    await expect(page.locator('#editor-a + .ck-editor .ck-toolbar button')).toBeVisible();
+    await expect(page.locator('#editor-a + .ck-editor').getByRole('button', { name: '公式', exact: true })).toBeVisible();
     measurements.push(await measureOnce(page, 'cold'));
   }
 
   // E02 热启：同一页面内连续开关。
   await page.goto('/');
-  await expect(page.locator('#editor-a + .ck-editor .ck-toolbar button')).toBeVisible();
+  await expect(page.locator('#editor-a + .ck-editor').getByRole('button', { name: '公式', exact: true })).toBeVisible();
   for (let i = 0; i < SAMPLES_PER_STATE; i += 1) {
     measurements.push(await measureOnce(page, 'hot'));
   }

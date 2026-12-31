@@ -1,5 +1,5 @@
 import { createFormulaEditor } from '@formulaxjs/formula-editor/browser';
-import type { FormulaEditorHandle } from '@formulaxjs/formula-editor/browser';
+import type { FormulaEditorMountPlugin } from '@formulaxjs/formula-editor/browser';
 import { createFormulaToolbar, createToolbarUsage } from '@formulaxjs/formula-editor/toolbar';
 import type { ToolbarOptions, ToolbarUsage } from '@formulaxjs/formula-editor/toolbar';
 import {
@@ -11,7 +11,10 @@ import {
 import { createCanvasMetrics } from './metrics';
 import { resolveHostModalMessages } from './messages';
 import { ensureHostModalStyles } from './styles';
-import type { FormulaHostModalInput, FormulaHostModalChromeOptions } from './types';
+import type {
+  FormulaHostModalInput, FormulaHostModalChromeOptions, FormulaHostNumberedModalInput,
+  FormulaHostNumberedModalResult, FormulaModalNumberingPreview,
+} from './types';
 
 /**
  * Host modal state machine on a native <dialog> (EDITOR-007).
@@ -27,8 +30,13 @@ import type { FormulaHostModalInput, FormulaHostModalChromeOptions } from './typ
  * - All listeners attach to the dialog node itself, so external removal of
  *   the dialog leaves no document-level residue.
  */
-function mountFormulaHostModal(input: FormulaHostModalInput, owner?: object): {
-  promise: Promise<string | null>;
+function mountFormulaHostModal(
+  input: FormulaHostModalInput,
+  owner?: object,
+  numbering?: FormulaHostNumberedModalInput,
+  preview?: FormulaModalNumberingPreview,
+): {
+  promise: Promise<FormulaHostNumberedModalResult | null>;
   close: () => void;
 } {
   const document = (input.trigger?.ownerDocument
@@ -79,6 +87,18 @@ function mountFormulaHostModal(input: FormulaHostModalInput, owner?: object): {
   setText(dialog, '[data-action="cancel"]', messages.cancelText);
   setText(dialog, '[data-action="confirm"]', messages.confirmText);
 
+  const confirm = requireChild<HTMLButtonElement>(dialog, '[data-action="confirm"]');
+  const checkbox = numbering && document.createElement('input');
+  if (checkbox) {
+    checkbox.type = 'checkbox';
+    checkbox.checked = numbering.initialNumbered ?? numbering.display === 'block';
+    checkbox.dataset.fxHostRole = 'numbered';
+    const label = document.createElement('label');
+    label.className = 'fx-host-modal__numbered';
+    label.append(checkbox, numbering.numberedLabel ?? (chrome.locale === 'en' ? 'Show number' : '显示编号'));
+    confirm.before(label);
+  }
+
   const host = requireChild<HTMLElement>(dialog, '[data-fx-host-role="editor-host"]');
   const error = requireChild<HTMLElement>(dialog, '[data-fx-host-role="error"]');
 
@@ -87,11 +107,12 @@ function mountFormulaHostModal(input: FormulaHostModalInput, owner?: object): {
   const eventOptions = { signal: lifecycle.signal } as AddEventListenerOptions;
 
   let closed = false;
-  let handle: FormulaEditorHandle | null = null;
+  let handle: ReturnType<typeof createFormulaEditor> | null = null;
+  let initialCanonical: string | undefined;
   let composing = false;
-  let resolve!: (result: string | null) => void;
+  let resolve!: (result: FormulaHostNumberedModalResult | null) => void;
   let reject!: (reason: unknown) => void;
-  const promise = new Promise<string | null>((res, rej) => {
+  const promise = new Promise<FormulaHostNumberedModalResult | null>((res, rej) => {
     resolve = res;
     reject = rej;
   });
@@ -105,6 +126,25 @@ function mountFormulaHostModal(input: FormulaHostModalInput, owner?: object): {
     return { promise, close: () => undefined };
   }
 
+  let previewLatex: string | undefined;
+  let previewNumbered: boolean | undefined;
+  function refreshPreview(): void {
+    if (!checkbox || !handle || closed) return;
+    const latex = handle.getLatex();
+    const numbered = checkbox.checked;
+    if (previewLatex === latex && previewNumbered === numbered) return;
+    previewLatex = latex;
+    previewNumbered = numbered;
+    handle.setNumberingView(preview?.(latex, numbered) ?? { numbered });
+  }
+  checkbox?.addEventListener('change', refreshPreview, eventOptions);
+
+  const previewPlugin: FormulaEditorMountPlugin = {
+    id: 'formula-next-number-preview',
+    slot: confirm.parentElement ?? 'bottom',
+    mount: (context) => context.subscribe(refreshPreview),
+  };
+
   const mounted = waitForDoubleAnimationFrame(document.defaultView).then(() => {
     if (closed || !dialog.isConnected) {
       settle(null);
@@ -117,7 +157,8 @@ function mountFormulaHostModal(input: FormulaHostModalInput, owner?: object): {
         el: host,
         metrics: input.editor?.metrics ?? (input.editor?.font ? undefined : createCanvasMetrics(document)),
         font: input.editor?.font,
-        plugins: toolbar ? [toolbar] : undefined,
+        layout: input.editor?.wrap !== undefined ? { wrap: input.editor.wrap } : undefined,
+        plugins: [...(toolbar ? [toolbar] : []), ...(checkbox ? [previewPlugin] : [])],
       });
     } catch (error) {
       if (owner && !existingUsage) disposeOwnedToolbarUsage(owner);
@@ -133,7 +174,10 @@ function mountFormulaHostModal(input: FormulaHostModalInput, owner?: object): {
     if (!load.ok) {
       const first = load.diagnostics[0];
       showError(first ? `${messages.loadFailed} ${first.message}` : messages.loadFailed);
+    } else {
+      initialCanonical = handle.getLatex();
     }
+    refreshPreview();
     handle.focus();
     markHostPerf('fx:host:modal-first-frame');
     return handle;
@@ -171,8 +215,8 @@ function mountFormulaHostModal(input: FormulaHostModalInput, owner?: object): {
     return true;
   }
 
-  function settle(result: string | null): void {
-    if (teardown(result ?? '')) resolve(result);
+  function settle(result: FormulaHostNumberedModalResult | null): void {
+    if (teardown(result?.latex ?? '')) resolve(result);
   }
 
   function fail(cause: unknown): void {
@@ -184,9 +228,11 @@ function mountFormulaHostModal(input: FormulaHostModalInput, owner?: object): {
       if (closed || !active) {
         return;
       }
+      const unchanged = checkbox && initialCanonical === active.getLatex();
       const result = active.save();
       if (result.ok) {
-        settle(result.latex);
+        const latex = unchanged && input.initialLatex !== undefined ? input.initialLatex : result.latex;
+        settle({ latex, numbered: checkbox?.checked ?? false });
         return;
       }
       // Kernel save() already moved the caret to the first required slot for
@@ -311,7 +357,12 @@ function resolveModalToolbar(
 
 /** Public entry (EDITOR-007 adapter contract): open the host modal. */
 export function openFormulaHostModal(input: FormulaHostModalInput): Promise<string | null> {
-  return mountFormulaHostModal(input).promise;
+  return mountFormulaHostModal(input).promise.then((result) => result?.latex ?? null);
+}
+
+/** Open the native formula dialog with a separate host numbering option. */
+export function openFormulaHostNumberedModal(input: FormulaHostNumberedModalInput): Promise<FormulaHostNumberedModalResult | null> {
+  return mountFormulaHostModal(input, undefined, input).promise;
 }
 
 /**
@@ -324,13 +375,28 @@ export function openFormulaHostModalOwned(
   owner: object,
   input: FormulaHostModalInput,
 ): Promise<string | null> {
+  return openOwnedDialog(owner, () => mountFormulaHostModal(input, owner)).then((result) => result?.latex ?? null);
+}
+
+export function openFormulaHostNumberedModalOwned(
+  owner: object,
+  input: FormulaHostNumberedModalInput,
+  preview: FormulaModalNumberingPreview,
+): Promise<FormulaHostNumberedModalResult | null> {
+  return openOwnedDialog(owner, () => mountFormulaHostModal(input, owner, input, preview));
+}
+
+export function openOwnedDialog<T>(
+  owner: object,
+  mount: () => { readonly promise: Promise<T | null>; readonly close: () => void },
+): Promise<T | null> {
   // AC28 追加（拦截式）：同宿主同时至多一个活动弹窗。showModal 是阻断态，UI 无法
   // 二次触发，二次执行只来自宿主代码/测试 API；拦截直接消除整类失联弹窗——
   // 不开新窗、按 cancel 语义 resolve(null)（不写回）。
   if (ownedModals.has(owner)) {
     return Promise.resolve(null);
   }
-  const mounted = mountFormulaHostModal(input, owner);
+  const mounted = mount();
   const close = mounted.close;
   ownedModals.set(owner, close);
   // forget 仅在记录仍指向自身 close 时删除（纵深防御）：防先结束的旧弹窗

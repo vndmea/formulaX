@@ -5,8 +5,12 @@
  * depend on exactly these names, mirroring the old @formulaxjs/ckeditor5
  * conventions (FormulaX/FormulaXCommand/... -> next equivalents).
  */
-export { openFormulaHostModal } from './modal';
-export type { FormulaHostModalInput } from './types';
+export { openFormulaHostModal, openFormulaHostNumberedModal } from './modal';
+export type {
+  FormulaHostModalInput, FormulaHostNumberedModalInput, FormulaHostNumberedModalResult,
+  FormulaHostNumberingOptions, FormulaHostWrapOptions, FormulaNextExecuteOptions, FormulaNextReferenceExecuteOptions,
+} from './types';
+export { DEFAULT_BLOCK_MODEL_NAME, DEFAULT_REFERENCE_BUTTON_NAME } from './names';
 export {
   FormulaNext,
   FormulaNextCommand,
