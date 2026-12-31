@@ -35,4 +35,15 @@ corepack pnpm dev
 - 自动化接入与工具调用请参考 [Agent Skill](skills/formulax/SKILL.md)。
 - 宿主持久化 LaTeX 公式内容，可另存公式 ID、显示模式、编号状态和引用目标。SVG 在显示时生成。[存储决策](docs/adr/0002-latex-only-formula-storage.md)
 
+## 性能与包体积
+
+| 测量项目 | 结果 |
+| --- | ---: |
+| 编辑器冷启动 / 热挂载（P50） | 51.70 / 31.60 ms |
+| 挂载 50 条只读公式（P50） | 60.10 ms |
+| 各包运行产物，Brotli，不含字体包 | 1,015.47 KiB |
+| 各包运行产物，Brotli，含字体包 | 1,320.38 KiB |
+
+性能数据来自 Windows 无头 Chromium。包体积同时计入 ESM 和 CommonJS。 [完整基准报告](docs/benchmarks.md)
+
 FormulaX 源码采用 [MIT 许可](LICENSE)。随包分发的 KaTeX 字体采用 [SIL Open Font License 1.1](packages/fonts/fonts/OFL.txt)，详见[字体声明](packages/fonts/fonts/NOTICE.txt)。

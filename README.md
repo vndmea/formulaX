@@ -35,4 +35,15 @@ The [`@formulaxjs/core` entry point table](packages/core/README.md#entry-points)
 - Follow the [Agent Skill](skills/formulax/SKILL.md) for automated integration and tool calls.
 - Persist LaTeX as the formula content. Host records can carry formula IDs, display mode, numbering flags, and reference targets. The SVG is generated on demand. [Storage decision](docs/adr/0002-latex-only-formula-storage.md)
 
+## Performance & Bundle Size
+
+| Measurement | Result |
+| --- | ---: |
+| Editor mount, cold / warm (P50) | 51.70 / 31.60 ms |
+| Mount 50 read-only formulas (P50) | 60.10 ms |
+| Package runtime, Brotli, without fonts | 1,015.47 KiB |
+| Package runtime, Brotli, with fonts | 1,320.38 KiB |
+
+Measured on Windows with headless Chromium. Package results count both ESM and CommonJS. [Benchmark report](docs/benchmarks.md)
+
 FormulaX source uses the [MIT license](LICENSE). The bundled KaTeX fonts use [SIL Open Font License 1.1](packages/fonts/fonts/OFL.txt); see the [font notices](packages/fonts/fonts/NOTICE.txt).
