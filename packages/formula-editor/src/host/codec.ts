@@ -124,8 +124,10 @@ export function createHostCodec(options: HostCodecOptions = {}): HostCodec {
   }
 
   function readMeta(value: unknown, strict = false): HostMeta | undefined {
-    ignoreRejectedPromise(value);
-    if (!isPlainRecord(value)) return undefined;
+    if (!isPlainRecord(value)) {
+      ignoreRejectedPromise(value);
+      return undefined;
+    }
     const result: [string, string][] = [];
     for (const key of Object.keys(value)) {
       const entry = ownValue(value, key);
@@ -173,11 +175,13 @@ export function createHostCodec(options: HostCodecOptions = {}): HostCodec {
       }
       return call(() => {
         const result = serialize(input);
-        ignoreRejectedPromise(result);
         if (result === undefined) {
           return { version: 1 as const, format: defaultFormat, formula, ...(input.meta ? { meta: input.meta } : {}) };
         }
-        if (!isPlainRecord(result)) return undefined;
+        if (!isPlainRecord(result)) {
+          ignoreRejectedPromise(result);
+          return undefined;
+        }
         const format = ownValue(result, 'format');
         if (typeof format !== 'string' || !formats.has(format)) return undefined;
         const extra = ownValue(result, 'meta');

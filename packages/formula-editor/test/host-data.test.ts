@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decodeHtml, decodeRefHtml, encodeHtml, htmlViewMatchers } from '../src/host/html';
 import { createHostCodec } from '../src/host/codec';
@@ -106,6 +107,18 @@ describe('shared formula IDs', () => {
 describe('shared host codec', () => {
   const scope = { chapter: ['intro', 'appendix'] };
   const record = { latex: String.raw`\text{< & "}`, display: 'block', numbered: false, id: 'fx-0' } as const;
+
+  it('falls back without unhandled rejections when hooks return promises from another realm', async () => {
+    const reject = () => runInNewContext('Promise.reject(new Error("async ignored"))') as never;
+    const codec = createHostCodec({ writeAttributes: reject, serialize: reject });
+    const then = vi.fn();
+    expect(createId({ display: 'block', existingIds: new Set() }, reject)).toMatch(/^fx_[0-9a-z]{4}$/u);
+    expect(codec.encodeHtml(record)).toEqual(encodeHtml(record));
+    expect(codec.serialize(record)).toEqual({ version: 1, format: 'formulax', formula: record });
+    expect(createHostCodec({ writeAttributes: () => ({ then }) as never }).encodeHtml(record)).toEqual(encodeHtml(record));
+    expect(then).not.toHaveBeenCalled();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  });
 
   it('keeps the standard authority and exposes only declared metadata', () => {
     const codec = createHostCodec({ metadata: scope,
