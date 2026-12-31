@@ -1,0 +1,49 @@
+{
+  "name": "@formulaxjs/tiptap",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "description": "FormulaX formula and reference nodes for Tiptap.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vndmea/formulaX.git",
+    "directory": "packages/tiptap"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "clean": "node -e \"require('node:fs').rmSync('dist', {recursive:true,force:true})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@formulaxjs/formula-editor": "workspace:*"
+  },
+  "peerDependencies": {
+    "@tiptap/core": "3.35.3",
+    "@tiptap/pm": "3.35.3"
+  },
+  "devDependencies": {
+    "@tiptap/core": "3.35.3",
+    "@tiptap/pm": "3.35.3"
+  }
+}
