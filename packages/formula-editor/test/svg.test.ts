@@ -94,12 +94,16 @@ describe('standalone SVG', () => {
     const result = renderSvg(read(latex), { fontProvider, resolveFont });
     expect(openSvg(result).querySelector('style')?.textContent).toContain('url(data:font/woff2;base64,d09GMg==)');
     expect(resolveFont.mock.calls).toEqual([['used']]);
+    const withoutFonts = renderSvg(read(latex), { fontProvider });
+    expect(() => renderSvg(read(latex), {
+      fontProvider, resolveFont, maxOutputBytes: Buffer.byteLength(withoutFonts.svg),
+    })).toThrow(SvgOutputLimitError);
     expect(() => renderSvg(read('x'), { fontProvider, resolveFont: () => ({
       ...activeFont, family: 'Sample;} bad',
     }) })).toThrow('Invalid embedded SVG font');
   });
 
-  it('bounds UTF-8 output for the whole SVG including embedded fonts', () => {
+  it('counts the entire SVG as UTF-8', () => {
     const doc = read(String.raw`\verb|é甲|`);
     const title = '例';
     const result = renderSvg(doc, { title });
