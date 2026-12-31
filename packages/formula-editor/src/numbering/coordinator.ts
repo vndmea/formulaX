@@ -31,6 +31,11 @@ export interface FormulaNumberingCoordinator {
   destroy(): void;
 }
 
+interface FormulaBinding {
+  readonly item: FormulaNumberingItem;
+  readonly connectedDocument: Document | undefined;
+}
+
 const emptySnapshot: FormulaNumberingSnapshot = Object.freeze({ entries: Object.freeze([]), nextNumber: 1 });
 const disposals = new WeakMap<FormulaNumberingCoordinator, Set<() => void>>();
 
@@ -55,7 +60,7 @@ export function createNumberingCoordinator(initial: FormulaNumberingCoordinatorO
   const cleanup = new Set<() => void>();
   let options: FormulaNumberingOptions = { ...initial };
   let formulas: readonly FormulaNumberingItem[] = [];
-  let bindings = new Map<string, FormulaNumberingItem>();
+  let bindings = new Map<string, FormulaBinding>();
   let entries = new Map<string, FormulaNumberingEntry>();
   let snapshot = emptySnapshot;
   let cache = new Map<string, NumberingSourceResult>();
@@ -91,7 +96,7 @@ export function createNumberingCoordinator(initial: FormulaNumberingCoordinatorO
           pendingOptions = undefined;
           snapshot = emptySnapshot;
           listeners.clear();
-          for (const item of previous.values()) notify(initial.onUnmount, item, item.id);
+          for (const { item } of previous.values()) notify(initial.onUnmount, item, item.id);
           for (const dispose of cleanup) dispose();
           cleanup.clear();
           break;
@@ -127,11 +132,13 @@ export function createNumberingCoordinator(initial: FormulaNumberingCoordinatorO
           const existing = entries.get(entry.id);
           const unchanged = equivalent(existing, entry);
           const item = indexed.get(entry.id)!;
-          const previousItem = previousBindings.get(entry.id);
-          if (!unchanged || previousItem?.element !== item.element || oldIndices.get(entry.id) !== index) {
+          const previousBinding = previousBindings.get(entry.id);
+          const connectedDocument = item.element?.isConnected ? item.element.ownerDocument : undefined;
+          if (!unchanged || previousBinding?.item.element !== item.element
+            || previousBinding?.connectedDocument !== connectedDocument || oldIndices.get(entry.id) !== index) {
             changedIds.push(entry.id);
           }
-          bindings.set(entry.id, item);
+          bindings.set(entry.id, { item, connectedDocument });
           return unchanged ? existing! : entry;
         });
         for (const { id } of previous.entries) if (!bindings.has(id)) changedIds.push(id);
@@ -139,11 +146,13 @@ export function createNumberingCoordinator(initial: FormulaNumberingCoordinatorO
         if (changedIds.length || previous.nextNumber !== computed.nextNumber) {
           snapshot = Object.freeze({ entries: Object.freeze(current), nextNumber: computed.nextNumber });
         }
-        for (const item of previousBindings.values()) {
-          if (!bindings.has(item.id) || bindings.get(item.id)?.element !== item.element) notify(initial.onUnmount, item, item.id);
+        for (const { item } of previousBindings.values()) {
+          const next = bindings.get(item.id);
+          if (!next || next.item.element !== item.element) notify(initial.onUnmount, item, item.id);
         }
-        for (const item of bindings.values()) {
-          if (!previousBindings.has(item.id) || previousBindings.get(item.id)?.element !== item.element) notify(initial.onMount, item, item.id);
+        for (const { item } of bindings.values()) {
+          const previousBinding = previousBindings.get(item.id);
+          if (!previousBinding || previousBinding.item.element !== item.element) notify(initial.onMount, item, item.id);
         }
         if (snapshot !== previous) {
           const change = Object.freeze({ previous, current: snapshot, changedIds: Object.freeze(changedIds) });
@@ -169,7 +178,7 @@ export function createNumberingCoordinator(initial: FormulaNumberingCoordinatorO
     },
     getSnapshot: () => snapshot,
     getEntry: (id) => entries.get(id),
-    getElement: (id) => bindings.get(id)?.element,
+    getElement: (id) => bindings.get(id)?.item.element,
     subscribe(listener) {
       if (!destroyed && !destroyRequested) listeners.add(listener);
       return () => { listeners.delete(listener); };

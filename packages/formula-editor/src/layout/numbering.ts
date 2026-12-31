@@ -1,6 +1,30 @@
 
 import type { FormulaLayoutOptions, FormulaMetrics, FormulaNumberingGeometry, MeasuredLayoutBox } from './types';
 
+// CSS named colors and the two allowed color keywords, checked without a DOM.
+const leaderColorNames = new Set(`
+  aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood
+  cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod
+  darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon
+  darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey
+  dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow
+  grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral
+  lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue
+  lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine
+  mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred
+  midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid
+  palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple
+  red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray
+  slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen
+  currentcolor transparent
+`.trim().split(/\s+/u));
+
+function validLeaderColor(color: string | undefined): string {
+  if (typeof color === 'string' && (leaderColorNames.has(color.toLowerCase())
+    || /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/iu.test(color))) return color;
+  return 'currentColor';
+}
+
 export interface NumberedBodyRow {
   readonly fragments: number;
   readonly baseline: number;
@@ -26,8 +50,6 @@ export function labelLeader(
   const started = left + fontSize / 4;
   const available = right - fontSize / 4 - started;
   const gap = Number.isFinite(spec.gap) ? Math.max(0, Math.min(32, spec.gap!)) : 4;
-  const color = spec.color && /^(?:currentColor|transparent|#[\da-f]{3}(?:[\da-f]{1}|[\da-f]{3}|[\da-f]{5})?|[a-z]{1,24})$/iu.test(spec.color)
-    ? spec.color : 'currentColor';
   const isText = typeof leader !== 'string';
   const mark = isText ? metrics.measureText(char, { fontSize, fontFamily })
     : { width: leader === 'dots' ? 2 : 5, height: leader === 'dots' ? 2 : 1 };
@@ -36,7 +58,7 @@ export function labelLeader(
   const width = count * (mark.width + gap) - gap;
   const result: MeasuredLayoutBox = {
     kind: 'numberingLeader', nodeId: id, x: started + (available - width) / 2, y: axis - mark.height / 2,
-    width, height: mark.height, ascent: mark.height / 2, fill: color,
+    width, height: mark.height, ascent: mark.height / 2, fill: validLeaderColor(spec.color),
   };
   if (isText) {
     result.children = Array.from({ length: count }, (_, i) => ({

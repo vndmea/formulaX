@@ -95,3 +95,12 @@ it('retains an oversized delimiter group as one unit', () => {
   expect(group).toBeGreaterThan(0);
   expect(layout.lines.some(({ start, end }) => start === group - 1 && end === group + 1)).toBe(true);
 });
+it('uses only named colors and hex colors for numbering leaders', () => {
+  const doc = parse('x');
+  const colors = ['notacolor', 'inherit', 'url(#paint)', '#12345', '#123456x',
+    'RebeccaPurple', 'lightgrey', 'transparent', 'currentColor', '#abc', '#abcd', '#123456', '#12345678'];
+  const fills = colors.map((color) => layoutFormula(doc, metrics, {
+    display: 'block', numbered: true, maxWidth: 300, leader: { char: '.', color },
+  }).root.children?.find((box) => box.kind === 'numberingLeader')?.fill);
+  expect(fills).toEqual([...Array<string>(5).fill('currentColor'), ...colors.slice(5)]);
+});

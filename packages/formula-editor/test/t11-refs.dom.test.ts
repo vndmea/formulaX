@@ -39,3 +39,37 @@ it('keeps a reference stable across removal and restoration and gives an explici
     root.remove();
   }
 });
+it('refreshes link semantics after resubmitting the same element with changed connectivity', () => {
+  const ref = document.body.appendChild(document.createElement('span'));
+  const target = document.createElement('div');
+  const item = { id: 'eq', latex: 'x', display: 'block' as const, element: target };
+  const onMount = vi.fn();
+  const onUnmount = vi.fn();
+  const change = vi.fn();
+  const coordinator = createNumberingCoordinator({ onMount, onUnmount, onNumberingChange: change });
+  coordinator.setFormulas([item]);
+  mountFormulaRef(ref, item.id, coordinator);
+  try {
+    expect(ref.textContent).toBe('(1)');
+    expect(ref.hasAttribute('role')).toBe(false);
+    document.body.append(target);
+    coordinator.setFormulas([item]);
+    expect(ref.getAttribute('role')).toBe('link');
+    expect(ref.tabIndex).toBe(0);
+    expect(change.mock.lastCall?.[0].changedIds).toEqual(['eq']);
+    coordinator.setFormulas([item]);
+    expect(change).toHaveBeenCalledTimes(2);
+    target.remove();
+    coordinator.setFormulas([item]);
+    expect(ref.textContent).toBe('(1)');
+    expect(ref.hasAttribute('role')).toBe(false);
+    expect(ref.hasAttribute('tabindex')).toBe(false);
+    expect(change).toHaveBeenCalledTimes(3);
+    expect(onMount).toHaveBeenCalledTimes(1);
+    expect(onUnmount).not.toHaveBeenCalled();
+  } finally {
+    coordinator.destroy();
+    target.remove();
+    ref.remove();
+  }
+});
