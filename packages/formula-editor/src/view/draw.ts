@@ -97,6 +97,10 @@ function appendBox(
   if (box.kind === 'equationNumber') {
     group.setAttribute('data-fx-role', 'equation-number');
   }
+  if (box.kind === 'numberingLeader') {
+    group.setAttribute('aria-hidden', 'true');
+    group.setAttribute('pointer-events', 'none');
+  }
   group.setAttribute('transform', 'translate(' + (box.x - parentX) + ', ' + (box.y - parentY) + ')');
   if (box.boxCommand !== undefined) group.setAttribute('data-fx-command', box.boxCommand);
   if (box.hiddenContent) return group;
@@ -151,7 +155,10 @@ function appendBox(
       paintGlyph(text, box.fontPaint, box.text, box.textX ?? box.width / 2,
         0, box.fontSize ?? fontSize, box.stretch ? box.width : undefined);
     } else {
-      text.setAttribute('dy', SVG_TEXT_SHIFT_EM + 'em');
+      if (box.alphabeticBaseline !== undefined) {
+        text.setAttribute('y', String(box.alphabeticBaseline));
+        text.setAttribute('dominant-baseline', 'alphabetic');
+      } else text.setAttribute('dy', SVG_TEXT_SHIFT_EM + 'em');
       text.textContent = box.text;
     }
     if (box.stretch) {

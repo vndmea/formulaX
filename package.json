@@ -40,7 +40,7 @@
     "release": "corepack pnpm build:packages && corepack pnpm changeset:publish",
     "release:publish": "corepack pnpm changeset:publish",
     "test": "vitest run",
-    "test:kernel-domfree": "node scripts/verify-kernel-domfree.mjs && node scripts/verify-toolbar-isolation.mjs",
+    "test:kernel-domfree": "node scripts/verify-kernel-domfree.mjs && node scripts/verify-toolbar-isolation.mjs && node scripts/verify-t11-numbering.mjs",
     "test:publish-types": "corepack pnpm build:packages && node scripts/verify-publish-types.mjs",
     "test:publish-unpkg": "corepack pnpm build:packages && node scripts/verify-publish-unpkg.mjs",
     "test:watch": "vitest",

@@ -11,7 +11,9 @@ const forbidden = /@formulaxjs\/formula-fonts|\.woff2\b|KaTeX_[\w-]+|katex-metri
 function checkGraph(file, dist, seen = new Set()) {
   if (seen.has(file)) return;
   seen.add(file);
-  assert.equal(path.dirname(file), dist, 'runtime import outside package dist: ' + file);
+  const relative = path.relative(dist, file);
+  assert.ok(!path.isAbsolute(relative) && relative.split(path.sep)[0] !== '..',
+    'runtime import outside package dist: ' + file);
   const source = fs.readFileSync(file, 'utf8');
   assert.doesNotMatch(source, forbidden, file);
   const map = file + '.map';
@@ -23,12 +25,12 @@ function checkGraph(file, dist, seen = new Set()) {
     const local = declaration
       ? dependency.replace(/\.js$/u, '.d.ts').replace(/\.cjs$/u, '.d.cts')
       : dependency;
-    checkGraph(path.resolve(dist, local), dist, seen);
+    checkGraph(path.resolve(path.dirname(file), local), dist, seen);
   }
 }
 
 for (const [name, entries] of [
-  ['formula-editor', ['.', './browser', './readonly', './toolbar', './layout']],
+  ['formula-editor', ['.', './browser', './readonly', './toolbar', './layout', './numbering', './numbering/core']],
   ['ckeditor5-next', ['.']],
 ]) {
   const dir = path.join(root, 'packages', name);
@@ -36,9 +38,14 @@ for (const [name, entries] of [
   const dist = path.join(dir, 'dist');
   for (const entry of entries) {
     const exports = info.exports[entry];
-    for (const format of ['import', 'require']) checkGraph(path.resolve(dir, exports[format]), dist);
-    checkGraph(path.resolve(dir, exports.types), dist);
-    checkGraph(path.resolve(dir, exports.require.replace(/\.cjs$/u, '.d.cts')), dist);
+    for (const format of ['import', 'require']) {
+      const target = exports[format];
+      const runtime = typeof target === 'string' ? target : target.default;
+      const declaration = typeof target === 'object' ? target.types : format === 'import'
+        ? exports.types : runtime.replace(/\.cjs$/u, '.d.cts');
+      checkGraph(path.resolve(dir, runtime), dist);
+      checkGraph(path.resolve(dir, declaration), dist);
+    }
     console.log('[pass] ' + name + ' ' + entry + ' has no font pack, assets or tables.');
   }
   if (info.unpkg) checkGraph(path.resolve(dir, info.unpkg), dist);

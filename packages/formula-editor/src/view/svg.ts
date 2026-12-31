@@ -5,7 +5,7 @@ import { paintedFaceIds } from '../layout/typography';
 import type { FontController } from '../metrics/font-controller';
 import { readonlyViewBounds } from './readonly-geometry';
 import { DEFAULT_FONT_SIZE, layoutFormula } from '../layout/layout';
-import type { FormulaLayout, FormulaLayoutBox, FormulaMetrics, FormulaVisualLine } from '../layout/types';
+import type { FormulaLayout, FormulaLayoutBox, FormulaLayoutWrapOptions, FormulaMetrics, FormulaNumberingPlacement, FormulaVisualLine } from '../layout/types';
 import { applyFormulaSvgSize, createPlaceholder, createSvgLine, drawFormulaContent, stylePlaceholder } from './draw';
 import { type BoxBounds, boxBounds, childrenX, containsPoint, displayX, measureViewGeometry, sourceX, unionBounds, viewBounds } from './geometry';
 
@@ -14,6 +14,7 @@ const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 export interface SvgView {
   getElement(): SVGSVGElement;
   refreshFonts(relayout: boolean): void;
+  setNumberingView(placement: FormulaNumberingPlacement): void;
   sync(doc: FormulaDoc, selection: FormulaSelection, maxWidth?: number): void;
   hitTest(clientX: number, clientY: number, extendLineEnd?: boolean): FormulaCaretSelection | null;
   hitStructure(clientX: number, clientY: number): { start: FormulaCaretSelection; end: FormulaCaretSelection } | null;
@@ -23,7 +24,7 @@ export interface SvgView {
   destroy(): void;
 }
 
-export interface SvgViewOptions {
+export interface SvgViewOptions extends FormulaNumberingPlacement, FormulaLayoutWrapOptions {
   displayMode?: boolean;
   fontSize?: number;
   fonts?: FontController;
@@ -52,10 +53,14 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
   let activePlaceholder: SVGRectElement | undefined;
   let activeRowId: string | undefined;
   let affinity: { offset: number; line: number } | undefined;
+  let numbering: FormulaNumberingPlacement = options;
 
   function sync(doc: FormulaDoc, selection: FormulaSelection, maxWidth?: number): void {
     if (!layout || !geometry || renderedDoc !== doc || renderedWidth !== maxWidth) {
-      layout = layoutFormula(doc, metrics, { fontSize, maxWidth, displayMode: options.displayMode });
+      layout = layoutFormula(doc, metrics, {
+        ...numbering, numberPlacement: 'svg', fontSize, maxWidth,
+        displayMode: options.displayMode, wrap: options.wrap,
+      });
       geometry = measureViewGeometry(layout.root);
       hasInvisibleItems = [...geometry.rows.values()].some((row) => row.children?.some(isInvisibleItem));
       svg.style.overflow = hasInvisibleItems || geometry.hasBoxEffects ? 'visible' : '';
@@ -294,6 +299,10 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     refreshFonts(relayout) {
       if (relayout) renderedDoc = undefined;
       else options.fonts?.reveal(svg);
+    },
+    setNumberingView(placement) {
+      numbering = placement;
+      renderedDoc = undefined;
     },
     sync,
     hitTest,

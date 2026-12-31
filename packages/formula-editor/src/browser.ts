@@ -11,7 +11,7 @@ import type {
   FormulaSelection,
   FormulaStructure,
 } from './kernel/types';
-import type { FormulaMetrics } from './layout/types';
+import type { FormulaLayoutWrapOptions, FormulaMetrics, FormulaNumberingPlacement } from './layout/types';
 import { createFontController, type BrowserFontOptions } from './metrics/font-controller';
 import { createBrowserMetrics } from './metrics/browser';
 import { createSvgView } from './view/svg';
@@ -88,7 +88,7 @@ export interface FormulaEditorToolbarLayout {
   position?: 'top' | 'bottom';
 }
 
-export interface FormulaEditorLayoutOptions {
+export interface FormulaEditorLayoutOptions extends FormulaNumberingPlacement, FormulaLayoutWrapOptions {
   displayMode?: boolean;
   toolbar?: FormulaEditorToolbarLayout;
   className?: string;
@@ -112,6 +112,10 @@ export interface FormulaEditorHandle extends FormulaEditorPluginCommands {
   getSelection(): FormulaSelection | null;
   canUndo(): boolean;
   canRedo(): boolean;
+}
+
+export interface FormulaEditorNumberingHandle extends FormulaEditorHandle {
+  setNumberingView(options: FormulaNumberingPlacement): void;
 }
 
 interface ResolvedLayout {
@@ -141,7 +145,7 @@ const CARET_STYLES = `
 }
 `;
 
-export function createFormulaEditor(options: FormulaEditorOptions): FormulaEditorHandle {
+export function createFormulaEditor(options: FormulaEditorOptions): FormulaEditorNumberingHandle {
   if (!options || typeof options !== 'object') {
     throw new TypeError('createFormulaEditor requires an options object with an el property.');
   }
@@ -241,7 +245,10 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     if (relayout) syncView();
   }, () => composing);
   const view = createSvgView(document, fonts?.metrics(metrics, resolvedLayout.displayMode) ?? metrics, {
-    displayMode: resolvedLayout.displayMode, fonts,
+    ...options.layout,
+    displayMode: resolvedLayout.displayMode,
+    fonts,
+    numberPlacement: 'svg',
   });
   surface.appendChild(view.getElement());
   const caretStyle = document.createElement('style');
@@ -322,6 +329,11 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     const padding = (Number.parseFloat(style?.paddingLeft ?? '') || 0)
       + (Number.parseFloat(style?.paddingRight ?? '') || 0);
     view.sync(session.getDoc(), session.getSelection(), surface.clientWidth - padding);
+  }
+  function setNumberingView(placement: FormulaNumberingPlacement): void {
+    if (lifecycle.signal.aborted) return;
+    view.setNumberingView({ ...placement, numberPlacement: 'svg' });
+    syncView();
   }
   const unsubscribe = session.subscribe(() => {
     syncView();
@@ -803,7 +815,7 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     root.remove();
   }
 
-  const handle: FormulaEditorHandle = {
+  const handle: FormulaEditorNumberingHandle = {
     loadLatex,
     save,
     insertFraction,
@@ -814,6 +826,7 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     getSelection,
     canUndo,
     canRedo,
+    setNumberingView,
   };
   liveEditors.set(el, handle);
   try {

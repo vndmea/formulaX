@@ -1,4 +1,8 @@
 import { getTextAccent, hasGeometricDecoration } from '../kernel/accents';
+import { computeFormulaNumberingFromDoc } from '../numbering/calculate';
+import type { FormulaNumberingLabel } from '../numbering/core';
+import { placeNumbering, type NumberLabel, type NumberedBodyRow } from './numbering';
+import { smartRowBoundaries, validLayoutWidth } from './wrap';
 import { getChildRows, isLiteralPrime } from '../kernel/nodes';
 import { fractionRuleWidth, scaleSpacingEm, texLengthPixels } from '../kernel/fraction';
 import { getHorizontalSpacing } from '../kernel/horizontal-spacing';
@@ -23,7 +27,7 @@ import type { DeclarationStyle, MathStyle } from './declarations';
 import { resolveFunctionFont, resolveSymbolGlyph } from './font';
 import { layoutMatrixNode } from './matrix';
 import { layoutMultilineNode, layoutSubstackNode } from './multiline';
-import { SUBSTACK_FONT_SCALE, isCenteredEnv, isNumberingControl } from '../kernel/multiline-env';
+import { SUBSTACK_FONT_SCALE, isCenteredEnv, isNumberingControl, isNumberingEnv } from '../kernel/multiline-env';
 import { layoutOperatorNode, placeOperatorLimits, placeSideScripts } from './operators';
 import { layoutOverUnderNode } from './overunder';
 import { layoutStretchyArrow } from './stretchy-arrow';
@@ -48,6 +52,8 @@ import type {
   FormulaMetrics,
   FormulaMetricsStyle,
   FormulaVisualLine,
+  FormulaRowFragment,
+  FormulaSoftWrap,
   MeasuredLayoutBox,
 } from './types';
 
@@ -72,6 +78,7 @@ type MeasuredBox = MeasuredLayoutBox;
  */
 let boundaryReuse: Map<string, MeasuredBox> | undefined;
 let readonlyLayout = false;
+let suppressLocalLabels = false;
 
 /**
  * 从第一遍盒树收集边界节点的盒（键为 nodeId）。
@@ -100,20 +107,27 @@ export function layoutFormula(
   readonly = false,
 ): FormulaLayout {
   const fontSize = rootSizeForDeclarations(doc.root, options.fontSize ?? DEFAULT_FONT_SIZE, DEFAULT_FONT_SIZE);
-  const maxWidth = options.maxWidth && options.maxWidth > 0 ? options.maxWidth : Number.POSITIVE_INFINITY;
+  const maxWidth = validLayoutWidth(options.maxWidth);
   // T5-B1：边界复用表只在本次顶层布局内有效。`measureText` 若重入本函数
   // （同文档不同字号、或另一份文档），内层调用必须从空表开始，不能继承外层的盒。
   const outerReuse = boundaryReuse;
   const outerReadonly = readonlyLayout;
+  const outerLabels = suppressLocalLabels;
   boundaryReuse = undefined;
   readonlyLayout = readonly;
+  suppressLocalLabels = options.numbered !== undefined || options.numberingLabels !== undefined;
   try {
-    // A bare formula with a tag uses one body line and a separate label gutter.
+    const substantive = doc.root.children.filter((node) =>
+      !['declaration', 'breakControl', 'spacing'].includes(node.type));
+    const sole = substantive.length === 1 ? substantive[0] : undefined;
+    const environment = sole?.type === 'multiline' ? sole : undefined;
     const hasTag = doc.root.children.some((node) => node.type === 'formulaTag');
-    const bodyMaxWidth = hasTag ? Number.POSITIVE_INFINITY : maxWidth;
+    const managed = options.numbered !== undefined || options.numberingLabels !== undefined
+      || (Number.isFinite(maxWidth) && (hasTag || (environment && isCenteredEnv(environment.env))));
+    if (managed) return layoutNumberedFormula(doc, metrics, options, maxWidth, fontSize, environment);
     const { box, lines } = layoutRow(
-      doc.root, 'root', fontSize, metrics, fontSize, bodyMaxWidth, undefined, undefined, false,
-      undefined, false, false, options.displayMode ?? true,
+      doc.root, 'root', fontSize, metrics, fontSize, options.wrap === false ? Infinity : maxWidth, undefined, undefined, false,
+      undefined, false, false, options.displayMode ?? true, undefined, { wrap: options.wrap },
     );
     const anchor = box.children?.find((item) => item.kind === 'formulaTag');
     const label = anchor?.children?.[0];
@@ -138,7 +152,127 @@ export function layoutFormula(
   } finally {
     boundaryReuse = outerReuse;
     readonlyLayout = outerReadonly;
+    suppressLocalLabels = outerLabels;
   }
+}
+
+
+function layoutNumberedFormula(
+  doc: FormulaDoc, metrics: FormulaMetrics, options: FormulaLayoutOptions, maxWidth: number, fontSize: number,
+  environment: Extract<FormulaNode, { type: 'multiline' }> | undefined,
+): FormulaLayout {
+  const displayMode = options.displayMode ?? true;
+  const structured = environment && (isNumberingEnv(environment.env) || isCenteredEnv(environment.env) || environment.env === 'split')
+    ? environment : undefined;
+  const sourceRows: (readonly FormulaNode[])[] = structured ? structured.rows.map((row) => row.flatMap((cell) => cell.children)) : [[]];
+  if (!structured) {
+    let start = 0;
+    for (const [index, node] of doc.root.children.entries()) {
+      if (node.type !== 'cr') continue;
+      sourceRows[sourceRows.length - 1] = doc.root.children.slice(start, index);
+      sourceRows.push([]);
+      start = index + 1;
+    }
+    sourceRows[sourceRows.length - 1] = doc.root.children.slice(start);
+  }
+  const labelsByRow = new Map<number, FormulaNumberingLabel>();
+  const legacy = options.numbered === undefined && options.numberingLabels === undefined;
+  if (options.numbered !== false) {
+    const labels = options.numberingLabels ?? (!legacy || (structured && isNumberingEnv(structured.env))
+      ? computeFormulaNumberingFromDoc(doc, options.display ?? 'block') : []);
+    for (const label of labels) labelsByRow.set(label.rowIndex, label);
+  }
+
+  const knownTags = new Map<string, MeasuredBox>();
+  const tags = sourceRows.map((row, index) => {
+    const node = row.find((item) => item.type === 'formulaTag');
+    if (!node) return undefined;
+    const measured = layoutNode(node, fontSize, metrics, fontSize);
+    measured.hiddenContent = options.numbered === false || (!legacy && labelsByRow.get(index)?.kind !== 'tag');
+    knownTags.set(node.id, measured);
+    return measured.hiddenContent ? undefined : measured;
+  });
+  const labelBoxes = sourceRows.map((_, index) => {
+    const label = labelsByRow.get(index);
+    if (tags[index]) return tags[index]?.children?.[0];
+    if (label?.kind !== 'auto') return undefined;
+    const id = doc.root.id + ':number:' + index;
+    const glyph = layoutLabelGlyph(label.text, id + ':glyph', fontSize, metrics);
+    glyph.alphabeticBaseline = glyph.ascent;
+    return { kind: 'equationNumber' as const, nodeId: id, x: 0, y: 0,
+      width: glyph.width, height: glyph.height, ascent: glyph.ascent, children: [glyph] };
+  });
+  const labelWidth = labelBoxes.reduce((width, label) => Math.max(width, label?.width ?? 0), 0);
+  const labelBudget = new Map(labelBoxes.flatMap((label, index) =>
+    label ? [[index, labelWidth + fontSize / 2] as const] : []));
+  const softWidth = options.wrap === false ? Infinity : maxWidth;
+  const soft = { wrap: options.wrap, labelBudget, knownTags };
+  if (structured) {
+    const centered = isCenteredEnv(structured.env);
+    const cells = structured.rows.map((row, index) => row.map((cell) => layoutRow(
+      cell, 'cell', fontSize, metrics, fontSize, centered && row.length === 1 ? softWidth : Infinity,
+      undefined, undefined, !centered, undefined, false, false, displayMode, undefined,
+      { ...soft, labelBudget: new Map([[0, labelBudget.get(index) ?? 0]]) },
+    ).box));
+    const multiline = layoutMultilineNode(structured, cells, fontSize, undefined, true);
+    const rows: NumberedBodyRow[] = cells.map((row) => {
+      const last = row.at(-1)!;
+      const fragments = last.visualLines ?? [];
+      const final = fragments.at(-1);
+      const right = centered && row.length === 1 && final
+        ? last.x + final.bodyRight
+        : row.reduce((edge, cell) => Math.max(edge, cell.x + cell.width), 0);
+      return {
+        boxes: row, fragments: fragments.length || 1, right, baseline: last.y + (final?.baseline ?? last.ascent),
+        bottom: Math.max(...row.map((cell) => cell.y + cell.height)), separateLabel: final?.labelOnSeparateLine,
+      };
+    });
+    const attached = labelBoxes.map((box, index): NumberLabel | undefined => {
+      if (!box) return undefined;
+      const tag = tags[index];
+      const cell = tag && cells[index].find((item) => item.children?.includes(tag));
+      return { box, anchor: cell && tag ? { x: cell.x + tag.x, y: cell.y + tag.y } : undefined };
+    });
+    const placed = placeNumbering(multiline, rows, attached, options, maxWidth, fontSize, metrics, FORMULA_FONT_FAMILY);
+    multiline.ascent = multiline.height / 2;
+    const { box, lines } = layoutRow(doc.root, 'root', fontSize, metrics, fontSize, Infinity, undefined,
+      undefined, false, undefined, false, false, displayMode, undefined, { topLevelBox: multiline });
+    return { root: absoluteBox(box, 0, 0), width: box.width, height: box.height, lines, numberingGeometry: placed.geometry,
+      externalDecoration: placed.external && absoluteBox(placed.external, multiline.x, multiline.y) };
+  }
+
+  const { box, lines } = layoutRow(doc.root, 'root', fontSize, metrics, fontSize, softWidth, undefined,
+    undefined, false, undefined, false, false, displayMode, undefined, soft);
+  const fragments = box.visualLines ?? [];
+  const grouped = new Map<number, FormulaRowFragment[]>();
+  for (const line of fragments) {
+    const group = grouped.get(line.sourceRow);
+    if (group) group.push(line);
+    else grouped.set(line.sourceRow, [line]);
+  }
+  const rows: NumberedBodyRow[] = sourceRows.map((_, index) => {
+    const group = grouped.get(index) ?? [];
+    const first = group[0];
+    const last = group.at(-1);
+    return {
+      boxes: first && last ? box.children!.slice(first.start, last.end + (box.children![last.end]?.kind === 'cr' ? 1 : 0)) : [],
+      fragments: group.length, right: last?.bodyRight ?? box.width, baseline: last?.baseline ?? box.ascent,
+      bottom: last ? last.y + last.height : box.height, separateLabel: last?.labelOnSeparateLine,
+    };
+  });
+  const attached = labelBoxes.map((label, index): NumberLabel | undefined => {
+    const tag = tags[index];
+    return label && { box: label, anchor: tag && { x: tag.x, y: tag.y } };
+  });
+  const placed = placeNumbering(box, rows, attached, options, maxWidth, fontSize, metrics, FORMULA_FONT_FAMILY);
+  // The same line table drives selection and caret hit-testing after label overflow.
+  const movedLines = lines.map((line, index) => ({
+    ...line, y: line.y + (placed.rowShifts[fragments[index]?.sourceRow ?? 0] ?? 0),
+  }));
+  return {
+    root: absoluteBox(box, 0, 0), width: box.width, height: box.height, lines: movedLines,
+    numberingGeometry: placed.geometry, externalDecoration: placed.external && absoluteBox(placed.external, 0, 0),
+  };
 }
 
 function isRawApostrophe(node: FormulaNode | undefined): node is FormulaNode & { type: 'symbol'; value: "'" } {
@@ -160,6 +294,12 @@ function layoutRow(
   hasClosingDelimiter = false,
   displayMode = true,
   declarationStyle?: DeclarationStyle,
+  soft?: {
+    wrap?: FormulaSoftWrap;
+    labelBudget?: ReadonlyMap<number, number>;
+    knownTags?: ReadonlyMap<string, MeasuredBox>;
+    topLevelBox?: MeasuredBox;
+  },
 ): { box: MeasuredBox; lines: FormulaVisualLine[] } {
   const fontSize = fontSizeForStyle(declarationStyle, rootFontSize, legacyFontSize);
   const box: MeasuredBox = { kind: 'row', nodeId: row.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
@@ -204,6 +344,9 @@ function layoutRow(
       return item;
     }
     secondQuote = false;
+    if (soft?.topLevelBox?.nodeId === node.id) return soft.topLevelBox;
+    const knownTag = soft?.knownTags?.get(node.id);
+    if (knownTag) return knownTag;
     return layoutNode(node, localSize, metrics, rootFontSize, textStyle, mathFamily, middleHeight,
       localScript, next, localDisplay, active, maxWidth);
   });
@@ -218,8 +361,15 @@ function layoutRow(
     return { box, lines: [{ start: 0, end: items.length, y: 0, height: box.height }] };
   }
   const demotedBinaries = textStyle ? new Set<number>() : demotedBinaryIndices(nodes);
-
-  const lines: FormulaVisualLine[] = [];
+  const semantics = soft && Number.isFinite(maxWidth) && !textStyle ? smartRowBoundaries(nodes, demotedBinaries) : undefined;
+  const configuredIndent = typeof soft?.wrap === 'object' ? soft.wrap.continuationIndent : undefined;
+  const continuationIndent = configuredIndent !== undefined && Number.isFinite(configuredIndent) && configuredIndent >= 0
+    ? configuredIndent : 12;
+  const lines: FormulaRowFragment[] = [];
+  let sourceRow = 0;
+  let lineLimit = maxWidth;
+  let separateLabel = false;
+  let continuing = false;
   let start = 0;
   // 对齐单元格空组前缀技巧（5-P9 裁定 5）：行首 =/+ 等关系/二元符按二元口径参与
   // 左边间距（KaTeX 在每个 & 单元首 bin/rel 前置空 Ord 组同义）——探针 `a&=b`
@@ -244,6 +394,7 @@ function layoutRow(
     index: number; width: number; left: number; right: number;
     ascent: number; descent: number; hasNegativeGlue: boolean;
   } | undefined;
+  let semanticBreak: typeof explicitBreak;
   const lineGap = fontSize * 0.25;
 
   function gapBefore(index: number): number {
@@ -268,24 +419,21 @@ function layoutRow(
 
   function groupEnd(index: number): number {
     let end = index;
-    for (;;) {
-      const connected = breaks.connected.get(end);
-      if (connected !== undefined) {
-        end = connected;
-        continue;
+    for (let cursor = index; cursor <= end; cursor++) {
+      const priorEnd = end;
+      end = Math.max(end, breaks.connected.get(cursor) ?? cursor, semantics?.connected.get(cursor) ?? cursor);
+      if (cursor !== priorEnd) continue;
+      const next = followingIndices[cursor];
+      if (next < nodes.length && nodes[next].type !== 'cr'
+        && (isNoBreakSpace(nodes[cursor]) || isNoBreakSpace(nodes[next])
+          || (textStyle && !isOrdinaryTextSpace(nodes[cursor]) && !isOrdinaryTextSpace(nodes[next])))) {
+        end = Math.max(end, next);
       }
-      const next = followingIndices[end];
-      if (next === nodes.length || nodes[next].type === 'cr'
-        || !(isNoBreakSpace(nodes[end]) || isNoBreakSpace(nodes[next])
-          || (textStyle && !isOrdinaryTextSpace(nodes[end]) && !isOrdinaryTextSpace(nodes[next])))) return end;
-      end = next;
     }
+    return end;
   }
 
-  function fits(index: number, end: number): boolean {
-    let cursor = width;
-    let min = left;
-    let max = right;
+  function span(index: number, end: number, cursor = 0, min = 0, max = 0): number {
     for (let itemIndex = index; itemIndex <= end; itemIndex += 1) {
       const item = items[itemIndex];
       if (itemIndex > index) cursor += gapBefore(itemIndex);
@@ -293,7 +441,29 @@ function layoutRow(
       max = Math.max(max, cursor, cursor + item.width);
       cursor += item.width + trailingGap(itemIndex);
     }
-    return Math.max(max, cursor) - min <= maxWidth;
+    return Math.max(max, cursor) - Math.min(min, cursor);
+  }
+
+  function startSource(index: number): void {
+    const reserve = soft?.labelBudget?.get(sourceRow) ?? 0;
+    const available = maxWidth - reserve;
+    separateLabel = false;
+    lineLimit = maxWidth;
+    if (!reserve || !Number.isFinite(maxWidth)) return;
+    if (available <= 0) {
+      separateLabel = true;
+      return;
+    }
+    for (let cursor = index; cursor < nodes.length && nodes[cursor].type !== 'cr'; cursor++) {
+      if (isRowTransparent(nodes[cursor])) continue;
+      const end = groupEnd(cursor);
+      if (span(cursor, end) > available) {
+        separateLabel = true;
+        return;
+      }
+      cursor = end;
+    }
+    lineLimit = available;
   }
 
   function finishLine(end: number): void {
@@ -309,7 +479,8 @@ function layoutRow(
       items[index].y = y + ascent - items[index].ascent;
     }
     if (items[end]?.kind === 'cr') items[end].x += shift;
-    lines.push({ start, end, y, height });
+    const bodyRight = hasNegativeGlue ? Math.max(right, width) + shift : width;
+    lines.push({ start, end, y, height, sourceRow, baseline: y + ascent, bodyRight, labelOnSeparateLine: separateLabel });
     if (start === 0) {
       box.ascent = ascent;
     }
@@ -324,8 +495,10 @@ function layoutRow(
     ascent = 0;
     descent = 0;
     explicitBreak = undefined;
+    semanticBreak = undefined;
   }
 
+  startSource(0);
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index];
     // 顶层 `\\` 换行节点（5-P9）：结束当前行；cr 占位零宽落当前行尾，
@@ -345,29 +518,39 @@ function layoutRow(
       finishLine(index);
       start = index + 1;
       noBreakEnd = index;
+      sourceRow++;
+      continuing = false;
+      startSource(start);
       continue;
     }
-    if (breaks.permitted.has(index) && index > noBreakEnd && previousIndices[index] >= start
-      && Math.max(right, width) - Math.min(left, width) <= maxWidth) {
-      explicitBreak = { index, width, left, right, ascent, descent, hasNegativeGlue };
+    const atStart = previousIndices[index] < start;
+    if (atStart && continuing && !isRowTransparent(current) && semantics) {
+      width = Math.max(0, Math.min(continuationIndent, lineLimit / 4, lineLimit - span(index, groupEnd(index))));
+      right = width;
     }
-    if (previousIndices[index] >= start) width += gapBefore(index);
+    const beforeGap = width;
+    if (index > noBreakEnd && !atStart && Math.max(right, width) - Math.min(left, width) <= lineLimit) {
+      const position: NonNullable<typeof explicitBreak> = { index, width, left, right, ascent, descent, hasNegativeGlue };
+      if (breaks.permitted.has(index)) explicitBreak = position;
+      if (semantics?.preferred.has(index)) semanticBreak = position;
+    }
+    if (!atStart) width += gapBefore(index);
     const negativeGlue = item.horizontalSpacing === true && item.width < 0;
     if (!isRowTransparent(current) && index > noBreakEnd) {
-      noBreakEnd = maxWidth === Number.POSITIVE_INFINITY ? index : groupEnd(index);
+      noBreakEnd = Number.isFinite(lineLimit) ? groupEnd(index) : index;
       const measureBounds = hasNegativeGlue || negativeGlue || noBreakEnd > index;
-      if (previousIndices[index] >= start && (measureBounds
-        ? !fits(index, noBreakEnd)
-        : width + item.width > maxWidth)) {
-        if (explicitBreak && explicitBreak.index > start) {
-          const boundary = explicitBreak.index;
-          ({ width, left, right, ascent, descent, hasNegativeGlue } = explicitBreak);
-          finishLine(boundary);
-          noBreakEnd = boundary - 1;
-          index = boundary - 1;
-          continue;
-        }
-        finishLine(index);
+      if (!atStart && (measureBounds
+        ? span(index, noBreakEnd, width, left, right) > lineLimit
+        : width + item.width + trailingGap(index) > lineLimit)) {
+        const breakpoint: typeof explicitBreak = explicitBreak ?? semanticBreak;
+        const boundary = breakpoint?.index ?? index;
+        if (breakpoint) ({ width, left, right, ascent, descent, hasNegativeGlue } = breakpoint);
+        else width = beforeGap;
+        finishLine(boundary);
+        continuing = true;
+        noBreakEnd = boundary - 1;
+        index = boundary - 1;
+        continue;
       }
     }
     item.x = width;
@@ -381,6 +564,7 @@ function layoutRow(
   }
   finishLine(items.length);
   box.children = items;
+  box.visualLines = lines;
   return { box, lines };
 }
 
@@ -689,7 +873,7 @@ function layoutNode(
         kind: 'equationNumber', nodeId: id, x: 0, y: 0,
         width: glyph.width, height: glyph.height, ascent: glyph.ascent, children: [glyph],
       };
-    });
+    }, suppressLocalLabels);
   }
   if (node.type === 'substack') {
     // \substack：脚本尺寸（×0.7）单元格，单列居中、行距 0.05em。
@@ -726,6 +910,7 @@ function layoutNode(
       height = Math.max(height, child.y + child.height);
     }
     box.children = [{ kind: 'equationNumber', nodeId: labelId, x: 0, y: 0, width, height, ascent, children }];
+    if (suppressLocalLabels) box.hiddenContent = true;
     return box;
   }
   if (node.type === 'spacing') {
@@ -1417,7 +1602,8 @@ function layoutLabelGlyph(text: string, nodeId: string, fontSize: number, metric
 }
 
 function absoluteBox(box: MeasuredBox, parentX: number, parentY: number): FormulaLayoutBox {
-  const { x, y, children, ruleY, ...rest } = box;
+  const { x, y, children, ruleY, visualLines, ...rest } = box;
+  void visualLines;
   const left = x + parentX;
   const top = y + parentY;
   return {

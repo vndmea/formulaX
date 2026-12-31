@@ -7,6 +7,8 @@ export default defineConfig({
     browser: 'src/browser.ts',
     readonly: 'src/readonly.ts',
     toolbar: 'src/toolbar/index.ts',
+    numbering: 'src/numbering/index.ts',
+    'numbering/core': 'src/numbering/core.ts',
   },
   format: ['esm', 'cjs'],
   dts: true,

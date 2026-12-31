@@ -1,3 +1,4 @@
+import type { FormulaDisplay, FormulaLeader, FormulaNumberingLabel } from '../numbering/core';
 import type { FontPaint } from './font-types';
 import type { AccentCommand, FormulaNode, FormulaRowRole, OverUnderCommand } from '../kernel/types';
 
@@ -22,7 +23,7 @@ export interface FormulaMetrics {
   measureInk?(text: string, style: FormulaMetricsStyle): { top: number; bottom: number } | undefined;
 }
 
-export type FormulaBoxKind = 'row' | 'placeholder' | 'equationNumber' | FormulaNode['type'];
+export type FormulaBoxKind = 'row' | 'placeholder' | 'equationNumber' | 'numberingLeader' | FormulaNode['type'];
 
 export interface FormulaVisualLine {
   start: number;
@@ -33,6 +34,7 @@ export interface FormulaVisualLine {
 
 export interface FormulaLayoutMark {
   role:
+    | 'numbering-leader'
     | 'frac-rule'
     | 'radical-sign'
     | 'delimiter-open'
@@ -53,6 +55,7 @@ export interface FormulaLayoutMark {
   strokeWidth?: number;
   /** 虚线记号（hdashline / `:` 列分隔）置 true，draw 侧加 stroke-dasharray。 */
   dashed?: boolean;
+  strokeLinecap?: 'round';
   /** 字形记号（5-I11 定界符）：非空时 draw 绘制 text 而非 path（path 置空串）。 */
   glyph?: string;
   /** 字形记号中心点（盒内坐标）。 */
@@ -118,6 +121,8 @@ export interface FormulaLayoutBox {
   marks?: FormulaLayoutMark[];
   /** An SVG mark with its own geometry box and no editable rows. */
   decoration?: FormulaLayoutDecoration;
+  /** Draw text directly on the alphabetic baseline. */
+  alphabeticBaseline?: number;
   /** 宽体重音/花括号：字形按盒宽伸缩（draw 用 textLength 拉满）。 */
   stretch?: boolean;
   /** 前景色（color 节点）：后代 glyph/记号 fill 继承此色。 */
@@ -134,6 +139,47 @@ export interface FormulaLayoutBox {
 export interface MeasuredLayoutBox extends FormulaLayoutBox {
   ascent: number;
   children?: MeasuredLayoutBox[];
+  visualLines?: readonly FormulaRowFragment[];
+}
+
+export interface FormulaRowFragment extends FormulaVisualLine {
+  readonly sourceRow: number;
+  readonly baseline: number;
+  readonly bodyRight: number;
+  readonly labelOnSeparateLine?: boolean;
+}
+
+export interface FormulaSoftWrapOptions {
+  readonly continuationIndent?: number;
+}
+
+export type FormulaSoftWrap = false | FormulaSoftWrapOptions;
+
+export interface FormulaLayoutWrapOptions {
+  readonly wrap?: FormulaSoftWrap;
+}
+
+export interface FormulaNumberingPlacement {
+  readonly numbered?: boolean;
+  readonly numberingLabels?: readonly FormulaNumberingLabel[];
+  readonly leader?: FormulaLeader;
+  readonly numberPlacement?: 'svg' | 'external';
+}
+
+export interface FormulaNumberingGeometryRow {
+  readonly rowIndex: number;
+  readonly bodyRight: number;
+  readonly baseline: number;
+  readonly mathAxis: number;
+  readonly labelLeft: number | null;
+  readonly labelBaseline: number | null;
+  readonly labelOnSeparateLine: boolean;
+}
+
+export interface FormulaNumberingGeometry {
+  readonly width: number;
+  readonly placement: 'svg' | 'external';
+  readonly rows: readonly FormulaNumberingGeometryRow[];
 }
 
 export interface FormulaLayout {
@@ -141,9 +187,13 @@ export interface FormulaLayout {
   width: number;
   height: number;
   lines: FormulaVisualLine[];
+  readonly numberingGeometry?: FormulaNumberingGeometry;
+  /** Out-of-flow drawing shared with the mounted read-only host. */
+  readonly externalDecoration?: FormulaLayoutBox;
 }
 
-export interface FormulaLayoutOptions {
+export interface FormulaLayoutOptions extends FormulaNumberingPlacement, FormulaLayoutWrapOptions {
+  display?: FormulaDisplay;
   displayMode?: boolean;
   fontSize?: number;
   maxWidth?: number;

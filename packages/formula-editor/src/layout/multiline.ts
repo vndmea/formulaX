@@ -31,6 +31,7 @@ export function layoutMultilineNode(
   rowBoxes: MeasuredLayoutBox[][],
   fontSize: number,
   makeAutoLabel?: (number: number, rowIndex: number) => MeasuredLayoutBox,
+  suppressLabels = false,
 ): MeasuredLayoutBox {
   const numberingEnvironment = isNumberingEnv(node.env);
   const centered = isCenteredEnv(node.env);
@@ -81,7 +82,7 @@ export function layoutMultilineNode(
   const bodyRows = numberingEnvironment ? node.rows.map(hasRowBody) : [];
   let counter = 0;
   let widestLabel = 0;
-  if (numberingEnvironment) {
+  if (numberingEnvironment && !suppressLabels) {
     for (const [row, cells] of rowBoxes.entries()) {
       let label: RowLabel | undefined;
       for (const cell of cells) {

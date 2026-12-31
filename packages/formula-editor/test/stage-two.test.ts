@@ -169,9 +169,8 @@ describe('EDITOR-004 selection and clipboard core', () => {
     const doc = session.getDoc();
     const metrics = { measureText: () => ({ width: 10, height: 20 }) };
     const narrow = layoutFormula(doc, metrics, { maxWidth: 25 });
-    // 阶段三 S2：原子间距（ord|bin = 2/9em）计入行宽后，"a+" 在 25px 内放不下，
-    // 折行点前移；折行与超宽结构保持的断言意图不变。
-    expect(narrow.lines.map(({ start, end }) => [start, end])).toEqual([[0, 1], [1, 2], [2, 3], [3, 5], [5, 6]]);
+    // T11 §4.1: attach '+' to its operand, including an oversized radical.
+    expect(narrow.lines.map(({ start, end }) => [start, end])).toEqual([[0, 1], [1, 3], [3, 4], [4, 5], [5, 6]]);
     expect(narrow.width).toBeGreaterThan(25);
     expect(serializeFormulaDoc(doc)).toBe('a+\\sqrt{abc}bcd');
   });

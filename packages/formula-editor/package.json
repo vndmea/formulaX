@@ -41,6 +41,14 @@
       "import": "./dist/readonly.js",
       "require": "./dist/readonly.cjs"
     },
+    "./numbering": {
+      "import": { "types": "./dist/numbering.d.ts", "default": "./dist/numbering.js" },
+      "require": { "types": "./dist/numbering.d.cts", "default": "./dist/numbering.cjs" }
+    },
+    "./numbering/core": {
+      "import": { "types": "./dist/numbering/core.d.ts", "default": "./dist/numbering/core.js" },
+      "require": { "types": "./dist/numbering/core.d.cts", "default": "./dist/numbering/core.cjs" }
+    },
     "./toolbar": {
       "types": "./dist/toolbar.d.ts",
       "import": "./dist/toolbar.js",

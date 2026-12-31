@@ -115,7 +115,7 @@ describe('T7-B14 B14-01: atoms, scripts and spacing', () => {
   it('keeps explicit space, line boundaries, text punctuation and factorial input distinct', () => {
     expect(layout('a\\!b').children![1]).toMatchObject({ kind: 'spacing', width: -thin });
     expect(layout('a\\cdotp\\,b').children![2]).toMatchObject({ kind: 'spacing', width: thin });
-    expect(layout('a\\cdotp b', 32).children![2].x).toBe(0);
+    expect(layout('a\\cdotp b', 32).children![2].x).toBe(8);
     expectGaps(layout('\\text{a.!b}').children![0].children![0], [0, 0, 0]);
     expect(serializeFormulaDoc(parsed('0! = 1'))).toBe('0!=1');
     expect(geometry('a\\lt b')).toEqual(geometry('a<b'));
