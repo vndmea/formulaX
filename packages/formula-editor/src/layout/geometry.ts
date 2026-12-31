@@ -14,3 +14,17 @@ export function absoluteBox(box: MeasuredBox, parentX: number, parentY: number):
     ruleY: ruleY === undefined ? undefined : top + ruleY,
   };
 }
+
+/** The first placed cell supplies the baseline of a top-level multiline display. */
+export function firstLayoutBaseline(root: MeasuredBox, multilineId?: string): number {
+  const line = root.visualLines?.[0];
+  if (multilineId !== undefined) {
+    const cellContainer = root.children?.slice(line?.start ?? 0, line?.end)
+      .find((child) => child.nodeId === multilineId);
+    const firstCell = cellContainer?.children?.[0];
+    if (cellContainer && firstCell) {
+      return root.y + cellContainer.y + firstCell.y + (firstCell.visualLines?.[0]?.baseline ?? firstCell.ascent);
+    }
+  }
+  return root.y + root.ascent;
+}

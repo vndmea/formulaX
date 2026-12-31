@@ -3,7 +3,7 @@ import type { FormulaDoc } from '../kernel/types';
 import { DEFAULT_FONT_SIZE } from './constants';
 import type { LayoutContext } from './context';
 import { rootSizeForDeclarations } from './declarations';
-import { absoluteBox } from './geometry';
+import { absoluteBox, firstLayoutBaseline } from './geometry';
 import { layoutNode } from './node';
 import { layoutNumberedFormula } from './numbered';
 import { layoutRow } from './row';
@@ -17,6 +17,7 @@ export function layoutFormula(
   metrics: FormulaMetrics,
   options: FormulaLayoutOptions = {},
   readonly = false,
+  reportBaseline?: (baseline: number) => void,
 ): FormulaLayout {
   const fontSize = rootSizeForDeclarations(doc.root, options.fontSize ?? DEFAULT_FONT_SIZE, DEFAULT_FONT_SIZE);
   const maxWidth = validLayoutWidth(options.maxWidth);
@@ -34,7 +35,7 @@ export function layoutFormula(
   const hasTag = doc.root.children.some((node) => node.type === 'formulaTag');
   const managed = options.numbered !== undefined || options.numberingLabels !== undefined
     || (Number.isFinite(maxWidth) && (hasTag || (environment && isCenteredEnv(environment.env))));
-  if (managed) return layoutNumberedFormula(context, doc, metrics, options, maxWidth, fontSize, environment);
+  if (managed) return layoutNumberedFormula(context, doc, metrics, options, maxWidth, fontSize, environment, reportBaseline);
   const { box, lines } = context.layoutRow(
     doc.root, 'root', fontSize, metrics, fontSize, options.wrap === false ? Infinity : maxWidth, undefined, undefined, false,
     undefined, false, false, options.displayMode ?? true, undefined, { wrap: options.wrap },
@@ -57,6 +58,7 @@ export function layoutFormula(
     label.y = line.y + (line.height - label.height) / 2 - anchor.y;
     box.width += fontSize + label.width;
   }
+  reportBaseline?.(firstLayoutBaseline(box, environment?.id));
   const root = absoluteBox(box, 0, 0);
   return { root, width: root.width, height: root.height, lines };
 }

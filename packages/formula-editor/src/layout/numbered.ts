@@ -5,7 +5,7 @@ import type { FormulaNumberingLabel } from '../numbering/core';
 import { layoutLabelGlyph } from './atoms';
 import { FORMULA_FONT_FAMILY } from './constants';
 import type { LayoutContext, MeasuredBox } from './context';
-import { absoluteBox } from './geometry';
+import { absoluteBox, firstLayoutBaseline } from './geometry';
 import { layoutMultilineNode } from './multiline';
 import { placeNumbering, type NumberLabel, type NumberedBodyRow } from './numbering';
 import type { FormulaLayout, FormulaLayoutOptions, FormulaMetrics, FormulaRowFragment } from './types';
@@ -14,6 +14,7 @@ export function layoutNumberedFormula(
   { layoutRow, layoutNode }: Pick<LayoutContext, 'layoutRow' | 'layoutNode'>,
   doc: FormulaDoc, metrics: FormulaMetrics, options: FormulaLayoutOptions, maxWidth: number, fontSize: number,
   environment: Extract<FormulaNode, { type: 'multiline' }> | undefined,
+  reportBaseline?: (baseline: number) => void,
 ): FormulaLayout {
   const displayMode = options.displayMode ?? true;
   const structured = environment && (isNumberingEnv(environment.env) || isCenteredEnv(environment.env) || environment.env === 'split')
@@ -91,6 +92,7 @@ export function layoutNumberedFormula(
     multiline.ascent = multiline.height / 2;
     const { box, lines } = layoutRow(doc.root, 'root', fontSize, metrics, fontSize, Infinity, undefined,
       undefined, false, undefined, false, false, displayMode, undefined, { topLevelBox: multiline });
+    reportBaseline?.(firstLayoutBaseline(box, structured.id));
     return { root: absoluteBox(box, 0, 0), width: box.width, height: box.height, lines, numberingGeometry: placed.geometry,
       externalDecoration: placed.external && absoluteBox(placed.external, multiline.x, multiline.y) };
   }
@@ -119,6 +121,7 @@ export function layoutNumberedFormula(
     return label && { box: label, anchor: tag && { x: tag.x, y: tag.y } };
   });
   const placed = placeNumbering(box, rows, attached, options, maxWidth, fontSize, metrics, FORMULA_FONT_FAMILY);
+  reportBaseline?.(firstLayoutBaseline(box));
   // The same line table drives selection and caret hit-testing after label overflow.
   const movedLines = lines.map((line, index) => ({
     ...line, y: line.y + (placed.rowShifts[fragments[index]?.sourceRow ?? 0] ?? 0),

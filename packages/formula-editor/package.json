@@ -53,6 +53,10 @@
       "import": { "types": "./dist/numbering/core.d.ts", "default": "./dist/numbering/core.js" },
       "require": { "types": "./dist/numbering/core.d.cts", "default": "./dist/numbering/core.cjs" }
     },
+    "./svg": {
+      "import": { "types": "./dist/svg.d.ts", "default": "./dist/svg.js" },
+      "require": { "types": "./dist/svg.d.cts", "default": "./dist/svg.cjs" }
+    },
     "./toolbar": {
       "types": "./dist/toolbar.d.ts",
       "import": "./dist/toolbar.js",
