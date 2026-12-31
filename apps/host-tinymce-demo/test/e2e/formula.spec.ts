@@ -37,6 +37,19 @@ async function history(page: Page, action: 'Undo' | 'Redo'): Promise<void> {
   await page.evaluate((command) => window.__fxTinyMceTestApi!.editor()!.execCommand(command), action);
 }
 
+test('T13 a cancelled TinyMCE paste leaves the generated ID available', async ({ page }) => {
+  await page.goto('/?hostExtensions=1');
+  await expect.poll(() => page.evaluate(() => window.__fxTinyMceTestApi?.ready())).toBe(true);
+  await load(page, '<p>Destination</p>');
+  await page.evaluate(() => {
+    window.__fxTinyMceTestApi!.editor()!.once('PastePostProcess', (event) => event.preventDefault());
+  });
+  await paste(page, block('x+1', 'source'));
+  await expect(classic(page).locator(formula)).toHaveCount(0);
+  await paste(page, block('x+1', 'source'));
+  await expect(classic(page).locator(formula)).toHaveAttribute('data-fx-id', 'demo-block-1');
+});
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await expect.poll(() => page.evaluate(() => window.__fxTinyMceTestApi?.ready())).toBe(true);

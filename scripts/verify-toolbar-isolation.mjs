@@ -75,7 +75,7 @@ for (const format of ['import', 'require']) {
   }
 }
 for (const declaration of [toolbar.types, toolbar.require.replace(/\.cjs$/, '.d.cts')]) {
-  assert.match(fs.readFileSync(path.resolve(packageDir, declaration), 'utf8'), /\bcreateFormulaToolbar\b/);
+  assert.match(fs.readFileSync(path.resolve(packageDir, declaration), 'utf8'), /\bcreateToolbar\b/);
 }
 console.log('[pass] ./toolbar publishes its renderer, styles, catalog, counter and public declarations.');
 

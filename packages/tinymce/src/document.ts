@@ -79,7 +79,13 @@ export class HostDocument {
 
   paste(fragment: ParentNode): void {
     const allocated = preparePaste(fragment, this.editor.getBody(), this.issued, this.options.generateId);
-    for (const id of allocated) this.issued.add(id);
+    if (allocated.length) queueMicrotask(() => {
+      if (!this.active) return;
+      const attached = new Set(findFormulas(this.editor.getBody()).map(({ record }) => record.id));
+      for (const id of allocated) {
+        if (attached.has(id)) this.issued.add(id);
+      }
+    });
   }
 
   choices() {

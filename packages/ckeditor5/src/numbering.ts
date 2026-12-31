@@ -128,12 +128,18 @@ export class DocumentNumbering {
     }
     formulas.forEach((node, index) => {
       const id = plan.formulaIds[index];
-      this.rememberId(id);
       writer.setAttribute('fxId', id, node);
     });
     references.forEach((node, index) => {
       const target = plan.referenceTargets[index];
       if (target && target !== originals[index]) writer.setAttribute('fxTarget', target, node);
+    });
+    if (plan.formulaIds.length) queueMicrotask(() => {
+      if (this.editor.state === 'destroyed') return;
+      const attached = new Set(this.documentFormulas().map((node) => node.getAttribute('fxId')));
+      for (const id of plan.formulaIds) {
+        if (attached.has(id)) this.rememberId(id);
+      }
     });
   }
 
