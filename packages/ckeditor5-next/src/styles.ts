@@ -128,7 +128,11 @@ dialog.fx-host-modal:has(.fx-toolbar:not([hidden])) {
   text-decoration: underline;
 }
 .fx-next-reference__content.fx-ref--broken { color: #9b3535; }
-.fx-host-reference__list { display: grid; gap: 8px; }
+.fx-host-reference__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
 .fx-host-reference__choice {
   display: flex;
   align-items: center;
@@ -136,9 +140,9 @@ dialog.fx-host-modal:has(.fx-toolbar:not([hidden])) {
   gap: 14px;
 }
 .fx-host-reference__preview {
-  display: inline-grid;
+  display: block;
+  flex: 1;
   min-inline-size: 0;
-  overflow-x: auto;
 }
 .fx-host-reference button:focus-visible,
 .fx-next-reference__content:focus-visible {

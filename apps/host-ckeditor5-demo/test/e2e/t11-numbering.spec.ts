@@ -26,7 +26,7 @@ test('T11 CKEditor updates numbering and references through resizing, toggling, 
   const body = formula.locator('.formula-readonly__svg').first();
   await expect(label).toHaveText('(1)');
   await expect(ref).toHaveText('(1)');
-  await expect(formula.locator('[data-fx-box="numberingLeader"]')).toHaveCount(1);
+  await expect(formula.locator('[data-fx-role="numbering-leader"]')).toHaveAttribute('stroke-linecap', 'round');
   const wide = await body.evaluate((element) => element.getBoundingClientRect().height);
   await field.evaluate((editor) => { editor.style.inlineSize = '285px'; });
   await expect.poll(() => body.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(wide + 8);
@@ -72,7 +72,15 @@ test('T11 reference picker previews a numbered block and inserts its stable targ
   await pickerButton.click();
   const option = picker.getByRole('button', { name: '(1)' });
   await expect(option).toBeFocused();
-  await expect(option.locator('svg')).toBeVisible();
+  const preview = option.locator('.fx-host-reference__preview');
+  const svg = preview.locator('svg');
+  await expect(svg).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 900 });
+  await expect.poll(() => option.evaluate((button) => {
+    const { right } = button.getBoundingClientRect();
+    return right - button.closest('dialog')!.getBoundingClientRect().right;
+  })).toBeLessThan(0);
+  await expect.poll(() => preview.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   await page.keyboard.press('Enter');
   await expect(picker).toBeHidden();
   await expect(field.locator('[data-fx-target="eq-one"]')).toHaveCount(2);

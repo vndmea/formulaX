@@ -251,6 +251,7 @@ function appendBox(
       path.setAttribute('stroke-linecap', 'round');
       path.setAttribute('stroke-linejoin', 'round');
     }
+    if (mark.strokeLinecap) path.setAttribute('stroke-linecap', mark.strokeLinecap);
     if (mark.dashed) {
       // 虚线记号（\hdashline / array `:` 列分隔）：仅样式契约，图案不入境。
       path.setAttribute('stroke-dasharray', '4 3');

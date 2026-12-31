@@ -64,7 +64,7 @@ export function selectFormulaReference(
         const latex = String(formula.getAttribute('latex') ?? '');
         const mounted = mountReadonlyFormula(latex, {
           container: preview, font: options.editor.font, metrics: options.editor.metrics,
-          numbered: false, fontSize: options.widgetFontSize,
+          display: 'block', numbered: false, fontSize: options.widgetFontSize,
         });
         if (mounted.ok) cleanups.push(mounted.destroy);
         else preview.textContent = latex;
