@@ -1,8 +1,8 @@
-import { parseLatex, serializeFormulaDoc } from '@formulaxjs/formula-editor';
-import type { FormulaDoc } from '@formulaxjs/formula-editor';
-import { computeFormulaNumbering } from '@formulaxjs/formula-editor/numbering/core';
-import type { FormulaNumberingError } from '@formulaxjs/formula-editor/numbering/core';
-import { renderSvg, SvgOutputLimitError } from '@formulaxjs/formula-editor/svg';
+import { parseLatex, serializeFormulaDoc } from '@formulaxjs/core';
+import type { FormulaDoc } from '@formulaxjs/core';
+import { computeFormulaNumbering } from '@formulaxjs/core/numbering/core';
+import type { FormulaNumberingError } from '@formulaxjs/core/numbering/core';
+import { renderSvg, SvgOutputLimitError } from '@formulaxjs/core/svg';
 import type {
   AnalyzeNumberingInput, AnalyzeNumberingResult, NumberingDiagnostic, NumberingReference,
   RenderFormulaSvgInput, RenderFormulaSvgResult, ToolFailure, ValidateLatexInput, ValidateLatexResult,

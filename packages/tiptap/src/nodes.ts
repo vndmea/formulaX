@@ -4,9 +4,9 @@ import type { NodeView } from '@tiptap/pm/view';
 import {
   decodeRefHtml, encodeHtml, encodeRefHtml, type HostCodec,
   type HostOptions,
-} from '@formulaxjs/formula-editor/host';
-import { mountRef, type FormulaDisplay, type RefBinding } from '@formulaxjs/formula-editor/numbering';
-import { mountReadonly, type ReadonlyUpdateOptions } from '@formulaxjs/formula-editor/readonly';
+} from '@formulaxjs/core/host';
+import { mountRef, type FormulaDisplay, type RefBinding } from '@formulaxjs/core/numbering';
+import { mountReadonly, type ReadonlyUpdateOptions } from '@formulaxjs/core/readonly';
 import { formulaNames, readRecord, readReference, referenceName } from './document';
 import { currentHost, hostFor } from './host';
 

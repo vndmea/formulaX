@@ -1,7 +1,7 @@
-import { createHostCodec, createHostDialogs, createId, type GenerateId, type HostRecord } from '@formulaxjs/formula-editor/host';
-import { createNumberingCoordinator, mountRef, type RefBinding } from '@formulaxjs/formula-editor/numbering';
-import type { FormulaDisplay } from '@formulaxjs/formula-editor/numbering/core';
-import { mountReadonly } from '@formulaxjs/formula-editor/readonly';
+import { createHostCodec, createHostDialogs, createId, type GenerateId, type HostRecord } from '@formulaxjs/core/host';
+import { createNumberingCoordinator, mountRef, type RefBinding } from '@formulaxjs/core/numbering';
+import type { FormulaDisplay } from '@formulaxjs/core/numbering/core';
+import { mountReadonly } from '@formulaxjs/core/readonly';
 
 export type Formula = HostRecord & { readonly id: string; readonly numbered: boolean };
 

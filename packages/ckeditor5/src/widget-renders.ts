@@ -1,8 +1,8 @@
 
-import { createBrowserMetrics } from '@formulaxjs/formula-editor/browser';
-import { mountReadonly, render, type ReadonlyUpdateOptions } from '@formulaxjs/formula-editor/readonly';
-import type { FormulaDisplay } from '@formulaxjs/formula-editor/numbering/core';
-import type { FormulaMetrics } from '@formulaxjs/formula-editor/layout';
+import { createBrowserMetrics } from '@formulaxjs/core/browser';
+import { mountReadonly, render, type ReadonlyUpdateOptions } from '@formulaxjs/core/readonly';
+import type { FormulaDisplay } from '@formulaxjs/core/numbering/core';
+import type { FormulaMetrics } from '@formulaxjs/core/layout';
 import type { ModelElement } from 'ckeditor5';
 import type { DocumentNumbering } from './numbering';
 import type { ResolvedCKEditorOptions } from './types';

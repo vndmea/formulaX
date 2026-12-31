@@ -10,14 +10,14 @@ import {
   FormulaX,
 } from '@formulaxjs/ckeditor5';
 import type { CKEditorOptions } from '@formulaxjs/ckeditor5';
-import { createBrowserMetrics } from '@formulaxjs/formula-editor/browser';
-import type { BrowserFontOptions } from '@formulaxjs/formula-editor/browser';
-import { mountReadonly } from '@formulaxjs/formula-editor/readonly';
-import { createFontPack, createKaTeXFontPack } from '@formulaxjs/formula-fonts';
-import { createFontLoader } from '@formulaxjs/formula-fonts/browser';
+import { createBrowserMetrics } from '@formulaxjs/core/browser';
+import type { BrowserFontOptions } from '@formulaxjs/core/browser';
+import { mountReadonly } from '@formulaxjs/core/readonly';
+import { createFontPack, createKaTeXFontPack } from '@formulaxjs/fonts';
+import { createFontLoader } from '@formulaxjs/fonts/browser';
 import { bindDemoFonts } from '../../demo-fonts/settings';
 import { customManifest } from '../../demo-fonts/custom-manifest';
-import { createApiPresetStorage, createLocalStorageUsageStorage } from '@formulaxjs/formula-editor/toolbar';
+import { createApiPresetStorage, createLocalStorageUsageStorage } from '@formulaxjs/core/toolbar';
 import { createDemoPresetApi } from '../../demo-presets/storage';
 import { demoHostExtensions } from '../../demo-extensions/options';
 import './style.css';

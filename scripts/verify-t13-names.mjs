@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 
 const transition = new RegExp(['-', 'ckeditor5.?', 'formula.?', 'formulax.?'].map((prefix) => prefix + 'next').join('|'), 'iu');
 const legacy = ['data-formula', 'next'].join('-');
-const reader = 'packages/formula-editor/src/host/html.ts';
+const reader = 'packages/core/src/host/html.ts';
 const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
 const activeText = /\.(?:[cm]?[jt]sx?|json|ya?ml|html|xml|css|scss|toml|ps1|sh|lock|py|ini|cfg)$/iu;
 const activeDotfiles = /(?:^|\/)(?:\.[^/]+|[^/.]+)$/u;
@@ -35,7 +35,7 @@ assert.deepEqual(findings, [], 'Transition markers in the active repository tree
 
 const require = createRequire(import.meta.url);
 for (const [entry, newNames, oldNames] of entries) {
-  const dir = resolve('packages/formula-editor/dist');
+  const dir = resolve('packages/core/dist');
   const esm = await import(pathToFileURL(resolve(dir, entry + '.js')).href);
   const cjs = require(resolve(dir, entry + '.cjs'));
   for (const name of newNames.split(' ')) {

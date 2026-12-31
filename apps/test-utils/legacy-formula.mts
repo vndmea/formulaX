@@ -1,4 +1,4 @@
-import { htmlViewMatchers } from '../../packages/formula-editor/src/host/html.js';
+import { htmlViewMatchers } from '../../packages/core/src/host/html.js';
 
 const expectedAttribute = ['data-formula', 'next'].join('-');
 const legacy = htmlViewMatchers('inline').find(({ attributes }) => attributes[expectedAttribute] === 'true');

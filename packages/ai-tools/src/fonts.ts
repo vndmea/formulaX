@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { createKaTeXFontPack } from '@formulaxjs/formula-fonts';
+import { createKaTeXFontPack } from '@formulaxjs/fonts';
 
 interface ManifestFace {
   readonly fileName: string;
@@ -11,7 +11,7 @@ interface ManifestFace {
 
 function loadFonts() {
   const find = createRequire(import.meta.url);
-  const manifest = find('@formulaxjs/formula-fonts/fonts/manifest.json') as {
+  const manifest = find('@formulaxjs/fonts/fonts/manifest.json') as {
     readonly faces: readonly ManifestFace[];
   };
   const files = new Map(manifest.faces.map(face => [face.fileName, face]));
@@ -27,7 +27,7 @@ function loadFonts() {
       }
       let base64 = encoded.get(asset.fileName);
       if (base64 === undefined) {
-        const path = find.resolve('@formulaxjs/formula-fonts/fonts/' + asset.fileName);
+        const path = find.resolve('@formulaxjs/fonts/fonts/' + asset.fileName);
         const data = readFileSync(path);
         if (data.length !== asset.bytes || createHash('sha256').update(data).digest('hex') !== asset.sha256) {
           throw new Error('Unexpected KaTeX asset bytes.');

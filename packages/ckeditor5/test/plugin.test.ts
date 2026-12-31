@@ -6,12 +6,12 @@ import {
   FormulaX,
   resolveOptions,
 } from '../src/plugin';
-import type { HostModalInput } from '@formulaxjs/formula-editor/host';
+import type { HostModalInput } from '@formulaxjs/core/host';
 
 const openHostModalMock = vi.hoisted(() => vi.fn());
 const destroyDialogsMock = vi.hoisted(() => vi.fn());
 
-vi.mock('@formulaxjs/formula-editor/host', async (importOriginal) => ({
+vi.mock('@formulaxjs/core/host', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   createHostDialogs: () => ({
     edit: (input: unknown) => openHostModalMock(input),

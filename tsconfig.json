@@ -4,12 +4,12 @@
     "baseUrl": ".",
     "ignoreDeprecations": "5.0",
     "paths": {
-      "@formulaxjs/formula-editor": ["packages/formula-editor/src/index.ts"],
-      "@formulaxjs/formula-editor/host": ["packages/formula-editor/src/host/index.ts"],
-      "@formulaxjs/formula-editor/browser": ["packages/formula-editor/src/browser.ts"],
-      "@formulaxjs/formula-editor/layout": ["packages/formula-editor/src/layout/index.ts"],
-      "@formulaxjs/formula-editor/numbering": ["packages/formula-editor/src/numbering/index.ts"],
-      "@formulaxjs/formula-editor/numbering/core": ["packages/formula-editor/src/numbering/core.ts"]
+      "@formulaxjs/core": ["packages/core/src/index.ts"],
+      "@formulaxjs/core/host": ["packages/core/src/host/index.ts"],
+      "@formulaxjs/core/browser": ["packages/core/src/browser.ts"],
+      "@formulaxjs/core/layout": ["packages/core/src/layout/index.ts"],
+      "@formulaxjs/core/numbering": ["packages/core/src/numbering/index.ts"],
+      "@formulaxjs/core/numbering/core": ["packages/core/src/numbering/core.ts"]
     }
   },
   "include": ["packages", "apps"]

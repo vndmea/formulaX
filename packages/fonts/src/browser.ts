@@ -1,5 +1,5 @@
-import type { FontLease, FontLoader } from '@formulaxjs/formula-editor/browser';
-import type { FontAsset, FormulaFontPack } from '@formulaxjs/formula-editor/layout';
+import type { FontLease, FontLoader } from '@formulaxjs/core/browser';
+import type { FontAsset, FormulaFontPack } from '@formulaxjs/core/layout';
 
 type FontStatus = 'ready' | 'failed';
 

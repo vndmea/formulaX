@@ -6,8 +6,8 @@ import ts from 'typescript';
 
 /**
  * 4-I3 探针：内核入口在无 DOM lib 下可编译（AC30「内核入口类型面不要求 DOM lib」）。
- * 消费 packages/formula-editor/dist 产物（tsconfig paths 直接指向 dist 的 .d.ts）。
- * 跑之前 dist 必须已构建：corepack pnpm --filter @formulaxjs/formula-editor build。
+ * 消费 packages/core/dist 产物（tsconfig paths 直接指向 dist 的 .d.ts）。
+ * 跑之前 dist 必须已构建：corepack pnpm --filter @formulaxjs/core build。
  *
  * 判据（glm 技术负责人钉死，HANDOVER-PHASE-4 检查点 4 + b55ba7e1 补充）：
  * 1. 正例：scripts/domfree/kernel.ts 只 import `.` 入口公开类型/函数，lib 限 ES2022
@@ -15,7 +15,7 @@ import ts from 'typescript';
  * 2. 判别对照（逐入口独立）：`./browser` 与 `./readonly` 各自在无 DOM lib 下必须
  *    编译失败，且失败诊断全部「纯预期」——每条 error 行同时满足
  *    (a) 点名该入口 DOM 名集合，且 (b) 位于对应发布产物声明
- *        （packages/formula-editor/dist/browser.d.ts / readonly.d.ts）。
+ *        （packages/core/dist/browser.d.ts / readonly.d.ts）。
  *    任何无关错误（TS2307 / Cannot find 'process' / 未知名）、单入口通过编译、或
  *    预期 DOM 名却落在夹具自身（而非发布 d.ts）→ 探针 FAIL。
  * 3. 夹具去 DOM 化：browser.ts / readonly.ts 只 re-export 发布入口符号，自身不出现
@@ -26,7 +26,7 @@ import ts from 'typescript';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const domfreeDir = path.join(repoRoot, 'scripts', 'domfree');
-const distDir = path.join(repoRoot, 'packages', 'formula-editor', 'dist');
+const distDir = path.join(repoRoot, 'packages', 'core', 'dist');
 const tscBin = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
 
 // Only names required by this entry and its actual public declarations may pass the control.
@@ -36,8 +36,8 @@ const ENTRY_DOM_NAMES = {
   readonly: new Set(['Document', 'SVGElement', 'Element', 'HTMLElement', 'HTMLSpanElement']),
 };
 const ENTRY_DTS = {
-  browser: path.join('packages', 'formula-editor', 'dist', 'browser.d.ts'),
-  readonly: path.join('packages', 'formula-editor', 'dist', 'readonly.d.ts'),
+  browser: path.join('packages', 'core', 'dist', 'browser.d.ts'),
+  readonly: path.join('packages', 'core', 'dist', 'readonly.d.ts'),
 };
 
 const requiredDistFiles = ['index.d.ts', 'browser.d.ts', 'readonly.d.ts', 'layout.d.ts'];
@@ -46,7 +46,7 @@ const missing = requiredDistFiles.filter(
 );
 if (missing.length > 0) {
   console.error('kernel dist is missing type declarations:', missing.join(', '));
-  console.error('build first: corepack pnpm --filter @formulaxjs/formula-editor build');
+  console.error('build first: corepack pnpm --filter @formulaxjs/core build');
   process.exit(1);
 }
 
@@ -148,7 +148,7 @@ function selfTest() {
   };
 
   const pure = [
-    "packages/formula-editor/dist/browser.d.ts(27,9): error TS2304: Cannot find name 'HTMLElement'.",
+    "packages/core/dist/browser.d.ts(27,9): error TS2304: Cannot find name 'HTMLElement'.",
   ].join('\n');
   if (!isPureExpected(pure, ENTRY_DOM_NAMES.browser, ENTRY_DTS.browser).pass) {
     failures.push('self-test: pure-expected browser diagnostic should be judged PASS but was not');
@@ -157,7 +157,7 @@ function selfTest() {
   expectFail(
     'mixed output (expected HTMLElement + unrelated Cannot find module)',
     [
-      "packages/formula-editor/dist/browser.d.ts(27,9): error TS2304: Cannot find name 'HTMLElement'.",
+      "packages/core/dist/browser.d.ts(27,9): error TS2304: Cannot find name 'HTMLElement'.",
       "scripts/domfree/browser.ts(1,8): error TS2307: Cannot find module 'x' or its corresponding type declarations.",
     ].join('\n'),
   );

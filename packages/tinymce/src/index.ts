@@ -3,19 +3,19 @@ import {
   createHostDialogs, createHostCodec, isValidId,
   type HostModalInput, type HostOptions, type EditCommandOptions,
   type RefCommandOptions,
-} from '@formulaxjs/formula-editor/host';
+} from '@formulaxjs/core/host';
 import { HostDocument } from './document';
 import {
   configureMarkup, FORMULA_SELECTOR, createFormula, createRef, readFormula,
 } from './markup';
 import { attachWidgetStyling } from './style';
 
-export { createHostCodec } from '@formulaxjs/formula-editor/host';
+export { createHostCodec } from '@formulaxjs/core/host';
 export type {
   HostRecord, HostCodec, HostCodecOptions, HostEnvelope,
   HostModalChromeOptions, HostModalEditorOptions, HostNumberingOptions,
   HostOptions, HostWrapOptions, EditCommandOptions, RefCommandOptions,
-} from '@formulaxjs/formula-editor/host';
+} from '@formulaxjs/core/host';
 
 export const FORMULAX_TINYMCE_PLUGIN = 'formulax';
 export const FORMULAX_TINYMCE_BUTTON = 'formulax';

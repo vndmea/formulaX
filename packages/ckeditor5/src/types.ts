@@ -1,10 +1,10 @@
 import type {
   HostModalEditorOptions, HostOptions,
-} from '@formulaxjs/formula-editor/host';
+} from '@formulaxjs/core/host';
 
 export type {
   HostNumberingOptions, EditCommandOptions, RefCommandOptions,
-} from '@formulaxjs/formula-editor/host';
+} from '@formulaxjs/core/host';
 
 /** Options read from the CKEditor 5 `formulaX` configuration key. */
 export interface CKEditorOptions extends HostOptions {

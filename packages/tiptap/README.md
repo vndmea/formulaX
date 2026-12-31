@@ -1,9 +1,9 @@
 # FormulaX for Tiptap
 
-`@formulaxjs/tiptap` adds FormulaX inline and block nodes, numbering, and references. The adapter peers and the workspace demo use Tiptap `3.35.3`. Build with `corepack pnpm build:packages`, then pack matching formula-editor and Tiptap adapter builds for use in another project.
+`@formulaxjs/tiptap` adds FormulaX inline and block nodes, numbering, and references. The adapter peers and the workspace demo use Tiptap `3.35.3`. Build with `corepack pnpm build:packages`, then pack matching `@formulaxjs/core` and Tiptap adapter builds for use in another project.
 
 ```sh
-npm install @tiptap/core@3.35.3 @tiptap/pm@3.35.3 @tiptap/starter-kit@3.35.3 ./formulaxjs-formula-editor-0.1.0.tgz ./formulaxjs-tiptap-0.0.1.tgz
+npm install @tiptap/core@3.35.3 @tiptap/pm@3.35.3 @tiptap/starter-kit@3.35.3 ./formulaxjs-core-0.1.0.tgz ./formulaxjs-tiptap-0.0.1.tgz
 ```
 
 ```ts

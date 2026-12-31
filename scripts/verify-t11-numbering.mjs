@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
-const directory = fileURLToPath(new URL('../packages/formula-editor', import.meta.url));
+const directory = fileURLToPath(new URL('../packages/core', import.meta.url));
 const { exports } = JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8'));
 const coordinatorFile = /(?:^|\/)src\/numbering\/(?:coordinator|refs|index)\.ts$/u;
 const coordinatorApi = /\b(?:createNumberingCoordinator|mountRef|scanAndBindRefs)\b/u;

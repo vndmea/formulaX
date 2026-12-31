@@ -9,7 +9,7 @@ const repoName = process.env.PAGES_REPO || process.env.GITHUB_REPOSITORY?.split(
 if (!/^[A-Za-z0-9_.-]{1,100}$/u.test(repoName) || repoName === '.' || repoName === '..') {
   throw new Error('Pages repository path must be one valid segment.');
 }
-const fontDir = join(root, 'packages/formula-fonts/fonts');
+const fontDir = join(root, 'packages/fonts/fonts');
 const basePrefix = `/${repoName}`;
 
 const apps = [

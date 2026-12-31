@@ -45,7 +45,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@formulaxjs/formula-editor": "workspace:*"
+    "@formulaxjs/core": "workspace:*"
   },
   "peerDependencies": {
     "ckeditor5": ">=42 <49"

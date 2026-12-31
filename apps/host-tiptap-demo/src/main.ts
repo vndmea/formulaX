@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
-import { createKaTeXFontPack } from '@formulaxjs/formula-fonts';
-import { createFontLoader } from '@formulaxjs/formula-fonts/browser';
+import { createKaTeXFontPack } from '@formulaxjs/fonts';
+import { createFontLoader } from '@formulaxjs/fonts/browser';
 import { FormulaXTiptap } from '@formulaxjs/tiptap';
 import { demoHostExtensions } from '../../demo-extensions/options';
 import './style.css';

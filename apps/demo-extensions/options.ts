@@ -1,4 +1,4 @@
-import type { HostOptions } from '@formulaxjs/formula-editor/host';
+import type { HostOptions } from '@formulaxjs/core/host';
 
 /** Opt in with ?hostExtensions=1 to demonstrate the same extension in each host. */
 export function demoHostExtensions(): Pick<HostOptions, 'generateId' | 'codec'> {

@@ -20,14 +20,14 @@ corepack pnpm dev
 
 | 包 | 用途 |
 | --- | --- |
-| [`@formulaxjs/formula-editor`](packages/formula-editor/README.md) | LaTeX 解析、排版、独立编辑、只读渲染与宿主工具。 |
-| [`@formulaxjs/formula-fonts`](packages/formula-fonts/README.md) | 可选的 KaTeX 字体度量、WOFF2 文件和浏览器加载器。 |
+| [`@formulaxjs/core`](packages/core/README.md) | LaTeX 解析、排版、独立编辑、只读渲染与宿主工具。 |
+| [`@formulaxjs/fonts`](packages/fonts/README.md) | 可选的 KaTeX 字体度量、WOFF2 文件和浏览器加载器。 |
 | [`@formulaxjs/ckeditor5`](packages/ckeditor5/README.md) | 在 CKEditor 5 中插入公式与引用。 |
 | [`@formulaxjs/tiptap`](packages/tiptap/README.md) | 在 Tiptap 中插入公式与引用。 |
 | [`@formulaxjs/tinymce`](packages/tinymce/README.md) | 在 TinyMCE 的 iframe 或行内编辑模式中插入公式与引用。 |
 | [`@formulaxjs/ai-tools`](packages/ai-tools/README.md) | 通过 Node.js CLI、stdio MCP 或 TypeScript 校验 LaTeX、生成 SVG 预览和分析编号。 |
 
-[公式编辑器入口表](packages/formula-editor/README.md#entry-points)列出浏览器入口，以及无需 DOM 的解析、排版、编号、静态 SVG 和 [MathML 导入导出](packages/formula-editor/README.md#mathml-and-office-clipboard)入口。
+[公式编辑器入口表](packages/core/README.md#entry-points)列出浏览器入口，以及无需 DOM 的解析、排版、编号、静态 SVG 和 [MathML 导入导出](packages/core/README.md#mathml-and-office-clipboard)入口。
 
 ## 接入
 
@@ -35,4 +35,4 @@ corepack pnpm dev
 - 自动化接入与工具调用请参考 [Agent Skill](skills/formulax/SKILL.md)。
 - 宿主持久化 LaTeX 公式内容，可另存公式 ID、显示模式、编号状态和引用目标。SVG 在显示时生成。[存储决策](docs/adr/0002-latex-only-formula-storage.md)
 
-FormulaX 源码采用 [MIT 许可](LICENSE)。随包分发的 KaTeX 字体采用 [SIL Open Font License 1.1](packages/formula-fonts/fonts/OFL.txt)，详见[字体声明](packages/formula-fonts/fonts/NOTICE.txt)。
+FormulaX 源码采用 [MIT 许可](LICENSE)。随包分发的 KaTeX 字体采用 [SIL Open Font License 1.1](packages/fonts/fonts/OFL.txt)，详见[字体声明](packages/fonts/fonts/NOTICE.txt)。

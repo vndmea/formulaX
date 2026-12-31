@@ -5,11 +5,11 @@ import { dirname, resolve, sep } from 'node:path';
 const root = process.cwd();
 const docs = [
   'README.md', 'README.zh-CN.md', 'SECURITY.md',
-  'packages/formula-editor/README.md', 'packages/formula-fonts/README.md',
+  'packages/core/README.md', 'packages/fonts/README.md',
   'packages/ckeditor5/README.md', 'packages/tiptap/README.md', 'packages/tinymce/README.md',
   'packages/ai-tools/README.md', 'docs/guides/custom-host-integration.md', 'skills/formulax/SKILL.md',
 ];
-const legacy = new RegExp('@formulaxjs/(?:core|renderer|runtime-kity|editor)(?![a-z0-9-])', 'iu');
+const legacy = new RegExp('@formulaxjs/(?:formula-(?:editor|fonts)|renderer|runtime-kity|editor)(?![a-z0-9-])', 'iu');
 const transition = new RegExp(['formula.?', 'ckeditor5.?', 'formulax.?'].map(s => s + 'next').join('|'), 'iu');
 const fenced = /^(?:\x60{3,}|~{3,}).*$[\s\S]*?^(?:\x60{3,}|~{3,})[ \t]*$/gmu;
 const links = /\[[^\]\r\n]+\]\(\s*(?:<([^>\r\n]+)>|([^\s)]+))\s*\)/gu;

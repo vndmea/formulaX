@@ -1,9 +1,9 @@
 # FormulaX for CKEditor 5
 
-`@formulaxjs/ckeditor5` adds inline formulas, numbered blocks, and formula references. The peer range is CKEditor 5 versions 42 through 48. The workspace demo uses `ckeditor5@46.1.1`. Build this checkout with `corepack pnpm build:packages`. For a separate project, pack the adapter and the formula-editor dependency from the same checkout, then install both local archives with the demo's peer version.
+`@formulaxjs/ckeditor5` adds inline formulas, numbered blocks, and formula references. The peer range is CKEditor 5 versions 42 through 48. The workspace demo uses `ckeditor5@46.1.1`. Build this checkout with `corepack pnpm build:packages`. For a separate project, pack the adapter and the `@formulaxjs/core` dependency from the same checkout, then install both local archives with the demo's peer version.
 
 ```sh
-npm install ckeditor5@46.1.1 ./formulaxjs-formula-editor-0.1.0.tgz ./formulaxjs-ckeditor5-0.0.1.tgz
+npm install ckeditor5@46.1.1 ./formulaxjs-core-0.1.0.tgz ./formulaxjs-ckeditor5-0.0.1.tgz
 ```
 
 ```ts

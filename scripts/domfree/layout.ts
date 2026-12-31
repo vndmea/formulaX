@@ -1,2 +1,2 @@
-export { layoutFormula } from '@formulaxjs/formula-editor/layout';
-export type { FontProvider, LayoutFormulaOptions } from '@formulaxjs/formula-editor/layout';
+export { layoutFormula } from '@formulaxjs/core/layout';
+export type { FontProvider, LayoutFormulaOptions } from '@formulaxjs/core/layout';

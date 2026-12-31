@@ -6,5 +6,5 @@ export default defineConfig({
   dts: true,
   sourcemap: true,
   clean: true,
-  external: ['tinymce', /^@formulaxjs\/formula-editor(?:\/|$)/u],
+  external: ['tinymce', /^@formulaxjs\/core(?:\/|$)/u],
 });

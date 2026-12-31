@@ -11,7 +11,7 @@ import {
   type LexicalEditor, type NodeKey, type SerializedLexicalNode,
 } from 'lexical';
 import { useLayoutEffect, type JSX } from 'react';
-import type { HostEnvelope } from '@formulaxjs/formula-editor/host';
+import type { HostEnvelope } from '@formulaxjs/core/host';
 import { FormulaView } from './formula-view';
 import { codec, readFormula, type Adapter, type Formula, type Session } from './shared';
 

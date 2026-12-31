@@ -48,7 +48,7 @@ function localTinyMceAssets(): Plugin {
 }
 
 export default defineConfig({
-  publicDir: fileURLToPath(new URL('../../packages/formula-fonts/fonts/', import.meta.url)),
+  publicDir: fileURLToPath(new URL('../../packages/fonts/fonts/', import.meta.url)),
   plugins: [localTinyMceAssets()],
   server: { host: '127.0.0.1', port: 4278, strictPort: true },
 });

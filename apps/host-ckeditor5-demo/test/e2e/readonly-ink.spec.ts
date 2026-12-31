@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectUnclippedInk } from '../../../../packages/formula-editor/test/readonly-pixels';
+import { expectUnclippedInk } from '../../../../packages/core/test/readonly-pixels';
 import { externalModify, fieldFormulaWidget, readonlySpots } from './helpers';
 
 for (const latex of ['y', 'y+9', 'g_i']) {

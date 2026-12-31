@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 
 // 阶段四宿主演示页产品套件（AC01–AC29 黑盒，AC20 原生 IME 归 QA N 层）。
-// 结构镜像 packages/formula-editor/test/playwright.config.ts；端口 4276 独占，
+// 结构镜像 packages/core/test/playwright.config.ts；端口 4276 独占，
 // webServer 从演示页自身目录启动 vite（吃本目录 vite.config.ts），
 // 与编辑器浏览器套件（4275）不共环境。
 const port = 4276;

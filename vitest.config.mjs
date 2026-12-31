@@ -11,11 +11,11 @@ export default defineConfig({
         test: {
           name: 'node',
           include: [
-            'packages/formula-editor/test/**/*.test.ts',
-            'packages/formula-fonts/test/**/*.test.ts',
+            'packages/core/test/**/*.test.ts',
+            'packages/fonts/test/**/*.test.ts',
             'packages/ai-tools/test/**/*.test.ts',
           ],
-          exclude: ['packages/formula-editor/test/**/*.dom.test.ts'],
+          exclude: ['packages/core/test/**/*.dom.test.ts'],
           environment: 'node',
         },
       },
@@ -27,7 +27,7 @@ export default defineConfig({
             'packages/ckeditor5/test/**/*.test.ts',
             'packages/tiptap/test/**/*.test.ts',
             'packages/tinymce/test/**/*.test.ts',
-            'packages/formula-editor/test/**/*.dom.test.ts',
+            'packages/core/test/**/*.dom.test.ts',
           ],
           environment: 'jsdom',
         },

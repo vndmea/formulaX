@@ -107,7 +107,7 @@ jobs:
         run: corepack pnpm build:packages
 
       - name: Vitest
-        run: corepack pnpm exec vitest run packages/formula-editor packages/ckeditor5 packages/tiptap packages/tinymce packages/ai-tools --reporter=dot
+        run: corepack pnpm exec vitest run packages/core packages/ckeditor5 packages/tiptap packages/tinymce packages/ai-tools --reporter=dot
 
   package-build:
     name: Package build
@@ -137,7 +137,7 @@ jobs:
         run: corepack pnpm build:packages
 
       - name: Verify font distribution
-        run: node packages/formula-fonts/tools/verify-assets.mjs
+        run: node packages/fonts/tools/verify-assets.mjs
 
       - name: Verify DOM-free entries and package isolation
         run: |
@@ -159,8 +159,8 @@ jobs:
       - name: Verify deterministic font compilation and errors
         run: |
           python -m pip install fonttools==4.63.0 Brotli==1.2.1
-          python packages/formula-fonts/tools/compile-metrics.py --manifest packages/formula-fonts/fonts/katex-source.json --out packages/formula-fonts/src/katex-metrics.json --check
-          python -m unittest discover -s packages/formula-fonts/test -p test_compile_metrics.py
+          python packages/fonts/tools/compile-metrics.py --manifest packages/fonts/fonts/katex-source.json --out packages/fonts/src/katex-metrics.json --check
+          python -m unittest discover -s packages/fonts/test -p test_compile_metrics.py
 
   node-minimum:
     name: Node.js minimum (${{ matrix.node-version }})
@@ -226,7 +226,7 @@ jobs:
       - name: Playwright formula-editor regression
         id: playwright-formula-editor
         if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
-        run: corepack pnpm exec playwright test --config packages/formula-editor/test/playwright.config.ts --trace retain-on-failure --reporter list,html
+        run: corepack pnpm exec playwright test --config packages/core/test/playwright.config.ts --trace retain-on-failure --reporter list,html
 
       - name: Playwright host-ckeditor5 suite
         id: playwright-host-ckeditor5
@@ -282,8 +282,8 @@ jobs:
         with:
           name: playwright-formula-editor-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            packages/formula-editor/test-results
-            packages/formula-editor/playwright-report
+            packages/core/test-results
+            packages/core/playwright-report
           if-no-files-found: warn
           retention-days: 14
 

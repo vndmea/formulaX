@@ -3,15 +3,15 @@ import { closeHistory } from '@tiptap/pm/history';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, type Selection, type SelectionBookmark, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import type { FormulaNumberingPlacement } from '@formulaxjs/formula-editor/layout';
+import type { FormulaNumberingPlacement } from '@formulaxjs/core/layout';
 import {
   createHostDialogs, createId, isValidId,
   type HostOptions, type RefChoice,
-} from '@formulaxjs/formula-editor/host';
+} from '@formulaxjs/core/host';
 import {
   computeFormulaNumbering, createNumberingCoordinator, formatRef,
   type FormulaDisplay, type FormulaNumberingInput,
-} from '@formulaxjs/formula-editor/numbering';
+} from '@formulaxjs/core/numbering';
 import { canInsertAtom, formulaNames, insertAtom, documentIds, inspectDocument, previewId, referenceName } from './document';
 
 interface PendingSelection {

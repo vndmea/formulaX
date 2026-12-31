@@ -2,7 +2,7 @@ import Quill, { Delta, type Range } from 'quill';
 import Embed from 'quill/blots/embed.js';
 import { BlockEmbed } from 'quill/blots/block.js';
 import 'quill/dist/quill.snow.css';
-import type { HostEnvelope } from '@formulaxjs/formula-editor/host';
+import type { HostEnvelope } from '@formulaxjs/core/host';
 import { codec, readFormula, type Adapter, type Formula, type Session } from './shared';
 
 function writeValue(node: Node, value: HostEnvelope) {

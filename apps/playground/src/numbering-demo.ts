@@ -1,9 +1,9 @@
 import {
   createNumberingCoordinator, scanAndBindRefs,
   type FormulaLeader, type NumberingItem, type FormulaNumberingOptions,
-} from '@formulaxjs/formula-editor/numbering';
-import { mountReadonly } from '@formulaxjs/formula-editor/readonly';
-import type { BrowserFontOptions } from '@formulaxjs/formula-editor/browser';
+} from '@formulaxjs/core/numbering';
+import { mountReadonly } from '@formulaxjs/core/readonly';
+import type { BrowserFontOptions } from '@formulaxjs/core/browser';
 
 type ReadonlyMount = Extract<ReturnType<typeof mountReadonly>, { ok: true }>;
 

@@ -2,12 +2,12 @@ import type { Editor } from 'tinymce';
 import {
   computeFormulaNumbering, createNumberingCoordinator, formatRef, mountRef,
   type FormulaDisplay, type FormulaNumberingLabel, type RefBinding,
-} from '@formulaxjs/formula-editor/numbering';
-import { mountReadonly, type ReadonlyUpdateOptions } from '@formulaxjs/formula-editor/readonly';
+} from '@formulaxjs/core/numbering';
+import { mountReadonly, type ReadonlyUpdateOptions } from '@formulaxjs/core/readonly';
 import {
   createId, encodeHtml, isValidId,
   type HostNumberingOptions, type HostOptions, type HostRecord,
-} from '@formulaxjs/formula-editor/host';
+} from '@formulaxjs/core/host';
 import {
   createView, findFormulas, findReferences, normalizeDocumentIds, preparePaste, readFallback, reservedIds,
 } from './markup';

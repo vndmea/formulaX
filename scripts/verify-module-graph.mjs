@@ -4,7 +4,7 @@ import { relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 
 const root = process.cwd();
-const packages = ['formula-editor', 'ckeditor5', 'tiptap', 'tinymce', 'formula-fonts', 'ai-tools'];
+const packages = ['core', 'ckeditor5', 'tiptap', 'tinymce', 'fonts', 'ai-tools'];
 const dirs = packages.map((pkg) => resolve('packages', pkg, 'src'));
 const editor = dirs[0];
 const numbered = resolve(editor, 'numbering', 'core.ts');
@@ -15,8 +15,8 @@ const subpaths = new Map([
   ['numbering/core', 'numbering/core.ts'], ['svg', 'svg/index.ts'], ['mathml', 'mathml/index.ts'],
 ]);
 const aliases = new Map(packages.map((pkg, index) => ['@formulaxjs/' + pkg, resolve(dirs[index], 'index.ts')]));
-aliases.set('@formulaxjs/formula-fonts/browser', resolve('packages', 'formula-fonts', 'src', 'browser.ts'));
-for (const [entry, file] of subpaths) aliases.set('@formulaxjs/formula-editor/' + entry, resolve(editor, file));
+aliases.set('@formulaxjs/fonts/browser', resolve('packages', 'fonts', 'src', 'browser.ts'));
+for (const [entry, file] of subpaths) aliases.set('@formulaxjs/core/' + entry, resolve(editor, file));
 
 function collectFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -180,7 +180,7 @@ const protectedDomain = (to) => to === browser || to === resolve(editor, 'readon
   'browser', 'host', 'toolbar', 'view', 'metrics',
 ].some((dir) => isUnder(to, resolve(editor, dir))) || dirs.slice(1).some((dir) => isUnder(to, dir));
 for (const entry of [core, layout, numbered]) verifyReach(complete, entry, protectedDomain);
-const fonts = resolve('packages', 'formula-fonts', 'src');
+const fonts = resolve('packages', 'fonts', 'src');
 const svg = resolve(editor, 'svg', 'index.ts');
 const editorUi = (to) => to === browser || to === resolve(editor, 'readonly.ts')
   || ['browser', 'host', 'toolbar', 'metrics'].some((dir) => isUnder(to, resolve(editor, dir)))

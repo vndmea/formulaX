@@ -3,14 +3,14 @@ import {
   viewToModelPositionOutsideModelElement,
   type Editor, type ModelDocumentSelection, type ModelElement, type ModelSelection, type ModelWriter, type ViewElement, type ViewNode,
 } from 'ckeditor5';
-import type { BrowserFontOptions } from '@formulaxjs/formula-editor/browser';
+import type { BrowserFontOptions } from '@formulaxjs/core/browser';
 import {
   createHostDialogs, createHostCodec, decodeRefHtml, encodeHtml,
   encodeRefHtml, ensureHostModalStyles, htmlViewMatchers, refLabel,
   resolveHostModalMessages, resolveToolbarLabel, isValidId,
-} from '@formulaxjs/formula-editor/host';
-import type { HostRecord, HostMeta } from '@formulaxjs/formula-editor/host';
-import type { FormulaDisplay } from '@formulaxjs/formula-editor/numbering/core';
+} from '@formulaxjs/core/host';
+import type { HostRecord, HostMeta } from '@formulaxjs/core/host';
+import type { FormulaDisplay } from '@formulaxjs/core/numbering/core';
 import {
   DEFAULT_BLOCK_MODEL_NAME, DEFAULT_BUTTON_NAME, DEFAULT_MODEL_NAME, DEFAULT_REFERENCE_BUTTON_NAME,
   DEFAULT_REFERENCE_MODEL_NAME,

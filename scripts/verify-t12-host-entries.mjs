@@ -8,7 +8,7 @@ import ts from 'typescript';
 
 const root = mkdtempSync(join(tmpdir(), 'formulax-host-consumer-'));
 const modules = join(root, 'node_modules');
-const names = { editor: 'formula-editor', ckeditor: 'ckeditor5', tiptap: 'tiptap', tinymce: 'tinymce' };
+const names = { editor: 'core', ckeditor: 'ckeditor5', tiptap: 'tiptap', tinymce: 'tinymce' };
 
 function link(name, destination) {
   const scope = name.startsWith('@') ? name.split('/')[0] : null;
@@ -17,7 +17,7 @@ function link(name, destination) {
 }
 
 const consumer = `
-import { createHostDialogs, type HostOptions } from '@formulaxjs/formula-editor/host';
+import { createHostDialogs, type HostOptions } from '@formulaxjs/core/host';
 import { FormulaX } from '@formulaxjs/ckeditor5';
 import { FormulaXTiptap } from '@formulaxjs/tiptap';
 import { registerFormulaXTinyMCE } from '@formulaxjs/tinymce';
@@ -51,7 +51,7 @@ function verifyPackagedEntries() {
     }))[0];
     const packed = new Set(pack.files.map(({ path }) => path));
     const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
-    const entry = folder === 'formula-editor' ? './host' : '.';
+    const entry = folder === 'core' ? './host' : '.';
     for (const condition of ['import', 'require']) {
       const { types, default: runtime } = manifest.exports[entry][condition];
       assert.ok(packed.has(types.slice(2)), manifest.name + ' missing ' + types);
@@ -113,7 +113,7 @@ try {
     }
     const require = createRequire(import.meta.url);
     const entries = {
-      '@formulaxjs/formula-editor/host': 'createHostDialogs',
+      '@formulaxjs/core/host': 'createHostDialogs',
       '@formulaxjs/ckeditor5': 'FormulaX',
       '@formulaxjs/tiptap': 'FormulaXTiptap',
       '@formulaxjs/tinymce': 'registerFormulaXTinyMCE',

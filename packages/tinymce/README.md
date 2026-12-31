@@ -1,9 +1,9 @@
 # FormulaX for TinyMCE
 
-`@formulaxjs/tinymce` provides formula editing, numbering, and references for iframe and inline TinyMCE editors. The adapter and workspace demo use TinyMCE `8.12.0`. Build with `corepack pnpm build:packages`, then pack matching formula-editor and TinyMCE adapter builds to install in another project.
+`@formulaxjs/tinymce` provides formula editing, numbering, and references for iframe and inline TinyMCE editors. The adapter and workspace demo use TinyMCE `8.12.0`. Build with `corepack pnpm build:packages`, then pack matching `@formulaxjs/core` and TinyMCE adapter builds to install in another project.
 
 ```sh
-npm install tinymce@8.12.0 ./formulaxjs-formula-editor-0.1.0.tgz ./formulaxjs-tinymce-0.0.1.tgz
+npm install tinymce@8.12.0 ./formulaxjs-core-0.1.0.tgz ./formulaxjs-tinymce-0.0.1.tgz
 ```
 
 Serve the installed TinyMCE files under your application's static asset path. This example expects the distribution at `/vendor/tinymce/`. [TinyMCE demo](../../apps/host-tinymce-demo)

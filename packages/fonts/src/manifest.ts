@@ -5,7 +5,7 @@ import type {
   FontRole,
   FontRun,
   FormulaFontPack,
-} from '@formulaxjs/formula-editor/layout';
+} from '@formulaxjs/core/layout';
 
 export interface CreateFontPackOptions {
   readonly resolveUrl: (fileName: string, faceId: string) => string;

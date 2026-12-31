@@ -20,14 +20,14 @@ Open the URL printed by Vite to try [Playground](apps/playground). The [CKEditor
 
 | Package | Use |
 | --- | --- |
-| [`@formulaxjs/formula-editor`](packages/formula-editor/README.md) | Core LaTeX parsing, layout, standalone editing, read-only rendering, and host utilities. |
-| [`@formulaxjs/formula-fonts`](packages/formula-fonts/README.md) | Optional precomputed KaTeX font metrics, WOFF2 files, and a browser loader. |
+| [`@formulaxjs/core`](packages/core/README.md) | Core LaTeX parsing, layout, standalone editing, read-only rendering, and host utilities. |
+| [`@formulaxjs/fonts`](packages/fonts/README.md) | Optional precomputed KaTeX font metrics, WOFF2 files, and a browser loader. |
 | [`@formulaxjs/ckeditor5`](packages/ckeditor5/README.md) | CKEditor 5 formulas and references. |
 | [`@formulaxjs/tiptap`](packages/tiptap/README.md) | Tiptap formulas and references. |
 | [`@formulaxjs/tinymce`](packages/tinymce/README.md) | TinyMCE formulas and references in iframe or inline editors. |
 | [`@formulaxjs/ai-tools`](packages/ai-tools/README.md) | Node.js CLI, stdio MCP server, and TypeScript calls for validation, SVG previews, and numbering analysis. |
 
-The [formula-editor entry point table](packages/formula-editor/README.md#entry-points) separates browser operations from the DOM-free parser, layout, numbering core, static SVG output, and [MathML import and export](packages/formula-editor/README.md#mathml-and-office-clipboard).
+The [`@formulaxjs/core` entry point table](packages/core/README.md#entry-points) separates browser operations from the DOM-free parser, layout, numbering core, static SVG output, and [MathML import and export](packages/core/README.md#mathml-and-office-clipboard).
 
 ## Integrate FormulaX
 
@@ -35,4 +35,4 @@ The [formula-editor entry point table](packages/formula-editor/README.md#entry-p
 - Follow the [Agent Skill](skills/formulax/SKILL.md) for automated integration and tool calls.
 - Persist LaTeX as the formula content. Host records can carry formula IDs, display mode, numbering flags, and reference targets. The SVG is generated on demand. [Storage decision](docs/adr/0002-latex-only-formula-storage.md)
 
-FormulaX source uses the [MIT license](LICENSE). The bundled KaTeX fonts use [SIL Open Font License 1.1](packages/formula-fonts/fonts/OFL.txt); see the [font notices](packages/formula-fonts/fonts/NOTICE.txt).
+FormulaX source uses the [MIT license](LICENSE). The bundled KaTeX fonts use [SIL Open Font License 1.1](packages/fonts/fonts/OFL.txt); see the [font notices](packages/fonts/fonts/NOTICE.txt).

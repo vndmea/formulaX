@@ -6,7 +6,7 @@ import { defineConfig } from 'vite';
 // 与真实宿主消费一致（EDITOR-007「宿主消费探针」口径）。
 // 端口 4276 独占，不与编辑器浏览器套件（4275）共环境。
 export default defineConfig({
-  publicDir: fileURLToPath(new URL('../../packages/formula-fonts/fonts/', import.meta.url)),
+  publicDir: fileURLToPath(new URL('../../packages/fonts/fonts/', import.meta.url)),
   server: {
     host: '127.0.0.1',
     port: 4276,

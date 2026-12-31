@@ -9,8 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@formulaxjs/formula-editor": "workspace:*",
-    "@formulaxjs/formula-fonts": "workspace:*",
+    "@formulaxjs/core": "workspace:*",
+    "@formulaxjs/fonts": "workspace:*",
     "@formulaxjs/tinymce": "workspace:*",
     "tinymce": "8.12.0"
   }

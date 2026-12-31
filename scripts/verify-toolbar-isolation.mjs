@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import ts from 'typescript';
 
-const packageDir = fileURLToPath(new URL('../packages/formula-editor/', import.meta.url));
+const packageDir = fileURLToPath(new URL('../packages/core/', import.meta.url));
 const { exports } = JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8'));
 const toolbarSource = /(?:^|\/)src\/toolbar\//;
 const toolbarMarker = /\b(?:createToolbar|createToolbarUsage|ToolbarViewSnapshot)\b|fx-toolbar__/;

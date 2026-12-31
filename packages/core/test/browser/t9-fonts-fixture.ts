@@ -1,13 +1,13 @@
 import { createFormulaEditor } from '../../src/browser';
 import { mountReadonly } from '../../src/readonly';
-import { createKaTeXFontPack } from '../../../formula-fonts/src/index';
-import { createFontLoader } from '../../../formula-fonts/src/browser';
+import { createKaTeXFontPack } from '../../../fonts/src/index';
+import { createFontLoader } from '../../../fonts/src/browser';
 
-const urls = import.meta.glob<string>('../../../formula-fonts/fonts/*.woff2', {
+const urls = import.meta.glob<string>('../../../fonts/fonts/*.woff2', {
   eager: true, query: '?url', import: 'default',
 });
 const pack = createKaTeXFontPack({
-  resolveUrl: (file) => urls['../../../formula-fonts/fonts/' + file]!,
+  resolveUrl: (file) => urls['../../../fonts/fonts/' + file]!,
 });
 const loader = createFontLoader(pack.faces);
 const font = { provider: pack.provider, loader };

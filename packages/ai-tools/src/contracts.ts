@@ -1,14 +1,14 @@
 import type {
   FormulaDiagnostic,
   FormulaMultilineNode,
-} from '@formulaxjs/formula-editor';
+} from '@formulaxjs/core';
 import type {
   FormulaDisplay,
   FormulaNumberingEntry,
   FormulaNumberingError,
   FormulaNumberingInput,
   FormulaNumberMode,
-} from '@formulaxjs/formula-editor/numbering/core';
+} from '@formulaxjs/core/numbering/core';
 
 export interface ValidateLatexInput {
   readonly latex: string;

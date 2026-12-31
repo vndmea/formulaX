@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import type { FormulaDisplay } from '@formulaxjs/formula-editor/numbering/core';
+import type { FormulaDisplay } from '@formulaxjs/core/numbering/core';
 import {
   FORMULA_COUNT, FRAME_BYTES, InputError, isJsonObject, LATEX_BYTES,
   MAX_WIDTH, MIN_WIDTH, REFERENCE_COUNT, TOTAL_LATEX_BYTES,

@@ -6,7 +6,7 @@ FormulaX supplies a LaTeX dialog, a read-only renderer, and a numbering coordina
 
 ## FormulaX contract
 
-1. Open `openHostModal({ document, initialLatex, trigger })` from `@formulaxjs/formula-editor/host` for a simple LaTeX edit. It returns a string or `null`. For numbering also pass the display mode to `openHostNumberedModal`, which returns `{ latex, numbered }` or `null`. For repeated edits, make one `createHostDialogs()` per editor and call `destroy()` when it unmounts. The shared example uses `dialogs.editNumbered(input)`.
+1. Open `openHostModal({ document, initialLatex, trigger })` from `@formulaxjs/core/host` for a simple LaTeX edit. It returns a string or `null`. For numbering also pass the display mode to `openHostNumberedModal`, which returns `{ latex, numbered }` or `null`. For repeated edits, make one `createHostDialogs()` per editor and call `destroy()` when it unmounts. The shared example uses `dialogs.editNumbered(input)`.
 2. Keep a reference to the selection or target before opening a dialog. Confirm that it is still valid before applying the result inside the host's update operation. Preserve the ID for an edited formula. For an inserted formula, call `createId({ display, existingIds }, generateId?)` with the current model's ID set. The optional generator must return a legal unique string synchronously. FormulaX falls back to its default allocator when the custom result is unusable.
 3. Mount `mountReadonly(latex, { container, display })` from `/readonly` on a dedicated view element. Handle a failed render, update or replace the view when the formula changes, and call `destroy()` when the node goes away. The separate synchronous `render` takes `{ document, metrics, ... }` and returns a detached element on success.
 4. Rebuild `createNumberingCoordinator().setFormulas(...)` from the model's document order. Include each mounted formula's `element` for scroll and highlight behavior. For a reference, persist the target ID and call `mountRef(span, targetId, coordinator)` from `/numbering`. Its label follows the coordinator, including when an edit or reorder changes numbering. Release the reference binding and coordinator when the host unmounts. The shared example traverses registered anchors in document order after each host update, and connects a reference to the first numbered block.
@@ -17,7 +17,7 @@ FormulaX supplies a LaTeX dialog, a read-only renderer, and a numbering coordina
 The default format uses `formulax`. Extensions can declare a finite metadata vocabulary and a format name. The following example writes both through the shared codec. A reader without the custom configuration still reads the standard formula fields from HTML.
 
 ```ts
-import { createHostCodec } from '@formulaxjs/formula-editor/host';
+import { createHostCodec } from '@formulaxjs/core/host';
 
 const standard = createHostCodec();
 const lesson = createHostCodec({
@@ -45,14 +45,14 @@ const standardDecoded = standard.decodeHtml(element.localName, {
 
 ## Run the three examples
 
-The runnable project is in [examples/custom-host](examples/custom-host). It uses Node 22 and the package versions below. Copy its files to an empty directory outside the FormulaX repository. Build FormulaX, then pack `packages/formula-editor` and place its archive beside those files.
+The runnable project is in [examples/custom-host](examples/custom-host). It uses Node 22 and the package versions below. Copy its files to an empty directory outside the FormulaX repository. Build FormulaX, then pack `packages/core` and place its archive beside those files.
 
 From the FormulaX repository root:
 
 ```sh
 corepack pnpm install --frozen-lockfile
 corepack pnpm build:packages
-cd packages/formula-editor
+cd packages/core
 corepack pnpm pack
 ```
 
@@ -61,7 +61,7 @@ From the isolated example directory:
 ```sh
 npm init -y
 npm pkg set type=module
-npm install --save-exact slate@0.148.6 slate-react@0.148.2 lexical@0.54.0 @lexical/react@0.54.0 quill@2.0.3 react@19.2.0 react-dom@19.2.0 ./formulaxjs-formula-editor-0.1.0.tgz
+npm install --save-exact slate@0.148.6 slate-react@0.148.2 lexical@0.54.0 @lexical/react@0.54.0 quill@2.0.3 react@19.2.0 react-dom@19.2.0 ./formulaxjs-core-0.1.0.tgz
 npm install --save-dev --save-exact typescript@5.8.3 vite@6.3.5 @types/react@19.2.0 @types/react-dom@19.2.0
 npx --no-install tsc -p tsconfig.json
 npx --no-install vite

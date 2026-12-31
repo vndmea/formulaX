@@ -64,4 +64,4 @@ The server negotiates MCP `2025-11-25` and offers the three tools above. Stdout 
 
 CLI input and each MCP frame accept at most 256 KiB of UTF-8. Individual LaTeX strings accept 8 KiB. Numbering accepts up to 256 formulas, 512 references and 128 KiB total LaTeX. The diagnostic list holds up to 128 entries, including an omission count when truncated. Previews are at most 1 MiB, and successful MCP responses are at most 4 MiB. CLI and MCP calculations run one at a time with a three-second execution limit and up to eight queued requests. The synchronous programmatic API uses static size limits.
 
-FormulaX code is [MIT licensed](LICENSE). The bundled previews embed original font byte sequences distributed by the formula-fonts package under [OFL 1.1](../formula-fonts/fonts/OFL.txt), with [notices](../formula-fonts/fonts/NOTICE.txt).
+FormulaX code is [MIT licensed](LICENSE). The bundled previews embed original font byte sequences distributed by `@formulaxjs/fonts` under [OFL 1.1](../fonts/fonts/OFL.txt), with [notices](../fonts/fonts/NOTICE.txt).

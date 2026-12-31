@@ -1,7 +1,7 @@
 /**
  * 4-I3 探针·正例：内核入口（`.` 子路径）的类型面在无 DOM lib 下必须可编译。
  *
- * 只从 @formulaxjs/formula-editor 的 `.` 入口导入（dist/index.d.ts），
+ * 只从 @formulaxjs/core 的 `.` 入口导入（dist/index.d.ts），
  * tsconfig.domfree 限定 lib: ["ES2022"]（无 dom / DOM / DOM.Iterable）。
  * 文件里不允许出现 console 等 DOM/Node 全局（无 lib 解析会直接报错）。
  */
@@ -9,14 +9,14 @@ import {
   parseLatex,
   serializeFormulaDoc,
   createKernelSession,
-} from '@formulaxjs/formula-editor';
+} from '@formulaxjs/core';
 import type {
   FormulaDoc,
   FormulaNode,
   FormulaStructure,
   ParseLatexResult,
   KernelSessionOptions,
-} from '@formulaxjs/formula-editor';
+} from '@formulaxjs/core';
 
 export const domfreeParse: (source: string) => ParseLatexResult = parseLatex;
 

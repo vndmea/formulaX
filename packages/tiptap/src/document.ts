@@ -4,8 +4,8 @@ import { EditorState, NodeSelection, type Selection, type Transaction } from '@t
 import type { EditorView } from '@tiptap/pm/view';
 import {
   normalizeIds, planPaste, isValidId, type HostRecord, type GenerateId, type IdOptions,
-} from '@formulaxjs/formula-editor/host';
-import type { FormulaDisplay } from '@formulaxjs/formula-editor/numbering/core';
+} from '@formulaxjs/core/host';
+import type { FormulaDisplay } from '@formulaxjs/core/numbering/core';
 
 export const formulaNames = { inline: 'formulaXInline', block: 'formulaXBlock' } as const;
 export const referenceName = 'formulaXReference';

@@ -1,5 +1,5 @@
 {
-  "name": "@formulaxjs/formula-fonts",
+  "name": "@formulaxjs/fonts",
   "version": "0.1.0",
   "private": false,
   "type": "module",
@@ -25,7 +25,7 @@
   "publishConfig": { "access": "public" },
   "files": ["dist", "fonts", "tools/compile-metrics.py"],
   "peerDependencies": {
-    "@formulaxjs/formula-editor": "workspace:*"
+    "@formulaxjs/core": "workspace:*"
   },
   "scripts": {
     "build": "tsup --config ./tsup.config.mjs",

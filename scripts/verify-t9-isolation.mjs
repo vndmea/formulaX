@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const forbidden = /@formulaxjs\/formula-fonts|\.woff2\b|KaTeX_[\w-]+|katex-metrics\.json/i;
+const forbidden = /@formulaxjs\/fonts|\.woff2\b|KaTeX_[\w-]+|katex-metrics\.json/i;
 
 function checkGraph(file, dist, allowHost, seen = new Set()) {
   if (seen.has(file)) return;
@@ -38,7 +38,7 @@ function checkGraph(file, dist, allowHost, seen = new Set()) {
 }
 
 for (const [name, entries] of [
-  ['formula-editor', ['.', './browser', './readonly', './toolbar', './layout', './numbering', './numbering/core', './host']],
+  ['core', ['.', './browser', './readonly', './toolbar', './layout', './numbering', './numbering/core', './host']],
   ['ckeditor5', ['.']],
   ['tiptap', ['.']],
   ['tinymce', ['.']],
@@ -53,7 +53,7 @@ for (const [name, entries] of [
       const runtime = typeof target === 'string' ? target : target.default;
       const declaration = typeof target === 'object' ? target.types : format === 'import'
         ? exports.types : runtime.replace(/\.cjs$/u, '.d.cts');
-      const allowHost = name !== 'formula-editor' || entry === './host';
+      const allowHost = name !== 'core' || entry === './host';
       checkGraph(path.resolve(dir, runtime), dist, allowHost);
       checkGraph(path.resolve(dir, declaration), dist, allowHost);
     }
@@ -66,9 +66,9 @@ const example = String.raw`
   for (const name of ['window', 'document', 'fetch']) {
     Object.defineProperty(globalThis, name, { get() { throw Error('Unexpected access to ' + name); } });
   }
-  const { parseLatex } = await import('./packages/formula-editor/dist/index.js');
-  const { layoutFormula } = await import('./packages/formula-editor/dist/layout.js');
-  const { createKaTeXFontPack } = await import('./packages/formula-fonts/dist/index.js');
+  const { parseLatex } = await import('./packages/core/dist/index.js');
+  const { layoutFormula } = await import('./packages/core/dist/layout.js');
+  const { createKaTeXFontPack } = await import('./packages/fonts/dist/index.js');
   const { provider } = createKaTeXFontPack({ resolveUrl: (file) => './fonts/' + file });
   const result = parseLatex('f(y)+\\frac{1}{g_i}+\\mathbb{R}');
   if (!result.ok) throw Error('Invalid deterministic layout fixture');

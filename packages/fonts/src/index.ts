@@ -1,4 +1,4 @@
-import type { FontRequest, FormulaFontPack } from '@formulaxjs/formula-editor/layout';
+import type { FontRequest, FormulaFontPack } from '@formulaxjs/core/layout';
 import katexMetrics from './katex-metrics.json';
 import { createConfiguredFontPack } from './manifest';
 import type { CompiledFontManifest, CreateFontPackOptions, FontCandidate } from './manifest';

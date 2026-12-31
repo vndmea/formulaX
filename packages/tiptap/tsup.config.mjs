@@ -6,5 +6,5 @@ export default defineConfig({
   dts: true,
   sourcemap: true,
   clean: true,
-  external: ['@formulaxjs/formula-editor', '@tiptap/core', '@tiptap/pm'],
+  external: ['@formulaxjs/core', '@tiptap/core', '@tiptap/pm'],
 });

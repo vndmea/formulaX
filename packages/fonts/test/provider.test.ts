@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { FontRequest } from '@formulaxjs/formula-editor/layout';
+import type { FontRequest } from '@formulaxjs/core/layout';
 import { createFontPack, createKaTeXFontPack } from '../src/index';
 import type { CompiledFontManifest } from '../src/index';
 

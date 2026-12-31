@@ -178,7 +178,7 @@ try {
     assert.equal(await link.count(), 1);
     const response = await index.request.get(url + name);
     assert.equal(response.status(), 200);
-    assert.deepEqual(await response.body(), await readFile(resolve('packages/formula-fonts/fonts', name)));
+    assert.deepEqual(await response.body(), await readFile(resolve('packages/fonts/fonts', name)));
   }
   const repoUrl = 'https://github.com/vndmea/formulaX';
   const revision = (process.env.GITHUB_SHA ?? execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' })).trim();

@@ -43,10 +43,10 @@ jobs:
         run: corepack pnpm typecheck
 
       - name: Test
-        run: corepack pnpm exec vitest run packages/formula-editor packages/ckeditor5 packages/tiptap packages/tinymce --reporter=dot
+        run: corepack pnpm exec vitest run packages/core packages/ckeditor5 packages/tiptap packages/tinymce --reporter=dot
 
       - name: Verify font distribution
-        run: node packages/formula-fonts/tools/verify-assets.mjs
+        run: node packages/fonts/tools/verify-assets.mjs
 
       - name: Build Pages site
         env:

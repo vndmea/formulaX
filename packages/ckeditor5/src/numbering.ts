@@ -1,13 +1,13 @@
 
 import type { Editor, ModelDocumentFragment, ModelElement, ModelNode, ModelPosition, ModelWriter } from 'ckeditor5';
-import { createId, normalizeIds, planPaste, isValidId, type GenerateId } from '@formulaxjs/formula-editor/host';
-import type { HostNumberingOptions } from '@formulaxjs/formula-editor/host';
-import type { FormulaNumberingPlacement } from '@formulaxjs/formula-editor/layout';
+import { createId, normalizeIds, planPaste, isValidId, type GenerateId } from '@formulaxjs/core/host';
+import type { HostNumberingOptions } from '@formulaxjs/core/host';
+import type { FormulaNumberingPlacement } from '@formulaxjs/core/layout';
 import {
   createNumberingCoordinator, formatRef, mountRef,
   type FormulaDisplay, type NumberingItem, type RefBinding,
-} from '@formulaxjs/formula-editor/numbering';
-import { computeFormulaNumbering } from '@formulaxjs/formula-editor/numbering/core';
+} from '@formulaxjs/core/numbering';
+import { computeFormulaNumbering } from '@formulaxjs/core/numbering/core';
 import { DEFAULT_BLOCK_MODEL_NAME, DEFAULT_MODEL_NAME, DEFAULT_REFERENCE_MODEL_NAME } from './names';
 
 export const formulaAttributes = ['latex', 'fxId', 'fxNumbered'] as const;

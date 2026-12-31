@@ -1,11 +1,11 @@
 /// <reference types="vite/client" />
 import type { Editor, RawEditorOptions, TinyMCE } from 'tinymce';
 import { registerFormulaXTinyMCE, type HostOptions } from '@formulaxjs/tinymce';
-import { createKaTeXFontPack } from '@formulaxjs/formula-fonts';
-import { createFontLoader } from '@formulaxjs/formula-fonts/browser';
+import { createKaTeXFontPack } from '@formulaxjs/fonts';
+import { createFontLoader } from '@formulaxjs/fonts/browser';
 import {
   encodeHtml, encodeRefHtml,
-} from '@formulaxjs/formula-editor/host';
+} from '@formulaxjs/core/host';
 import { demoHostExtensions } from '../../demo-extensions/options';
 import './style.css';
 

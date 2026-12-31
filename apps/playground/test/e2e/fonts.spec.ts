@@ -11,7 +11,7 @@ test('T9 starts in system mode without font downloads and supports a custom URL 
   await page.route(assets + 'KaTeX_*.woff2', route => {
     const name = new URL(route.request().url()).pathname.split('/').pop()!;
     return route.fulfill({
-      path: fileURLToPath(new URL('../../../../packages/formula-fonts/fonts/' + name, import.meta.url)),
+      path: fileURLToPath(new URL('../../../../packages/fonts/fonts/' + name, import.meta.url)),
       contentType: 'font/woff2',
       headers: { 'Access-Control-Allow-Origin': '*' },
     });

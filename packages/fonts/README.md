@@ -1,12 +1,12 @@
 # FormulaX math fonts
 
-Build from the workspace with `corepack pnpm build:packages`. For a separate project, run `corepack pnpm pack` in the built formula-editor and formula-fonts packages, then install both archives from the same checkout.
+Build from the workspace with `corepack pnpm build:packages`. For a separate project, run `corepack pnpm pack` in the built `@formulaxjs/core` and `@formulaxjs/fonts` packages, then install both archives from the same checkout.
 
 This optional package supplies a table-driven provider, original KaTeX v0.19.1 WOFF2 files, and a browser loader. Importing the root performs no I/O. The browser loader fetches faces requested by layout and shares identical face loads within a document until the last lease is released.
 
 ```ts
-import { createKaTeXFontPack } from '@formulaxjs/formula-fonts';
-import { createFontLoader } from '@formulaxjs/formula-fonts/browser';
+import { createKaTeXFontPack } from '@formulaxjs/fonts';
+import { createFontLoader } from '@formulaxjs/fonts/browser';
 
 const pack = createKaTeXFontPack({
   resolveUrl: fileName => new URL(fileName, 'https://static.example.com/math-fonts/').href,
@@ -14,7 +14,7 @@ const pack = createKaTeXFontPack({
 const loader = createFontLoader(pack.faces);
 ```
 
-Pass the pack and loader to the FormulaX browser or readonly font options. For deterministic layout in Node, pass the pack provider to `@formulaxjs/formula-editor/layout` and omit the loader. Font URLs can point to your own server. Keep the served files byte-for-byte consistent with the metrics. The same-document loader checks conflicts between live requests for the same CSS face descriptor. Asset hashes are verified by the build tooling.
+Pass the pack and loader to the FormulaX browser or readonly font options. For deterministic layout in Node, pass the pack provider to `@formulaxjs/core/layout` and omit the loader. Font URLs can point to your own server. Keep the served files byte-for-byte consistent with the metrics. The same-document loader checks conflicts between live requests for the same CSS face descriptor. Asset hashes are verified by the build tooling.
 
 ## Custom fonts
 

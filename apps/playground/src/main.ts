@@ -1,18 +1,18 @@
 /// <reference types="vite/client" />
-import { mountReadonly } from '@formulaxjs/formula-editor/readonly';
-import { createFontPack, createKaTeXFontPack } from '@formulaxjs/formula-fonts';
-import { createFontLoader } from '@formulaxjs/formula-fonts/browser';
+import { mountReadonly } from '@formulaxjs/core/readonly';
+import { createFontPack, createKaTeXFontPack } from '@formulaxjs/fonts';
+import { createFontLoader } from '@formulaxjs/fonts/browser';
 import { bindDemoFonts } from '../../demo-fonts/settings';
 import { customManifest } from '../../demo-fonts/custom-manifest';
-import { createFormulaEditor } from '@formulaxjs/formula-editor/browser';
-import type { FormulaEditorHandle, FormulaEditorMountPlugin } from '@formulaxjs/formula-editor/browser';
+import { createFormulaEditor } from '@formulaxjs/core/browser';
+import type { FormulaEditorHandle, FormulaEditorMountPlugin } from '@formulaxjs/core/browser';
 import {
   createApiPresetStorage,
   createToolbar,
   createLocalStorageUsageStorage,
   createToolbarUsage,
-} from '@formulaxjs/formula-editor/toolbar';
-import type { ToolbarOptions, ToolbarUsage } from '@formulaxjs/formula-editor/toolbar';
+} from '@formulaxjs/core/toolbar';
+import type { ToolbarOptions, ToolbarUsage } from '@formulaxjs/core/toolbar';
 import { createDemoPresetApi } from '../../demo-presets/storage';
 import { mountNumberingDemo } from './numbering-demo';
 

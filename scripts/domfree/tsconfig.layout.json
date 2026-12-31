@@ -7,7 +7,7 @@
     "moduleResolution": "Bundler",
     "baseUrl": ".",
     "paths": {
-      "@formulaxjs/formula-editor/layout": ["../../packages/formula-editor/dist/layout.d.ts"]
+      "@formulaxjs/core/layout": ["../../packages/core/dist/layout.d.ts"]
     },
     "strict": true,
     "noEmit": true,

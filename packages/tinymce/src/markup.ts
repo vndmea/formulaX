@@ -8,7 +8,7 @@ import {
   planPaste,
   isValidId,
   type HostRecord, type HostCodec, type HostMeta, type GenerateId,
-} from '@formulaxjs/formula-editor/host';
+} from '@formulaxjs/core/host';
 
 export const FORMULA_SELECTOR = 'span[data-latex],div[data-latex]';
 export const REFERENCE_SELECTOR = 'span[data-fx-type="ref"][data-fx-target]';

@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { createEditor, Editor, Element, Node, Transforms, type BaseEditor, type Descendant } from 'slate';
 import { Editable, ReactEditor, Slate, withReact, type RenderElementProps } from 'slate-react';
-import type { HostEnvelope } from '@formulaxjs/formula-editor/host';
+import type { HostEnvelope } from '@formulaxjs/core/host';
 import { FormulaView } from './formula-view';
 import { codec, readFormula, type Adapter, type Formula, type Session } from './shared';
 

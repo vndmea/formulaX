@@ -2,15 +2,15 @@ import { Extension } from '@tiptap/core';
 import { Plugin } from '@tiptap/pm/state';
 import {
   createHostCodec, isValidId, type HostOptions, type EditCommandOptions, type RefCommandOptions,
-} from '@formulaxjs/formula-editor/host';
+} from '@formulaxjs/core/host';
 import {
   canInsertAtom, documentIds, formulaNames, normalizeDocument, pasteFormulas, preferredDisplay, readRecord, referenceName, selectedRecord,
 } from './document';
 import { currentHost, hostFor } from './host';
 import { createFormulaNode, createRefNode } from './nodes';
 
-export { createHostCodec } from '@formulaxjs/formula-editor/host';
-export type { HostRecord, HostCodec, HostCodecOptions, HostEnvelope } from '@formulaxjs/formula-editor/host';
+export { createHostCodec } from '@formulaxjs/core/host';
+export type { HostRecord, HostCodec, HostCodecOptions, HostEnvelope } from '@formulaxjs/core/host';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {

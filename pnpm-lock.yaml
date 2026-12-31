@@ -71,24 +71,24 @@ importers:
       '@formulaxjs/ckeditor5':
         specifier: workspace:*
         version: link:../../packages/ckeditor5
-      '@formulaxjs/formula-editor':
+      '@formulaxjs/core':
         specifier: workspace:*
-        version: link:../../packages/formula-editor
-      '@formulaxjs/formula-fonts':
+        version: link:../../packages/core
+      '@formulaxjs/fonts':
         specifier: workspace:*
-        version: link:../../packages/formula-fonts
+        version: link:../../packages/fonts
       ckeditor5:
         specifier: ^46.1.1
         version: 46.1.1
 
   apps/host-tinymce-demo:
     dependencies:
-      '@formulaxjs/formula-editor':
+      '@formulaxjs/core':
         specifier: workspace:*
-        version: link:../../packages/formula-editor
-      '@formulaxjs/formula-fonts':
+        version: link:../../packages/core
+      '@formulaxjs/fonts':
         specifier: workspace:*
-        version: link:../../packages/formula-fonts
+        version: link:../../packages/fonts
       '@formulaxjs/tinymce':
         specifier: workspace:*
         version: link:../../packages/tinymce
@@ -98,9 +98,9 @@ importers:
 
   apps/host-tiptap-demo:
     dependencies:
-      '@formulaxjs/formula-fonts':
+      '@formulaxjs/fonts':
         specifier: workspace:*
-        version: link:../../packages/formula-fonts
+        version: link:../../packages/fonts
       '@formulaxjs/tiptap':
         specifier: workspace:*
         version: link:../../packages/tiptap
@@ -116,45 +116,45 @@ importers:
 
   apps/playground:
     dependencies:
-      '@formulaxjs/formula-editor':
+      '@formulaxjs/core':
         specifier: workspace:*
-        version: link:../../packages/formula-editor
-      '@formulaxjs/formula-fonts':
+        version: link:../../packages/core
+      '@formulaxjs/fonts':
         specifier: workspace:*
-        version: link:../../packages/formula-fonts
+        version: link:../../packages/fonts
 
   packages/ai-tools:
     dependencies:
-      '@formulaxjs/formula-editor':
+      '@formulaxjs/core':
         specifier: workspace:*
-        version: link:../formula-editor
-      '@formulaxjs/formula-fonts':
+        version: link:../core
+      '@formulaxjs/fonts':
         specifier: workspace:*
-        version: link:../formula-fonts
+        version: link:../fonts
 
   packages/ckeditor5:
     dependencies:
-      '@formulaxjs/formula-editor':
+      '@formulaxjs/core':
         specifier: workspace:*
-        version: link:../formula-editor
+        version: link:../core
     devDependencies:
       ckeditor5:
         specifier: ^46.1.1
         version: 46.1.1
 
-  packages/formula-editor: {}
+  packages/core: {}
 
-  packages/formula-fonts:
+  packages/fonts:
     dependencies:
-      '@formulaxjs/formula-editor':
+      '@formulaxjs/core':
         specifier: workspace:*
-        version: link:../formula-editor
+        version: link:../core
 
   packages/tinymce:
     dependencies:
-      '@formulaxjs/formula-editor':
+      '@formulaxjs/core':
         specifier: workspace:*
-        version: link:../formula-editor
+        version: link:../core
     devDependencies:
       tinymce:
         specifier: 8.12.0
@@ -162,9 +162,9 @@ importers:
 
   packages/tiptap:
     dependencies:
-      '@formulaxjs/formula-editor':
+      '@formulaxjs/core':
         specifier: workspace:*
-        version: link:../formula-editor
+        version: link:../core
     devDependencies:
       '@tiptap/core':
         specifier: 3.35.3
