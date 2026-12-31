@@ -22,7 +22,7 @@ test('T11 CKEditor updates numbering and references through resizing, toggling, 
   const field = fieldRoot(page, 'a');
   const formula = field.locator('[data-fx-id="eq-one"]');
   const label = formula.locator('[data-fx-box="equationNumber"]');
-  const ref = field.locator('[data-fx-target="eq-one"] .fx-next-reference__content');
+  const ref = field.locator('[data-fx-target="eq-one"] .fx-reference__content');
   const body = formula.locator('.formula-readonly__svg').first();
   await expect(label).toHaveText('(1)');
   await expect(ref).toHaveText('(1)');
@@ -38,12 +38,12 @@ test('T11 CKEditor updates numbering and references through resizing, toggling, 
   await field.evaluate((editor) => { editor.style.removeProperty('inline-size'); });
   await expect.poll(() => body.evaluate((element) => element.getBoundingClientRect().height)).toBeCloseTo(wide, 0);
 
-  await formula.locator('.fx-next-formula__content').click();
+  await formula.locator('.fx-formula__content').click();
   await expect(checkbox).toBeChecked();
   await checkbox.uncheck();
   await cancelModal(page);
   await expect(ref).toHaveText('(1)');
-  await formula.locator('.fx-next-formula__content').click();
+  await formula.locator('.fx-formula__content').click();
   await checkbox.uncheck();
   await confirmModal(page);
   await expect(ref).toHaveText('[??]');

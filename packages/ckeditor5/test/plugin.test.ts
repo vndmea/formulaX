@@ -1,21 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ModelLiveRange, type ViewNode } from 'ckeditor5';
 import {
   DEFAULT_BUTTON_NAME,
   DEFAULT_MODEL_NAME,
-  FormulaNext,
+  FormulaX,
   resolveOptions,
 } from '../src/plugin';
-import { FORMULA_NEXT_WIDGET_FLAG_ATTRIBUTE } from '../src/names';
-import type { FormulaHostModalInput } from '../src/types';
+import type { FormulaHostModalInput } from '@formulaxjs/formula-editor/host';
 
 const openFormulaHostModalMock = vi.hoisted(() => vi.fn());
-const closeOwnedModalMock = vi.hoisted(() => vi.fn());
+const destroyDialogsMock = vi.hoisted(() => vi.fn());
 
-vi.mock('../src/modal', () => ({
-  openFormulaHostModal: (...args: unknown[]) => openFormulaHostModalMock(...args),
-  openFormulaHostModalOwned: (_owner: unknown, input: unknown) => openFormulaHostModalMock(input),
-  openFormulaHostNumberedModalOwned: (_owner: unknown, input: unknown) => openFormulaHostModalMock(input),
-  closeOwnedModal: (owner: unknown) => closeOwnedModalMock(owner),
+vi.mock('@formulaxjs/formula-editor/host', async (importOriginal) => ({
+  ...await importOriginal<Record<string, unknown>>(),
+  createFormulaHostDialogs: () => ({
+    edit: (input: unknown) => openFormulaHostModalMock(input),
+    editNumbered: (input: unknown) => openFormulaHostModalMock(input),
+    chooseReference: vi.fn(),
+    destroy: destroyDialogsMock,
+  }),
 }));
 
 function fixedMetrics() {
@@ -32,6 +35,7 @@ interface MockModelWriter {
   insertObject: ReturnType<typeof vi.fn>;
   setAttribute: ReturnType<typeof vi.fn>;
   remove: ReturnType<typeof vi.fn>;
+  setSelection: ReturnType<typeof vi.fn>;
 }
 
 function createMockEditor(config: Record<string, unknown> = {}) {
@@ -40,27 +44,42 @@ function createMockEditor(config: Record<string, unknown> = {}) {
     insertObject: vi.fn(),
     setAttribute: vi.fn(),
     remove: vi.fn(),
+    setSelection: vi.fn(),
   };
   // CKEditor 5 v46 Command: setting isEnabled runs the constructor's
   // 'set:isEnabled' guard, which probes the model selection and canEditAt.
   const selection = {
     getSelectedElement: vi.fn(() => null) as any,
-    getFirstPosition: vi.fn(() => ({ root: { rootName: '$root' } })),
+    getFirstPosition: vi.fn(() => ({ root })),
+    getRanges: vi.fn(() => [{ root }]),
+  };
+  const root = {
+    rootName: '$root',
+    is: (kind: string) => kind === 'rootElement',
+    isAttached: () => true,
+    getChildren: () => {
+      const selected = selection.getSelectedElement();
+      return selected ? [selected] : [];
+    },
   };
   const pipelines: Record<string, { elementToElement: ReturnType<typeof vi.fn> }> = {};
   const editor = {
+    state: 'ready',
+    isReadOnly: false,
     config: {
-      get: vi.fn((key: string) => (key === 'formulaNext' ? config.formulaNext : undefined)),
+      get: vi.fn((key: string) => (key === 'formulaX' ? config.formulaX : undefined)),
     },
     model: {
       change: vi.fn((fn: (writer: MockModelWriter) => void) => fn(writer)),
       insertObject: writer.insertObject,
+      createRangeOn: vi.fn(),
+      createSelection: vi.fn(() => selection),
       canEditAt: vi.fn(() => true),
       schema: {
         register: vi.fn(),
         isRegistered: vi.fn(() => false),
       },
-      document: { selection },
+      document: { selection, getRoots: () => [root] },
     },
     conversion: {
       for: vi.fn((name: string) => {
@@ -100,7 +119,8 @@ function getRegisteredCommand(editor: ReturnType<typeof createMockEditor>['edito
 
 beforeEach(() => {
   openFormulaHostModalMock.mockReset();
-  closeOwnedModalMock.mockReset();
+  destroyDialogsMock.mockReset();
+  vi.spyOn(ModelLiveRange, 'fromRange').mockImplementation((range) => ({ root: range.root, detach: vi.fn() }) as unknown as ModelLiveRange);
 });
 
 afterEach(() => {
@@ -133,10 +153,10 @@ describe('resolveOptions', () => {
   });
 });
 
-describe('FormulaNext plugin init', () => {
+describe('FormulaX plugin init', () => {
   it('registers the schema, converters, command, toolbar button and cursor mapper', () => {
     const { editor } = createMockEditor();
-    const plugin = new FormulaNext(editor as any);
+    const plugin = new FormulaX(editor as any);
     plugin.init();
 
     expect(editor.model.schema.register).toHaveBeenCalledWith(
@@ -161,7 +181,7 @@ describe('FormulaNext plugin init', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { editor } = createMockEditor();
     editor.model.schema.isRegistered = vi.fn(() => true);
-    const plugin = new FormulaNext(editor as any);
+    const plugin = new FormulaX(editor as any);
     plugin.init();
 
     expect(error).toHaveBeenCalled();
@@ -171,7 +191,7 @@ describe('FormulaNext plugin init', () => {
 
   it('creates a toolbar button bound to the command and executes it on click', () => {
     const { editor } = createMockEditor();
-    const plugin = new FormulaNext(editor as any);
+    const plugin = new FormulaX(editor as any);
     plugin.init();
 
     const factory = (editor.ui.componentFactory.add as ReturnType<typeof vi.fn>).mock.calls[0][1];
@@ -188,11 +208,11 @@ describe('FormulaNext plugin init', () => {
   });
 });
 
-describe('FormulaNextCommand', () => {
+describe('FormulaXCommand', () => {
   it('passes the modal toolbar configuration and announces opening failures', async () => {
     const toolbar = { preset: 'full' };
-    const { editor } = createMockEditor({ formulaNext: { editor: { toolbar }, modal: { locale: 'en' } } });
-    const plugin = new FormulaNext(editor as any);
+    const { editor } = createMockEditor({ formulaX: { editor: { toolbar }, modal: { locale: 'en' } } });
+    const plugin = new FormulaX(editor as any);
     plugin.init();
     const command = getRegisteredCommand(editor);
     openFormulaHostModalMock.mockRejectedValue(new TypeError('Invalid toolbar'));
@@ -208,11 +228,11 @@ describe('FormulaNextCommand', () => {
 
   it('passes the selected formula latex as the modal baseline', async () => {
     const { editor } = createMockEditor();
-    const plugin = new FormulaNext(editor as any);
+    const plugin = new FormulaX(editor as any);
     plugin.init();
     const command = getRegisteredCommand(editor);
 
-    const selected = { is: vi.fn((_kind: string, name: string) => name === DEFAULT_MODEL_NAME), getAttribute: vi.fn(() => 'x^2') };
+    const selected = { is: vi.fn((kind: string, name?: string) => kind === 'element' && (name === undefined || name === DEFAULT_MODEL_NAME)), getAttribute: vi.fn(() => 'x^2'), getChildren: () => [] };
     editor.model.document.selection.getSelectedElement = vi.fn(() => selected);
 
     openFormulaHostModalMock.mockResolvedValue(null);
@@ -227,7 +247,7 @@ describe('FormulaNextCommand', () => {
 
   it('applies confirmed latex by inserting a formula model element', async () => {
     const { editor, writer } = createMockEditor();
-    const plugin = new FormulaNext(editor as any);
+    const plugin = new FormulaX(editor as any);
     plugin.init();
     const command = getRegisteredCommand(editor);
 
@@ -246,11 +266,11 @@ describe('FormulaNextCommand', () => {
 
   it('updates the selected formula attribute on re-edit', async () => {
     const { editor, writer } = createMockEditor();
-    const plugin = new FormulaNext(editor as any);
+    const plugin = new FormulaX(editor as any);
     plugin.init();
     const command = getRegisteredCommand(editor);
 
-    const selected = { is: vi.fn((_kind: string, name: string) => name === DEFAULT_MODEL_NAME), getAttribute: vi.fn(() => 'x') };
+    const selected = { is: vi.fn((kind: string, name?: string) => kind === 'element' && (name === undefined || name === DEFAULT_MODEL_NAME)), getAttribute: vi.fn(() => 'x'), getChildren: () => [] };
     editor.model.document.selection.getSelectedElement = vi.fn(() => selected);
 
     openFormulaHostModalMock.mockResolvedValue({ latex: 'y', numbered: false });
@@ -264,11 +284,11 @@ describe('FormulaNextCommand', () => {
 
   it('removes the formula element when confirm clears the latex', async () => {
     const { editor, writer } = createMockEditor();
-    const plugin = new FormulaNext(editor as any);
+    const plugin = new FormulaX(editor as any);
     plugin.init();
     const command = getRegisteredCommand(editor);
 
-    const selected = { is: vi.fn((_kind: string, name: string) => name === DEFAULT_MODEL_NAME), getAttribute: vi.fn(() => 'x') };
+    const selected = { is: vi.fn((kind: string, name?: string) => kind === 'element' && (name === undefined || name === DEFAULT_MODEL_NAME)), getAttribute: vi.fn(() => 'x'), getChildren: () => [] };
     editor.model.document.selection.getSelectedElement = vi.fn(() => selected);
 
     openFormulaHostModalMock.mockResolvedValue({ latex: '   ', numbered: false });
@@ -282,9 +302,9 @@ describe('FormulaNextCommand', () => {
   it('forwards editor pass-through options to the modal', async () => {
     const metrics = fixedMetrics();
     const { editor } = createMockEditor({
-      formulaNext: { editor: { metrics }, modal: { locale: 'en' } },
+      formulaX: { editor: { metrics }, modal: { locale: 'en' } },
     });
-    const plugin = new FormulaNext(editor as any);
+    const plugin = new FormulaX(editor as any);
     plugin.init();
     const command = getRegisteredCommand(editor);
 
@@ -298,20 +318,20 @@ describe('FormulaNextCommand', () => {
   });
 });
 
-describe('FormulaNext destroy (AC28 owned-close)', () => {
+describe('FormulaX destroy (AC28 owned-close)', () => {
   it('closes the owner-annotated modal when the plugin is destroyed', () => {
     const { editor } = createMockEditor();
-    const plugin = new FormulaNext(editor as any);
+    const plugin = new FormulaX(editor as any);
     plugin.init();
     plugin.destroy();
-    expect(closeOwnedModalMock).toHaveBeenCalledWith(plugin);
+    expect(destroyDialogsMock).toHaveBeenCalledOnce();
   });
 });
 
 describe('editingDowncast widget (single-click reopen, S4-C02)', () => {
   it('reopens the edit modal on a single click on the widget display', () => {
     const { editor, pipelines } = createMockEditor();
-    const plugin = new FormulaNext(editor as any);
+    const plugin = new FormulaX(editor as any);
     plugin.init();
 
     const createRawElement = vi.fn((_name: string, _attrs: unknown, render: (dom: HTMLElement) => void) => {
@@ -361,8 +381,8 @@ describe('editingDowncast widget (single-click reopen, S4-C02)', () => {
 describe('formula widget view helpers', () => {
   it('flags formula widget views for cursor positioning', async () => {
     const { isFormulaWidgetView } = await import('../src/plugin');
-    expect(isFormulaWidgetView({ is: () => true, hasAttribute: (name: string) => name === FORMULA_NEXT_WIDGET_FLAG_ATTRIBUTE })).toBe(true);
-    expect(isFormulaWidgetView({ is: () => true, hasAttribute: () => false })).toBe(false);
+    expect(isFormulaWidgetView({ is: () => true, getAttribute: (name: string) => name === 'data-fx-type' && 'formula' } as unknown as ViewNode)).toBe(true);
+    expect(isFormulaWidgetView({ is: () => true, getAttribute: () => undefined } as unknown as ViewNode)).toBe(false);
     expect(isFormulaWidgetView(null)).toBe(false);
   });
 });

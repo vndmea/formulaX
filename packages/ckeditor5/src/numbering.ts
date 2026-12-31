@@ -1,18 +1,17 @@
 
-import type { Editor, ModelDocumentFragment, ModelElement, ModelNode, ModelWriter } from 'ckeditor5';
+import type { Editor, ModelDocumentFragment, ModelElement, ModelNode, ModelPosition, ModelWriter } from 'ckeditor5';
+import { normalizeFormulaIds, planFormulaPaste, validFormulaId } from '@formulaxjs/formula-editor/host';
+import type { FormulaHostNumberingOptions } from '@formulaxjs/formula-editor/host';
+import type { FormulaNumberingPlacement } from '@formulaxjs/formula-editor/layout';
 import {
   createNumberingCoordinator, formatFormulaRef, mountFormulaRef,
   type FormulaDisplay, type FormulaNumberingItem, type FormulaRefBinding,
 } from '@formulaxjs/formula-editor/numbering';
-import type { FormulaHostNumberingOptions, FormulaModalNumberingPreview } from './types';
+import { computeFormulaNumbering } from '@formulaxjs/formula-editor/numbering/core';
 import { DEFAULT_BLOCK_MODEL_NAME, DEFAULT_MODEL_NAME, DEFAULT_REFERENCE_MODEL_NAME } from './names';
 
 export const formulaAttributes = ['latex', 'fxId', 'fxNumbered'] as const;
 export const referenceAttributes = ['fxTarget', 'fxFallback'] as const;
-
-function validId(id: unknown): id is string {
-  return typeof id === 'string' && /^[A-Za-z][A-Za-z0-9_-]{0,127}$/u.test(id);
-}
 
 export function formulaDisplay(node: ModelElement | null): FormulaDisplay {
   return node?.is('element', DEFAULT_BLOCK_MODEL_NAME) ? 'block' : 'inline';
@@ -38,6 +37,7 @@ export class DocumentNumbering {
   private byId = new Map<string, ModelElement>();
   private items: readonly FormulaNumberingItem[] = [];
   private sequence = 0;
+  private readonly pastedIds = new Set<string>();
 
   constructor(private readonly editor: Editor, readonly options: false | FormulaHostNumberingOptions) {
     this.coordinator = createNumberingCoordinator(options || {});
@@ -67,55 +67,55 @@ export class DocumentNumbering {
     for (const root of this.editor.model.document.getRoots?.() ?? []) {
       for (const node of elements(root)) {
         const id = node.getAttribute(isFormula(node) ? 'fxId' : 'fxTarget');
-        if (validId(id)) seen.add(id);
+        if (validFormulaId(id)) seen.add(id);
       }
     }
     return seen;
   }
 
   private normalizeIds(writer: ModelWriter): boolean {
-    const found = new Set<string>();
-    const reserved = this.reservedIds();
+    const nodes = this.documentFormulas();
+    const references = Array.from(this.editor.model.document.getRoots?.() ?? [])
+      .flatMap((root) => Array.from(elements(root)))
+      .filter((element) => element.is('element', DEFAULT_REFERENCE_MODEL_NAME));
+    const originals = nodes.map((node) => node.getAttribute('fxId'));
+    const ids = normalizeFormulaIds(originals, references.map((node) => node.getAttribute('fxTarget')));
     let changed = false;
-    for (const node of this.documentFormulas()) {
-      const id = node.getAttribute('fxId');
-      if (!validId(id)) continue;
-      if (found.has(id)) {
-        const replacement = this.createId(reserved);
-        reserved.add(replacement);
-        writer.setAttribute('fxId', replacement, node);
-        changed = true;
-        if (this.options) {
-          try { this.options.onError?.({ code: 'duplicate-id', id }); } catch { /* Diagnostics are optional. */ }
-        }
+    nodes.forEach((node, index) => {
+      const original = originals[index];
+      const id = ids[index];
+      if (original === id) return;
+      writer.setAttribute('fxId', id, node);
+      changed = true;
+      if (validFormulaId(original) && this.options) {
+        try { this.options.onError?.({ code: 'duplicate-id', id: original }); } catch { /* Diagnostics are optional. */ }
       }
-      found.add(id);
-    }
+    });
     return changed;
   }
 
   preparePaste(content: ModelDocumentFragment, writer: ModelWriter): void {
     const copies = Array.from(elements(content));
-    const remapped = new Map<string, string | null>();
-    const seen = this.reservedIds();
-    for (const formula of copies.filter(isFormula)) {
-      const old = formula.getAttribute('fxId');
-      const fresh = this.createId(seen);
-      seen.add(fresh);
-      writer.setAttribute('fxId', fresh, formula);
-      if (validId(old)) remapped.set(old, remapped.has(old) ? null : fresh);
-    }
-    for (const reference of copies) {
-      if (!reference.is('element', DEFAULT_REFERENCE_MODEL_NAME)) continue;
-      const old = reference.getAttribute('fxTarget');
-      const replacement = typeof old === 'string' ? remapped.get(old) : undefined;
-      if (replacement) writer.setAttribute('fxTarget', replacement, reference);
-    }
+    const formulas = copies.filter(isFormula);
+    const references = copies.filter((node) => node.is('element', DEFAULT_REFERENCE_MODEL_NAME));
+    const originals = references.map((node) => node.getAttribute('fxTarget'));
+    const plan = planFormulaPaste(formulas.map((node) => node.getAttribute('fxId')), originals, [
+      ...this.reservedIds(), ...this.pastedIds,
+    ]);
+    formulas.forEach((node, index) => {
+      const id = plan.formulaIds[index];
+      this.pastedIds.add(id);
+      writer.setAttribute('fxId', id, node);
+    });
+    references.forEach((node, index) => {
+      const target = plan.referenceTargets[index];
+      if (target && target !== originals[index]) writer.setAttribute('fxTarget', target, node);
+    });
   }
 
   idFor(node: ModelElement): string {
     const persisted = node.getAttribute('fxId');
-    if (validId(persisted)) return persisted;
+    if (validFormulaId(persisted)) return persisted;
     let transient = this.transient.get(node);
     if (!transient) {
       transient = 'fx-temporary-' + (this.sequence++).toString(36);
@@ -129,7 +129,7 @@ export class DocumentNumbering {
     const nodes = this.documentFormulas();
     const ids = this.reservedIds();
     for (const node of nodes) {
-      if (validId(node.getAttribute('fxId'))) continue;
+      if (validFormulaId(node.getAttribute('fxId'))) continue;
       let candidate = this.idFor(node);
       while (ids.has(candidate)) candidate = 'fx-temporary-' + (this.sequence++).toString(36);
       this.transient.set(node, candidate);
@@ -183,15 +183,31 @@ export class DocumentNumbering {
     return this.options === false ? fallback : formatFormulaRef(this.coordinator.getEntry(id), this.options);
   }
 
-  preview(node: ModelElement | null, display: FormulaDisplay, initialLatex: string): FormulaModalNumberingPreview {
-    const id = node && this.idFor(node);
-    const initial = id ? this.coordinator.getEntry(id) : undefined;
+  preview(
+    node: ModelElement | null, display: FormulaDisplay, position: () => ModelPosition | null,
+  ): (latex: string, numbered: boolean) => FormulaNumberingPlacement {
     const options = this.options || {};
+    const id = node ? this.idFor(node) : this.createId();
     return (latex, numbered) => {
-      if (numbered && latex === initialLatex && initial?.numbered) {
-        return { numbered, numberingLabels: initial.labels, leader: options.leader };
+      const items = [...this.items];
+      const replacement = { id, latex, numbered, display };
+      let index = node ? items.findIndex((item) => item.id === id) : -1;
+      if (index >= 0) items[index] = replacement;
+      else {
+        const at = position();
+        if (at) {
+          const roots = Array.from(this.editor.model.document.getRoots());
+          const after = this.documentFormulas().findIndex((formula) => (
+            formula.root === at.root
+              ? !this.editor.model.createPositionBefore(formula).isBefore(at)
+              : roots.indexOf(formula.root as typeof roots[number]) > roots.indexOf(at.root as typeof roots[number])
+          ));
+          if (after >= 0) index = after;
+        }
+        items.splice(index < 0 ? items.length : index, 0, replacement);
       }
-      return { numbered, leader: options.leader };
+      const entry = computeFormulaNumbering(items, { ...options, onError: undefined }).entries.find((item) => item.id === id);
+      return { numbered, numberingLabels: entry?.labels, leader: options.leader };
     };
   }
 
@@ -200,6 +216,7 @@ export class DocumentNumbering {
     this.refs.clear();
     this.views.clear();
     this.byId.clear();
+    this.pastedIds.clear();
     this.items = [];
   }
 }

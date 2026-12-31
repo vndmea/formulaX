@@ -9,7 +9,7 @@
     "dev": "vite"
   },
   "dependencies": {
-    "@formulaxjs/ckeditor5-next": "workspace:*",
+    "@formulaxjs/ckeditor5": "workspace:*",
     "@formulaxjs/formula-editor": "workspace:*",
     "@formulaxjs/formula-fonts": "workspace:*",
     "ckeditor5": "^46.1.1"

@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { ClassicEditor, Essentials, Paragraph } from 'ckeditor5';
+import { Bold, ClassicEditor, Essentials, Paragraph } from 'ckeditor5';
 import type { EditorConfig } from 'ckeditor5';
 import 'ckeditor5/ckeditor5.css';
 import {
@@ -7,9 +7,9 @@ import {
   DEFAULT_BLOCK_MODEL_NAME,
   DEFAULT_REFERENCE_BUTTON_NAME,
   DEFAULT_MODEL_NAME,
-  FormulaNext,
-} from '@formulaxjs/ckeditor5-next';
-import type { FormulaNextCKEditor5Options } from '@formulaxjs/ckeditor5-next';
+  FormulaX,
+} from '@formulaxjs/ckeditor5';
+import type { FormulaXCKEditor5Options } from '@formulaxjs/ckeditor5';
 import { createBrowserMetrics } from '@formulaxjs/formula-editor/browser';
 import type { BrowserFontOptions } from '@formulaxjs/formula-editor/browser';
 import { mountReadonlyFormula } from '@formulaxjs/formula-editor/readonly';
@@ -23,7 +23,7 @@ import './style.css';
 
 /**
  * 阶段四宿主演示页（EDITOR-007）：真实 CKEditor 5 + 新适配器
- * `@formulaxjs/ckeditor5-next`。
+ * `@formulaxjs/ckeditor5`。
  *
  * 页面要素与验收场景对应：
  * - 两个宿主字段（#editor-a / #editor-b）：多字段隔离 AC26/F02；
@@ -94,7 +94,7 @@ const app = queryRequiredElement<HTMLDivElement>('#app');
 app.innerHTML = `
   <main class="fx-host-shell">
     <header class="fx-host-header">
-      <h1>FormulaX 宿主演示（CKEditor 5 · next 适配器）</h1>
+      <h1>FormulaX 宿主演示（CKEditor 5 适配器）</h1>
       <p>两个宿主字段共用页面；只读展示区跟踪字段 A 的当前公式值；工具与测试钩子供验收场景驱动。</p>
       <div class="fx-host-font-controls">
         <label for="formula-font">数学字体</label>
@@ -280,9 +280,9 @@ function scheduleReadonlyRefresh(): void {
 async function createFieldEditor(container: HTMLElement, field: FieldId): Promise<void> {
   const config = {
     licenseKey: 'GPL',
-    plugins: [Essentials, Paragraph, FormulaNext],
+    plugins: [Essentials, Paragraph, Bold, FormulaX],
     toolbar: [DEFAULT_BUTTON_NAME, DEFAULT_REFERENCE_BUTTON_NAME],
-    formulaNext: {
+    formulaX: {
       numbering: { leader: 'dots' },
       editor: {
         font: getFont(),
@@ -295,10 +295,10 @@ async function createFieldEditor(container: HTMLElement, field: FieldId): Promis
         },
       },
     },
-  } satisfies EditorConfig & { formulaNext: FormulaNextCKEditor5Options };
+  } satisfies EditorConfig & { formulaX: FormulaXCKEditor5Options };
   const editor = await ClassicEditor.create(container, config);
   const like = editor as unknown as DemoEditorLike;
-  const plugin = editor.plugins.get(FormulaNext);
+  const plugin = editor.plugins.get(FormulaX);
   plugin.setFontOptions(getFont());
   if (field === 'a') {
     queryRequiredElement<HTMLButtonElement>('#insert-numbered-block').addEventListener('click', () => {

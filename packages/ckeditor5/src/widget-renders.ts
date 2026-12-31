@@ -2,16 +2,17 @@
 import { createBrowserMetrics } from '@formulaxjs/formula-editor/browser';
 import { mountReadonlyFormula, renderFormula, type ReadonlyUpdateOptions } from '@formulaxjs/formula-editor/readonly';
 import type { FormulaDisplay } from '@formulaxjs/formula-editor/numbering/core';
+import type { FormulaMetrics } from '@formulaxjs/formula-editor/layout';
 import type { ModelElement } from 'ckeditor5';
 import type { DocumentNumbering } from './numbering';
-import type { FormulaHostMetrics, RequiredFormulaNextConfig } from './types';
+import type { ResolvedFormulaXCKEditor5Options } from './types';
 
 interface FormulaWidgetRender {
   repaint: () => void;
   dispose: () => void;
 }
 
-const fallbackMetrics: FormulaHostMetrics = {
+const fallbackMetrics: FormulaMetrics = {
   measureText: (text, { fontSize }) => ({ width: text.length * fontSize * 0.5, height: fontSize }),
 };
 
@@ -20,7 +21,7 @@ export class FormulaWidgetRenders {
   private measurement?: { host: HTMLElement; metrics: ReturnType<typeof createBrowserMetrics> };
 
   mount(
-    host: HTMLElement, latex: string, options: RequiredFormulaNextConfig, edit: () => void, display: FormulaDisplay,
+    host: HTMLElement, latex: string, options: ResolvedFormulaXCKEditor5Options, edit: () => void, display: FormulaDisplay,
     numbering: DocumentNumbering, node: ModelElement,
   ): void {
     this.active.get(host)?.dispose();
@@ -119,7 +120,7 @@ export class FormulaWidgetRenders {
     this.releaseMeasurement();
   }
 
-  private acquireMeasurement(document: Document): FormulaHostMetrics {
+  private acquireMeasurement(document: Document): FormulaMetrics {
     if (!this.measurement && document.body) {
       const host = document.createElement('span');
       host.dataset.fxWidgetMetrics = '';
