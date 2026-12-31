@@ -1,4 +1,4 @@
-import { presetPanelStyle } from './preset-panel-style';
+import { presetPanelStyle } from '../preset-panel-style';
 
 export const TOOLBAR_CSS = `
 .fx-toolbar {

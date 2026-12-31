@@ -1,8 +1,8 @@
 import { BIG_OPERATORS, FUNCTION_ATOMS } from '../kernel/symbols';
 import type { FormulaStructure } from '../kernel/types';
-import { renderFormula } from '../readonly';
+import { render } from '../readonly';
 import { commandId, extraSymbols, symbolTab } from './catalog-symbols';
-import { symbolExamples, templateExamples } from './catalog-structure';
+import { symbolExamples, templateExamples } from './structures';
 import type {
   ToolbarActionContext, ToolbarActionResult, ToolbarIcon, ToolbarItem, ToolbarItemKind, ToolbarLocale,
   ToolbarPreset, ToolbarSection, ToolbarSymbolTab,
@@ -345,7 +345,7 @@ const iconMetrics = {
 function exampleIcon(source: string, glyph: string): ToolbarIcon {
   const fallback = icon(glyph);
   return (document) => {
-    const result = renderFormula(source, { document, metrics: iconMetrics, fontSize: 16 });
+    const result = render(source, { document, metrics: iconMetrics, fontSize: 16 });
     if (!result.ok) return fallback(document);
     // The enclosing action provides the name. SVG geometry only supplies the preview.
     const svg = result.element as SVGSVGElement;

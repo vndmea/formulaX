@@ -9,7 +9,7 @@ import ts from 'typescript';
 const packageDir = fileURLToPath(new URL('../packages/formula-editor/', import.meta.url));
 const { exports } = JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8'));
 const toolbarSource = /(?:^|\/)src\/toolbar\//;
-const toolbarMarker = /\b(?:createFormulaToolbar|createToolbarUsage|ToolbarViewSnapshot)\b|fx-toolbar__/;
+const toolbarMarker = /\b(?:createToolbar|createToolbarUsage|ToolbarViewSnapshot)\b|fx-toolbar__/;
 const baselineSizes = {
   // Unique local ESM files in the frozen ca0dd63 package, summed individually.
   '.': [254043, 56832],
@@ -70,7 +70,7 @@ for (const entry of ['.', './browser', './readonly', './layout']) {
 }
 for (const format of ['import', 'require']) {
   const graph = sourcesFrom(path.resolve(packageDir, toolbar[format]), format, new Set(), false);
-  for (const source of ['index.ts', 'catalog.ts', 'renderer.ts', 'renderer-style.ts', 'usage.ts', 'presets.ts', 'preset-panel.ts']) {
+  for (const source of ['index.ts', 'catalog.ts', 'renderer.ts', 'render/style.ts', 'usage.ts', 'presets.ts', 'preset-panel.ts']) {
     assert.ok(graph.some((entry) => entry.endsWith('/src/toolbar/' + source)), 'toolbar ' + format + ' missing ' + source);
   }
 }
@@ -88,7 +88,7 @@ const importProbe = String.raw`
   const esm = await import(pathToFileURL(process.argv[1]).href);
   const cjs = createRequire(import.meta.url)(process.argv[2]);
   for (const exports of [esm, cjs]) {
-    if (typeof exports.createFormulaToolbar !== 'function' || typeof exports.createApiPresetStorage !== 'function') {
+    if (typeof exports.createToolbar !== 'function' || typeof exports.createApiPresetStorage !== 'function') {
       throw new Error('Missing toolbar public exports');
     }
   }

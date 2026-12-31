@@ -1,0 +1,26 @@
+export const MESSAGES = {
+  en: {
+    name: 'Formula tools',
+    reset: 'Reset frequent items',
+    presets: 'Formula presets',
+    presetsCaption: 'Presets',
+    symbols: 'Symbols',
+    previousSymbols: 'Previous symbols',
+    nextSymbols: 'Next symbols',
+    more: 'More',
+    rejected: 'This action cannot be applied here.',
+    failed: 'The formula action failed.',
+  },
+  zh_CN: {
+    name: '公式工具栏',
+    reset: '重置常用项',
+    presets: '预设公式',
+    presetsCaption: '预设',
+    symbols: '符号',
+    previousSymbols: '上一页符号',
+    nextSymbols: '下一页符号',
+    more: '更多',
+    rejected: '当前选区无法执行此操作。',
+    failed: '公式操作失败。',
+  },
+};
