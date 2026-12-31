@@ -1,3 +1,5 @@
+import { documentWithExtension, expectHostExtensionOutput } from '../../../test-utils/host-extensions.mjs';
+import { legacyFormulaAttribute } from '../../../test-utils/legacy-formula.mjs';
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { fieldRoot } from './helpers';
@@ -47,14 +49,14 @@ const sharedFragment = (duplicate: boolean) => '<p>Pasted paragraph ' + referenc
 test('T12-04 exports canonical, readable formula text with JavaScript disabled', async ({ page, browser }, testInfo) => {
   await openHost(page);
   const sources = ['\\text{汉字 "<&>"}', '\\notAFormulaXCommand{x}', ''];
-  const exported = await page.evaluate((sources) => {
+  const exported = await page.evaluate(({ sources, legacyAttribute }) => {
     const fragment = document.createElement('section');
     for (const [tag, display] of [['span', 'inline'], ['div', 'block']]) {
       for (const latex of sources) {
         const formula = document.createElement(tag);
         formula.dataset.latex = latex;
         if (display === 'inline') {
-          formula.setAttribute('data-formula-next', 'true');
+          formula.setAttribute(legacyAttribute, 'true');
           formula.textContent = 'stale fallback must not be the source';
           const paragraph = document.createElement('p');
           paragraph.append('Before ', formula, ' after');
@@ -75,9 +77,9 @@ test('T12-04 exports canonical, readable formula text with JavaScript disabled',
     const html = window.__fxHostTestApi.getData('a');
     window.__fxHostTestApi.setData('b', html);
     return { original: html, reopened: window.__fxHostTestApi.getData('b') };
-  }, sources);
+  }, { sources, legacyAttribute: legacyFormulaAttribute });
   expect(exported.reopened).toBe(exported.original);
-  expect(exported.original).not.toContain('data-formula-next');
+  expect(exported.original).not.toContain(legacyFormulaAttribute);
   expect(exported.original).not.toContain('stale fallback');
   expect(exported.original).not.toContain('contenteditable');
   expect(exported.original).not.toContain('<svg');
@@ -179,4 +181,31 @@ test('T12-06 does not allocate an unresolved clipboard target to a formula witho
   const result = await save(page);
   expect(result.formulas[0]?.id).not.toBe('fx-0');
   expect(result.refs).toEqual([{ target: 'fx-0', label: '[??]' }]);
+});
+
+test('T13 keeps custom IDs and allowlisted metadata through save, paste and history', async ({ page }) => {
+  await page.goto('/?hostExtensions=1');
+  await expect.poll(() => page.evaluate(() => window.__fxHostTestApi.ready('a'))).toBe(true);
+  const saved = await page.evaluate((source) => {
+    const api = window.__fxHostTestApi;
+    api.setData('a', source);
+    const first = api.getData('a');
+    api.setData('b', first);
+    return [first, api.getData('b')];
+  }, documentWithExtension);
+  for (const html of saved) expectHostExtensionOutput(html);
+
+  const editor = fieldRoot(page, 'a').locator('.ck-editor__editable');
+  const get = () => page.evaluate(() => window.__fxHostTestApi.getData('a'));
+  await page.evaluate(() => window.__fxHostTestApi.setData('a', '<p>Destination</p>'));
+  await editor.getByText('Destination', { exact: true }).click();
+  await page.keyboard.press('End');
+  await paste(editor, saved[0]);
+  await expect.poll(get).toContain('data-fx-ext-chapter="appendix-v1"');
+  const pasted = await get();
+  expect(pasted).toMatch(/data-fx-id="demo-inline-[1-9][0-9]*"/u);
+  await editor.press('Control+z');
+  await expect.poll(get).not.toContain('data-fx-ext-chapter');
+  await editor.press('Control+y');
+  await expect.poll(get).toBe(pasted);
 });

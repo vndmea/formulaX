@@ -5,18 +5,18 @@ import {
 } from 'ckeditor5';
 import type { BrowserFontOptions } from '@formulaxjs/formula-editor/browser';
 import {
-  createFormulaHostDialogs, decodeFormulaHtml, decodeFormulaReferenceHtml, encodeFormulaHtml,
-  encodeFormulaReferenceHtml, ensureHostModalStyles, formulaHtmlViewMatchers, referenceLabel,
-  resolveHostModalMessages, resolveToolbarLabel, validFormulaId,
+  createHostDialogs, createHostCodec, decodeRefHtml, encodeHtml,
+  encodeRefHtml, ensureHostModalStyles, htmlViewMatchers, refLabel,
+  resolveHostModalMessages, resolveToolbarLabel, isValidId,
 } from '@formulaxjs/formula-editor/host';
-import type { FormulaHostRecord } from '@formulaxjs/formula-editor/host';
+import type { HostRecord, HostMeta } from '@formulaxjs/formula-editor/host';
 import type { FormulaDisplay } from '@formulaxjs/formula-editor/numbering/core';
 import {
   DEFAULT_BLOCK_MODEL_NAME, DEFAULT_BUTTON_NAME, DEFAULT_MODEL_NAME, DEFAULT_REFERENCE_BUTTON_NAME,
   DEFAULT_REFERENCE_MODEL_NAME,
 } from './names';
 import { DocumentNumbering, formulaAttributes, formulaDisplay, isFormula, referenceAttributes } from './numbering';
-import type { FormulaXCKEditor5Options, FormulaXExecuteOptions, FormulaXReferenceExecuteOptions, ResolvedFormulaXCKEditor5Options } from './types';
+import type { CKEditorOptions, EditCommandOptions, RefCommandOptions, ResolvedCKEditorOptions } from './types';
 import { FormulaWidgetRenders } from './widget-renders';
 
 export { DEFAULT_BUTTON_NAME, DEFAULT_MODEL_NAME } from './names';
@@ -27,7 +27,7 @@ const DEFAULT_BUTTON_ICON_SVG =
   '<path d="M6.5 15.5 4 8h1.6l1.5 5.1L9.2 5h1.9l2.2 8.1L14.8 8h1.6l-2.5 7.5h-1.9L10.2 8l-2 7.5z" ' +
   'fill="currentColor" fill-rule="evenodd"/></svg>';
 
-export function resolveOptions(options: FormulaXCKEditor5Options = {}): ResolvedFormulaXCKEditor5Options {
+export function resolveOptions(options: CKEditorOptions = {}): ResolvedCKEditorOptions {
   const locale = options.modal?.locale ?? 'zh_CN';
   return {
     buttonName: options.buttonName ?? DEFAULT_BUTTON_NAME,
@@ -36,6 +36,8 @@ export function resolveOptions(options: FormulaXCKEditor5Options = {}): Resolved
     buttonIcon: options.buttonIcon ?? DEFAULT_BUTTON_ICON_SVG,
     widgetFontSize: options.widgetFontSize ?? DEFAULT_WIDGET_FONT_SIZE,
     numbering: options.numbering ?? {},
+    ...(options.generateId ? { generateId: options.generateId } : {}),
+    ...(options.codec ? { codec: options.codec } : {}),
     wrap: options.wrap ?? {},
     editor: { ...options.editor },
     modal: options.modal ?? {},
@@ -80,7 +82,7 @@ function restoreEditorFocus(editor: Editor, document: Document | undefined): voi
   }
 }
 
-function announceOpenFailure(editor: Editor, options: ResolvedFormulaXCKEditor5Options): void {
+function announceOpenFailure(editor: Editor, options: ResolvedCKEditorOptions): void {
   if (editor.state !== 'destroyed') {
     editor.ui?.ariaLiveAnnouncer?.announce(resolveHostModalMessages(options.modal).openFailed);
   }
@@ -92,7 +94,7 @@ function selectedFormula(editor: Editor): ModelElement | null {
 }
 
 export class FormulaXCommand extends Command {
-  constructor(editor: Editor, private readonly options: ResolvedFormulaXCKEditor5Options, private readonly owner: FormulaX) {
+  constructor(editor: Editor, private readonly options: ResolvedCKEditorOptions, private readonly owner: FormulaX) {
     super(editor);
   }
 
@@ -100,7 +102,7 @@ export class FormulaXCommand extends Command {
     this.isEnabled = true;
   }
 
-  override execute(input: FormulaXExecuteOptions = {}): void {
+  override execute(input: EditCommandOptions = {}): void {
     const editor = this.editor;
     const existing = selectedFormula(editor);
     const options = this.options;
@@ -132,10 +134,14 @@ export class FormulaXCommand extends Command {
           return;
         }
         if (!selection) return;
-        writer.setSelection(selection);
-        const attributes: Record<string, string | boolean> = { latex, fxId: numbering.createId() };
+        const id = numbering.createId(display);
+        const currentSelection = bookmark?.read();
+        if (!currentSelection || !canInsert(editor, modelName, currentSelection)) return;
+        writer.setSelection(currentSelection);
+        const attributes: Record<string, string | boolean> = { latex, fxId: id };
         if (numbered !== undefined) attributes.fxNumbered = numbered;
         editor.model.insertObject(writer.createElement(modelName, attributes), null, null, { setSelection: 'after' });
+        numbering.rememberId(id);
       });
     };
     const dialogs = this.owner.dialogs;
@@ -153,7 +159,7 @@ export class FormulaXCommand extends Command {
 }
 
 class ReferenceCommand extends Command {
-  constructor(editor: Editor, private readonly owner: FormulaX, private readonly options: ResolvedFormulaXCKEditor5Options) {
+  constructor(editor: Editor, private readonly owner: FormulaX, private readonly options: ResolvedCKEditorOptions) {
     super(editor);
   }
 
@@ -161,7 +167,7 @@ class ReferenceCommand extends Command {
     this.isEnabled = canInsert(this.editor, DEFAULT_REFERENCE_MODEL_NAME);
   }
 
-  override execute({ targetId }: FormulaXReferenceExecuteOptions = {}): void {
+  override execute({ targetId }: RefCommandOptions = {}): void {
     const editor = this.editor;
     const numbering = this.owner.documentNumbering;
     const insert = (id: string, selection?: ModelSelection): void => {
@@ -171,8 +177,11 @@ class ReferenceCommand extends Command {
       editor.model.change((writer) => {
         if (selection) writer.setSelection(selection);
         const persisted = formula.getAttribute('fxId');
-        const actualId = validFormulaId(persisted) ? persisted : numbering.createId();
-        if (actualId !== persisted) writer.setAttribute('fxId', actualId, formula);
+        const actualId = isValidId(persisted) ? persisted : numbering.createId(formulaDisplay(formula));
+        if (actualId !== persisted) {
+          writer.setAttribute('fxId', actualId, formula);
+          numbering.rememberId(actualId);
+        }
         const reference = writer.createElement(DEFAULT_REFERENCE_MODEL_NAME, {
           fxTarget: actualId, fxFallback: numbering.formatRef(id, '[??]'),
         });
@@ -212,9 +221,9 @@ class ReferenceCommand extends Command {
 }
 
 export class FormulaX extends Plugin {
-  private options?: ResolvedFormulaXCKEditor5Options;
+  private options?: ResolvedCKEditorOptions;
   private readonly widgetRenders = new FormulaWidgetRenders();
-  readonly dialogs = createFormulaHostDialogs();
+  readonly dialogs = createHostDialogs();
   documentNumbering!: DocumentNumbering;
 
   static get pluginName(): string {
@@ -241,18 +250,19 @@ export class FormulaX extends Plugin {
 
   init(): void {
     const editor = this.editor as any;
-    const options = resolveOptions(editor.config.get('formulaX') as FormulaXCKEditor5Options | undefined);
+    const options = resolveOptions(editor.config.get('formulaX') as CKEditorOptions | undefined);
     if ([DEFAULT_MODEL_NAME, DEFAULT_BLOCK_MODEL_NAME, DEFAULT_REFERENCE_MODEL_NAME].some((name) => editor.model.schema.isRegistered(name))) {
       console.error('[FormulaX] A formula or reference model name is already registered.');
       return;
     }
 
-    editor.model.schema.register(DEFAULT_MODEL_NAME, { inheritAllFrom: '$inlineObject', allowAttributes: [...formulaAttributes] });
-    editor.model.schema.register(DEFAULT_BLOCK_MODEL_NAME, { inheritAllFrom: '$blockObject', allowAttributes: [...formulaAttributes] });
+    const dataAttributes = options.codec ? [...formulaAttributes, 'fxMeta'] : [...formulaAttributes];
+    editor.model.schema.register(DEFAULT_MODEL_NAME, { inheritAllFrom: '$inlineObject', allowAttributes: dataAttributes });
+    editor.model.schema.register(DEFAULT_BLOCK_MODEL_NAME, { inheritAllFrom: '$blockObject', allowAttributes: dataAttributes });
     editor.model.schema.register(DEFAULT_REFERENCE_MODEL_NAME, { inheritAllFrom: '$inlineObject', allowAttributes: [...referenceAttributes] });
     this.options = options;
-    const numbering = this.documentNumbering = new DocumentNumbering(this.editor, options.numbering);
-    defineFormulaConverters(editor, options, this.widgetRenders, numbering);
+    const numbering = this.documentNumbering = new DocumentNumbering(this.editor, options.numbering, options.generateId);
+    defineFormulaConverters(editor, options, this.widgetRenders, numbering, dataAttributes);
     defineReferenceConverters(editor, numbering);
     this.listenTo(editor.model.document, 'change:data', () => numbering.sync(), { priority: 'highest' });
     this.listenTo(editor.editing.view, 'render', () => {
@@ -285,7 +295,7 @@ export class FormulaX extends Plugin {
       editor.commands.add(name, reference);
       editor.ui.componentFactory.add(name, (locale: unknown) => {
         const button = new ButtonView(locale as any);
-        const label = referenceLabel(options);
+        const label = refLabel(options);
         button.set({ label, tooltip: label, withText: true });
         button.bind('isEnabled').to(reference, 'isEnabled');
         this.listenTo(button, 'execute', () => editor.execute(name));
@@ -297,32 +307,37 @@ export class FormulaX extends Plugin {
 
 export default FormulaX;
 
-function formulaRecord(node: ModelElement, display: FormulaDisplay): FormulaHostRecord {
+function formulaRecord(node: ModelElement, display: FormulaDisplay): HostRecord {
   const latex = String(node.getAttribute('latex') ?? '');
   const id = node.getAttribute('fxId');
   const numbered = node.getAttribute('fxNumbered');
+  const meta = node.getAttribute('fxMeta') as HostMeta | undefined;
   return {
     display, latex,
-    ...(validFormulaId(id) ? { id } : {}),
+    ...(isValidId(id) ? { id } : {}),
     ...(typeof numbered === 'boolean' ? { numbered } : {}),
+    ...(meta ? { meta } : {}),
   };
 }
 
 function defineFormulaConverters(
-  editor: any, options: ResolvedFormulaXCKEditor5Options, widgets: FormulaWidgetRenders, numbering: DocumentNumbering,
+  editor: any, options: ResolvedCKEditorOptions, widgets: FormulaWidgetRenders, numbering: DocumentNumbering,
+  dataAttributes: string[],
 ): void {
+  const codec = createHostCodec(options.codec);
   for (const display of ['inline', 'block'] as const) {
     const name = display === 'block' ? 'div' : 'span';
     const model = display === 'block' ? DEFAULT_BLOCK_MODEL_NAME : DEFAULT_MODEL_NAME;
-    for (const match of formulaHtmlViewMatchers(display)) {
+    for (const match of htmlViewMatchers(display)) {
       editor.conversion.for('upcast').elementToElement({
         view: match,
         model: (view: ViewElement, { writer }: { writer: ModelWriter }) => {
-          const value = decodeFormulaHtml(view.name, { get: (attribute) => view.getAttribute(attribute) });
+          const value = codec.decodeHtml(view.name, { get: (attribute) => view.getAttribute(attribute) });
           if (value?.display !== display) return null;
-          const attributes: Record<string, string | boolean> = { latex: value.latex };
+          const attributes: Record<string, unknown> = { latex: value.latex };
           if (value.id !== undefined) attributes.fxId = value.id;
           if (value.numbered !== undefined) attributes.fxNumbered = value.numbered;
+          if (value.meta) attributes.fxMeta = value.meta;
           return writer.createElement(model, attributes);
         },
         converterPriority: 'high',
@@ -330,9 +345,9 @@ function defineFormulaConverters(
     }
 
     editor.conversion.for('dataDowncast').elementToElement({
-      model: { name: model, attributes: [...formulaAttributes] },
+      model: { name: model, attributes: dataAttributes },
       view: (node: ModelElement, { writer }: any) => {
-        const { tag, attributes, text } = encodeFormulaHtml(formulaRecord(node, display));
+        const { tag, attributes, text } = codec.encodeHtml(formulaRecord(node, display));
         const element = writer.createContainerElement(tag, attributes);
         writer.insert(writer.createPositionAt(element, 0), writer.createText(text));
         return element;
@@ -343,7 +358,7 @@ function defineFormulaConverters(
       model: { name: model, attributes: [...formulaAttributes] },
       view: (node: ModelElement, { writer }: any) => {
         const formula = formulaRecord(node, display);
-        const { tag, attributes } = encodeFormulaHtml(formula);
+        const { tag, attributes } = encodeHtml(formula);
         const element = writer.createContainerElement(tag, {
           ...attributes, contenteditable: 'false', role: 'button', tabindex: '0',
         });
@@ -374,7 +389,7 @@ function defineReferenceConverters(editor: any, numbering: DocumentNumbering): v
   editor.conversion.for('upcast').elementToElement({
     view: { name: 'span', attributes: { 'data-fx-type': 'ref', 'data-fx-target': true } },
     model: (view: ViewElement, { writer }: { writer: ModelWriter }) => {
-      const reference = decodeFormulaReferenceHtml(view.name, { get: (name) => view.getAttribute(name) }, readViewText(view));
+      const reference = decodeRefHtml(view.name, { get: (name) => view.getAttribute(name) }, readViewText(view));
       return reference ? writer.createElement(DEFAULT_REFERENCE_MODEL_NAME, {
         fxTarget: reference.target, fxFallback: reference.label,
       }) : null;
@@ -386,7 +401,7 @@ function defineReferenceConverters(editor: any, numbering: DocumentNumbering): v
     view: (node: ModelElement, { writer }: any) => {
       const target = String(node.getAttribute('fxTarget') ?? '');
       const fallback = String(node.getAttribute('fxFallback') ?? '[??]');
-      const view = encodeFormulaReferenceHtml(target, numbering.formatRef(target, fallback));
+      const view = encodeRefHtml(target, numbering.formatRef(target, fallback));
       const element = writer.createContainerElement(view.tag, view.attributes);
       writer.insert(writer.createPositionAt(element, 0), writer.createText(view.text));
       return element;
@@ -398,7 +413,7 @@ function defineReferenceConverters(editor: any, numbering: DocumentNumbering): v
     view: (node: ModelElement, { writer }: any) => {
       const target = String(node.getAttribute('fxTarget') ?? '');
       const fallback = String(node.getAttribute('fxFallback') ?? '[??]');
-      const view = encodeFormulaReferenceHtml(target, fallback);
+      const view = encodeRefHtml(target, fallback);
       const widget = writer.createContainerElement(view.tag, view.attributes);
       const content = writer.createRawElement('span', { class: 'fx-reference__content' },
         (host: HTMLSpanElement) => numbering.registerReference(host, target, fallback));

@@ -17,13 +17,13 @@ function link(name, destination) {
 }
 
 const consumer = `
-import { createFormulaHostDialogs, type FormulaHostOptions } from '@formulaxjs/formula-editor/host';
+import { createHostDialogs, type HostOptions } from '@formulaxjs/formula-editor/host';
 import { FormulaX } from '@formulaxjs/ckeditor5';
 import { FormulaXTiptap } from '@formulaxjs/tiptap';
 import { registerFormulaXTinyMCE } from '@formulaxjs/tinymce';
 
-const options = { numbering: { leader: 'dots', startNumber: 3 } } satisfies FormulaHostOptions;
-const dialogs = createFormulaHostDialogs();
+const options = { numbering: { leader: 'dots', startNumber: 3 } } satisfies HostOptions;
+const dialogs = createHostDialogs();
 const policy = FormulaXTiptap.configure(options);
 export { dialogs, options, FormulaX, policy, registerFormulaXTinyMCE };
 `;
@@ -113,7 +113,7 @@ try {
     }
     const require = createRequire(import.meta.url);
     const entries = {
-      '@formulaxjs/formula-editor/host': 'createFormulaHostDialogs',
+      '@formulaxjs/formula-editor/host': 'createHostDialogs',
       '@formulaxjs/ckeditor5': 'FormulaX',
       '@formulaxjs/tiptap': 'FormulaXTiptap',
       '@formulaxjs/tinymce': 'registerFormulaXTinyMCE',

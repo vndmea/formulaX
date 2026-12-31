@@ -1,4 +1,4 @@
-import type { FormulaHostMetrics } from './types';
+import type { HostMetrics } from './types';
 
 /**
  * Browser text measurer built on a detached 2d canvas.
@@ -7,7 +7,7 @@ import type { FormulaHostMetrics } from './types';
  * (jsdom without the node-canvas package). Hosts that need exact metrics
  * should inject their own via the modal editor options.
  */
-export function createCanvasMetrics(document: Document): FormulaHostMetrics {
+export function createCanvasMetrics(document: Document): HostMetrics {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext?.('2d') ?? null;
 

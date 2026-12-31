@@ -3,10 +3,10 @@ name: Refactor CI
 on:
   push:
     branches:
-      - refactor/formulax-next
+      - 'refactor/*'
   pull_request:
     branches:
-      - refactor/formulax-next
+      - 'refactor/*'
 
 permissions:
   contents: read
@@ -136,6 +136,8 @@ jobs:
           corepack pnpm test:kernel-domfree
           node scripts/verify-t9-isolation.mjs
           node scripts/verify-t12-host-entries.mjs
+          node scripts/verify-module-graph.mjs
+          node scripts/verify-t13-names.mjs
           node scripts/verify-publish-types.mjs
           node scripts/verify-publish-unpkg.mjs
 

@@ -1,11 +1,11 @@
 import {
   createNumberingCoordinator, scanAndBindRefs,
-  type FormulaLeader, type FormulaNumberingItem, type FormulaNumberingOptions,
+  type FormulaLeader, type NumberingItem, type FormulaNumberingOptions,
 } from '@formulaxjs/formula-editor/numbering';
-import { mountReadonlyFormula } from '@formulaxjs/formula-editor/readonly';
+import { mountReadonly } from '@formulaxjs/formula-editor/readonly';
 import type { BrowserFontOptions } from '@formulaxjs/formula-editor/browser';
 
-type ReadonlyMount = Extract<ReturnType<typeof mountReadonlyFormula>, { ok: true }>;
+type ReadonlyMount = Extract<ReturnType<typeof mountReadonly>, { ok: true }>;
 
 const examples = [
   {
@@ -17,7 +17,7 @@ const examples = [
     key: 'rows', id: 'fx-play-rows', display: 'block',
     latex: String.raw`\begin{align}u&=a+b\\v&=c+d\end{align}`,
   },
-] as const satisfies readonly (FormulaNumberingItem & { key: string })[];
+] as const satisfies readonly (NumberingItem & { key: string })[];
 
 export function mountNumberingDemo(root: HTMLElement, font: () => BrowserFontOptions | undefined) {
   const query = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
@@ -70,7 +70,7 @@ export function mountNumberingDemo(root: HTMLElement, font: () => BrowserFontOpt
       if (mount) {
         mount.update(item.latex, view);
       } else {
-        const created = mountReadonlyFormula(item.latex, { ...view, container: item.element, font: font(), fontSize: 24 });
+        const created = mountReadonly(item.latex, { ...view, container: item.element, font: font(), fontSize: 24 });
         if (created.ok) mounts.set(item.id, created);
       }
     }

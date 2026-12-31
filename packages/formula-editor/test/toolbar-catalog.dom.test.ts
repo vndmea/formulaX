@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createFormulaEditor } from '../src/browser';
 import { BIG_OPERATORS, FUNCTION_ATOMS, SYMBOLS } from '../src/kernel/symbols';
-import { renderFormula } from '../src/readonly';
-import { createFormulaToolbar } from '../src/toolbar';
+import { render } from '../src/readonly';
+import { createToolbar } from '../src/toolbar';
 import { builtins, fullLayout, presetLayout, symbolTabs } from '../src/toolbar/catalog';
 import type { ToolbarRendererContext } from '../src/toolbar/types';
 import { canonicalLatex, catalogCaseGroups, catalogRows, catalogVariants, projectedIds } from './toolbar-catalog.cases';
@@ -81,7 +81,7 @@ describe('T10 KaTeX catalog coverage', () => {
     for (const [key, source] of samples) {
       const saved = canonicalLatex(source);
       expect(canonicalLatex(saved), key).toBe(saved);
-      const rendered = renderFormula(source, { document, metrics });
+      const rendered = render(source, { document, metrics });
       expect(rendered.ok && rendered.element.querySelector('[data-fx-box]') !== null, key).toBe(true);
     }
   });
@@ -90,7 +90,7 @@ describe('T10 KaTeX catalog coverage', () => {
     const el = document.body.appendChild(document.createElement('div'));
     let toolbar: ToolbarRendererContext | undefined;
     const editor = createFormulaEditor({
-      el, metrics, plugins: [createFormulaToolbar({
+      el, metrics, plugins: [createToolbar({
         render: (context) => { toolbar = context; return () => undefined; },
       })],
     });

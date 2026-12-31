@@ -1,6 +1,6 @@
-import type { FormulaHostModalChromeOptions } from './types';
+import type { HostModalChromeOptions } from './types';
 
-export type HostLocale = NonNullable<FormulaHostModalChromeOptions['locale']>;
+export type HostLocale = NonNullable<HostModalChromeOptions['locale']>;
 
 export interface HostModalMessages {
   title: string;
@@ -41,7 +41,7 @@ const EN_MESSAGES: HostModalMessages = {
   editorAriaLabel: 'Formula editing area',
 };
 
-export function resolveHostModalMessages(chrome: FormulaHostModalChromeOptions): HostModalMessages {
+export function resolveHostModalMessages(chrome: HostModalChromeOptions): HostModalMessages {
   const base = chrome.locale === 'en' ? EN_MESSAGES : ZH_CN_MESSAGES;
   return {
     ...base,

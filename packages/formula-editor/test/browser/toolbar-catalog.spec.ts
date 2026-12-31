@@ -32,11 +32,11 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Formula editor' })).toBeAttached();
   await page.evaluate(async (moduleURL) => {
-    const { createFormulaToolbar } = await import(moduleURL) as typeof FormulaToolbar;
+    const { createToolbar } = await import(moduleURL) as typeof FormulaToolbar;
     const el = document.createElement('div');
     el.id = 'catalog-formula';
     document.body.prepend(el);
-    window.catalogEditor = window.formulaDemo.mount({ el, plugins: [createFormulaToolbar({ presets: false })] });
+    window.catalogEditor = window.formulaDemo.mount({ el, plugins: [createToolbar({ presets: false })] });
   }, toolbarModule);
   await expect(page.locator(toolbar + ' .fx-toolbar__strip').first()).toBeVisible();
   await expect(page.locator(special('symbols'))).toBeVisible();

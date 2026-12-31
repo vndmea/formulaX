@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 const buildRoot = resolve('.pages-dist');
 const repo = process.env.PAGES_REPO ?? 'formulaX';
 const prefix = '/' + encodeURIComponent(repo) + '/';
+const extensions = process.env.T13_CHECK_EXTENSIONS === '1';
 const formats = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -67,7 +68,7 @@ const formulaRecords = [
 ];
 
 async function createFixture(page) {
-  return page.evaluate((records) => {
+  return page.evaluate(({ records, extensions }) => {
     const section = document.createElement('section');
     const intro = document.createElement('p');
     intro.textContent = 'Retain adjacent text ';
@@ -82,6 +83,10 @@ async function createFixture(page) {
       element.setAttribute('data-latex', record.latex);
       element.setAttribute('data-fx-id', record.id);
       if (record.numbered) element.setAttribute('data-fx-numbered', record.numbered);
+      if (extensions && record.id === 'inline-demo') {
+        element.setAttribute('data-fx-ext-chapter', 'appendix-v1');
+        element.setAttribute('data-fx-ext-extra', 'ignored');
+      }
       element.textContent = 'stale fallback';
       if (record.display === 'inline') {
         const paragraph = document.createElement('p');
@@ -97,7 +102,7 @@ async function createFixture(page) {
     paragraph.append(reference);
     section.append(paragraph);
     return section.innerHTML;
-  }, formulaRecords);
+  }, { records: formulaRecords, extensions });
 }
 
 async function saveReload(page, { hook, field }, source) {
@@ -127,6 +132,10 @@ async function inspectOutput(browser, html, label) {
       assert.equal(await element.textContent(), expected.latex || '\\square', label);
       assert.ok(await element.isVisible(), label);
       assert.equal(await element.locator('*').count(), 0, label);
+      assert.equal(await element.getAttribute('data-fx-ext-chapter'),
+        extensions && expected.id === 'inline-demo' ? 'appendix-v1' : null, label);
+      assert.equal(await element.getAttribute('data-fx-ext-extra'), null, label);
+      assert.equal(await element.getAttribute('data-fx-tiny-meta'), null, label);
     }
     const reference = page.locator('[data-fx-type="ref"]');
     assert.equal(await reference.count(), 1, label);
@@ -165,7 +174,7 @@ try {
   for (const host of hosts) {
     const page = await browser.newPage();
     const failures = await watch(page, url);
-    await page.goto(url + host.path + '/');
+    await page.goto(url + host.path + '/' + (extensions ? '?hostExtensions=1' : ''));
     await page.waitForFunction(({ hook, field }) => window[hook]?.ready(field), host);
     const output = await saveReload(page, host, await createFixture(page));
     await inspectOutput(browser, output, host.path);

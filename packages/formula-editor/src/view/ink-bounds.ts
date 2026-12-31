@@ -1,5 +1,5 @@
 import type { FontPaint } from '../layout/font-types';
-import { FORMULA_FONT_FAMILY, SVG_TEXT_SHIFT_EM } from '../layout/layout';
+import { FORMULA_FONT_FAMILY, SVG_TEXT_SHIFT_EM } from '../layout/constants';
 import type { FormulaLayout, FormulaLayoutBox, FormulaMetrics, FormulaMetricsStyle } from '../layout/types';
 import { type BoxBounds, type ViewX, childrenX, displayX, drawsText, unionBounds, viewBounds } from './geometry';
 

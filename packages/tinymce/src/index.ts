@@ -1,18 +1,20 @@
 import type { Editor, TinyMCE } from 'tinymce';
 import {
-  createFormulaHostDialogs, validFormulaId,
-  type FormulaHostModalInput, type FormulaHostOptions, type FormulaXExecuteOptions,
-  type FormulaXReferenceExecuteOptions,
+  createHostDialogs, createHostCodec, isValidId,
+  type HostModalInput, type HostOptions, type EditCommandOptions,
+  type RefCommandOptions,
 } from '@formulaxjs/formula-editor/host';
-import { FormulaDocument } from './document';
+import { HostDocument } from './document';
 import {
-  configureMarkup, FORMULA_SELECTOR, newFormula, newReference, readFormula,
+  configureMarkup, FORMULA_SELECTOR, createFormula, createRef, readFormula,
 } from './markup';
 import { attachWidgetStyling } from './style';
 
+export { createHostCodec } from '@formulaxjs/formula-editor/host';
 export type {
-  FormulaHostModalChromeOptions, FormulaHostModalEditorOptions, FormulaHostNumberingOptions,
-  FormulaHostOptions, FormulaHostWrapOptions, FormulaXExecuteOptions, FormulaXReferenceExecuteOptions,
+  HostRecord, HostCodec, HostCodecOptions, HostEnvelope,
+  HostModalChromeOptions, HostModalEditorOptions, HostNumberingOptions,
+  HostOptions, HostWrapOptions, EditCommandOptions, RefCommandOptions,
 } from '@formulaxjs/formula-editor/host';
 
 export const FORMULAX_TINYMCE_PLUGIN = 'formulax';
@@ -24,7 +26,7 @@ const REFERENCE_COMMAND = 'FormulaXInsertReference';
 const PLUGIN_OPTIONS = 'formulax_options';
 const registered = new WeakSet<TinyMCE>();
 
-function resolveOptions(defaults: FormulaHostOptions, overrides: FormulaHostOptions): FormulaHostOptions {
+function resolveOptions(defaults: HostOptions, overrides: HostOptions): HostOptions {
   const numbering = overrides.numbering === false ? false
     : overrides.numbering ? { ...(defaults.numbering || {}), ...overrides.numbering }
     : defaults.numbering;
@@ -69,11 +71,12 @@ function trackSelection(editor: Editor) {
   };
 }
 
-function openPlugin(editor: Editor, tinymce: TinyMCE, defaults: FormulaHostOptions): void {
+function openPlugin(editor: Editor, tinymce: TinyMCE, defaults: HostOptions): void {
   editor.options.register(PLUGIN_OPTIONS, { processor: 'object', default: {} });
-  const options = resolveOptions(defaults, editor.options.get(PLUGIN_OPTIONS) as FormulaHostOptions);
-  const numbering = new FormulaDocument(editor, options);
-  const dialogs = createFormulaHostDialogs();
+  const options = resolveOptions(defaults, editor.options.get(PLUGIN_OPTIONS) as HostOptions);
+  const numbering = new HostDocument(editor, options);
+  const codec = createHostCodec(options.codec);
+  const dialogs = createHostDialogs();
   const english = options.modal?.locale === 'en';
   const formulaText = english ? 'Insert formula' : '插入公式';
   const referenceText = english ? 'Insert formula reference' : '插入公式引用';
@@ -107,7 +110,7 @@ function openPlugin(editor: Editor, tinymce: TinyMCE, defaults: FormulaHostOptio
       && editor.dom.getContentEditableParent(ancestor) !== 'false';
   }
 
-  async function editFormula(command: FormulaXExecuteOptions = {}, existing?: HTMLElement): Promise<void> {
+  async function editFormula(command: EditCommandOptions = {}, existing?: HTMLElement): Promise<void> {
     if (!active()) return;
     const body = editor.getBody();
     const selected = existing ?? findFormula(editor.selection.getNode(), body);
@@ -118,7 +121,7 @@ function openPlugin(editor: Editor, tinymce: TinyMCE, defaults: FormulaHostOptio
       ? command.display : configuredDisplay ?? 'inline');
     const selection = trackSelection(editor);
     const location = dialogLocation();
-    const input: FormulaHostModalInput = {
+    const input: HostModalInput = {
       ...location, initialLatex: original?.latex, allowEmpty: Boolean(original),
       editor: options.editor, modal: options.modal,
     };
@@ -146,25 +149,26 @@ function openPlugin(editor: Editor, tinymce: TinyMCE, defaults: FormulaHostOptio
           editor.selection.select(selected);
           editor.execCommand('Delete');
         } else {
-          const element = newFormula(body.ownerDocument, { id, display, ...result });
+          const element = createFormula(body.ownerDocument, { ...current, ...result });
           selected.replaceWith(element);
           editor.selection.select(element);
         }
         refresh();
       });
     } else {
-      if (!result.latex.trim() || !selection.restore()) return;
+      if (!result.latex.trim() || !selection.available()) return;
+      const id = numbering.allocateId(display);
+      if (!active() || !selection.restore()) return;
       editor.undoManager.transact(() => {
-        editor.insertContent(newFormula(body.ownerDocument, {
-          id: numbering.allocateId(), display, ...result,
-        }).outerHTML);
+        editor.insertContent(createFormula(body.ownerDocument, { id, display, ...result }).outerHTML);
+        numbering.rememberId(id);
         refresh();
       });
     }
     if (location.trigger?.isConnected) location.trigger.focus({ preventScroll: true });
   }
 
-  async function insertReference(command: FormulaXReferenceExecuteOptions = {}): Promise<void> {
+  async function insertReference(command: RefCommandOptions = {}): Promise<void> {
     if (!active() || options.numbering === false || !editor.selection.isEditable()) return;
     const selection = trackSelection(editor);
     const location = dialogLocation();
@@ -177,19 +181,19 @@ function openPlugin(editor: Editor, tinymce: TinyMCE, defaults: FormulaHostOptio
       subscribe: (listener) => numbering.coordinator.subscribe(listener),
       canChoose,
     });
-    if (!validFormulaId(id) || !canChoose(id) || !selection.restore()) return;
+    if (!isValidId(id) || !canChoose(id) || !selection.restore()) return;
     editor.undoManager.transact(() => {
       const label = numbering.formatReference(id, '[??]');
-      editor.insertContent(newReference(editor.getDoc(), id, label).outerHTML);
+      editor.insertContent(createRef(editor.getDoc(), id, label).outerHTML);
       refresh();
     });
     if (location.trigger?.isConnected) location.trigger.focus({ preventScroll: true });
   }
 
-  editor.addCommand(FORMULA_COMMAND, (_ui, value?: FormulaXExecuteOptions) => {
+  editor.addCommand(FORMULA_COMMAND, (_ui, value?: EditCommandOptions) => {
     void editFormula(value ?? {}).catch(reportFailure);
   });
-  editor.addCommand(REFERENCE_COMMAND, (_ui, value?: FormulaXReferenceExecuteOptions) => {
+  editor.addCommand(REFERENCE_COMMAND, (_ui, value?: RefCommandOptions) => {
     void insertReference(value ?? {}).catch(reportFailure);
   });
   editor.ui.registry.addButton(FORMULAX_TINYMCE_BUTTON, {
@@ -207,7 +211,7 @@ function openPlugin(editor: Editor, tinymce: TinyMCE, defaults: FormulaHostOptio
     },
   });
 
-  editor.on('PreInit', () => configureMarkup(editor, tinymce, (id, fallback) => numbering.formatReference(id, fallback)));
+  editor.on('PreInit', () => configureMarkup(editor, tinymce, (id, fallback) => numbering.formatReference(id, fallback), codec));
   editor.on('init', () => {
     const body = editor.getBody();
     releaseStyle = attachWidgetStyling(body);
@@ -244,7 +248,7 @@ function openPlugin(editor: Editor, tinymce: TinyMCE, defaults: FormulaHostOptio
   });
 }
 
-export function registerFormulaXTinyMCE(tinymce: TinyMCE, options: FormulaHostOptions = {}): void {
+export function registerFormulaXTinyMCE(tinymce: TinyMCE, options: HostOptions = {}): void {
   if (registered.has(tinymce)) return;
   tinymce.PluginManager.add(FORMULAX_TINYMCE_PLUGIN, (editor) => openPlugin(editor, tinymce, options));
   registered.add(tinymce);

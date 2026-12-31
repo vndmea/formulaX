@@ -1,16 +1,22 @@
-import { closeOwnedModal, openFormulaHostModalOwned, openFormulaHostNumberedModalOwned } from './modal';
-import { selectFormulaReference } from './reference-picker';
-import type { FormulaHostDialogs } from './types';
+import { closeOwnedModal, openHostModalOwned, openHostNumberedModalOwned } from './modal';
+import { selectRef } from './ref-picker';
+import type { HostDialogs } from './types';
 
-export * from './html';
+export {
+  decodeHtml, decodeRefHtml, encodeHtml, encodeRefHtml,
+  htmlViewMatchers, isValidId,
+} from './html';
+export type { AttributeReader as HtmlReader, FormulaHtml as HostHtml, HostRecord } from './html';
+export { createHostCodec } from './codec';
+export type { FormulaData, HostCodec, HostCodecOptions, HostEnvelope, HostMeta } from './codec';
 export * from './ids';
 export type * from './types';
-export { openFormulaHostModal, openFormulaHostNumberedModal } from './modal';
-export { referenceLabel } from './reference-picker';
+export { openHostModal, openHostNumberedModal } from './modal';
+export { refLabel } from './ref-picker';
 export { resolveHostModalMessages, resolveToolbarLabel } from './messages';
 export { ensureHostModalStyles } from './styles';
 
-export function createFormulaHostDialogs(options: { reuse?: 'keep' } = {}): FormulaHostDialogs {
+export function createHostDialogs(options: { reuse?: 'keep' } = {}): HostDialogs {
   const owner = {};
   let destroyed = false;
 
@@ -22,17 +28,17 @@ export function createFormulaHostDialogs(options: { reuse?: 'keep' } = {}): Form
     edit(input) {
       if (destroyed) return Promise.resolve(null);
       prepare();
-      return openFormulaHostModalOwned(owner, input);
+      return openHostModalOwned(owner, input);
     },
     editNumbered(input) {
       if (destroyed) return Promise.resolve(null);
       prepare();
-      return openFormulaHostNumberedModalOwned(owner, input, input.previewNumbering);
+      return openHostNumberedModalOwned(owner, input, input.previewNumbering);
     },
     chooseReference(input) {
       if (destroyed) return Promise.resolve(null);
       prepare();
-      return selectFormulaReference(owner, input);
+      return selectRef(owner, input);
     },
     destroy() {
       destroyed = true;

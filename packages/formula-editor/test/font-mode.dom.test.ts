@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { renderFormula } from '../src/readonly';
-import type { RenderFormulaResult } from '../src/readonly';
+import { render } from '../src/readonly';
+import type { RenderResult } from '../src/readonly';
 
 // 5-P7 批次三第三包（数学字族 22 条命令）——draw 层 SVG 断言（font-mode jsdom）。
 // 覆盖：字体栈族 font-family / font-style / font-weight 落点、Unicode 映射族
@@ -19,9 +19,9 @@ function fixedMetrics() {
   };
 }
 
-function mustSucceed(result: RenderFormulaResult): asserts result is { ok: true; element: SVGElement } {
+function mustSucceed(result: RenderResult): asserts result is { ok: true; element: SVGElement } {
   if (!result.ok) {
-    throw new Error('expected renderFormula to succeed, got diagnostics: ' + JSON.stringify(result.diagnostics));
+    throw new Error('expected render to succeed, got diagnostics: ' + JSON.stringify(result.diagnostics));
   }
 }
 
@@ -34,7 +34,7 @@ interface TextGlyph {
 }
 
 function renderTexts(latex: string): TextGlyph[] {
-  const result = renderFormula(latex, { document, metrics: fixedMetrics() });
+  const result = render(latex, { document, metrics: fixedMetrics() });
   mustSucceed(result);
   document.body.appendChild(result.element);
   return Array.from(result.element.querySelectorAll('text')).map((node) => ({
@@ -47,7 +47,7 @@ function renderTexts(latex: string): TextGlyph[] {
 }
 
 function renderBoxKinds(latex: string): string[] {
-  const result = renderFormula(latex, { document, metrics: fixedMetrics() });
+  const result = render(latex, { document, metrics: fixedMetrics() });
   mustSucceed(result);
   document.body.appendChild(result.element);
   return Array.from(result.element.querySelectorAll('[data-fx-box]'))

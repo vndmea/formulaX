@@ -1,15 +1,15 @@
 
-import { mountReadonlyFormula } from '../readonly';
+import { mountReadonly } from '../readonly';
 import { closeDialogIfSupported, showModalIfSupported } from './dialog';
 import { openOwnedDialog } from './modal';
 import { ensureHostModalStyles } from './styles';
-import type { FormulaHostOptions, FormulaReferencePickerInput } from './types';
+import type { HostOptions, RefPickerInput } from './types';
 
-export function referenceLabel(options: FormulaHostOptions = {}): string {
+export function refLabel(options: HostOptions = {}): string {
   return options.modal?.locale === 'en' ? 'Insert formula reference' : '插入公式引用';
 }
 
-export function selectFormulaReference(owner: object, input: FormulaReferencePickerInput): Promise<string | null> {
+export function selectRef(owner: object, input: RefPickerInput): Promise<string | null> {
   const { document, options = {}, choices, canChoose } = input;
   return openOwnedDialog(owner, () => {
     ensureHostModalStyles(document);
@@ -17,7 +17,7 @@ export function selectFormulaReference(owner: object, input: FormulaReferencePic
     const dialog = document.createElement('dialog');
     dialog.className = 'fx-host-modal fx-host-reference';
     dialog.dataset.fxHostRole = 'reference-picker';
-    const label = referenceLabel(options);
+    const label = refLabel(options);
     dialog.setAttribute('aria-label', label);
     const heading = document.createElement('h2');
     heading.className = 'fx-host-modal__header fx-host-modal__title';
@@ -57,7 +57,7 @@ export function selectFormulaReference(owner: object, input: FormulaReferencePic
         button.append(title, preview);
         body.append(button);
         const { latex } = entry;
-        const mounted = mountReadonlyFormula(latex, {
+        const mounted = mountReadonly(latex, {
           container: preview, font: options.editor?.font, metrics: options.editor?.metrics,
           display: 'block', numbered: false, fontSize: options.widgetFontSize,
         });

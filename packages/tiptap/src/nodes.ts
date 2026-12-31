@@ -2,12 +2,12 @@ import { Node, type NodeViewRendererProps } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { NodeView } from '@tiptap/pm/view';
 import {
-  decodeFormulaHtml, decodeFormulaReferenceHtml, encodeFormulaHtml, encodeFormulaReferenceHtml,
-  type FormulaHostOptions,
+  decodeRefHtml, encodeHtml, encodeRefHtml, type HostCodec,
+  type HostOptions,
 } from '@formulaxjs/formula-editor/host';
-import { mountFormulaRef, type FormulaDisplay, type FormulaRefBinding } from '@formulaxjs/formula-editor/numbering';
-import { mountReadonlyFormula, type ReadonlyUpdateOptions } from '@formulaxjs/formula-editor/readonly';
-import { formulaNames, readFormula, readReference, referenceName } from './document';
+import { mountRef, type FormulaDisplay, type RefBinding } from '@formulaxjs/formula-editor/numbering';
+import { mountReadonly, type ReadonlyUpdateOptions } from '@formulaxjs/formula-editor/readonly';
+import { formulaNames, readRecord, readReference, referenceName } from './document';
 import { currentHost, hostFor } from './host';
 
 function reader(element: HTMLElement) {
@@ -29,19 +29,19 @@ function setAttributes(element: HTMLElement, attributes: Record<string, string>,
   }
 }
 
-function formulaView(props: NodeViewRendererProps, display: FormulaDisplay, options: FormulaHostOptions): NodeView {
+function formulaView(props: NodeViewRendererProps, display: FormulaDisplay, options: HostOptions): NodeView {
   const { editor, view, getPos } = props;
   const host = hostFor(editor, options);
   const dom = view.dom.ownerDocument.createElement(display === 'inline' ? 'span' : 'div');
   const attributes = new Set<string>();
   let current = props.node;
-  let rendered: Extract<ReturnType<typeof mountReadonlyFormula>, { ok: true }> | undefined;
+  let rendered: Extract<ReturnType<typeof mountReadonly>, { ok: true }> | undefined;
   dom.className = 'fx-tiptap-formula fx-tiptap-formula--' + display;
   dom.contentEditable = 'false';
 
   function render(): void {
-    const record = readFormula(current)!;
-    const html = encodeFormulaHtml(record);
+    const record = readRecord(current)!;
+    const html = encodeHtml(record);
     setAttributes(dom, html.attributes, attributes);
     const wrap = options.wrap?.[display];
     const numbering = options.numbering || {};
@@ -62,7 +62,7 @@ function formulaView(props: NodeViewRendererProps, display: FormulaDisplay, opti
       }
       rendered?.destroy();
       rendered = undefined;
-      const result = mountReadonlyFormula(latex, {
+      const result = mountReadonly(latex, {
         ...settings,
         container: dom,
         displayMode: display === 'block',
@@ -83,7 +83,7 @@ function formulaView(props: NodeViewRendererProps, display: FormulaDisplay, opti
   }
 
   const unsubscribe = host.coordinator.subscribe(({ changedIds }) => {
-    const id = readFormula(current)?.id;
+    const id = readRecord(current)?.id;
     if (id && changedIds.includes(id)) render();
   });
 
@@ -101,7 +101,7 @@ function formulaView(props: NodeViewRendererProps, display: FormulaDisplay, opti
   return {
     dom,
     update(node) {
-      if (node.type !== current.type || readFormula(node)?.display !== display) return false;
+      if (node.type !== current.type || readRecord(node)?.display !== display) return false;
       if (!node.eq(current)) {
         current = node;
         render();
@@ -118,7 +118,7 @@ function formulaView(props: NodeViewRendererProps, display: FormulaDisplay, opti
   };
 }
 
-function referenceView(props: NodeViewRendererProps, options: FormulaHostOptions): NodeView {
+function referenceView(props: NodeViewRendererProps, options: HostOptions): NodeView {
   const { editor, view } = props;
   const host = hostFor(editor, options);
   const dom = view.dom.ownerDocument.createElement('span');
@@ -126,15 +126,15 @@ function referenceView(props: NodeViewRendererProps, options: FormulaHostOptions
   dom.contentEditable = 'false';
   const attributes = new Set<string>();
   let current = props.node;
-  let binding: FormulaRefBinding | undefined;
+  let binding: RefBinding | undefined;
 
   function render(node: PMNode): void {
     const { target, label } = readReference(node);
-    const html = encodeFormulaReferenceHtml(target, label);
+    const html = encodeRefHtml(target, label);
     setAttributes(dom, html.attributes, attributes);
     if (options.numbering === false) dom.textContent = label;
     else if (binding) binding.setTarget(target);
-    else binding = mountFormulaRef(dom, target, host.coordinator, options.numbering);
+    else binding = mountRef(dom, target, host.coordinator, options.numbering);
   }
 
   render(current);
@@ -153,9 +153,9 @@ function referenceView(props: NodeViewRendererProps, options: FormulaHostOptions
   };
 }
 
-export function formulaNode(display: FormulaDisplay, options: FormulaHostOptions) {
+export function createFormulaNode(display: FormulaDisplay, options: HostOptions, codec: HostCodec) {
   const inline = display === 'inline';
-  return Node.create<FormulaHostOptions>({
+  return Node.create<HostOptions>({
     name: formulaNames[display],
     group: display,
     inline,
@@ -168,32 +168,31 @@ export function formulaNode(display: FormulaDisplay, options: FormulaHostOptions
       latex: { default: '', rendered: false },
       id: { default: null, rendered: false },
       numbered: { default: null, rendered: false },
+      meta: { default: null, rendered: false },
     }),
     parseHTML() {
       return [{
         tag: inline ? 'span[data-latex]' : 'div[data-latex]',
         getAttrs: (value) => {
           if (!isElement(value)) return false;
-          const record = decodeFormulaHtml(value.localName, reader(value));
-          return record?.display === display ? { latex: record.latex, id: record.id, numbered: record.numbered } : false;
+          const record = codec.decodeHtml(value.localName, reader(value));
+          return record?.display === display ? { latex: record.latex, id: record.id, numbered: record.numbered, meta: record.meta } : false;
         },
       }];
     },
     renderHTML({ node }) {
-      const fallback = readFormula(node)!;
-      const record = currentHost(this.editor)?.recordForOutput(node, fallback) ?? fallback;
-      const html = encodeFormulaHtml(record);
+      const html = codec.encodeHtml(readRecord(node)!);
       return [html.tag, html.attributes, html.text];
     },
-    renderText({ node }) { return readFormula(node)?.latex || '\\square'; },
+    renderText({ node }) { return readRecord(node)?.latex || '\\square'; },
     addNodeView() {
       return (props) => formulaView(props, display, this.options);
     },
   });
 }
 
-export function referenceNode(options: FormulaHostOptions) {
-  return Node.create<FormulaHostOptions>({
+export function createRefNode(options: HostOptions) {
+  return Node.create<HostOptions>({
     name: referenceName,
     inline: true,
     group: 'inline',
@@ -206,14 +205,14 @@ export function referenceNode(options: FormulaHostOptions) {
         tag: 'span[data-fx-target]',
         getAttrs(value) {
           if (!isElement(value)) return false;
-          return decodeFormulaReferenceHtml(value.localName, reader(value), value.textContent ?? '') ?? false;
+          return decodeRefHtml(value.localName, reader(value), value.textContent ?? '') ?? false;
         },
       }];
     },
     renderHTML({ node }) {
       const { target, label } = readReference(node);
       const text = currentHost(this.editor)?.referenceText(target, label) ?? label;
-      const html = encodeFormulaReferenceHtml(target, text);
+      const html = encodeRefHtml(target, text);
       return [html.tag, html.attributes, html.text];
     },
     renderText({ node }) {

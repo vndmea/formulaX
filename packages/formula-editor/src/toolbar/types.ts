@@ -51,14 +51,14 @@ export interface ToolbarFrequentOptions {
   seed?: readonly string[];
   storage?: ToolbarUsageStorage;
 }
-export interface ToolbarFormulaPreset {
+export interface ToolbarPresetEntry {
   readonly id: string;
   readonly name: string;
   readonly latex: string;
 }
 export interface ToolbarPresetSnapshot {
   readonly version: 1;
-  readonly entries: readonly ToolbarFormulaPreset[];
+  readonly entries: readonly ToolbarPresetEntry[];
 }
 export interface ToolbarPresetStorage {
   load(signal: AbortSignal): unknown | Promise<unknown>;
@@ -68,14 +68,14 @@ export interface ToolbarApiPresetStorageOptions {
   readonly url: string | URL;
   readonly request?: typeof fetch;
 }
-export interface ToolbarFormulaPresetOptions {
+export interface ToolbarPresetOptions {
   readonly storage?: ToolbarPresetStorage;
 }
 export type ToolbarPresetPersistenceState =
   | { readonly phase: 'loading' | 'ready' | 'saving' }
   | { readonly phase: 'error'; readonly operation: 'load' | 'save' };
 export interface ToolbarPresetViewSnapshot {
-  readonly entries: readonly ToolbarFormulaPreset[];
+  readonly entries: readonly ToolbarPresetEntry[];
   readonly persistence: ToolbarPresetPersistenceState;
   readonly canInsert: boolean;
   readonly canCapture: boolean;
@@ -124,7 +124,7 @@ export interface ToolbarOptions {
   locale?: ToolbarLocale;
   slot?: FormulaEditorPluginSlot;
   render?: ToolbarRenderer;
-  presets?: false | ToolbarFormulaPresetOptions;
+  presets?: false | ToolbarPresetOptions;
 }
 export interface ToolbarUsage {
   reset(): void;

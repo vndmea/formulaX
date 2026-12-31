@@ -1,19 +1,20 @@
 import type {
-  FormulaHostModalEditorOptions, FormulaHostOptions,
+  HostModalEditorOptions, HostOptions,
 } from '@formulaxjs/formula-editor/host';
 
 export type {
-  FormulaHostNumberingOptions, FormulaXExecuteOptions, FormulaXReferenceExecuteOptions,
+  HostNumberingOptions, EditCommandOptions, RefCommandOptions,
 } from '@formulaxjs/formula-editor/host';
 
 /** Options read from the CKEditor 5 `formulaX` configuration key. */
-export interface FormulaXCKEditor5Options extends FormulaHostOptions {
+export interface CKEditorOptions extends HostOptions {
   readonly buttonName?: string;
   readonly toolbarText?: string;
   readonly tooltip?: string;
   readonly buttonIcon?: string;
 }
 
-export interface ResolvedFormulaXCKEditor5Options extends Required<FormulaXCKEditor5Options> {
-  editor: FormulaHostModalEditorOptions;
+export interface ResolvedCKEditorOptions extends Required<Omit<CKEditorOptions, 'codec' | 'generateId'>>,
+  Pick<CKEditorOptions, 'codec' | 'generateId'> {
+  editor: HostModalEditorOptions;
 }

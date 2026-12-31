@@ -4,7 +4,7 @@ import type { ResolvedToolbar } from './layout';
 import { createPresetController } from './presets';
 import { createDefaultToolbarRenderer } from './renderer';
 import type {
-  ToolbarFormulaPresetOptions, ToolbarGroup, ToolbarInvokeResult, ToolbarOptions, ToolbarRenderer, ToolbarUsage,
+  ToolbarPresetOptions, ToolbarGroup, ToolbarInvokeResult, ToolbarOptions, ToolbarRenderer, ToolbarUsage,
   ToolbarViewGroup, ToolbarViewItem, ToolbarViewPalette, ToolbarViewSnapshot,
 } from './types';
 import { createToolbarUsage, getUsageCounter } from './usage';
@@ -13,7 +13,7 @@ export type * from './types';
 export { createApiPresetStorage, createLocalStoragePresetStorage } from './presets';
 export { createLocalStorageUsageStorage, createToolbarUsage } from './usage';
 
-export function createFormulaToolbar(
+export function createToolbar(
   options: ToolbarOptions = {},
   lifetime: { usage?: ToolbarUsage } = {},
 ): FormulaEditorMountPlugin {
@@ -46,7 +46,7 @@ function mountToolbar(
   context: FormulaEditorPluginContext,
   configuration: ResolvedToolbar,
   render: ToolbarRenderer,
-  presetOptions?: ToolbarFormulaPresetOptions,
+  presetOptions?: ToolbarPresetOptions,
   sharedUsage?: ToolbarUsage,
 ): () => void {
   const { items, sections, staticIds, frequent } = configuration;

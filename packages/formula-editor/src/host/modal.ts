@@ -1,6 +1,6 @@
 import { createFormulaEditor } from '../browser';
 import type { FormulaEditorMountPlugin } from '../browser';
-import { createFormulaToolbar, createToolbarUsage } from '../toolbar/index';
+import { createToolbar, createToolbarUsage } from '../toolbar/index';
 import type { ToolbarOptions, ToolbarUsage } from '../toolbar/index';
 import {
   closeDialogIfSupported,
@@ -12,8 +12,8 @@ import { createCanvasMetrics } from './metrics';
 import { resolveHostModalMessages } from './messages';
 import { ensureHostModalStyles } from './styles';
 import type {
-  FormulaHostModalInput, FormulaHostModalChromeOptions, FormulaHostNumberedModalInput,
-  FormulaHostNumberedModalResult, FormulaModalNumberingPreview,
+  HostModalInput, HostModalChromeOptions, HostNumberedModalInput,
+  HostNumberedModalResult, ModalNumberingPreview,
 } from './types';
 
 /**
@@ -31,30 +31,30 @@ import type {
  *   the dialog leaves no document-level residue.
  */
 function mountFormulaHostModal(
-  input: FormulaHostModalInput,
+  input: HostModalInput,
   owner?: object,
-  numbering?: FormulaHostNumberedModalInput,
-  preview?: FormulaModalNumberingPreview,
+  numbering?: HostNumberedModalInput,
+  preview?: ModalNumberingPreview,
 ): {
-  promise: Promise<FormulaHostNumberedModalResult | null>;
+  promise: Promise<HostNumberedModalResult | null>;
   close: () => void;
 } {
   const document = (input.document ?? input.trigger?.ownerDocument
     ?? (typeof globalThis.document === 'undefined' ? null : globalThis.document)) as Document | null;
   if (!document) {
     return {
-      promise: Promise.reject(new TypeError('[formulax] openFormulaHostModal requires a document.')),
+      promise: Promise.reject(new TypeError('[formulax] openHostModal requires a document.')),
       close: () => undefined,
     };
   }
   if (!document.body) {
     return {
-      promise: Promise.reject(new TypeError('[formulax] openFormulaHostModal requires a document body.')),
+      promise: Promise.reject(new TypeError('[formulax] openHostModal requires a document body.')),
       close: () => undefined,
     };
   }
 
-  const chrome: FormulaHostModalChromeOptions = input.modal ?? {};
+  const chrome: HostModalChromeOptions = input.modal ?? {};
   const messages = resolveHostModalMessages(chrome);
   const closeOnBackdrop = chrome.closeOnBackdrop ?? true;
   const HTMLElementClass = document.defaultView?.HTMLElement ?? globalThis.HTMLElement;
@@ -110,9 +110,9 @@ function mountFormulaHostModal(
   let handle: ReturnType<typeof createFormulaEditor> | null = null;
   let initialCanonical: string | undefined;
   let composing = false;
-  let resolve!: (result: FormulaHostNumberedModalResult | null) => void;
+  let resolve!: (result: HostNumberedModalResult | null) => void;
   let reject!: (reason: unknown) => void;
-  const promise = new Promise<FormulaHostNumberedModalResult | null>((res, rej) => {
+  const promise = new Promise<HostNumberedModalResult | null>((res, rej) => {
     resolve = res;
     reject = rej;
   });
@@ -215,7 +215,7 @@ function mountFormulaHostModal(
     return true;
   }
 
-  function settle(result: FormulaHostNumberedModalResult | null): void {
+  function settle(result: HostNumberedModalResult | null): void {
     if (teardown(result?.latex ?? '')) resolve(result);
   }
 
@@ -318,11 +318,11 @@ const ownedModals = new WeakMap<object, () => void>();
 const ownedToolbarUsage = new WeakMap<object, ToolbarUsage>();
 
 function resolveModalToolbar(
-  input: FormulaHostModalInput,
+  input: HostModalInput,
   dialog: HTMLDialogElement,
   HTMLElementClass: typeof HTMLElement,
   owner?: object,
-): ReturnType<typeof createFormulaToolbar> | undefined {
+): ReturnType<typeof createToolbar> | undefined {
   const configured = input.editor?.toolbar;
   if (configured === false) return undefined;
   if (configured !== undefined && (!configured || typeof configured !== 'object' || Array.isArray(configured))) {
@@ -338,7 +338,7 @@ function resolveModalToolbar(
 
   const hasFrequent = Array.isArray(options.layout)
     && options.layout.some((section) => section?.id === 'frequent');
-  if (!owner || !hasFrequent) return createFormulaToolbar(options);
+  if (!owner || !hasFrequent) return createToolbar(options);
 
   const frequent = options.frequent;
   const existing = ownedToolbarUsage.get(owner);
@@ -350,7 +350,7 @@ function resolveModalToolbar(
     normalized = { ...options, frequent: settings };
   }
   try {
-    const toolbar = createFormulaToolbar(normalized, { usage });
+    const toolbar = createToolbar(normalized, { usage });
     if (!existing) ownedToolbarUsage.set(owner, usage);
     return toolbar;
   } catch (error) {
@@ -360,12 +360,12 @@ function resolveModalToolbar(
 }
 
 /** Public entry (EDITOR-007 adapter contract): open the host modal. */
-export function openFormulaHostModal(input: FormulaHostModalInput): Promise<string | null> {
+export function openHostModal(input: HostModalInput): Promise<string | null> {
   return mountFormulaHostModal(input).promise.then((result) => result?.latex ?? null);
 }
 
 /** Open the native formula dialog with a separate host numbering option. */
-export function openFormulaHostNumberedModal(input: FormulaHostNumberedModalInput): Promise<FormulaHostNumberedModalResult | null> {
+export function openHostNumberedModal(input: HostNumberedModalInput): Promise<HostNumberedModalResult | null> {
   return mountFormulaHostModal(input, undefined, input, input.previewNumbering).promise;
 }
 
@@ -375,18 +375,18 @@ export function openFormulaHostNumberedModal(input: FormulaHostNumberedModalInpu
  * opened. Not exported from the public entry — the owned-close API stays
  * package-internal (glm 钉死：勿动公开导出面).
  */
-export function openFormulaHostModalOwned(
+export function openHostModalOwned(
   owner: object,
-  input: FormulaHostModalInput,
+  input: HostModalInput,
 ): Promise<string | null> {
   return openOwnedDialog(owner, () => mountFormulaHostModal(input, owner)).then((result) => result?.latex ?? null);
 }
 
-export function openFormulaHostNumberedModalOwned(
+export function openHostNumberedModalOwned(
   owner: object,
-  input: FormulaHostNumberedModalInput,
-  preview?: FormulaModalNumberingPreview,
-): Promise<FormulaHostNumberedModalResult | null> {
+  input: HostNumberedModalInput,
+  preview?: ModalNumberingPreview,
+): Promise<HostNumberedModalResult | null> {
   return openOwnedDialog(owner, () => mountFormulaHostModal(input, owner, input, preview));
 }
 

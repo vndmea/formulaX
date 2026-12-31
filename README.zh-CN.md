@@ -17,7 +17,7 @@ FormulaX 在浏览器中编辑和渲染 LaTeX 公式。它可作为独立编辑�
 | [Tiptap 演示](apps/host-tiptap-demo) | 原生 Tiptap 编辑器中的公式节点和引用 |
 | [TinyMCE 演示](apps/host-tinymce-demo) | 本地 TinyMCE iframe 与行内编辑 |
 
-编辑器入口位于 [packages/formula-editor](packages/formula-editor)。[宿主演示](apps/host-ckeditor5-demo/src/main.ts) 展示如何注册 `FormulaX` 并调用编辑器的 `renderFormula` 入口生成只读视图。
+编辑器入口位于 [packages/formula-editor](packages/formula-editor)。[宿主演示](apps/host-ckeditor5-demo/src/main.ts) 展示如何注册 `FormulaX` 并调用编辑器的 `render` 入口生成只读视图。
 
 ## 本地运行
 

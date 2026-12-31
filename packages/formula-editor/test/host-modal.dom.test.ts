@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { closeOwnedModal, openFormulaHostModal, openFormulaHostModalOwned } from '../src/host/modal';
+import { closeOwnedModal, openHostModal, openHostModalOwned } from '../src/host/modal';
 import { waitForDoubleAnimationFrame } from '../src/host/dialog';
-import type { FormulaHostModalInput } from '../src/host/types';
+import type { HostModalInput } from '../src/host/types';
 
 // Modal state machine tests (jsdom). jsdom provides HTMLDialogElement but no
 // showModal/close; the machine keeps working because native dialog mechanics
@@ -28,7 +28,7 @@ function fixedMetrics() {
   };
 }
 
-function baseInput(overrides: Partial<FormulaHostModalInput> = {}): FormulaHostModalInput {
+function baseInput(overrides: Partial<HostModalInput> = {}): HostModalInput {
   return {
     editor: { metrics: fixedMetrics() },
     ...overrides,
@@ -36,9 +36,9 @@ function baseInput(overrides: Partial<FormulaHostModalInput> = {}): FormulaHostM
 }
 
 async function openMounted(
-  input: FormulaHostModalInput = baseInput(),
+  input: HostModalInput = baseInput(),
 ): Promise<{ result: Promise<string | null> }> {
-  const result = openFormulaHostModal(input);
+  const result = openHostModal(input);
   await waitForDoubleAnimationFrame(window);
   await Promise.resolve();
   return { result };
@@ -133,7 +133,7 @@ describe('T8-B modal toolbar configuration', () => {
     const slot = document.createElement('aside');
     document.body.append(trigger, slot);
     trigger.focus();
-    const result = openFormulaHostModal(baseInput({
+    const result = openHostModal(baseInput({
       trigger, editor: { metrics: fixedMetrics(), toolbar: { slot } },
     }));
 
@@ -145,7 +145,7 @@ describe('T8-B modal toolbar configuration', () => {
 
   it('disposes a toolbar whose renderer cancels the modal while mounting', async () => {
     const cleanup = vi.fn();
-    const result = openFormulaHostModal(baseInput({
+    const result = openHostModal(baseInput({
       editor: {
         metrics: fixedMetrics(),
         toolbar: {
@@ -163,7 +163,7 @@ describe('T8-B modal toolbar configuration', () => {
 
   it('accepts a slot inside the current dialog and does not treat toolbar controls as modal actions', async () => {
     const slot = document.createElement('aside');
-    const result = openFormulaHostModal(baseInput({
+    const result = openHostModal(baseInput({
       initialLatex: 'x',
       editor: {
         metrics: fixedMetrics(),
@@ -362,7 +362,7 @@ describe('host modal: lifecycle robustness (S4-F01, F04, F05)', () => {
     // Closing owned dialogs is how the host releases them on destroy; cancel
     // semantics = resolve(null), no writeback, listeners aborted, dialog gone.
     const owner = {};
-    const result = openFormulaHostModalOwned(owner, baseInput());
+    const result = openHostModalOwned(owner, baseInput());
     await waitForDoubleAnimationFrame(window);
     expect(getDialog()).toBeTruthy();
 
@@ -374,7 +374,7 @@ describe('host modal: lifecycle robustness (S4-F01, F04, F05)', () => {
 
   it('forgets the owner after the modal settles on its own (no stale owned entry)', async () => {
     const owner = {};
-    const result = openFormulaHostModalOwned(owner, baseInput({ initialLatex: 'x' }));
+    const result = openHostModalOwned(owner, baseInput({ initialLatex: 'x' }));
     await waitForDoubleAnimationFrame(window);
     await settle(getAction('confirm'));
     expect(await result).toBe('x');
@@ -387,11 +387,11 @@ describe('host modal: lifecycle robustness (S4-F01, F04, F05)', () => {
   it('AC28 追加：同宿主连开两次——第二次不开新窗并 resolve null，destroy 后 0 残留', async () => {
     // 同宿主（同一 owner）连续两次执行：第一次正常挂载，第二次被拦截，不新增弹窗。
     const owner = {};
-    const first = openFormulaHostModalOwned(owner, baseInput({ initialLatex: 'a' }));
+    const first = openHostModalOwned(owner, baseInput({ initialLatex: 'a' }));
     await waitForDoubleAnimationFrame(window);
     expect(document.querySelectorAll('dialog.fx-host-modal')).toHaveLength(1);
 
-    const second = openFormulaHostModalOwned(owner, baseInput({ initialLatex: 'b' }));
+    const second = openHostModalOwned(owner, baseInput({ initialLatex: 'b' }));
     // 拦截语义：不开新窗，直接 resolve null（cancel，不写回）。
     expect(await second).toBeNull();
     expect(document.querySelectorAll('dialog.fx-host-modal')).toHaveLength(1);
@@ -407,13 +407,13 @@ describe('host modal: lifecycle robustness (S4-F01, F04, F05)', () => {
     // 同一宿主先开 A、取消 A（forget 清理），再开 B，然后 destroy。
     const owner = {};
 
-    const a = openFormulaHostModalOwned(owner, baseInput({ initialLatex: 'a' }));
+    const a = openHostModalOwned(owner, baseInput({ initialLatex: 'a' }));
     await waitForDoubleAnimationFrame(window);
     await settle(getAction('cancel'));
     expect(await a).toBeNull();
     expect(document.querySelectorAll('dialog.fx-host-modal')).toHaveLength(0);
 
-    const b = openFormulaHostModalOwned(owner, baseInput({ initialLatex: 'b' }));
+    const b = openHostModalOwned(owner, baseInput({ initialLatex: 'b' }));
     await waitForDoubleAnimationFrame(window);
     expect(document.querySelectorAll('dialog.fx-host-modal')).toHaveLength(1);
 
@@ -424,7 +424,7 @@ describe('host modal: lifecycle robustness (S4-F01, F04, F05)', () => {
   });
 
   it('does not mount the kernel editor when the dialog is removed before rAF settles', async () => {
-    const result = openFormulaHostModal(baseInput());
+    const result = openHostModal(baseInput());
     getDialog().remove();
     await waitForDoubleAnimationFrame(window);
     await Promise.resolve();

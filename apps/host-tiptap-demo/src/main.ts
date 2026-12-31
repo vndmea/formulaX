@@ -4,6 +4,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { createKaTeXFontPack } from '@formulaxjs/formula-fonts';
 import { createFontLoader } from '@formulaxjs/formula-fonts/browser';
 import { FormulaXTiptap } from '@formulaxjs/tiptap';
+import { demoHostExtensions } from '../../demo-extensions/options';
 import './style.css';
 
 function requiredElement<T extends HTMLElement>(selector: string): T {
@@ -48,6 +49,7 @@ const editor = new Editor({
   extensions: [
     StarterKit,
     FormulaXTiptap.configure({
+      ...demoHostExtensions(),
       numbering: { startNumber: 3, formatNumber: '({n})', formatRef: '{n}', leader: 'dots' },
       wrap: { block: { continuationIndent: 16 } },
       editor: { font: { provider: pack.provider, loader: createFontLoader(pack.faces), display: 'reserve' } },

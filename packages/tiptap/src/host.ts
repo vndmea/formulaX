@@ -5,14 +5,14 @@ import { NodeSelection, type Selection, type SelectionBookmark, type Transaction
 import type { EditorView } from '@tiptap/pm/view';
 import type { FormulaNumberingPlacement } from '@formulaxjs/formula-editor/layout';
 import {
-  createFormulaHostDialogs, planFormulaPaste, validFormulaId,
-  type FormulaHostOptions, type FormulaHostRecord, type FormulaReferenceChoice,
+  createHostDialogs, createId, isValidId,
+  type HostOptions, type RefChoice,
 } from '@formulaxjs/formula-editor/host';
 import {
-  computeFormulaNumbering, createNumberingCoordinator, formatFormulaRef,
+  computeFormulaNumbering, createNumberingCoordinator, formatRef,
   type FormulaDisplay, type FormulaNumberingInput,
 } from '@formulaxjs/formula-editor/numbering';
-import { canInsertAtom, formulaNames, insertAtom, inspectDocument, referenceName } from './document';
+import { canInsertAtom, formulaNames, insertAtom, documentIds, inspectDocument, previewId, referenceName } from './document';
 
 interface PendingSelection {
   readonly startedWith: Transaction;
@@ -26,7 +26,7 @@ interface PendingSelection {
 
 const hosts = new WeakMap<Editor, TiptapFormulaHost>();
 
-export function hostFor(editor: Editor, options: FormulaHostOptions): TiptapFormulaHost {
+export function hostFor(editor: Editor, options: HostOptions): TiptapFormulaHost {
   const existing = hosts.get(editor);
   if (existing) return existing;
   const host = new TiptapFormulaHost(editor, options);
@@ -41,7 +41,7 @@ export function currentHost(editor: Editor | undefined): TiptapFormulaHost | und
 export class TiptapFormulaHost {
   readonly coordinator;
   readonly issuedIds = new Set<string>();
-  private readonly dialogs = createFormulaHostDialogs();
+  private readonly dialogs = createHostDialogs();
   private pending?: PendingSelection;
   private cache?: { doc: PMNode; content: ReturnType<typeof inspectDocument> };
   private synchronizedDoc?: PMNode;
@@ -50,7 +50,7 @@ export class TiptapFormulaHost {
   private ownerDocument?: Document;
   private documentObserver?: MutationObserver;
 
-  constructor(private readonly editor: Editor, readonly options: FormulaHostOptions) {
+  constructor(private readonly editor: Editor, readonly options: HostOptions) {
     this.coordinator = createNumberingCoordinator(options.numbering || {});
   }
 
@@ -101,19 +101,14 @@ export class TiptapFormulaHost {
     }));
   }
 
-  recordForOutput(node: PMNode, fallback: FormulaHostRecord): FormulaHostRecord {
-    if (this.synchronizedDoc === this.editor.state.doc && fallback.id) return fallback;
-    return this.content(this.editor.state.doc).formulas.find((formula) => formula.node === node)?.record ?? fallback;
-  }
-
   referenceText(target: string, fallback: string): string {
     if (this.options.numbering === false) return fallback;
     if (this.synchronizedDoc === this.editor.state.doc) {
-      return formatFormulaRef(this.coordinator.getEntry(target), this.options.numbering);
+      return formatRef(this.coordinator.getEntry(target), this.options.numbering);
     }
     const snapshot = computeFormulaNumbering(this.content(this.editor.state.doc).formulas.map(({ record }) => record),
       this.options.numbering);
-    return formatFormulaRef(snapshot.entries.find((entry) => entry.id === target), this.options.numbering);
+    return formatRef(snapshot.entries.find((entry) => entry.id === target), this.options.numbering);
   }
 
   hasNumberedTarget(id: string): boolean {
@@ -254,16 +249,11 @@ export class TiptapFormulaHost {
     return pending.bookmark.resolve(doc);
   }
 
-  private nextId(doc: PMNode): string {
-    const reserved = new Set([...this.content(doc).reserved, ...this.issuedIds]);
-    return planFormulaPaste([undefined], [], reserved).formulaIds[0]!;
-  }
-
   private preview(pending: PendingSelection, display: FormulaDisplay, latex: string, numbered: boolean): FormulaNumberingPlacement {
     const numbering = this.options.numbering || {};
     if (!numbered) return { numbered: false, leader: numbering.leader };
     const doc = this.editor.state.doc;
-    const id = pending.id ?? this.nextId(doc);
+    const id = pending.id ?? previewId(this.content(doc).reserved);
     const selection = this.resolveSelection(pending);
     const inputs: FormulaNumberingInput[] = [];
     let added = false;
@@ -303,18 +293,21 @@ export class TiptapFormulaHost {
       return;
     }
 
-    const id = this.nextId(current.doc);
+    const id = createId({
+      display, existingIds: new Set([...documentIds(current.doc), ...this.issuedIds]),
+    }, this.options.generateId);
+    if (this.editor.isDestroyed || !this.editor.isEditable || this.editor.state !== current) return;
     const type = current.schema.nodes[formulaNames[display]];
     if (!type) return;
     const atom = type.create({ latex, id, numbered });
     if (!canInsertAtom(current.doc, selection, atom) || !insertAtom(tr, atom)) return;
     this.editor.view.dispatch(closeHistory(tr).scrollIntoView());
-    if (this.content(this.editor.state.doc).reserved.has(id)) this.issuedIds.add(id);
+    if (documentIds(this.editor.state.doc).has(id)) this.issuedIds.add(id);
   }
 
   private saveReference(pending: PendingSelection, target: string): void {
     const selection = this.resolveSelection(pending);
-    if (!selection || !validFormulaId(target)) return;
+    if (!selection || !isValidId(target)) return;
     const state = this.editor.state;
     const type = state.schema.nodes[referenceName];
     if (!type || !canInsertAtom(state.doc, selection, type.create({ target }))) return;
@@ -322,7 +315,7 @@ export class TiptapFormulaHost {
     if (this.writeReference(tr, target)) this.editor.view.dispatch(tr);
   }
 
-  private referenceChoices(): readonly FormulaReferenceChoice[] {
+  private referenceChoices(): readonly RefChoice[] {
     return this.content(this.editor.state.doc).formulas.flatMap(({ record }) => {
       const label = this.coordinator.getEntry(record.id)?.primary?.text;
       return label === undefined ? [] : [{ id: record.id, latex: record.latex, label }];

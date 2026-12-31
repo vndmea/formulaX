@@ -1,3 +1,5 @@
+import { documentWithExtension, expectHostExtensionOutput } from '../../../test-utils/host-extensions.mjs';
+import { legacyFormulaAttribute } from '../../../test-utils/legacy-formula.mjs';
 import { expect, test, type Page } from '@playwright/test';
 
 function escapeHtml(value: string): string {
@@ -76,12 +78,12 @@ test('T12-02 atom schema, read-only command checks and matched selection', async
 test('T12-04 actual export preserves authoritative LaTeX and stand-alone no-script text', async ({ page, browser }) => {
   const values = ['\\text{汉字 " & < >}', '', '\\notAFormulaXCommand{x}'];
   const inline = values.map((latex, i) => formula('inline', latex, 'inline' + i)).join('');
-  const legacy = '<span data-formula-next="true" data-latex="x+1" data-fx-id="legacy">Stale formula body</span>';
+  const legacy = '<span ' + legacyFormulaAttribute + '="true" data-latex="x+1" data-fx-id="legacy">Stale formula body</span>';
   const blocks = values.map((latex, i) => formula('block', latex, 'block' + i)).join('');
   await load(page, '<p>Leading <strong>ordinary mark</strong> ' + inline + ' ' + legacy + ' ' + ref('live') + '</p>'
     + blocks + formula('block', 'a+b', 'live') + '<p>Trailing paragraph</p>');
   const result = await exported(page);
-  expect(result).not.toContain('data-formula-next');
+  expect(result).not.toContain(legacyFormulaAttribute);
   expect(result).not.toContain('Stale formula body');
   expect(result).not.toContain('<svg');
   expect(result).not.toContain('contenteditable');
@@ -253,4 +255,24 @@ test('T12-07 read-only during a pending modal prevents writeback and destroy rel
   await page.evaluate(() => window.__fxTiptapTestApi.destroy());
   await expect(modal).toHaveCount(0);
   await expect(page.locator('.tiptap')).toHaveCount(0);
+});
+
+test('T13 keeps custom IDs and allowlisted metadata through save, paste and history', async ({ page }) => {
+  await page.goto('/?hostExtensions=1');
+  await expect.poll(() => page.evaluate(() => window.__fxTiptapTestApi?.ready())).toBe(true);
+  await load(page, documentWithExtension);
+  const first = await exported(page);
+  expectHostExtensionOutput(first);
+  await load(page, first);
+  expectHostExtensionOutput(await exported(page));
+
+  await load(page, '<p>Destination</p>');
+  await paste(page, first);
+  const pasted = await exported(page);
+  expect(pasted).toContain('data-fx-ext-chapter="appendix-v1"');
+  expect(pasted).toMatch(/data-fx-id="demo-inline-[1-9][0-9]*"/u);
+  await page.locator('[data-action="undo"]').click();
+  await expect.poll(() => exported(page)).not.toContain('data-fx-ext-chapter');
+  await page.locator('[data-action="redo"]').click();
+  await expect.poll(() => exported(page)).toBe(pasted);
 });

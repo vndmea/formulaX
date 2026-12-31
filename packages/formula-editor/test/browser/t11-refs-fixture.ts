@@ -1,4 +1,4 @@
-import { createNumberingCoordinator, mountFormulaRef } from '../../src/numbering';
+import { createNumberingCoordinator, mountRef } from '../../src/numbering';
 
 export function setupReferenceReconnect(): void {
   const ref = document.body.appendChild(document.createElement('span'));
@@ -9,7 +9,7 @@ export function setupReferenceReconnect(): void {
   const item = { id: 'eq', latex: 'x', display: 'block' as const, element: formula };
   const coordinator = createNumberingCoordinator();
   coordinator.setFormulas([item]);
-  mountFormulaRef(ref, item.id, coordinator);
+  mountRef(ref, item.id, coordinator);
 
   const connect = document.body.appendChild(document.createElement('button'));
   connect.textContent = 'Connect the formula';

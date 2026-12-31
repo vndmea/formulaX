@@ -1,32 +1,44 @@
 import type { AstNode, Editor, TinyMCE } from 'tinymce';
 import {
-  decodeFormulaHtml,
-  decodeFormulaReferenceHtml,
-  encodeFormulaHtml,
-  encodeFormulaReferenceHtml,
-  normalizeFormulaIds,
-  planFormulaPaste,
-  validFormulaId,
-  type FormulaHostRecord,
+  decodeHtml,
+  decodeRefHtml,
+  encodeHtml,
+  encodeRefHtml,
+  normalizeIds,
+  planPaste,
+  isValidId,
+  type HostRecord, type HostCodec, type HostMeta, type GenerateId,
 } from '@formulaxjs/formula-editor/host';
 
 export const FORMULA_SELECTOR = 'span[data-latex],div[data-latex]';
 export const REFERENCE_SELECTOR = 'span[data-fx-type="ref"][data-fx-target]';
 export const PLACEHOLDER_SELECTOR = FORMULA_SELECTOR + ',' + REFERENCE_SELECTOR;
 const FALLBACK_MARKER = 'data-fx-tiny-fallback';
+const INTERNAL_META = 'data-fx-tiny-meta';
 const EMPTY_REFERENCE = '[??]';
 
-export interface HostFormula {
+export interface FormulaElement {
   element: HTMLElement;
-  record: FormulaHostRecord;
+  record: HostRecord;
 }
 
-export function readFormula(element: Element): FormulaHostRecord | null {
-  return decodeFormulaHtml(element.localName, { get: (name) => element.getAttribute(name) });
+function readInternalMeta(text: string | null | undefined): HostMeta | undefined {
+  if (!text || text.length > 2048) return undefined;
+  try { return JSON.parse(text) as HostMeta; } catch { return undefined; }
 }
 
-export function findFormulas(root: ParentNode): HostFormula[] {
-  const formulas: HostFormula[] = [];
+function withInternalMeta(record: HostRecord, text: string | null | undefined): HostRecord {
+  const meta = readInternalMeta(text);
+  return meta ? { ...record, meta } : record;
+}
+
+export function readFormula(element: Element): HostRecord | null {
+  const record = decodeHtml(element.localName, { get: (name) => element.getAttribute(name) });
+  return record ? withInternalMeta(record, element.getAttribute(INTERNAL_META)) : null;
+}
+
+export function findFormulas(root: ParentNode): FormulaElement[] {
+  const formulas: FormulaElement[] = [];
   for (const element of Array.from(root.querySelectorAll<HTMLElement>(FORMULA_SELECTOR))) {
     const record = readFormula(element);
     if (record) formulas.push({ element, record });
@@ -36,7 +48,7 @@ export function findFormulas(root: ParentNode): HostFormula[] {
 
 export function findReferences(root: ParentNode): HTMLSpanElement[] {
   return Array.from(root.querySelectorAll<HTMLSpanElement>(REFERENCE_SELECTOR))
-    .filter((element) => decodeFormulaReferenceHtml(element.localName, { get: (name) => element.getAttribute(name) }, ''));
+    .filter((element) => decodeRefHtml(element.localName, { get: (name) => element.getAttribute(name) }, ''));
 }
 
 export function readFallback(element: HTMLElement): string {
@@ -62,7 +74,7 @@ export function createView(element: HTMLElement, fallback: string, block = false
   return view;
 }
 
-type HostMarkup = ReturnType<typeof encodeFormulaHtml>;
+type HostMarkup = ReturnType<typeof encodeHtml>;
 
 function createElement(document: Document, encoded: HostMarkup): HTMLElement {
   const element = document.createElement(encoded.tag);
@@ -71,12 +83,14 @@ function createElement(document: Document, encoded: HostMarkup): HTMLElement {
   return element;
 }
 
-export function newFormula(document: Document, record: FormulaHostRecord): HTMLElement {
-  return createElement(document, encodeFormulaHtml(record));
+export function createFormula(document: Document, record: HostRecord): HTMLElement {
+  const element = createElement(document, encodeHtml(record));
+  if (record.meta) element.setAttribute(INTERNAL_META, JSON.stringify(record.meta));
+  return element;
 }
 
-export function newReference(document: Document, target: string, label: string): HTMLElement {
-  return createElement(document, encodeFormulaReferenceHtml(target, label));
+export function createRef(document: Document, target: string, label: string): HTMLElement {
+  return createElement(document, encodeRefHtml(target, label));
 }
 
 function astText(element: AstNode): string {
@@ -91,26 +105,32 @@ function astFallback(element: AstNode): string {
 }
 
 export function configureMarkup(
-  editor: Editor, tinymce: TinyMCE, formatRef: (target: string, fallback: string) => string,
+  editor: Editor, tinymce: TinyMCE, formatRef: (target: string, fallback: string) => string, codec: HostCodec,
 ): void {
   function normalize(nodes: AstNode[], exporting: boolean): void {
     for (const node of nodes) {
-      const formula = decodeFormulaHtml(node.name, { get: (name) => node.attr(name) });
+      const attrs = { get: (name: string) => node.attr(name) };
+      const formula = exporting ? decodeHtml(node.name, attrs) : codec.decodeHtml(node.name, attrs);
       let encoded: HostMarkup;
       if (formula) {
-        encoded = encodeFormulaHtml(formula);
+        encoded = exporting
+          ? codec.encodeHtml(withInternalMeta(formula, node.attr(INTERNAL_META)))
+          : encodeHtml(formula);
       } else {
         if (node.attr('data-latex') !== undefined) continue;
-        const reference = decodeFormulaReferenceHtml(node.name, { get: (name) => node.attr(name) }, astFallback(node));
+        const reference = decodeRefHtml(node.name, { get: (name) => node.attr(name) }, astFallback(node));
         if (!reference) continue;
         const { target, label } = reference;
-        encoded = encodeFormulaReferenceHtml(target, exporting ? formatRef(target, label) : label);
+        encoded = encodeRefHtml(target, exporting ? formatRef(target, label) : label);
       }
       const replacement = tinymce.html.Node.create(encoded.tag, encoded.attributes);
       const text = new tinymce.html.Node('#text', 3);
       text.value = encoded.text;
       replacement.append(text);
-      if (!exporting) replacement.attr('contenteditable', 'false');
+      if (!exporting) {
+        replacement.attr('contenteditable', 'false');
+        if (formula?.meta) replacement.attr(INTERNAL_META, JSON.stringify(formula.meta));
+      }
       node.replace(replacement);
     }
   }
@@ -125,31 +145,38 @@ export function reservedIds(root: ParentNode): string[] {
   return [
     ...findFormulas(root).map(({ record }) => record.id),
     ...findReferences(root).map((element) => element.getAttribute('data-fx-target')),
-  ].filter(validFormulaId);
+  ].filter(isValidId);
 }
 
-export function normalizeIds(formulas: readonly HostFormula[], references: readonly HTMLSpanElement[]): void {
-  const normalized = normalizeFormulaIds(
-    formulas.map(({ record }) => record.id),
+export function normalizeDocumentIds(
+  formulas: readonly FormulaElement[], references: readonly HTMLSpanElement[], issued: Set<string>, generateId?: GenerateId,
+): void {
+  const normalized = normalizeIds(
+    formulas.map(({ record }) => record),
     references.map((element) => element.getAttribute('data-fx-target')),
+    { reservedIds: issued, generateId },
   );
   for (const [index, formula] of formulas.entries()) {
     const id = normalized[index];
     if (!id || id === formula.record.id) continue;
     formula.element.setAttribute('data-fx-id', id);
+    issued.add(id);
     formula.record = { ...formula.record, id };
   }
 }
 
-export function preparePaste(fragment: ParentNode, destination: ParentNode, issued: Iterable<string>): string[] {
+export function preparePaste(fragment: ParentNode, destination: ParentNode, issued: Iterable<string>, generateId?: GenerateId): readonly string[] {
   const formulas = findFormulas(fragment);
   if (!formulas.length) return [];
   const references = findReferences(fragment);
-  const result = planFormulaPaste(
-    formulas.map(({ record }) => record.id),
-    references.map((element) => element.getAttribute('data-fx-target')),
-    reservedIds(destination).concat(Array.from(issued)),
-  );
+  const inputs = formulas.map(({ record }) => record);
+  const targets = references.map((element) => element.getAttribute('data-fx-target'));
+  const reserved = new Set([...reservedIds(destination), ...issued]);
+  let result = planPaste(inputs, targets, { reservedIds: reserved, generateId });
+  const current = new Set([...reservedIds(destination), ...issued]);
+  if (result.formulaIds.some((id) => current.has(id) && !reserved.has(id))) {
+    result = planPaste(inputs, targets, { reservedIds: current });
+  }
   for (const [index, { element }] of formulas.entries()) {
     const id = result.formulaIds[index];
     if (id) element.setAttribute('data-fx-id', id);

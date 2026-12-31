@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFormulaEditor } from '../src/browser';
 import type { FormulaEditorHandle } from '../src/browser';
-import { createFormulaToolbar, createLocalStorageUsageStorage, createToolbarUsage } from '../src/toolbar';
+import { createToolbar, createLocalStorageUsageStorage, createToolbarUsage } from '../src/toolbar';
 import type {
   ToolbarActionContext, ToolbarItem, ToolbarOptions, ToolbarRendererContext, ToolbarUsage, ToolbarUsageSnapshot, ToolbarViewGroup, ToolbarViewItem, ToolbarViewPalette,
 } from '../src/toolbar';
@@ -23,7 +23,7 @@ function mount(options: ToolbarOptions = {}, usage?: ToolbarUsage): {
   let ui!: ToolbarRendererContext;
   const editor = createFormulaEditor({
     el: host,
-    plugins: [createFormulaToolbar({ ...options, render: (context) => { ui = context; return () => {}; } }, { usage })],
+    plugins: [createToolbar({ ...options, render: (context) => { ui = context; return () => {}; } }, { usage })],
   });
   cleanup.push(editor.destroy);
   return { ui, editor, host };
@@ -133,14 +133,14 @@ describe('toolbar registration and controlled actions', () => {
 
   it('validates before mount and supports an explicit frequent-only whitelist', async () => {
     const storage = { load: vi.fn(), save: vi.fn() };
-    expect(() => createFormulaToolbar({
+    expect(() => createToolbar({
       frequent: { storage },
       layout: [{ id: 'tools', children: [{ type: 'item', id: 'invalid' }] }],
       exclude: ['u.redo'],
     })).toThrow('layout[0].children[0].id: unknown action invalid');
-    expect(() => createFormulaToolbar({ layout: [{ id: 'frequent' }, { id: 'frequent' }] })).toThrow('duplicate section');
-    expect(() => createFormulaToolbar({ frequent: { seed: ['s.pi', 's.pi'] } })).toThrow('duplicate seed');
-    expect(() => createFormulaToolbar({ overrides: { 's.pi': { run: () => {} } } } as ToolbarOptions)).toThrow('cannot override run');
+    expect(() => createToolbar({ layout: [{ id: 'frequent' }, { id: 'frequent' }] })).toThrow('duplicate section');
+    expect(() => createToolbar({ frequent: { seed: ['s.pi', 's.pi'] } })).toThrow('duplicate seed');
+    expect(() => createToolbar({ overrides: { 's.pi': { run: () => {} } } } as ToolbarOptions)).toThrow('cannot override run');
     expect(storage.load).not.toHaveBeenCalled();
 
     const { ui } = mount({

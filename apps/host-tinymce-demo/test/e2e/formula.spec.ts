@@ -1,3 +1,5 @@
+import { documentWithExtension, expectHostExtensionOutput } from '../../../test-utils/host-extensions.mjs';
+import { legacyFormulaAttribute } from '../../../test-utils/legacy-formula.mjs';
 import { expect, test, type Page } from '@playwright/test';
 
 const formula = '[data-fx-type="formula"]';
@@ -106,13 +108,14 @@ test('T12-03 and T12-07 Classic and inline own their dialogs, data and numbering
 
 test('T12-04 Classic export emits plain LaTeX even for stale or invalid input', async ({ page, browser }) => {
   const value = String.raw`\text{汉字 " & < >}`;
-  const legacy = '<span data-formula-next="true" data-fx-id="legacy" data-latex="x+1">Stale</span>';
+  const legacy = '<span ' + legacyFormulaAttribute + '="true" data-fx-id="legacy" data-latex="x+1">Stale</span>';
   const encoded = value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   await load(page, '<p><strong>Ordinary text</strong> ' + legacy + ' ' + ref('b') + '</p>'
     + block('x+y', 'b') + block(encoded, 'special') + block(String.raw`\notAFormulaXCommand{x}`, 'invalid'));
   await page.getByRole('button', { name: 'Save HTML' }).click();
   const output = await page.getByLabel('Document HTML').inputValue();
-  expect(output).not.toMatch(/<svg|contenteditable|data-formula-next|Stale|Imported label/u);
+  expect(output).not.toContain(legacyFormulaAttribute);
+  expect(output).not.toMatch(/<svg|contenteditable|Stale|Imported label/u);
   const context = await browser.newContext({ javaScriptEnabled: false });
   try {
     const rendered = await context.newPage();
@@ -215,4 +218,26 @@ test('T12-05 iframe viewport changes wrap, keeping identifier, label and bounds'
   const button = (await confirm.boundingBox())!;
   expect(toggle.x).toBeLessThan(button.x);
   expect(Math.abs(toggle.y + toggle.height / 2 - (button.y + button.height / 2))).toBeLessThan(5);
+});
+
+test('T13 keeps custom IDs and allowlisted metadata through save, paste and history', async ({ page }) => {
+  await page.goto('/?hostExtensions=1');
+  await expect.poll(() => page.evaluate(() => window.__fxTinyMceTestApi?.ready())).toBe(true);
+  await load(page, documentWithExtension);
+  const first = await page.evaluate(() => window.__fxTinyMceTestApi!.getData());
+  expectHostExtensionOutput(first);
+  await load(page, first);
+  expectHostExtensionOutput(await page.evaluate(() => window.__fxTinyMceTestApi!.getData()));
+
+  const get = () => page.evaluate(() => window.__fxTinyMceTestApi!.getData());
+  await load(page, '<p>Destination</p>');
+  await page.evaluate(() => window.__fxTinyMceTestApi!.editor()!.undoManager.reset());
+  await paste(page, first);
+  await expect.poll(get).toContain('data-fx-ext-chapter="appendix-v1"');
+  const pasted = await get();
+  expect(pasted).toMatch(/data-fx-id="demo-inline-[1-9][0-9]*"/u);
+  await history(page, 'Undo');
+  await expect.poll(get).not.toContain('data-fx-ext-chapter');
+  await history(page, 'Redo');
+  await expect.poll(get).toBe(pasted);
 });

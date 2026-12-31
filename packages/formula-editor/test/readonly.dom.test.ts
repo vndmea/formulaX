@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { createFormulaEditor } from '../src/browser';
 import { parseLatex } from '../src/kernel/latex/parse';
-import { renderFormula } from '../src/readonly';
-import type { RenderFormulaOptions, RenderFormulaResult } from '../src/readonly';
+import { render } from '../src/readonly';
+import type { RenderOptions, RenderResult } from '../src/readonly';
 import { createSvgView } from '../src/view/svg';
 
 function fixedMetrics() {
@@ -20,9 +20,9 @@ function stripNodeIds(html: string): string {
   return html.replace(/ data-fx-(?:node|row)-id="[^"]*"/g, '');
 }
 
-function mustSucceed(result: RenderFormulaResult): asserts result is { ok: true; element: SVGElement } {
+function mustSucceed(result: RenderResult): asserts result is { ok: true; element: SVGElement } {
   if (!result.ok) {
-    throw new Error('expected renderFormula to succeed, got diagnostics: ' + JSON.stringify(result.diagnostics));
+    throw new Error('expected render to succeed, got diagnostics: ' + JSON.stringify(result.diagnostics));
   }
 }
 
@@ -30,7 +30,7 @@ it('T7-A paints valid SVG geometry when an explicit align row gap exceeds the dr
   const gap = '1' + '0'.repeat(307) + 'em';
   const source = String.raw`\begin{align}a\\[${gap}]b\end{align}`;
   const metrics = fixedMetrics();
-  const result = renderFormula(source, { document, metrics, fontSize: 32 });
+  const result = render(source, { document, metrics, fontSize: 32 });
   mustSucceed(result);
   expect(result.element.outerHTML).not.toMatch(/NaN|Infinity/);
   const height = Number(result.element.getAttribute('height'));
@@ -64,7 +64,7 @@ it('EDITOR-006 AC01 renders box geometry identical to the editor view under fixe
     view.sync(parsed.doc, { rowId: parsed.doc.root.id, offset: 0 });
     const editorWrapper = (view.getElement().children[1] as SVGGElement).firstElementChild as SVGGElement;
 
-    const readonly = renderFormula(latex, { document, metrics });
+    const readonly = render(latex, { document, metrics });
     mustSucceed(readonly);
     const readonlyWrapper = readonly.element.firstElementChild as SVGGElement;
 
@@ -75,8 +75,8 @@ it('EDITOR-006 AC01 renders box geometry identical to the editor view under fixe
 
 it('EDITOR-006 AC01 readonly views are deterministic, feedback-free, coexistent and session-free', () => {
   const metrics = fixedMetrics();
-  const first = renderFormula('\\frac{a}{b}', { document, metrics });
-  const second = renderFormula('\\frac{a}{b}', { document, metrics });
+  const first = render('\\frac{a}{b}', { document, metrics });
+  const second = render('\\frac{a}{b}', { document, metrics });
   mustSucceed(first);
   mustSucceed(second);
   document.body.append(first.element, second.element);
@@ -89,7 +89,7 @@ it('EDITOR-006 AC01 readonly views are deterministic, feedback-free, coexistent 
   const html = stripNodeIds(first.element.outerHTML);
   first.element.remove();
   second.element.remove();
-  const third = renderFormula('\\frac{a}{b}', { document, metrics });
+  const third = render('\\frac{a}{b}', { document, metrics });
   mustSucceed(third);
   expect(stripNodeIds(third.element.outerHTML)).toBe(html);
   third.element.remove();
@@ -97,7 +97,7 @@ it('EDITOR-006 AC01 readonly views are deterministic, feedback-free, coexistent 
 
 it('EDITOR-006 AC01 renders required slots as inactive dashed placeholders', () => {
   const metrics = fixedMetrics();
-  const result = renderFormula('\\sqrt{}', { document, metrics });
+  const result = render('\\sqrt{}', { document, metrics });
   mustSucceed(result);
   document.body.appendChild(result.element);
   const placeholder = result.element.querySelector('[data-fx-box="placeholder"]');
@@ -111,8 +111,8 @@ it('EDITOR-006 AC01 renders required slots as inactive dashed placeholders', () 
 
 it('EDITOR-006 AC01 maxWidth wraps readonly output through the shared layout rules', () => {
   const metrics = fixedMetrics();
-  const plain = renderFormula('\\frac{a}{b}+\\sqrt{abc}', { document, metrics });
-  const narrow = renderFormula('\\frac{a}{b}+\\sqrt{abc}', { document, metrics, maxWidth: 40 });
+  const plain = render('\\frac{a}{b}+\\sqrt{abc}', { document, metrics });
+  const narrow = render('\\frac{a}{b}+\\sqrt{abc}', { document, metrics, maxWidth: 40 });
   mustSucceed(plain);
   mustSucceed(narrow);
   expect(narrow.element.getAttribute('width')).not.toBe(plain.element.getAttribute('width'));
@@ -127,7 +127,7 @@ it('EDITOR-006 AC01 full editor and readonly render identical boxes with injecte
   const latex = '\\frac{a}{b}+\\sqrt{x}';
   expect(editor.loadLatex(latex)).toMatchObject({ ok: true });
 
-  const readonly = renderFormula(latex, { document, metrics });
+  const readonly = render(latex, { document, metrics });
   mustSucceed(readonly);
 
   const editorSvg = host.querySelector('.formula-editor__svg') as SVGSVGElement;
@@ -156,7 +156,7 @@ it('createFormulaEditor rejects an invalid injected metrics object', () => {
 
 it('EDITOR-006 AC02 returns positioned diagnostics and produces no view', () => {
   const metrics = fixedMetrics();
-  const unclosed = renderFormula('\\frac{a}{b', { document, metrics });
+  const unclosed = render('\\frac{a}{b', { document, metrics });
   expect(unclosed.ok).toBe(false);
   if (!unclosed.ok) {
     expect(unclosed.diagnostics).toHaveLength(1);
@@ -165,13 +165,13 @@ it('EDITOR-006 AC02 returns positioned diagnostics and produces no view', () => 
   }
   // \varepsilon 与 \operatorname{foo} 已分别进入 S5-A/S5-B 覆盖，不再锚定
   // unsupported；改用表外需信任命令 \htmlClass（覆盖路线登记为需信任，不在批次内）。
-  const unknown = renderFormula('\\htmlClass{a}{b}', { document, metrics });
+  const unknown = render('\\htmlClass{a}{b}', { document, metrics });
   expect(unknown.ok).toBe(false);
   if (!unknown.ok) {
     expect(unknown.diagnostics[0].type).toBe('unsupported-command');
     expect(unknown.diagnostics[0].position).toBe(0);
   }
-  const invalid = renderFormula('a@b', { document, metrics });
+  const invalid = render('a@b', { document, metrics });
   expect(invalid.ok).toBe(false);
   if (!invalid.ok) {
     expect(invalid.diagnostics[0].type).toBe('invalid-character');
@@ -180,10 +180,10 @@ it('EDITOR-006 AC02 returns positioned diagnostics and produces no view', () => 
   expect(document.body.querySelector('svg')).toBeNull();
 });
 
-it('renderFormula validates its inputs', () => {
+it('render validates its inputs', () => {
   const metrics = fixedMetrics();
-  expect(() => renderFormula(42 as unknown as string, { document, metrics })).toThrow(TypeError);
-  expect(() => renderFormula('a', undefined as unknown as RenderFormulaOptions)).toThrow(TypeError);
-  expect(() => renderFormula('a', { document, metrics: {} as never })).toThrow(TypeError);
-  expect(() => renderFormula('a', { document: {} as unknown as Document, metrics })).toThrow(TypeError);
+  expect(() => render(42 as unknown as string, { document, metrics })).toThrow(TypeError);
+  expect(() => render('a', undefined as unknown as RenderOptions)).toThrow(TypeError);
+  expect(() => render('a', { document, metrics: {} as never })).toThrow(TypeError);
+  expect(() => render('a', { document: {} as unknown as Document, metrics })).toThrow(TypeError);
 });

@@ -8,7 +8,7 @@ import ts from 'typescript';
 const directory = fileURLToPath(new URL('../packages/formula-editor', import.meta.url));
 const { exports } = JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8'));
 const coordinatorFile = /(?:^|\/)src\/numbering\/(?:coordinator|refs|index)\.ts$/u;
-const coordinatorApi = /\b(?:createNumberingCoordinator|mountFormulaRef|scanAndBindRefs)\b/u;
+const coordinatorApi = /\b(?:createNumberingCoordinator|mountRef|scanAndBindRefs)\b/u;
 
 function verifyGraph(file, format, seen = new Set()) {
   if (seen.has(file)) return;
@@ -58,7 +58,7 @@ const errors = ts.getPreEmitDiagnostics(program).map((error) => ts.flattenDiagno
 assert.deepEqual(errors, [], 'Numbering core declarations must compile without DOM types.');
 for (const file of [bound.types, bound.cts]) {
   const declaration = readFileSync(path.join(directory, file), 'utf8');
-  for (const name of ['createNumberingCoordinator', 'mountFormulaRef', 'scanAndBindRefs']) {
+  for (const name of ['createNumberingCoordinator', 'mountRef', 'scanAndBindRefs']) {
     assert.ok(declaration.includes(name), file + ' missing ' + name);
   }
 }
@@ -72,6 +72,6 @@ for (const core of [await import(pathToFileURL(path.join(directory, pure.esm))),
   assert.equal(number.entries[0].primary.text, '(3)');
 }
 for (const dom of [await import(pathToFileURL(path.join(directory, bound.esm))), require(path.join(directory, bound.cjs))]) {
-  for (const name of ['createNumberingCoordinator', 'mountFormulaRef', 'scanAndBindRefs']) assert.equal(typeof dom[name], 'function');
+  for (const name of ['createNumberingCoordinator', 'mountRef', 'scanAndBindRefs']) assert.equal(typeof dom[name], 'function');
 }
 console.log('Numbering ESM and CJS exports, strict DOM-free declarations, and headless computation all passed.');

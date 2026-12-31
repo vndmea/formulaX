@@ -9,16 +9,17 @@ import {
   DEFAULT_MODEL_NAME,
   FormulaX,
 } from '@formulaxjs/ckeditor5';
-import type { FormulaXCKEditor5Options } from '@formulaxjs/ckeditor5';
+import type { CKEditorOptions } from '@formulaxjs/ckeditor5';
 import { createBrowserMetrics } from '@formulaxjs/formula-editor/browser';
 import type { BrowserFontOptions } from '@formulaxjs/formula-editor/browser';
-import { mountReadonlyFormula } from '@formulaxjs/formula-editor/readonly';
+import { mountReadonly } from '@formulaxjs/formula-editor/readonly';
 import { createFontPack, createKaTeXFontPack } from '@formulaxjs/formula-fonts';
 import { createFontLoader } from '@formulaxjs/formula-fonts/browser';
 import { bindDemoFonts } from '../../demo-fonts/settings';
 import { customManifest } from '../../demo-fonts/custom-manifest';
 import { createApiPresetStorage, createLocalStorageUsageStorage } from '@formulaxjs/formula-editor/toolbar';
 import { createDemoPresetApi } from '../../demo-presets/storage';
+import { demoHostExtensions } from '../../demo-extensions/options';
 import './style.css';
 
 /**
@@ -169,7 +170,7 @@ const tracked: Record<FieldId, TrackedEditor | null> = { a: null, b: null };
 let readonlyRenderCount = 0;
 let readonlyState: ReadonlyState | null = null;
 let readonlyMetrics: ReturnType<typeof createBrowserMetrics> | undefined;
-type ReadonlyMount = Extract<ReturnType<typeof mountReadonlyFormula>, { ok: true }>;
+type ReadonlyMount = Extract<ReturnType<typeof mountReadonly>, { ok: true }>;
 const readonlyMounts = new Map<HTMLElement, ReadonlyMount>();
 
 function clearReadonlySpot(spot: HTMLElement): void {
@@ -231,7 +232,7 @@ function renderReadonlySpot(spot: HTMLElement, latex: string): 'valid' | 'invali
     }
     clearReadonlySpot(spot);
   } else {
-    const result = mountReadonlyFormula(latex, {
+    const result = mountReadonly(latex, {
       container: spot,
       font: getFont(),
       metrics: readonlyMetrics,
@@ -283,6 +284,7 @@ async function createFieldEditor(container: HTMLElement, field: FieldId): Promis
     plugins: [Essentials, Paragraph, Bold, FormulaX],
     toolbar: [DEFAULT_BUTTON_NAME, DEFAULT_REFERENCE_BUTTON_NAME],
     formulaX: {
+      ...demoHostExtensions(),
       numbering: { leader: 'dots' },
       editor: {
         font: getFont(),
@@ -295,7 +297,7 @@ async function createFieldEditor(container: HTMLElement, field: FieldId): Promis
         },
       },
     },
-  } satisfies EditorConfig & { formulaX: FormulaXCKEditor5Options };
+  } satisfies EditorConfig & { formulaX: CKEditorOptions };
   const editor = await ClassicEditor.create(container, config);
   const like = editor as unknown as DemoEditorLike;
   const plugin = editor.plugins.get(FormulaX);

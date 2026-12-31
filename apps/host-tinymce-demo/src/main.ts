@@ -1,11 +1,12 @@
 /// <reference types="vite/client" />
 import type { Editor, RawEditorOptions, TinyMCE } from 'tinymce';
-import { registerFormulaXTinyMCE, type FormulaHostOptions } from '@formulaxjs/tinymce';
+import { registerFormulaXTinyMCE, type HostOptions } from '@formulaxjs/tinymce';
 import { createKaTeXFontPack } from '@formulaxjs/formula-fonts';
 import { createFontLoader } from '@formulaxjs/formula-fonts/browser';
 import {
-  encodeFormulaHtml, encodeFormulaReferenceHtml,
+  encodeHtml, encodeRefHtml,
 } from '@formulaxjs/formula-editor/host';
+import { demoHostExtensions } from '../../demo-extensions/options';
 import './style.css';
 
 interface DemoTestApi {
@@ -41,7 +42,7 @@ function localEngine(): Promise<TinyMCE> {
   });
 }
 
-function html(encoded: ReturnType<typeof encodeFormulaHtml>): HTMLElement {
+function html(encoded: ReturnType<typeof encodeHtml>): HTMLElement {
   const element = document.createElement(encoded.tag);
   for (const [name, value] of Object.entries(encoded.attributes)) element.setAttribute(name, value);
   element.textContent = encoded.text;
@@ -53,16 +54,16 @@ function starterContent(classic: boolean): string {
   const narrative = document.createElement('p');
   const id = classic ? 'long-example' : 'inline-example';
   narrative.append(classic ? 'A long expression can reflow while its reference ' : 'This editor has its own numbering. See ');
-  narrative.append(html(encodeFormulaReferenceHtml(id, '[formula 3]')));
+  narrative.append(html(encodeRefHtml(id, '[formula 3]')));
   narrative.append(classic ? ' keeps the same number.' : '.');
   content.append(narrative);
-  content.append(html(encodeFormulaHtml({
+  content.append(html(encodeHtml({
     id,
     display: 'block',
     latex: classic ? 'S = x_1 + x_2 + x_3 + x_4 + x_5 + x_6 + x_7 + x_8 + x_9 + x_{10} + x_{11} + x_{12}' : 'a^2+b^2=c^2',
   })));
   const note = document.createElement('p');
-  note.append('An inline example: ', html(encodeFormulaHtml({ display: 'inline', latex: 'x^2+y^2' })), '.');
+  note.append('An inline example: ', html(encodeHtml({ display: 'inline', latex: 'x^2+y^2' })), '.');
   content.append(note);
   return content.innerHTML;
 }
@@ -72,6 +73,7 @@ async function init(): Promise<void> {
   const pack = createKaTeXFontPack({ resolveUrl: (name) => new URL(name, base).href });
   const font = { provider: pack.provider, loader: createFontLoader(pack.faces), display: 'reserve' as const };
   registerFormulaXTinyMCE(tinymce, {
+    ...demoHostExtensions(),
     editor: { font }, modal: { locale: 'en' }, widgetFontSize: 21,
     numbering: { startNumber: 3, leader: 'dots', formatNumber: '({n})', formatRef: '[formula {n}]' },
   });
@@ -92,7 +94,7 @@ async function init(): Promise<void> {
   classicHost.value = starterContent(true);
   inlineHost.innerHTML = starterContent(false);
 
-  const inlineOptions = { numbering: { startNumber: 10, formatRef: '[inline {n}]' } } satisfies FormulaHostOptions;
+  const inlineOptions = { numbering: { startNumber: 10, formatRef: '[inline {n}]' } } satisfies HostOptions;
   const [classicEditor] = await tinymce.init({ ...shared, target: classicHost, height: 300, resize: false });
   const [inlineEditor] = await tinymce.init({
     ...shared, target: inlineHost, inline: true, formulax_options: inlineOptions,

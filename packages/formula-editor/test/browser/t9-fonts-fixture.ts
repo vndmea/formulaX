@@ -1,5 +1,5 @@
 import { createFormulaEditor } from '../../src/browser';
-import { mountReadonlyFormula } from '../../src/readonly';
+import { mountReadonly } from '../../src/readonly';
 import { createKaTeXFontPack } from '../../../formula-fonts/src/index';
 import { createFontLoader } from '../../../formula-fonts/src/browser';
 
@@ -15,7 +15,7 @@ const font = { provider: pack.provider, loader };
 function showReadonly(latex: string, fontSize: number, display: 'reserve' | 'swap' = 'reserve', timeoutMs = 4000) {
   const container = document.body.appendChild(document.createElement('section'));
   container.style.margin = '26px';
-  const mounted = mountReadonlyFormula(latex, { container, fontSize, font: { ...font, display, timeoutMs } });
+  const mounted = mountReadonly(latex, { container, fontSize, font: { ...font, display, timeoutMs } });
   if (!mounted.ok) throw new Error(JSON.stringify(mounted.diagnostics));
   return mounted;
 }

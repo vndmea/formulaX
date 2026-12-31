@@ -1,11 +1,11 @@
 
 import { createBrowserMetrics } from '@formulaxjs/formula-editor/browser';
-import { mountReadonlyFormula, renderFormula, type ReadonlyUpdateOptions } from '@formulaxjs/formula-editor/readonly';
+import { mountReadonly, render, type ReadonlyUpdateOptions } from '@formulaxjs/formula-editor/readonly';
 import type { FormulaDisplay } from '@formulaxjs/formula-editor/numbering/core';
 import type { FormulaMetrics } from '@formulaxjs/formula-editor/layout';
 import type { ModelElement } from 'ckeditor5';
 import type { DocumentNumbering } from './numbering';
-import type { ResolvedFormulaXCKEditor5Options } from './types';
+import type { ResolvedCKEditorOptions } from './types';
 
 interface FormulaWidgetRender {
   repaint: () => void;
@@ -21,14 +21,14 @@ export class FormulaWidgetRenders {
   private measurement?: { host: HTMLElement; metrics: ReturnType<typeof createBrowserMetrics> };
 
   mount(
-    host: HTMLElement, latex: string, options: ResolvedFormulaXCKEditor5Options, edit: () => void, display: FormulaDisplay,
+    host: HTMLElement, latex: string, options: ResolvedCKEditorOptions, edit: () => void, display: FormulaDisplay,
     numbering: DocumentNumbering, node: ModelElement,
   ): void {
     this.active.get(host)?.dispose();
     const document = host.ownerDocument;
     const fontSize = options.widgetFontSize;
     const trimmed = latex.trim();
-    let mounted: Extract<ReturnType<typeof mountReadonlyFormula>, { ok: true }> | undefined;
+    let mounted: Extract<ReturnType<typeof mountReadonly>, { ok: true }> | undefined;
 
     function view(): ReadonlyUpdateOptions {
       const leader = options.numbering ? options.numbering.leader : undefined;
@@ -52,7 +52,7 @@ export class FormulaWidgetRenders {
       if (options.editor.font || display === 'block' || typeof options.wrap.inline === 'object'
         || settings.numberingLabels?.length) {
         const metrics = options.editor.metrics ?? (options.editor.font ? this.acquireMeasurement(document) : undefined);
-        const result = mountReadonlyFormula(trimmed, {
+        const result = mountReadonly(trimmed, {
           ...settings, container: host, metrics, fontSize, displayMode: display === 'block', font: options.editor.font,
         });
         if (result.ok) {
@@ -63,7 +63,7 @@ export class FormulaWidgetRenders {
         const probe = !options.editor.metrics && document.body ? createBrowserMetrics(document.body) : undefined;
         try {
           const metrics = options.editor.metrics ?? probe ?? fallbackMetrics;
-          const result = renderFormula(trimmed, { document, fontSize, metrics, numbered: false });
+          const result = render(trimmed, { document, fontSize, metrics, numbered: false });
           if (result.ok) {
             host.append(result.element);
             return;

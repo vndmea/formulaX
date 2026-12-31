@@ -1,42 +1,42 @@
 import type { Editor } from 'tinymce';
 import {
-  computeFormulaNumbering, createNumberingCoordinator, formatFormulaRef, mountFormulaRef,
-  type FormulaDisplay, type FormulaNumberingLabel, type FormulaRefBinding,
+  computeFormulaNumbering, createNumberingCoordinator, formatRef, mountRef,
+  type FormulaDisplay, type FormulaNumberingLabel, type RefBinding,
 } from '@formulaxjs/formula-editor/numbering';
-import { mountReadonlyFormula, type ReadonlyUpdateOptions } from '@formulaxjs/formula-editor/readonly';
+import { mountReadonly, type ReadonlyUpdateOptions } from '@formulaxjs/formula-editor/readonly';
 import {
-  encodeFormulaHtml, planFormulaPaste, validFormulaId,
-  type FormulaHostNumberingOptions, type FormulaHostOptions, type FormulaHostRecord,
+  createId, encodeHtml, isValidId,
+  type HostNumberingOptions, type HostOptions, type HostRecord,
 } from '@formulaxjs/formula-editor/host';
 import {
-  createView, findFormulas, findReferences, normalizeIds, preparePaste, readFallback, reservedIds,
+  createView, findFormulas, findReferences, normalizeDocumentIds, preparePaste, readFallback, reservedIds,
 } from './markup';
 
 interface FormulaView {
-  source: FormulaHostRecord;
+  source: HostRecord;
   labels: readonly FormulaNumberingLabel[];
   element: HTMLElement;
-  mounted?: Extract<ReturnType<typeof mountReadonlyFormula>, { ok: true }>;
+  mounted?: Extract<ReturnType<typeof mountReadonly>, { ok: true }>;
 }
 
 interface ReferenceView {
   view: HTMLSpanElement;
-  binding?: FormulaRefBinding;
+  binding?: RefBinding;
 }
 
 const noLabels: readonly FormulaNumberingLabel[] = [];
 
-export class FormulaDocument {
+export class HostDocument {
   readonly coordinator;
   private readonly formulas = new Map<HTMLElement, FormulaView>();
   private readonly references = new Map<HTMLSpanElement, ReferenceView>();
   private readonly issued = new Set<string>();
-  private readonly numbering: false | FormulaHostNumberingOptions;
+  private readonly numbering: false | HostNumberingOptions;
   private observer?: MutationObserver;
   private observerScheduled = false;
   private active = true;
 
-  constructor(private readonly editor: Editor, private readonly options: FormulaHostOptions) {
+  constructor(private readonly editor: Editor, private readonly options: HostOptions) {
     this.numbering = options.numbering ?? {};
     this.coordinator = createNumberingCoordinator(this.numbering || {});
   }
@@ -66,15 +66,19 @@ export class FormulaDocument {
     });
   }
 
-  allocateId(): string {
-    const reserved = reservedIds(this.editor.getBody()).concat(Array.from(this.issued));
-    const id = planFormulaPaste([undefined], [], reserved).formulaIds[0];
-    this.issued.add(id);
-    return id;
+  allocateId(display: FormulaDisplay): string {
+    const existingIds = new Set([...reservedIds(this.editor.getBody()), ...this.issued]);
+    const id = createId({ display, existingIds }, this.options.generateId);
+    const current = new Set([...reservedIds(this.editor.getBody()), ...this.issued]);
+    return current.has(id) ? createId({ display, existingIds: current }) : id;
+  }
+
+  rememberId(id: string): void {
+    if (reservedIds(this.editor.getBody()).includes(id)) this.issued.add(id);
   }
 
   paste(fragment: ParentNode): void {
-    const allocated = preparePaste(fragment, this.editor.getBody(), this.issued);
+    const allocated = preparePaste(fragment, this.editor.getBody(), this.issued, this.options.generateId);
     for (const id of allocated) this.issued.add(id);
   }
 
@@ -89,7 +93,7 @@ export class FormulaDocument {
   }
 
   formatReference(target: string, fallback: string): string {
-    return this.numbering === false ? fallback : formatFormulaRef(this.coordinator.getEntry(target), this.numbering);
+    return this.numbering === false ? fallback : formatRef(this.coordinator.getEntry(target), this.numbering);
   }
 
   private render(view: FormulaView): void {
@@ -113,7 +117,7 @@ export class FormulaDocument {
     }
     element.replaceChildren();
     if (source.latex.trim()) {
-      const mounted = mountReadonlyFormula(source.latex, {
+      const mounted = mountReadonly(source.latex, {
         ...settings,
         container: element,
         displayMode: block,
@@ -126,7 +130,7 @@ export class FormulaDocument {
         return;
       }
     }
-    element.textContent = encodeFormulaHtml(source).text;
+    element.textContent = encodeHtml(source).text;
   }
 
   refresh(): void {
@@ -136,7 +140,7 @@ export class FormulaDocument {
     this.editor.undoManager.ignore(() => {
       const formulas = findFormulas(body);
       const refs = findReferences(body);
-      normalizeIds(formulas, refs);
+      normalizeDocumentIds(formulas, refs, this.issued, this.options.generateId);
       const formulaElements = new Set(formulas.map(({ element }) => element));
       const refElements = new Set(refs);
       for (const [element, view] of this.formulas) {
@@ -168,7 +172,7 @@ export class FormulaDocument {
           view.labels = labels;
         } else {
           view?.mounted?.destroy();
-          view = { source: record, labels, element: createView(element, encodeFormulaHtml(record).text, record.display === 'block') };
+          view = { source: record, labels, element: createView(element, encodeHtml(record).text, record.display === 'block') };
           this.formulas.set(element, view);
         }
         this.render(view);
@@ -176,7 +180,7 @@ export class FormulaDocument {
 
       for (const element of refs) {
         const target = element.getAttribute('data-fx-target');
-        if (!validFormulaId(target)) continue;
+        if (!isValidId(target)) continue;
         const previous = this.references.get(element);
         if (previous && element.contains(previous.view)) {
           previous.binding?.setTarget(target);
@@ -186,7 +190,7 @@ export class FormulaDocument {
         const fallback = readFallback(element);
         const view = createView(element, fallback) as HTMLSpanElement;
         const binding = this.numbering === false ? undefined
-          : mountFormulaRef(view, target, this.coordinator, this.numbering);
+          : mountRef(view, target, this.coordinator, this.numbering);
         if (!binding) view.textContent = fallback;
         this.references.set(element, { view, binding });
       }
@@ -222,7 +226,10 @@ export class FormulaDocument {
   }
 
   private allocatePreviewId(): string {
-    return planFormulaPaste([undefined], [], reservedIds(this.editor.getBody())).formulaIds[0];
+    const used = new Set(reservedIds(this.editor.getBody()));
+    let suffix = 0;
+    while (used.has('fx-preview-' + suffix)) suffix += 1;
+    return 'fx-preview-' + suffix;
   }
 
 

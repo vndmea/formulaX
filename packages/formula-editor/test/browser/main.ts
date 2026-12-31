@@ -2,7 +2,7 @@ import { createFormulaEditor } from '../../src/browser';
 import type { FormulaEditorHandle, FormulaEditorOptions } from '../../src/browser';
 import type { FormulaStructure } from '../../src/index';
 import { createBrowserMetrics } from '../../src/metrics/browser';
-import { renderFormula } from '../../src/readonly';
+import { render } from '../../src/readonly';
 
 const container = document.querySelector<HTMLElement>('#formula')!;
 const result = document.querySelector<HTMLOutputElement>('#result')!;
@@ -33,7 +33,7 @@ window.formulaDemo = {
       }),
     };
     try {
-      const rendered = renderFormula(latex, { document, metrics, fontSize, displayMode });
+      const rendered = render(latex, { document, metrics, fontSize, displayMode });
       if (!rendered.ok) throw new Error(JSON.stringify(rendered.diagnostics));
       target.appendChild(rendered.element);
     } finally {

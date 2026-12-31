@@ -1,8 +1,9 @@
-export { openFormulaHostModal, openFormulaHostNumberedModal } from '@formulaxjs/formula-editor/host';
+export { createHostCodec, openHostModal, openHostNumberedModal } from '@formulaxjs/formula-editor/host';
 export type {
-  FormulaHostModalChromeOptions, FormulaHostModalEditorOptions, FormulaHostModalInput,
-  FormulaHostNumberedModalInput, FormulaHostNumberedModalResult, FormulaHostNumberingOptions,
-  FormulaHostWrapOptions, FormulaXExecuteOptions, FormulaXPayload, FormulaXReferenceExecuteOptions,
+  HostModalChromeOptions, HostModalEditorOptions, HostModalInput,
+  HostNumberedModalInput, HostNumberedModalResult, HostNumberingOptions,
+  HostWrapOptions, EditCommandOptions, LatexPayload, RefCommandOptions,
+  HostRecord, HostCodec, HostCodecOptions, HostEnvelope,
 } from '@formulaxjs/formula-editor/host';
 export {
   DEFAULT_BLOCK_MODEL_NAME, DEFAULT_BUTTON_NAME, DEFAULT_MODEL_NAME,
@@ -10,4 +11,4 @@ export {
 } from './names';
 export { FormulaX, FormulaXCommand, resolveOptions } from './plugin';
 export { FormulaX as default } from './plugin';
-export type { FormulaXCKEditor5Options, ResolvedFormulaXCKEditor5Options } from './types';
+export type { CKEditorOptions, ResolvedCKEditorOptions } from './types';

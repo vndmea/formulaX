@@ -1,7 +1,7 @@
 import type { FormulaEditorPluginReadContext } from '../browser';
-import { mountReadonlyFormula } from '../readonly';
+import { mountReadonly } from '../readonly';
 import type {
-  ToolbarFormulaPreset, ToolbarLocale, ToolbarPresetController, ToolbarPresetMutation, ToolbarPresetMutationResult,
+  ToolbarPresetEntry, ToolbarLocale, ToolbarPresetController, ToolbarPresetMutation, ToolbarPresetMutationResult,
   ToolbarPresetViewSnapshot,
 } from './types';
 
@@ -111,7 +111,7 @@ export function createPresetPanel(
     if (submitted !== activity) return;
     if (result.status === 'saved') {
       const saved = controller.getSnapshot().entries;
-      let target: ToolbarFormulaPreset | undefined;
+      let target: ToolbarPresetEntry | undefined;
       if (submitted.type === 'add') target = saved.at(-1);
       else if (submitted.type === 'edit') target = saved.find(({ id }) => id === submitted.id);
       else if (submitted.type === 'delete') {
@@ -250,7 +250,7 @@ export function createPresetPanel(
         preview.setAttribute('aria-hidden', 'true');
         card.append(preview);
         try {
-          const handle = mountReadonlyFormula(preset.latex, {
+          const handle = mountReadonly(preset.latex, {
             container: preview, font: read?.font, metrics: read?.metrics, fontSize: 20,
           });
           if (handle.ok) previews.push(handle.destroy);

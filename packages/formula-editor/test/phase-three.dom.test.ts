@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createFormulaEditor } from '../src/browser';
 import type { FormulaEditorHandle, FormulaEditorOptions } from '../src/browser';
 import type { FormulaStructure } from '../src/kernel/types';
-import { renderFormula } from '../src/readonly';
-import type { RenderFormulaResult } from '../src/readonly';
+import { render } from '../src/readonly';
+import type { RenderResult } from '../src/readonly';
 
 // Phase-three DOM acceptance (EDITOR-005 structures + EDITOR-006 shared layout).
 // Conventions and helpers follow readonly.dom.test.ts / editor.dom.test.ts.
@@ -21,9 +21,9 @@ function stripNodeIds(html: string): string {
   return html.replace(/ data-fx-(?:node|row)-id="[^"]*"/g, '');
 }
 
-function mustSucceed(result: RenderFormulaResult): asserts result is { ok: true; element: SVGElement } {
+function mustSucceed(result: RenderResult): asserts result is { ok: true; element: SVGElement } {
   if (!result.ok) {
-    throw new Error('expected renderFormula to succeed, got diagnostics: ' + JSON.stringify(result.diagnostics));
+    throw new Error('expected render to succeed, got diagnostics: ' + JSON.stringify(result.diagnostics));
   }
 }
 
@@ -65,7 +65,7 @@ function pressKey(
 
 function renderStyles(latex: string): Array<{ text: string; fontStyle: string | null }> {
   const metrics = fixedMetrics();
-  const result = renderFormula(latex, { document, metrics });
+  const result = render(latex, { document, metrics });
   mustSucceed(result);
   document.body.appendChild(result.element);
   return Array.from(result.element.querySelectorAll('text')).map((node) => ({
@@ -96,7 +96,7 @@ describe('phase-three DOM acceptance', () => {
     for (const latex of samples) {
       expect(editor.loadLatex(latex)).toMatchObject({ ok: true });
 
-      const readonly = renderFormula(latex, { document, metrics });
+      const readonly = render(latex, { document, metrics });
       mustSucceed(readonly);
 
       const editorSvg = host.querySelector('.formula-editor__svg') as SVGSVGElement;
@@ -130,7 +130,7 @@ describe('phase-three DOM acceptance', () => {
   it('EDITOR-005 AC06 renders empty matrix cells as dashed placeholders carrying the cell row id', () => {
     const metrics = fixedMetrics();
 
-    const partial = renderFormula('\\begin{matrix}a&\\end{matrix}', { document, metrics });
+    const partial = render('\\begin{matrix}a&\\end{matrix}', { document, metrics });
     mustSucceed(partial);
     document.body.appendChild(partial.element);
 
@@ -157,7 +157,7 @@ describe('phase-three DOM acceptance', () => {
     expect(placeholder!.getAttribute('data-fx-row-id')).not.toBe(cells[0].getAttribute('data-fx-row-id'));
     partial.element.remove();
 
-    const empty = renderFormula('\\begin{matrix}\\end{matrix}', { document, metrics });
+    const empty = render('\\begin{matrix}\\end{matrix}', { document, metrics });
     mustSucceed(empty);
     document.body.appendChild(empty.element);
     // An empty environment degrades to a single 1x1 empty cell.
@@ -268,7 +268,7 @@ describe('phase-three DOM acceptance', () => {
 
   it('EDITOR-005 AC09/EDITOR-006 AC02 readonly rendering reports environment diagnostics and produces no view', () => {
     const metrics = fixedMetrics();
-    const unclosed = renderFormula('\\begin{matrix}a', { document, metrics });
+    const unclosed = render('\\begin{matrix}a', { document, metrics });
     expect(unclosed.ok).toBe(false);
     if (!unclosed.ok) {
       expect(unclosed.diagnostics).toHaveLength(1);
@@ -276,13 +276,13 @@ describe('phase-three DOM acceptance', () => {
       expect(unclosed.diagnostics[0].message).toContain('matrix');
     }
 
-    const mismatched = renderFormula('\\begin{matrix}a\\end{pmatrix}', { document, metrics });
+    const mismatched = render('\\begin{matrix}a\\end{pmatrix}', { document, metrics });
     expect(mismatched.ok).toBe(false);
     if (!mismatched.ok) {
       expect(mismatched.diagnostics[0]).toMatchObject({ type: 'mismatched-environment', position: 15 });
     }
 
-    const unknown = renderFormula('\\begin{unsupported}x\\end{unsupported}', { document, metrics });
+    const unknown = render('\\begin{unsupported}x\\end{unsupported}', { document, metrics });
     expect(unknown.ok).toBe(false);
     if (!unknown.ok) {
       expect(unknown.diagnostics[0]).toMatchObject({ type: 'unsupported-command', position: 0 });

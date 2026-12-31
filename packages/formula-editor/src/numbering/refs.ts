@@ -1,40 +1,40 @@
 
-import type { FormulaNumberingEntry, FormulaNumberingError, FormulaNumberingLabel } from './core';
-import type { FormulaNumberingCoordinator } from './coordinator';
+import type { FormulaNumberingEntry, FormulaNumberingError, FormulaNumberingLabel } from './types';
+import type { NumberingCoordinator } from './coordinator';
 import { onCoordinatorDestroy } from './coordinator';
 import { reportNumberingError } from './calculate';
 
-export interface FormulaRefContext {
+export interface RefContext {
   readonly id: string;
   readonly entry: FormulaNumberingEntry;
   readonly label: FormulaNumberingLabel;
 }
 
-export type FormulaRefFormatter = string | ((ctx: FormulaRefContext) => string);
+export type RefFormatter = string | ((ctx: RefContext) => string);
 
-export interface FormulaRefOptions {
-  readonly formatRef?: FormulaRefFormatter;
+export interface RefOptions {
+  readonly formatRef?: RefFormatter;
   readonly onError?: (issue: FormulaNumberingError) => void;
 }
 
-export interface FormulaRefScanOptions extends FormulaRefOptions {
+export interface RefScanOptions extends RefOptions {
   readonly legacyType?: false | string;
 }
 
-export interface FormulaRefBinding {
+export interface RefBinding {
   setTarget(id: string): void;
   destroy(): void;
 }
 
-export interface FormulaRefScanBinding {
+export interface RefScanBinding {
   refresh(): void;
   destroy(): void;
 }
 
-const bindings = new WeakMap<HTMLSpanElement, FormulaRefBinding>();
+const bindings = new WeakMap<HTMLSpanElement, RefBinding>();
 const highlights = new WeakMap<HTMLElement, () => void>();
 
-export function formatFormulaRef(entry: FormulaNumberingEntry | undefined, options: FormulaRefOptions = {}): string {
+export function formatRef(entry: FormulaNumberingEntry | undefined, options: RefOptions = {}): string {
   const label = entry?.primary;
   if (!entry || !label) return '[??]';
   const value = label.kind === 'auto' ? String(label.number) : label.tagText;
@@ -53,9 +53,9 @@ export function formatFormulaRef(entry: FormulaNumberingEntry | undefined, optio
   return fallback;
 }
 
-export function mountFormulaRef(
-  element: HTMLSpanElement, targetId: string, coordinator: FormulaNumberingCoordinator, options: FormulaRefOptions = {},
-): FormulaRefBinding {
+export function mountRef(
+  element: HTMLSpanElement, targetId: string, coordinator: NumberingCoordinator, options: RefOptions = {},
+): RefBinding {
   bindings.get(element)?.destroy();
   const ownedAttributes = ['role', 'tabindex', 'aria-label'] as const;
   const previous = new Map(ownedAttributes.map((attribute) => [attribute, element.getAttribute(attribute)]));
@@ -74,7 +74,7 @@ export function mountFormulaRef(
   function refresh(): void {
     const entry = coordinator.getEntry(currentId);
     const resolved = Boolean(entry?.primary);
-    const text = formatFormulaRef(entry, options);
+    const text = formatRef(entry, options);
     if (element.textContent !== text) element.textContent = text;
     element.classList.toggle('fx-ref--broken', !resolved);
     if (!resolved) element.setAttribute('aria-label', 'Unresolved formula reference');
@@ -119,7 +119,7 @@ export function mountFormulaRef(
     if (change.changedIds.includes(currentId)) refresh();
   });
   const stopDisposal = onCoordinatorDestroy(coordinator, () => binding.destroy());
-  const binding: FormulaRefBinding = {
+  const binding: RefBinding = {
     setTarget(id) {
       if (!active || id === currentId) return;
       currentId = id;
@@ -149,9 +149,9 @@ export function mountFormulaRef(
 }
 
 export function scanAndBindRefs(
-  root: ParentNode, coordinator: FormulaNumberingCoordinator, options: FormulaRefScanOptions = {},
-): FormulaRefScanBinding {
-  const owned = new Map<HTMLSpanElement, FormulaRefBinding>();
+  root: ParentNode, coordinator: NumberingCoordinator, options: RefScanOptions = {},
+): RefScanBinding {
+  const owned = new Map<HTMLSpanElement, RefBinding>();
   const document = root.nodeType === 9 ? root as Document : (root as Node).ownerDocument;
   const Observer = document?.defaultView?.MutationObserver;
   const selector = 'span[data-fx-target]';
@@ -177,7 +177,7 @@ export function scanAndBindRefs(
       const target = element.getAttribute('data-fx-target') ?? '';
       const binding = owned.get(element);
       if (binding) binding.setTarget(target);
-      else if (!bindings.has(element)) owned.set(element, mountFormulaRef(element, target, coordinator, options));
+      else if (!bindings.has(element)) owned.set(element, mountRef(element, target, coordinator, options));
     }
   }
 

@@ -2,7 +2,7 @@
 export * from './core';
 export { createNumberingCoordinator } from './coordinator';
 export type {
-  FormulaNumberingChange, FormulaNumberingCoordinator, FormulaNumberingCoordinatorOptions, FormulaNumberingItem,
+  NumberingChange, NumberingCoordinator, NumberingCoordinatorOptions, NumberingItem,
 } from './coordinator';
-export { formatFormulaRef, mountFormulaRef, scanAndBindRefs } from './refs';
-export type { FormulaRefBinding, FormulaRefContext, FormulaRefFormatter, FormulaRefOptions, FormulaRefScanBinding, FormulaRefScanOptions } from './refs';
+export { formatRef, mountRef, scanAndBindRefs } from './refs';
+export type { RefBinding, RefContext, RefFormatter, RefOptions, RefScanBinding, RefScanOptions } from './refs';

@@ -1,45 +1,45 @@
 
 import type {
   FormulaNumberContext, FormulaNumberingEntry, FormulaNumberingInput, FormulaNumberingOptions, FormulaNumberingSnapshot,
-} from './core';
+} from './types';
 import { computeWithNumberingSources, formatNumber, reportNumberingError } from './calculate';
 import { readNumberingSource, type NumberingSourceResult } from './parse-source';
 
-export interface FormulaNumberingItem extends FormulaNumberingInput {
+export interface NumberingItem extends FormulaNumberingInput {
   readonly element?: HTMLElement;
 }
 
-export interface FormulaNumberingChange {
+export interface NumberingChange {
   readonly previous: FormulaNumberingSnapshot;
   readonly current: FormulaNumberingSnapshot;
   readonly changedIds: readonly string[];
 }
 
-export interface FormulaNumberingCoordinatorOptions extends FormulaNumberingOptions {
-  readonly onMount?: (item: Readonly<FormulaNumberingItem>) => void;
-  readonly onUnmount?: (item: Readonly<FormulaNumberingItem>) => void;
-  readonly onNumberingChange?: (change: FormulaNumberingChange) => void;
+export interface NumberingCoordinatorOptions extends FormulaNumberingOptions {
+  readonly onMount?: (item: Readonly<NumberingItem>) => void;
+  readonly onUnmount?: (item: Readonly<NumberingItem>) => void;
+  readonly onNumberingChange?: (change: NumberingChange) => void;
 }
 
-export interface FormulaNumberingCoordinator {
+export interface NumberingCoordinator {
   setOptions(options: FormulaNumberingOptions): void;
-  setFormulas(items: readonly FormulaNumberingItem[]): void;
+  setFormulas(items: readonly NumberingItem[]): void;
   getSnapshot(): FormulaNumberingSnapshot;
   getEntry(id: string): FormulaNumberingEntry | undefined;
   getElement(id: string): HTMLElement | undefined;
-  subscribe(listener: (change: FormulaNumberingChange) => void): () => void;
+  subscribe(listener: (change: NumberingChange) => void): () => void;
   destroy(): void;
 }
 
 interface FormulaBinding {
-  readonly item: FormulaNumberingItem;
+  readonly item: NumberingItem;
   readonly connectedDocument: Document | undefined;
 }
 
 const emptySnapshot: FormulaNumberingSnapshot = Object.freeze({ entries: Object.freeze([]), nextNumber: 1 });
-const disposals = new WeakMap<FormulaNumberingCoordinator, Set<() => void>>();
+const disposals = new WeakMap<NumberingCoordinator, Set<() => void>>();
 
-export function onCoordinatorDestroy(owner: FormulaNumberingCoordinator, dispose: () => void): () => void {
+export function onCoordinatorDestroy(owner: NumberingCoordinator, dispose: () => void): () => void {
   const callbacks = disposals.get(owner);
   callbacks?.add(dispose);
   return () => callbacks?.delete(dispose);
@@ -55,17 +55,17 @@ function equivalent(a: FormulaNumberingEntry | undefined, b: FormulaNumberingEnt
     });
 }
 
-export function createNumberingCoordinator(initial: FormulaNumberingCoordinatorOptions = {}): FormulaNumberingCoordinator {
-  const listeners = new Set<(change: FormulaNumberingChange) => void>();
+export function createNumberingCoordinator(initial: NumberingCoordinatorOptions = {}): NumberingCoordinator {
+  const listeners = new Set<(change: NumberingChange) => void>();
   const cleanup = new Set<() => void>();
   let options: FormulaNumberingOptions = { ...initial };
-  let formulas: readonly FormulaNumberingItem[] = [];
+  let formulas: readonly NumberingItem[] = [];
   let bindings = new Map<string, FormulaBinding>();
   let entries = new Map<string, FormulaNumberingEntry>();
   let snapshot = emptySnapshot;
   let cache = new Map<string, NumberingSourceResult>();
   let labelCache = new Map<string, string>();
-  let pendingItems: readonly FormulaNumberingItem[] | undefined;
+  let pendingItems: readonly NumberingItem[] | undefined;
   let pendingOptions: FormulaNumberingOptions | undefined;
   let active = false;
   let destroyed = false;
@@ -165,7 +165,7 @@ export function createNumberingCoordinator(initial: FormulaNumberingCoordinatorO
     }
   }
 
-  const coordinator: FormulaNumberingCoordinator = {
+  const coordinator: NumberingCoordinator = {
     setOptions(value) {
       if (destroyed || destroyRequested) return;
       pendingOptions = { ...value };

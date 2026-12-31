@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { mountReadonlyFormula } from '@formulaxjs/formula-editor/readonly';
+import { mountReadonly } from '@formulaxjs/formula-editor/readonly';
 import { createFontPack, createKaTeXFontPack } from '@formulaxjs/formula-fonts';
 import { createFontLoader } from '@formulaxjs/formula-fonts/browser';
 import { bindDemoFonts } from '../../demo-fonts/settings';
@@ -8,7 +8,7 @@ import { createFormulaEditor } from '@formulaxjs/formula-editor/browser';
 import type { FormulaEditorHandle, FormulaEditorMountPlugin } from '@formulaxjs/formula-editor/browser';
 import {
   createApiPresetStorage,
-  createFormulaToolbar,
+  createToolbar,
   createLocalStorageUsageStorage,
   createToolbarUsage,
 } from '@formulaxjs/formula-editor/toolbar';
@@ -89,7 +89,7 @@ function playgroundToolbar(
           layout,
           presets: apiSelected ? { storage: apiStorage } : undefined,
         };
-        const toolbar = createFormulaToolbar(options, frequent.checked ? { usage } : undefined);
+        const toolbar = createToolbar(options, frequent.checked ? { usage } : undefined);
         const binding = new AbortController();
         try {
           const unmount = toolbar.mount({ ...context, signal: binding.signal });
@@ -139,11 +139,11 @@ document.querySelector('#fail-preset-write')?.addEventListener('click', () => {
 
 const savedOutput = document.querySelector<HTMLOutputElement>('#saved-latex');
 let savedLatex: string | undefined;
-let preview: ReturnType<typeof mountReadonlyFormula> | undefined;
+let preview: ReturnType<typeof mountReadonly> | undefined;
 
 function resetPreview(host: HTMLElement): void {
   if (preview?.ok) preview.destroy();
-  preview = mountReadonlyFormula(savedLatex ?? DEFAULT_LATEX, {
+  preview = mountReadonly(savedLatex ?? DEFAULT_LATEX, {
     container: host, font: getFont(), fontSize: 32,
   });
 }

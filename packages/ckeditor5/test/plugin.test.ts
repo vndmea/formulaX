@@ -6,16 +6,16 @@ import {
   FormulaX,
   resolveOptions,
 } from '../src/plugin';
-import type { FormulaHostModalInput } from '@formulaxjs/formula-editor/host';
+import type { HostModalInput } from '@formulaxjs/formula-editor/host';
 
-const openFormulaHostModalMock = vi.hoisted(() => vi.fn());
+const openHostModalMock = vi.hoisted(() => vi.fn());
 const destroyDialogsMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@formulaxjs/formula-editor/host', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
-  createFormulaHostDialogs: () => ({
-    edit: (input: unknown) => openFormulaHostModalMock(input),
-    editNumbered: (input: unknown) => openFormulaHostModalMock(input),
+  createHostDialogs: () => ({
+    edit: (input: unknown) => openHostModalMock(input),
+    editNumbered: (input: unknown) => openHostModalMock(input),
     chooseReference: vi.fn(),
     destroy: destroyDialogsMock,
   }),
@@ -118,7 +118,7 @@ function getRegisteredCommand(editor: ReturnType<typeof createMockEditor>['edito
 }
 
 beforeEach(() => {
-  openFormulaHostModalMock.mockReset();
+  openHostModalMock.mockReset();
   destroyDialogsMock.mockReset();
   vi.spyOn(ModelLiveRange, 'fromRange').mockImplementation((range) => ({ root: range.root, detach: vi.fn() }) as unknown as ModelLiveRange);
 });
@@ -202,7 +202,7 @@ describe('FormulaX plugin init', () => {
     expect(button.tooltip).toBe('插入或编辑公式');
     expect(typeof button.icon).toBe('string');
 
-    openFormulaHostModalMock.mockResolvedValue(null);
+    openHostModalMock.mockResolvedValue(null);
     button.fire('execute');
     expect(editor.execute).toHaveBeenCalledWith(DEFAULT_BUTTON_NAME);
   });
@@ -215,11 +215,11 @@ describe('FormulaXCommand', () => {
     const plugin = new FormulaX(editor as any);
     plugin.init();
     const command = getRegisteredCommand(editor);
-    openFormulaHostModalMock.mockRejectedValue(new TypeError('Invalid toolbar'));
+    openHostModalMock.mockRejectedValue(new TypeError('Invalid toolbar'));
 
     command.execute();
     await Promise.resolve();
-    expect(openFormulaHostModalMock).toHaveBeenCalledWith(
+    expect(openHostModalMock).toHaveBeenCalledWith(
       expect.objectContaining({ editor: expect.objectContaining({ toolbar }) }),
     );
     await vi.waitFor(() => expect(editor.ui.ariaLiveAnnouncer.announce).toHaveBeenCalledWith('The formula editor could not be opened.'));
@@ -235,10 +235,10 @@ describe('FormulaXCommand', () => {
     const selected = { is: vi.fn((kind: string, name?: string) => kind === 'element' && (name === undefined || name === DEFAULT_MODEL_NAME)), getAttribute: vi.fn(() => 'x^2'), getChildren: () => [] };
     editor.model.document.selection.getSelectedElement = vi.fn(() => selected);
 
-    openFormulaHostModalMock.mockResolvedValue(null);
+    openHostModalMock.mockResolvedValue(null);
     command.execute();
 
-    expect(openFormulaHostModalMock).toHaveBeenCalledWith(
+    expect(openHostModalMock).toHaveBeenCalledWith(
       expect.objectContaining({ initialLatex: 'x^2' }),
     );
     await Promise.resolve();
@@ -251,13 +251,13 @@ describe('FormulaXCommand', () => {
     plugin.init();
     const command = getRegisteredCommand(editor);
 
-    openFormulaHostModalMock.mockResolvedValue({ latex: 'a+b', numbered: false });
+    openHostModalMock.mockResolvedValue({ latex: 'a+b', numbered: false });
     command.execute();
     await Promise.resolve();
     await Promise.resolve();
 
     expect(editor.model.change).toHaveBeenCalled();
-    expect(writer.createElement).toHaveBeenCalledWith(DEFAULT_MODEL_NAME, { latex: 'a+b', fxId: expect.stringMatching(/^fx-/u), fxNumbered: false });
+    expect(writer.createElement).toHaveBeenCalledWith(DEFAULT_MODEL_NAME, { latex: 'a+b', fxId: expect.stringMatching(/^fx_[0-9a-z]{4}$/u), fxNumbered: false });
     expect(writer.insertObject).toHaveBeenCalled();
     // Focus return is unified through the modal layer's settle/focusTrigger;
     // the command continuation must not move focus itself.
@@ -273,7 +273,7 @@ describe('FormulaXCommand', () => {
     const selected = { is: vi.fn((kind: string, name?: string) => kind === 'element' && (name === undefined || name === DEFAULT_MODEL_NAME)), getAttribute: vi.fn(() => 'x'), getChildren: () => [] };
     editor.model.document.selection.getSelectedElement = vi.fn(() => selected);
 
-    openFormulaHostModalMock.mockResolvedValue({ latex: 'y', numbered: false });
+    openHostModalMock.mockResolvedValue({ latex: 'y', numbered: false });
     command.execute();
     await Promise.resolve();
     await Promise.resolve();
@@ -291,7 +291,7 @@ describe('FormulaXCommand', () => {
     const selected = { is: vi.fn((kind: string, name?: string) => kind === 'element' && (name === undefined || name === DEFAULT_MODEL_NAME)), getAttribute: vi.fn(() => 'x'), getChildren: () => [] };
     editor.model.document.selection.getSelectedElement = vi.fn(() => selected);
 
-    openFormulaHostModalMock.mockResolvedValue({ latex: '   ', numbered: false });
+    openHostModalMock.mockResolvedValue({ latex: '   ', numbered: false });
     command.execute();
     await Promise.resolve();
     await Promise.resolve();
@@ -308,10 +308,10 @@ describe('FormulaXCommand', () => {
     plugin.init();
     const command = getRegisteredCommand(editor);
 
-    openFormulaHostModalMock.mockResolvedValue(null);
+    openHostModalMock.mockResolvedValue(null);
     command.execute();
 
-    const input: FormulaHostModalInput = openFormulaHostModalMock.mock.calls[0][0];
+    const input: HostModalInput = openHostModalMock.mock.calls[0][0];
     expect(input.editor?.metrics).toBe(metrics);
     expect(input.editor && 'maxWidth' in input.editor).toBe(false);
     expect(input.modal?.locale).toBe('en');

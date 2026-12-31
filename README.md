@@ -17,7 +17,7 @@ FormulaX edits and renders LaTeX formulas in the browser. It can run as a standa
 | [Tiptap demo](apps/host-tiptap-demo) | Formula nodes and references in the native Tiptap editor |
 | [TinyMCE demo](apps/host-tinymce-demo) | Local TinyMCE iframe and inline editing |
 
-The source for the editor entry points is in [packages/formula-editor](packages/formula-editor). The [host demo](apps/host-ckeditor5-demo/src/main.ts) shows how to register `FormulaX` and use the editor's `renderFormula` entry point for read-only views.
+The source for the editor entry points is in [packages/formula-editor](packages/formula-editor). The [host demo](apps/host-ckeditor5-demo/src/main.ts) shows how to register `FormulaX` and use the editor's `render` entry point for read-only views.
 
 ## Run locally
 

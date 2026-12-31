@@ -1,11 +1,11 @@
 
 import type { Editor, ModelDocumentFragment, ModelElement, ModelNode, ModelPosition, ModelWriter } from 'ckeditor5';
-import { normalizeFormulaIds, planFormulaPaste, validFormulaId } from '@formulaxjs/formula-editor/host';
-import type { FormulaHostNumberingOptions } from '@formulaxjs/formula-editor/host';
+import { createId, normalizeIds, planPaste, isValidId, type GenerateId } from '@formulaxjs/formula-editor/host';
+import type { HostNumberingOptions } from '@formulaxjs/formula-editor/host';
 import type { FormulaNumberingPlacement } from '@formulaxjs/formula-editor/layout';
 import {
-  createNumberingCoordinator, formatFormulaRef, mountFormulaRef,
-  type FormulaDisplay, type FormulaNumberingItem, type FormulaRefBinding,
+  createNumberingCoordinator, formatRef, mountRef,
+  type FormulaDisplay, type NumberingItem, type RefBinding,
 } from '@formulaxjs/formula-editor/numbering';
 import { computeFormulaNumbering } from '@formulaxjs/formula-editor/numbering/core';
 import { DEFAULT_BLOCK_MODEL_NAME, DEFAULT_MODEL_NAME, DEFAULT_REFERENCE_MODEL_NAME } from './names';
@@ -33,13 +33,17 @@ export class DocumentNumbering {
   readonly coordinator;
   private readonly transient = new WeakMap<ModelElement, string>();
   private readonly views = new Map<ModelElement, HTMLElement>();
-  private readonly refs = new Map<HTMLElement, FormulaRefBinding>();
+  private readonly refs = new Map<HTMLElement, RefBinding>();
   private byId = new Map<string, ModelElement>();
-  private items: readonly FormulaNumberingItem[] = [];
+  private items: readonly NumberingItem[] = [];
   private sequence = 0;
-  private readonly pastedIds = new Set<string>();
+  private readonly issuedIds = new Set<string>();
 
-  constructor(private readonly editor: Editor, readonly options: false | FormulaHostNumberingOptions) {
+  constructor(
+    private readonly editor: Editor,
+    readonly options: false | HostNumberingOptions,
+    private readonly generateId?: GenerateId,
+  ) {
     this.coordinator = createNumberingCoordinator(options || {});
     editor.model.document.registerPostFixer?.((writer) => this.normalizeIds(writer));
   }
@@ -53,21 +57,29 @@ export class DocumentNumbering {
     return this.documentFormulas().includes(node);
   }
 
-  createId(used?: ReadonlySet<string>): string {
-    const existing = used ?? this.reservedIds();
-    let id: string;
-    do {
-      id = 'fx-' + (this.sequence++).toString(36);
-    } while (existing.has(id));
-    return id;
+  createId(display: FormulaDisplay): string {
+    const id = createId({ display, existingIds: this.reservedIds() }, this.generateId);
+    const current = this.reservedIds();
+    return current.has(id) ? createId({ display, existingIds: current }) : id;
+  }
+
+  rememberId(id: string): void {
+    this.issuedIds.add(id);
+  }
+
+  private previewId(): string {
+    const existing = this.reservedIds();
+    let suffix = 0;
+    while (existing.has('fx-preview-' + suffix)) suffix += 1;
+    return 'fx-preview-' + suffix;
   }
 
   private reservedIds(): Set<string> {
-    const seen = new Set<string>();
+    const seen = new Set(this.issuedIds);
     for (const root of this.editor.model.document.getRoots?.() ?? []) {
       for (const node of elements(root)) {
         const id = node.getAttribute(isFormula(node) ? 'fxId' : 'fxTarget');
-        if (validFormulaId(id)) seen.add(id);
+        if (isValidId(id)) seen.add(id);
       }
     }
     return seen;
@@ -79,15 +91,23 @@ export class DocumentNumbering {
       .flatMap((root) => Array.from(elements(root)))
       .filter((element) => element.is('element', DEFAULT_REFERENCE_MODEL_NAME));
     const originals = nodes.map((node) => node.getAttribute('fxId'));
-    const ids = normalizeFormulaIds(originals, references.map((node) => node.getAttribute('fxTarget')));
+    const inputs = nodes.map((node, index) => ({ display: formulaDisplay(node), id: originals[index] }));
+    const targets = references.map((node) => node.getAttribute('fxTarget'));
+    const reserved = this.reservedIds();
+    let ids = normalizeIds(inputs, targets, { reservedIds: reserved, generateId: this.generateId });
+    const current = this.reservedIds();
+    if (ids.some((id, index) => id !== originals[index] && current.has(id) && !reserved.has(id))) {
+      ids = normalizeIds(inputs, targets, { reservedIds: current });
+    }
     let changed = false;
     nodes.forEach((node, index) => {
       const original = originals[index];
       const id = ids[index];
       if (original === id) return;
       writer.setAttribute('fxId', id, node);
+      this.rememberId(id);
       changed = true;
-      if (validFormulaId(original) && this.options) {
+      if (isValidId(original) && this.options) {
         try { this.options.onError?.({ code: 'duplicate-id', id: original }); } catch { /* Diagnostics are optional. */ }
       }
     });
@@ -99,12 +119,16 @@ export class DocumentNumbering {
     const formulas = copies.filter(isFormula);
     const references = copies.filter((node) => node.is('element', DEFAULT_REFERENCE_MODEL_NAME));
     const originals = references.map((node) => node.getAttribute('fxTarget'));
-    const plan = planFormulaPaste(formulas.map((node) => node.getAttribute('fxId')), originals, [
-      ...this.reservedIds(), ...this.pastedIds,
-    ]);
+    const inputs = formulas.map((node) => ({ display: formulaDisplay(node), id: node.getAttribute('fxId') }));
+    const reserved = this.reservedIds();
+    let plan = planPaste(inputs, originals, { reservedIds: reserved, generateId: this.generateId });
+    const current = this.reservedIds();
+    if (plan.formulaIds.some((id) => current.has(id) && !reserved.has(id))) {
+      plan = planPaste(inputs, originals, { reservedIds: current });
+    }
     formulas.forEach((node, index) => {
       const id = plan.formulaIds[index];
-      this.pastedIds.add(id);
+      this.rememberId(id);
       writer.setAttribute('fxId', id, node);
     });
     references.forEach((node, index) => {
@@ -115,7 +139,7 @@ export class DocumentNumbering {
 
   idFor(node: ModelElement): string {
     const persisted = node.getAttribute('fxId');
-    if (validFormulaId(persisted)) return persisted;
+    if (isValidId(persisted)) return persisted;
     let transient = this.transient.get(node);
     if (!transient) {
       transient = 'fx-temporary-' + (this.sequence++).toString(36);
@@ -129,7 +153,7 @@ export class DocumentNumbering {
     const nodes = this.documentFormulas();
     const ids = this.reservedIds();
     for (const node of nodes) {
-      if (validFormulaId(node.getAttribute('fxId'))) continue;
+      if (isValidId(node.getAttribute('fxId'))) continue;
       let candidate = this.idFor(node);
       while (ids.has(candidate)) candidate = 'fx-temporary-' + (this.sequence++).toString(36);
       this.transient.set(node, candidate);
@@ -157,7 +181,7 @@ export class DocumentNumbering {
       element.textContent = fallback;
       return;
     }
-    this.refs.set(element, mountFormulaRef(element, target, this.coordinator, this.options));
+    this.refs.set(element, mountRef(element, target, this.coordinator, this.options));
   }
 
   removeDetached(roots: readonly HTMLElement[]): void {
@@ -180,14 +204,14 @@ export class DocumentNumbering {
   }
 
   formatRef(id: string, fallback: string): string {
-    return this.options === false ? fallback : formatFormulaRef(this.coordinator.getEntry(id), this.options);
+    return this.options === false ? fallback : formatRef(this.coordinator.getEntry(id), this.options);
   }
 
   preview(
     node: ModelElement | null, display: FormulaDisplay, position: () => ModelPosition | null,
   ): (latex: string, numbered: boolean) => FormulaNumberingPlacement {
     const options = this.options || {};
-    const id = node ? this.idFor(node) : this.createId();
+    const id = node ? this.idFor(node) : this.previewId();
     return (latex, numbered) => {
       const items = [...this.items];
       const replacement = { id, latex, numbered, display };
@@ -216,7 +240,7 @@ export class DocumentNumbering {
     this.refs.clear();
     this.views.clear();
     this.byId.clear();
-    this.pastedIds.clear();
+    this.issuedIds.clear();
     this.items = [];
   }
 }

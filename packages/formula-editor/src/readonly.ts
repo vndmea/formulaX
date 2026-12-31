@@ -2,7 +2,8 @@ import { parseLatex } from './kernel/latex/parse';
 import { withFreshNodeIds } from './kernel/ids';
 import type { FormulaDiagnostic, FormulaDoc } from './kernel/types';
 import type { FontProvider } from './layout/font-types';
-import { DEFAULT_FONT_SIZE, layoutFormula } from './layout/layout';
+import { layoutFormula } from './layout/layout';
+import { DEFAULT_FONT_SIZE } from './layout/constants';
 import type {
   FormulaLayoutOptions, FormulaLayoutWrapOptions, FormulaMetrics, FormulaNumberingGeometry,
   FormulaNumberingPlacement,
@@ -12,11 +13,11 @@ import { createBrowserMetrics } from './metrics/browser';
 import { createFontController, type BrowserFontOptions } from './metrics/font-controller';
 import type { FormulaDisplay } from './numbering/core';
 import { applyFormulaSvgSize, createFormulaSvgRoot, drawFormulaContent } from './view/draw';
-import { readonlyViewBounds } from './view/readonly-geometry';
+import { readonlyViewBounds } from './view/ink-bounds';
 
 export type { BrowserFontOptions, FontLease, FontLoader } from './metrics/font-controller';
 
-export interface RenderFormulaOptions extends FormulaNumberingPlacement, FormulaLayoutWrapOptions {
+export interface RenderOptions extends FormulaNumberingPlacement, FormulaLayoutWrapOptions {
   document: Document;
   metrics: FormulaMetrics;
   fontSize?: number;
@@ -26,12 +27,12 @@ export interface RenderFormulaOptions extends FormulaNumberingPlacement, Formula
   readyFaceIds?: ReadonlySet<string>;
 }
 
-export type SyncFontRenderOptions = RenderFormulaOptions;
+export type SyncFontRenderOptions = RenderOptions;
 
 type Diagnostics = { ok: false; diagnostics: FormulaDiagnostic[] };
-export type RenderFormulaResult = { ok: true; element: SVGElement } | Diagnostics;
+export type RenderResult = { ok: true; element: SVGElement } | Diagnostics;
 
-export interface MountReadonlyFormulaOptions extends Omit<RenderFormulaOptions,
+export interface MountReadonlyOptions extends Omit<RenderOptions,
   'document' | 'metrics' | 'fontProvider' | 'readyFaceIds'> {
   readonly container: HTMLElement;
   readonly metrics?: FormulaMetrics;
@@ -52,7 +53,7 @@ export type MountReadonlyRenderResult =
   | Diagnostics;
 
 function parseReadonly(latex: string) {
-  if (typeof latex !== 'string') throw new TypeError('renderFormula requires a LaTeX string.');
+  if (typeof latex !== 'string') throw new TypeError('render requires a LaTeX string.');
   return withFreshNodeIds(() => parseLatex(latex));
 }
 
@@ -66,20 +67,20 @@ function styleReadonly(svg: SVGSVGElement): void {
   svg.style.flexShrink = '0';
 }
 
-export function renderFormula(latex: string, options: RenderFormulaOptions): RenderFormulaResult {
+export function render(latex: string, options: RenderOptions): RenderResult {
   if (typeof latex !== 'string') {
-    throw new TypeError('renderFormula requires a LaTeX string.');
+    throw new TypeError('render requires a LaTeX string.');
   }
   if (!options || typeof options !== 'object') {
-    throw new TypeError('renderFormula requires an options object.');
+    throw new TypeError('render requires an options object.');
   }
   const { document, metrics, fontProvider, readyFaceIds } = options;
   const DocumentClass = document?.defaultView?.Document ?? globalThis.Document;
   if (!DocumentClass || !(document instanceof DocumentClass)) {
-    throw new TypeError('renderFormula requires options.document to be a Document.');
+    throw new TypeError('render requires options.document to be a Document.');
   }
   if (!metrics || typeof metrics.measureText !== 'function') {
-    throw new TypeError('renderFormula requires options.metrics to provide measureText.');
+    throw new TypeError('render requires options.metrics to provide measureText.');
   }
 
   const parsed = parseReadonly(latex);
@@ -114,7 +115,7 @@ function readContentWidth(container: HTMLElement): number {
   return container.clientWidth - padding;
 }
 
-export function mountReadonlyFormula(latex: string, options: MountReadonlyFormulaOptions): MountReadonlyRenderResult {
+export function mountReadonly(latex: string, options: MountReadonlyOptions): MountReadonlyRenderResult {
   const parsed = parseReadonly(latex);
   if (!parsed.ok) return { ok: false, diagnostics: parsed.diagnostics };
   const { container, font, displayMode, onNumberingGeometry } = options;

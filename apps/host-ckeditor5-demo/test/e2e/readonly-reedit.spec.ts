@@ -14,7 +14,7 @@ import {
 
 /**
  * EDITOR-007 AC10–AC13（S4-C01–C04）：只读展示与再编辑。
- * 同源布局：widget 与只读展示都出自内核 renderFormula（formula-readonly__svg）；
+ * 同源布局：widget 与只读展示都出自内核 render（formula-readonly__svg）；
  * 写回刷新：宿主模型变更驱动只读区重渲染；只读不占 Tab；无效串容错。
  */
 

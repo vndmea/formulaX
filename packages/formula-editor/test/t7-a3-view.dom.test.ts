@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createFormulaEditor } from '../src/browser';
 import { parseLatex } from '../src/kernel/latex/parse';
 import { getChildRows } from '../src/kernel/nodes';
-import { renderFormula } from '../src/readonly';
+import { render as renderReadonly } from '../src/readonly';
 import { createSvgView } from '../src/view/svg';
 
 const metrics = {
@@ -13,7 +13,7 @@ const metrics = {
 };
 
 function render(source: string): SVGElement {
-  const result = renderFormula(source, { document, metrics, fontSize: 56 });
+  const result = renderReadonly(source, { document, metrics, fontSize: 56 });
   if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
   return result.element;
 }

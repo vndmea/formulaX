@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { parseLatex, serializeFormulaDoc, insertTextAtSelection } from '../src/index';
-import { renderFormula } from '../src/readonly';
+import { render as renderReadonly } from '../src/readonly';
 import { getDelimiter } from '../src/kernel/delimiters';
 import { canAttachScript, isFormulaCharacter } from '../src/kernel/nodes';
 import { leftMathClassOfNode, mathClassOfNode } from '../src/layout/spacing';
@@ -41,7 +41,7 @@ function fixedMetrics() {
 }
 
 function render(latex: string): Element {
-  const result = renderFormula(latex, { document, metrics: fixedMetrics(), fontSize: 32 });
+  const result = renderReadonly(latex, { document, metrics: fixedMetrics(), fontSize: 32 });
   if (!result.ok) {
     throw new Error('expected render to succeed: ' + latex + ' ' + JSON.stringify(result.diagnostics));
   }

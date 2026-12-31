@@ -1,30 +1,28 @@
-import type { FormulaDisplay } from '../numbering/core';
+import type { FormulaData, HostMeta } from './codec-types';
+import type { FormulaDisplay } from '../numbering/types';
 
 const legacyFormulaAttribute = 'data-formula-next';
 const formulaSelector = { 'data-fx-type': 'formula', 'data-latex': true } as const;
 
-export interface FormulaHostRecord {
-  readonly latex: string;
-  readonly display: FormulaDisplay;
-  readonly id?: string;
-  readonly numbered?: boolean;
+export interface HostRecord extends FormulaData {
+  readonly meta?: HostMeta;
 }
 
-interface AttributeReader {
+export interface AttributeReader {
   get(name: string): string | null | undefined;
 }
 
-interface FormulaHtml {
+export interface FormulaHtml {
   readonly tag: 'span' | 'div';
-  readonly attributes: Record<string, string>;
+  readonly attributes: Readonly<Record<string, string>>;
   readonly text: string;
 }
 
-export function validFormulaId(value: unknown): value is string {
+export function isValidId(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z][A-Za-z0-9_-]{0,127}$/u.test(value);
 }
 
-export function formulaHtmlViewMatchers(display: FormulaDisplay): {
+export function htmlViewMatchers(display: FormulaDisplay): {
   name: 'span' | 'div';
   attributes: Record<string, string | true>;
 }[] {
@@ -40,7 +38,7 @@ export function formulaHtmlViewMatchers(display: FormulaDisplay): {
   ];
 }
 
-export function decodeFormulaHtml(tag: string, attrs: AttributeReader): FormulaHostRecord | null {
+export function decodeHtml(tag: string, attrs: AttributeReader): HostRecord | null {
   const display = attrs.get('data-fx-display');
   const type = attrs.get('data-fx-type');
   const latex = attrs.get('data-latex');
@@ -56,26 +54,26 @@ export function decodeFormulaHtml(tag: string, attrs: AttributeReader): FormulaH
   return {
     latex,
     display: block ? 'block' : 'inline',
-    ...(validFormulaId(id) ? { id } : {}),
+    ...(isValidId(id) ? { id } : {}),
     ...(numbered === 'true' || numbered === 'false' ? { numbered: numbered === 'true' } : {}),
   };
 }
 
-export function encodeFormulaHtml(formula: FormulaHostRecord): FormulaHtml {
+export function encodeHtml(formula: HostRecord): FormulaHtml {
   return {
     tag: formula.display === 'block' ? 'div' : 'span',
     attributes: {
       'data-fx-type': 'formula',
       'data-fx-display': formula.display,
       'data-latex': formula.latex,
-      ...(validFormulaId(formula.id) ? { 'data-fx-id': formula.id } : {}),
+      ...(isValidId(formula.id) ? { 'data-fx-id': formula.id } : {}),
       ...(typeof formula.numbered === 'boolean' ? { 'data-fx-numbered': String(formula.numbered) } : {}),
     },
     text: formula.latex || '\\square',
   };
 }
 
-export function encodeFormulaReferenceHtml(target: string, label: string): FormulaHtml {
+export function encodeRefHtml(target: string, label: string): FormulaHtml {
   return {
     tag: 'span',
     attributes: { 'data-fx-type': 'ref', 'data-fx-target': target },
@@ -83,12 +81,12 @@ export function encodeFormulaReferenceHtml(target: string, label: string): Formu
   };
 }
 
-export function decodeFormulaReferenceHtml(
+export function decodeRefHtml(
   tag: string,
   attrs: AttributeReader,
   text: string,
 ): { target: string; label: string } | null {
   const target = attrs.get('data-fx-target');
-  if (tag !== 'span' || attrs.get('data-fx-type') !== 'ref' || !validFormulaId(target)) return null;
+  if (tag !== 'span' || attrs.get('data-fx-type') !== 'ref' || !isValidId(target)) return null;
   return { target, label: text || '[??]' };
 }

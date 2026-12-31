@@ -3,7 +3,7 @@ import { cancelModal, confirmModal, dialog, fieldRoot, openModalOnField } from '
 
 const latex = 'S_n=\\frac{x^2+1}{2}+a_1b_1-a_2b_2+\\sqrt{1+x^2}+a_3b_3\\pm a_4b_4+a_5b_5+b_6+c_7+d_8';
 const imported = '<p>See <span data-fx-type="ref" data-fx-target="eq-one">(1)</span>.</p>'
-  + '<div data-formula-next="true" data-fx-display="block" data-fx-id="eq-one" data-latex="' + latex + '"></div>'
+  + '<div data-fx-type="formula" data-fx-display="block" data-fx-id="eq-one" data-latex="' + latex + '"></div>'
   + '<p>End.</p>';
 
 test('T11 CKEditor updates numbering and references through resizing, toggling, and undo', async ({ page }) => {

@@ -2,7 +2,7 @@ import type { FormulaEditorPluginContext } from '../browser';
 import { withFreshNodeIds } from '../kernel/ids';
 import { parseLatex } from '../kernel/latex/parse';
 import type {
-  ToolbarApiPresetStorageOptions, ToolbarFormulaPreset, ToolbarInvokeResult, ToolbarLocale,
+  ToolbarApiPresetStorageOptions, ToolbarPresetEntry, ToolbarInvokeResult, ToolbarLocale,
   ToolbarPresetController, ToolbarPresetDraft, ToolbarPresetMutation, ToolbarPresetMutationResult,
   ToolbarPresetPersistenceState, ToolbarPresetSnapshot, ToolbarPresetStorage, ToolbarPresetViewSnapshot,
 } from './types';
@@ -74,9 +74,9 @@ const classic = [
   ['binomial', 'Binomial theorem', '二项式定理', '{\\left(x+a\\right)}^n=\\sum^n_{k=0}{\\binom{n}{k}x^ka^{n-k}}'],
   ['pythagorean', 'Pythagorean theorem', '勾股定理', 'a^2+b^2=c^2'],
 ] as const;
-const emptyEntries: readonly ToolbarFormulaPreset[] = Object.freeze([]);
+const emptyEntries: readonly ToolbarPresetEntry[] = Object.freeze([]);
 
-function defaultEntries(locale: ToolbarLocale): readonly ToolbarFormulaPreset[] {
+function defaultEntries(locale: ToolbarLocale): readonly ToolbarPresetEntry[] {
   return Object.freeze(classic.map(([id, english, chinese, latex]) =>
     Object.freeze({ id, name: locale === 'zh_CN' ? chinese : english, latex })));
 }
@@ -94,11 +94,11 @@ function validateDraft(draft: ToolbarPresetDraft): InvalidDraft | undefined {
   }
 }
 
-function entry(id: string, { name, latex }: ToolbarPresetDraft): ToolbarFormulaPreset {
+function entry(id: string, { name, latex }: ToolbarPresetDraft): ToolbarPresetEntry {
   return Object.freeze({ id, name: name.trim(), latex });
 }
 
-function readEntries(value: unknown, locale: ToolbarLocale): readonly ToolbarFormulaPreset[] {
+function readEntries(value: unknown, locale: ToolbarLocale): readonly ToolbarPresetEntry[] {
   if (value === null || value === undefined) return defaultEntries(locale);
   if (typeof value !== 'object' || !('version' in value) || value.version !== 1
     || !('entries' in value) || !Array.isArray(value.entries)) {
@@ -134,7 +134,7 @@ export function createPresetController(
   let persistence: ToolbarPresetPersistenceState = { phase: 'loading' };
   let loading: Promise<void> | undefined;
   let saving: Promise<ToolbarPresetMutationResult> | undefined;
-  let proposedAddition: ToolbarFormulaPreset | undefined;
+  let proposedAddition: ToolbarPresetEntry | undefined;
   let previous: ToolbarPresetViewSnapshot | undefined;
   const listeners = new Set<(snapshot: ToolbarPresetViewSnapshot) => void>();
 
@@ -256,7 +256,7 @@ export function createPresetController(
     }
   }
 
-  function nextEntries(mutation: ToolbarPresetMutation): readonly ToolbarFormulaPreset[] | ToolbarPresetMutationResult {
+  function nextEntries(mutation: ToolbarPresetMutation): readonly ToolbarPresetEntry[] | ToolbarPresetMutationResult {
     if (mutation.type === 'restore-defaults') return defaultEntries(locale);
     if (mutation.type === 'delete') {
       if (!entries.some(({ id }) => id === mutation.id)) return { status: 'conflict' };

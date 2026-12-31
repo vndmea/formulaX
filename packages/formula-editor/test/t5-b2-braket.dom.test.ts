@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { renderFormula } from '../src/readonly';
+import { render as renderReadonly } from '../src/readonly';
 
 /**
  * T5-B2 DOM 验收：`\Braket` / `\Set` 展开后的定界符与中缀真的画出字形
@@ -24,7 +24,7 @@ function fixedMetrics() {
 }
 
 function render(latex: string): Element {
-  const result = renderFormula(latex, { document, metrics: fixedMetrics(), fontSize: 32 });
+  const result = renderReadonly(latex, { document, metrics: fixedMetrics(), fontSize: 32 });
   if (!result.ok) {
     throw new Error('expected render to succeed: ' + latex + ' ' + JSON.stringify(result.diagnostics));
   }

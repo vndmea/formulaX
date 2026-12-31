@@ -3,22 +3,23 @@ import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model';
 import { EditorState, NodeSelection, type Selection, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import {
-  normalizeFormulaIds, planFormulaPaste, validFormulaId, type FormulaHostRecord,
+  normalizeIds, planPaste, isValidId, type HostRecord, type GenerateId, type IdOptions,
 } from '@formulaxjs/formula-editor/host';
 import type { FormulaDisplay } from '@formulaxjs/formula-editor/numbering/core';
 
 export const formulaNames = { inline: 'formulaXInline', block: 'formulaXBlock' } as const;
 export const referenceName = 'formulaXReference';
 
-export function readFormula(node: PMNode): FormulaHostRecord | undefined {
+export function readRecord(node: PMNode): HostRecord | undefined {
   const name = node.type.name;
   if (name !== formulaNames.inline && name !== formulaNames.block) return undefined;
-  const { id, latex, numbered } = node.attrs;
+  const { id, latex, numbered, meta } = node.attrs;
   return {
     display: name === formulaNames.block ? 'block' : 'inline',
     latex: typeof latex === 'string' ? latex : '',
-    ...(validFormulaId(id) ? { id } : {}),
+    ...(isValidId(id) ? { id } : {}),
     ...(typeof numbered === 'boolean' ? { numbered } : {}),
+    ...(meta ? { meta } : {}),
   };
 }
 
@@ -32,40 +33,56 @@ export function readReference(node: PMNode): { target: string; label: string } {
 export interface LocatedFormula {
   readonly node: PMNode;
   readonly pos: number;
-  readonly record: FormulaHostRecord & { readonly id: string };
+  readonly record: HostRecord & { readonly id: string };
 }
 
 function inspectFragment(fragment: Fragment) {
-  const formulas: { node: PMNode; pos: number; record: FormulaHostRecord }[] = [];
+  const formulas: { node: PMNode; pos: number; record: HostRecord }[] = [];
   const references: PMNode[] = [];
   fragment.descendants((node, pos) => {
-    const record = readFormula(node);
+    const record = readRecord(node);
     if (record) formulas.push({ node, pos, record });
     if (node.type.name === referenceName) references.push(node);
   });
   return { formulas, references };
 }
 
+export function previewId(existing: ReadonlySet<string>): string {
+  let suffix = 0;
+  while (existing.has('fx-preview-' + suffix)) suffix += 1;
+  return 'fx-preview-' + suffix;
+}
+
 export function inspectDocument(doc: PMNode) {
   const { formulas, references } = inspectFragment(doc.content);
   const targets = references.map((node) => node.attrs.target);
-  const ids = normalizeFormulaIds(formulas.map(({ record }) => record.id), targets);
+  const ids = normalizeIds(formulas.map(({ record }) => record), targets, {
+    generateId: ({ existingIds }) => previewId(existingIds),
+  });
   const located: LocatedFormula[] = formulas.map(({ node, pos, record }, index) => ({
     node, pos, record: { ...record, id: ids[index]! },
   }));
-  const reserved = new Set([...ids, ...targets.filter(validFormulaId)]);
+  const reserved = new Set([...ids, ...targets.filter(isValidId)]);
   return { formulas: located, reserved };
 }
 
-export function normalizeDocument(tr: Transaction): Transaction | undefined {
-  for (const { node, pos, record } of inspectDocument(tr.doc).formulas) {
-    if (node.attrs.id !== record.id) tr.setNodeAttribute(pos, 'id', record.id);
-  }
+export function normalizeDocument(tr: Transaction, options: IdOptions = {}): Transaction | undefined {
+  const { formulas, references } = inspectFragment(tr.doc.content);
+  const ids = normalizeIds(formulas.map(({ record }) => record), references.map((node) => node.attrs.target), options);
+  formulas.forEach(({ node, pos }, index) => {
+    const id = ids[index]!;
+    if (node.attrs.id !== id) tr.setNodeAttribute(pos, 'id', id);
+  });
   return tr.docChanged ? tr : undefined;
 }
 
-export function selectedFormula(selection: Selection): PMNode | undefined {
-  return selection instanceof NodeSelection && readFormula(selection.node) ? selection.node : undefined;
+export function documentIds(doc: PMNode): Set<string> {
+  const { formulas, references } = inspectFragment(doc.content);
+  return new Set([...formulas.map(({ record }) => record.id), ...references.map((node) => node.attrs.target)].filter(isValidId));
+}
+
+export function selectedRecord(selection: Selection): PMNode | undefined {
+  return selection instanceof NodeSelection && readRecord(selection.node) ? selection.node : undefined;
 }
 
 export function preferredDisplay(display: FormulaDisplay | undefined, fallback?: FormulaDisplay): FormulaDisplay {
@@ -104,18 +121,20 @@ function replaceFragment(fragment: Fragment, replacements: ReadonlyMap<PMNode, P
   return Fragment.fromArray(children);
 }
 
-export function pasteFormulas(view: EditorView, slice: Slice, issuedIds: Set<string>): boolean {
+export function pasteFormulas(view: EditorView, slice: Slice, issuedIds: Set<string>, generateId?: GenerateId): boolean {
   const { formulas, references } = inspectFragment(slice.content);
   if (!formulas.length && !references.length) return false;
   if (!view.editable) return true;
 
-  const reserved = inspectDocument(view.state.doc).reserved;
+  const state = view.state;
+  const reserved = documentIds(state.doc);
   for (const id of issuedIds) reserved.add(id);
-  const plan = planFormulaPaste(
-    formulas.map(({ record }) => record.id),
+  const plan = planPaste(
+    formulas.map(({ record }) => record),
     references.map((node) => node.attrs.target),
-    reserved,
+    { reservedIds: reserved, generateId },
   );
+  if (!view.editable || view.state !== state) return true;
   const replacements = new Map<PMNode, PMNode>();
   formulas.forEach(({ node }, index) => {
     replacements.set(node, node.type.create({ ...node.attrs, id: plan.formulaIds[index]! }, null, node.marks));
@@ -135,7 +154,7 @@ export function pasteFormulas(view: EditorView, slice: Slice, issuedIds: Set<str
     // A schema that cannot fit every formula/reference must not commit half the pair.
     if (!tr.docChanged || missing.size) return true;
     view.dispatch(closeHistory(tr).setMeta('paste', true).setMeta('uiEvent', 'paste').scrollIntoView());
-    const accepted = inspectDocument(view.state.doc).reserved;
+    const accepted = documentIds(view.state.doc);
     for (const id of plan.formulaIds) {
       if (accepted.has(id)) issuedIds.add(id);
     }
