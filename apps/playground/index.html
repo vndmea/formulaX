@@ -41,6 +41,32 @@
         <h2>Read-only formula preview</h2>
         <div id="readonly-preview"></div>
       </section>
+      <details id="numbering-example">
+        <summary id="numbering-heading">Formula numbering and references</summary>
+        <section id="numbering-demo" aria-labelledby="numbering-heading">
+          <div class="numbering-controls">
+            <label>Formula width <input data-numbering-control="width" type="range" min="200" max="960" value="960" /></label>
+            <label>Number by
+              <select data-numbering-control="mode"><option value="formula">Formula</option><option value="rows">Source row</option></select>
+            </label>
+            <label>Number format
+              <select data-numbering-control="format"><option value="short">(3)</option><option value="long">Equation (3)</option></select>
+            </label>
+            <label>Guide
+              <select data-numbering-control="leader"><option value="dots">Dots</option><option value="dashed">Dashes</option><option value="none">None</option></select>
+            </label>
+            <label><input data-numbering-control="enabled" type="checkbox" checked /> Show number</label>
+            <button data-numbering-control="remove" type="button">Delete long formula</button>
+            <button data-numbering-control="restore" type="button" disabled>Undo deletion</button>
+          </div>
+          <p>See <span data-fx-type="ref" data-fx-target="fx-play-long">[??]</span> for the expansion.</p>
+          <div class="numbering-width">
+            <div class="numbering-formula" data-numbering-formula="long"></div>
+            <p>Inline example <span data-numbering-formula="inline"></span> leaves the sequence unchanged.</p>
+            <div class="numbering-formula" data-numbering-formula="rows"></div>
+          </div>
+        </section>
+      </details>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

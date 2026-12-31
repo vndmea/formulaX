@@ -55,3 +55,60 @@ body {
   max-width: 100%;
   overflow-x: auto;
 }
+
+#numbering-example {
+  flex: none;
+  max-block-size: 44vh;
+  overflow: auto;
+  padding: 12px;
+  border-top: 1px solid #e5e5e5;
+  background: #fbfcfe;
+  color: #172033;
+  font: 13px system-ui, sans-serif;
+}
+
+#numbering-heading {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#numbering-demo {
+  padding-block-start: 8px;
+}
+
+.numbering-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.numbering-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.numbering-width {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  padding: 10px;
+  border: 1px solid #d6deeb;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.numbering-formula {
+  min-inline-size: 0;
+}
+
+#numbering-demo [role='link'] {
+  color: #194c9c;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+#numbering-demo .fx-ref--broken {
+  color: #9b3535;
+}

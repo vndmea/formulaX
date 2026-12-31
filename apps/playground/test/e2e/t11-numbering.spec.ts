@@ -1,0 +1,40 @@
+import { expect, test } from '@playwright/test';
+
+test('T11 Playground stretches, wraps and restores the same numbered formula and reference', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await page.locator('#numbering-heading').click();
+  const demo = page.getByRole('region', { name: 'Formula numbering and references' });
+  const formula = demo.locator('[data-numbering-formula="long"]');
+  const ref = demo.getByRole('link', { name: 'formula 3' });
+  const label = formula.locator('[data-fx-box="equationNumber"]');
+  const svg = formula.locator('.formula-readonly__svg').first();
+  await expect(label).toHaveText('(3)');
+  await expect(ref).toBeVisible();
+  await expect(formula.locator('.formula-readonly__numbering')).toHaveCount(1);
+  const size = demo.getByRole('slider', { name: 'Formula width' });
+  const tall = () => svg.evaluate((element) => element.getBoundingClientRect().height);
+  const wide = await tall();
+  await size.fill('220');
+  await expect.poll(tall).toBeGreaterThan(wide + 12);
+  await expect(formula.locator('.formula-readonly__numbering')).toHaveCount(0);
+  await expect(label).toHaveCount(1);
+  await expect(ref).toBeVisible();
+  await size.fill('960');
+  await expect.poll(tall).toBeCloseTo(wide, 0);
+  await expect(formula.locator('.formula-readonly__numbering')).toHaveCount(1);
+  await demo.getByLabel('Number format').selectOption('long');
+  await expect(label).toHaveText('Equation (3)');
+  await expect(ref).toHaveText('formula 3');
+  await demo.getByLabel('Number by').selectOption('rows');
+  await expect(demo.locator('[data-numbering-formula="rows"] [data-fx-box="equationNumber"]')).toHaveText(['(4)', '(5)'].map(n => 'Equation ' + n));
+
+  await demo.getByRole('button', { name: 'Delete long formula' }).click();
+  await expect(demo.getByText('[??]', { exact: true })).toBeVisible();
+  await demo.getByRole('button', { name: 'Undo deletion' }).click();
+  await expect(ref).toBeVisible();
+  await ref.focus();
+  await ref.press('Enter');
+  await expect(formula).toHaveClass(/fx-formula--highlight/);
+  await expect(ref).toBeFocused();
+});

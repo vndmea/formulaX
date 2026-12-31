@@ -14,6 +14,7 @@ import {
 } from '@formulaxjs/formula-editor/toolbar';
 import type { ToolbarOptions, ToolbarUsage } from '@formulaxjs/formula-editor/toolbar';
 import { createDemoPresetApi } from '../../demo-presets/storage';
+import { mountNumberingDemo } from './numbering-demo';
 
 const DEFAULT_LATEX = 'x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}';
 
@@ -148,12 +149,19 @@ function resetPreview(host: HTMLElement): void {
 }
 
 resetPreview(previewHost);
+const numberingExample = document.querySelector<HTMLDetailsElement>('#numbering-example')!;
+let numberingDemo: ReturnType<typeof mountNumberingDemo> | undefined;
+numberingExample.addEventListener('toggle', () => {
+  if (!numberingExample.open || numberingDemo) return;
+  numberingDemo = mountNumberingDemo(document.querySelector<HTMLElement>('#numbering-demo')!, getFont);
+});
 
 fontSelector.addEventListener('change', () => {
   const latex = editor.getLatex();
   editor.destroy();
   editor = openEditor(editorHost, latex);
   resetPreview(previewHost);
+  numberingDemo?.refreshFont();
 });
 
 function showSaved(text: string): void {
