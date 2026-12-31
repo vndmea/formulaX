@@ -33,7 +33,7 @@ function reportSize(entry, files) {
 
 const sources = (file) => JSON.parse(fs.readFileSync(file + '.map', 'utf8')).sources;
 
-function sourcesFrom(file, format, visited = new Set()) {
+function sourcesFrom(file, format, visited, isolated) {
   if (visited.has(file)) return [];
   visited.add(file);
   const text = fs.readFileSync(file, 'utf8');
@@ -42,17 +42,15 @@ function sourcesFrom(file, format, visited = new Set()) {
     : ts.preProcessFile(text, true).importedFiles.map(({ fileName }) => fileName);
 
   const entries = format === 'types' ? [file] : sources(file);
-  if (format === 'types') {
-    assert.doesNotMatch(text, toolbarMarker, 'old declaration graph includes toolbar names at ' + file);
-  } else if (!entries.some((source) => toolbarSource.test(source.replaceAll('\\', '/')))) {
-    assert.doesNotMatch(text, toolbarMarker, 'old or shared runtime chunk includes toolbar code at ' + file);
+  if (isolated) {
+    assert.doesNotMatch(text, toolbarMarker, 'isolated entry reaches toolbar code in ' + file);
   }
   for (const dependency of imports) {
     if (!dependency.startsWith('.')) continue;
     const local = format === 'types'
       ? dependency.replace(/\.m?js$/, '.d.ts').replace(/\.cjs$/, '.d.cts')
       : dependency;
-    entries.push(...sourcesFrom(path.resolve(path.dirname(file), local), format, visited));
+    entries.push(...sourcesFrom(path.resolve(path.dirname(file), local), format, visited, isolated));
   }
   return entries.map((entry) => entry.replaceAll('\\', '/'));
 }
@@ -62,16 +60,16 @@ assert.deepEqual(Object.keys(toolbar).sort(), ['import', 'require', 'types']);
 for (const entry of ['.', './browser', './readonly', './layout']) {
   for (const format of ['import', 'require', 'types']) {
     const visited = new Set();
-    const graph = sourcesFrom(path.resolve(packageDir, exports[entry][format]), format, visited);
+    const graph = sourcesFrom(path.resolve(packageDir, exports[entry][format]), format, visited, true);
     if (format === 'import') reportSize(entry, visited);
     assert.ok(!graph.some((source) => toolbarSource.test(source)), entry + ' ' + format + ' contains a toolbar module');
   }
   const cts = path.resolve(packageDir, exports[entry].require.replace(/\.cjs$/, '.d.cts'));
-  assert.ok(!sourcesFrom(cts, 'types').some((source) => toolbarSource.test(source)), entry + ' has toolbar CJS types');
+  assert.ok(!sourcesFrom(cts, 'types', new Set(), true).some((source) => toolbarSource.test(source)), entry + ' has toolbar CJS types');
   console.log('[pass] ' + entry + ' has no toolbar dependency in ESM, CommonJS or declarations.');
 }
 for (const format of ['import', 'require']) {
-  const graph = sourcesFrom(path.resolve(packageDir, toolbar[format]), format);
+  const graph = sourcesFrom(path.resolve(packageDir, toolbar[format]), format, new Set(), false);
   for (const source of ['index.ts', 'catalog.ts', 'renderer.ts', 'renderer-style.ts', 'usage.ts', 'presets.ts', 'preset-panel.ts']) {
     assert.ok(graph.some((entry) => entry.endsWith('/src/toolbar/' + source)), 'toolbar ' + format + ' missing ' + source);
   }

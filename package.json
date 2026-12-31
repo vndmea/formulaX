@@ -2,7 +2,7 @@
   "name": "formulaxjs-workspace",
   "version": "0.1.0",
   "private": true,
-  "description": "A LaTeX formula editor workspace with standalone editing and CKEditor 5 integration.",
+  "description": "A LaTeX formula editor workspace with standalone editing and integrations for CKEditor 5, Tiptap, and TinyMCE.",
   "packageManager": "pnpm@9.12.3",
   "keywords": [
     "formula",
@@ -44,9 +44,11 @@
     "test:publish-types": "corepack pnpm build:packages && node scripts/verify-publish-types.mjs",
     "test:publish-unpkg": "corepack pnpm build:packages && node scripts/verify-publish-unpkg.mjs",
     "test:watch": "vitest",
-    "test:browser": "corepack pnpm test:browser:formula-editor && corepack pnpm test:browser:host-ckeditor5",
+    "test:browser": "corepack pnpm test:browser:formula-editor && corepack pnpm test:browser:host-ckeditor5 && corepack pnpm test:browser:host-tiptap && corepack pnpm test:browser:host-tinymce",
     "test:browser:formula-editor": "playwright test --config packages/formula-editor/test/playwright.config.ts",
     "test:browser:host-ckeditor5": "playwright test --config apps/host-ckeditor5-demo/test/playwright.config.ts",
+    "test:browser:host-tiptap": "playwright test --config apps/host-tiptap-demo/test/playwright.config.ts",
+    "test:browser:host-tinymce": "playwright test --config apps/host-tinymce-demo/test/playwright.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit --pretty",
     "prepare": "husky"
   },

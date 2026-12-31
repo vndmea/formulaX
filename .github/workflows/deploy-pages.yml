@@ -37,13 +37,13 @@ jobs:
         run: corepack pnpm install --frozen-lockfile
 
       - name: Build packages
-        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/formula-fonts --filter @formulaxjs/ckeditor5-next build
+        run: corepack pnpm build:packages
 
       - name: Typecheck
         run: corepack pnpm typecheck
 
       - name: Test
-        run: corepack pnpm test
+        run: corepack pnpm exec vitest run packages/formula-editor packages/ckeditor5 packages/tiptap packages/tinymce --reporter=dot
 
       - name: Verify font distribution
         run: node packages/formula-fonts/tools/verify-assets.mjs
@@ -52,6 +52,14 @@ jobs:
         env:
           PAGES_REPO: ${{ github.event.repository.name }}
         run: corepack pnpm build:pages
+
+      - name: Install Chromium
+        run: corepack pnpm exec playwright install --with-deps chromium
+
+      - name: Verify Pages routes and editor HTML round trips
+        env:
+          PAGES_REPO: ${{ github.event.repository.name }}
+        run: node scripts/verify-t12-pages.mjs
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

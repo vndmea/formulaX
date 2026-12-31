@@ -68,7 +68,7 @@ jobs:
       # exist on a fresh runner. (Cloud run 48267628222 finding, QA §9,
       # glm ruling, checkpoint 12.)
       - name: Build packages for typecheck (dist resolution)
-        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/formula-fonts --filter @formulaxjs/ckeditor5-next build
+        run: corepack pnpm build:packages
 
       - name: Typecheck
         run: corepack pnpm typecheck
@@ -98,10 +98,10 @@ jobs:
       # Same dist-resolution requirement as typecheck: the adapter's vitest
       # suites import kernel subpath entries in release form.
       - name: Build packages for vitest (dist resolution)
-        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/formula-fonts --filter @formulaxjs/ckeditor5-next build
+        run: corepack pnpm build:packages
 
       - name: Vitest
-        run: corepack pnpm test
+        run: corepack pnpm exec vitest run packages/formula-editor packages/ckeditor5 packages/tiptap packages/tinymce --reporter=dot
 
   package-build:
     name: Package build
@@ -126,7 +126,7 @@ jobs:
         run: corepack pnpm install --frozen-lockfile
 
       - name: Build packages
-        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/formula-fonts --filter @formulaxjs/ckeditor5-next build
+        run: corepack pnpm build:packages
 
       - name: Verify font distribution
         run: node packages/formula-fonts/tools/verify-assets.mjs
@@ -135,6 +135,9 @@ jobs:
         run: |
           corepack pnpm test:kernel-domfree
           node scripts/verify-t9-isolation.mjs
+          node scripts/verify-t12-host-entries.mjs
+          node scripts/verify-publish-types.mjs
+          node scripts/verify-publish-unpkg.mjs
 
       - name: Set up font compiler checks
         uses: actions/setup-python@v5
@@ -147,8 +150,8 @@ jobs:
           python packages/formula-fonts/tools/compile-metrics.py --manifest packages/formula-fonts/fonts/katex-source.json --out packages/formula-fonts/src/katex-metrics.json --check
           python -m unittest discover -s packages/formula-fonts/test -p test_compile_metrics.py
 
-  playwright-runtime:
-    name: Playwright runtime (Chromium)
+  playwright-chromium:
+    name: Playwright (Chromium)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -175,7 +178,7 @@ jobs:
 
       - name: Build packages for browser suites
         if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
-        run: corepack pnpm -r --filter @formulaxjs/formula-editor --filter @formulaxjs/formula-fonts --filter @formulaxjs/ckeditor5-next build
+        run: corepack pnpm build:packages
 
       - name: Playwright formula-editor regression
         id: playwright-formula-editor
@@ -186,6 +189,20 @@ jobs:
         id: playwright-host-ckeditor5
         if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
         run: corepack pnpm exec playwright test --config apps/host-ckeditor5-demo/test/playwright.config.ts --trace retain-on-failure --reporter list,html
+
+      - name: Playwright Tiptap host suite
+        id: playwright-host-tiptap
+        if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
+        run: corepack pnpm exec playwright test --config apps/host-tiptap-demo/test/playwright.config.ts --trace retain-on-failure --reporter list,html
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: apps/host-tiptap-demo/playwright-report
+
+      - name: Playwright TinyMCE host suite
+        id: playwright-host-tinymce
+        if: ${{ !cancelled() && steps.install-chromium.outcome == 'success' }}
+        run: corepack pnpm exec playwright test --config apps/host-tinymce-demo/test/playwright.config.ts --trace retain-on-failure --reporter list,html
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: apps/host-tinymce-demo/playwright-report
 
       - name: Playwright Playground suite
         id: playwright-playground
@@ -222,5 +239,27 @@ jobs:
           path: |
             apps/host-ckeditor5-demo/test-results
             apps/host-ckeditor5-demo/playwright-report
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Playwright Tiptap artifacts
+        if: ${{ !cancelled() && steps.playwright-host-tiptap.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-host-tiptap-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            apps/host-tiptap-demo/test-results
+            apps/host-tiptap-demo/playwright-report
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Playwright TinyMCE artifacts
+        if: ${{ !cancelled() && steps.playwright-host-tinymce.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-host-tinymce-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            apps/host-tinymce-demo/test-results
+            apps/host-tinymce-demo/playwright-report
           if-no-files-found: warn
           retention-days: 14

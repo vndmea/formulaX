@@ -23,7 +23,9 @@ export default defineConfig({
         test: {
           name: 'jsdom',
           include: [
-            'packages/ckeditor5-next/test/**/*.test.ts',
+            'packages/ckeditor5/test/**/*.test.ts',
+            'packages/tiptap/test/**/*.test.ts',
+            'packages/tinymce/test/**/*.test.ts',
             'packages/formula-editor/test/**/*.dom.test.ts',
           ],
           environment: 'jsdom',

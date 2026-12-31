@@ -8,7 +8,7 @@ import ts from 'typescript';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const forbidden = /@formulaxjs\/formula-fonts|\.woff2\b|KaTeX_[\w-]+|katex-metrics\.json/i;
 
-function checkGraph(file, dist, seen = new Set()) {
+function checkGraph(file, dist, allowHost, seen = new Set()) {
   if (seen.has(file)) return;
   seen.add(file);
   const relative = path.relative(dist, file);
@@ -17,7 +17,15 @@ function checkGraph(file, dist, seen = new Set()) {
   const source = fs.readFileSync(file, 'utf8');
   assert.doesNotMatch(source, forbidden, file);
   const map = file + '.map';
-  if (fs.existsSync(map)) assert.doesNotMatch(fs.readFileSync(map, 'utf8'), forbidden, map);
+  if (fs.existsSync(map)) {
+    const contents = fs.readFileSync(map, 'utf8');
+    assert.doesNotMatch(contents, forbidden, map);
+    if (!allowHost) {
+      for (const source of JSON.parse(contents).sources) {
+        assert.doesNotMatch(source, /(?:^|\/)src\/host\//u, file);
+      }
+    }
+  }
   const imports = ts.preProcessFile(source, true, true).importedFiles.map(({ fileName }) => fileName);
   const declaration = /\.d\.c?ts$/u.test(file);
   for (const dependency of imports) {
@@ -25,13 +33,15 @@ function checkGraph(file, dist, seen = new Set()) {
     const local = declaration
       ? dependency.replace(/\.js$/u, '.d.ts').replace(/\.cjs$/u, '.d.cts')
       : dependency;
-    checkGraph(path.resolve(path.dirname(file), local), dist, seen);
+    checkGraph(path.resolve(path.dirname(file), local), dist, allowHost, seen);
   }
 }
 
 for (const [name, entries] of [
-  ['formula-editor', ['.', './browser', './readonly', './toolbar', './layout', './numbering', './numbering/core']],
-  ['ckeditor5-next', ['.']],
+  ['formula-editor', ['.', './browser', './readonly', './toolbar', './layout', './numbering', './numbering/core', './host']],
+  ['ckeditor5', ['.']],
+  ['tiptap', ['.']],
+  ['tinymce', ['.']],
 ]) {
   const dir = path.join(root, 'packages', name);
   const info = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
@@ -43,12 +53,13 @@ for (const [name, entries] of [
       const runtime = typeof target === 'string' ? target : target.default;
       const declaration = typeof target === 'object' ? target.types : format === 'import'
         ? exports.types : runtime.replace(/\.cjs$/u, '.d.cts');
-      checkGraph(path.resolve(dir, runtime), dist);
-      checkGraph(path.resolve(dir, declaration), dist);
+      const allowHost = name !== 'formula-editor' || entry === './host';
+      checkGraph(path.resolve(dir, runtime), dist, allowHost);
+      checkGraph(path.resolve(dir, declaration), dist, allowHost);
     }
     console.log('[pass] ' + name + ' ' + entry + ' has no font pack, assets or tables.');
   }
-  if (info.unpkg) checkGraph(path.resolve(dir, info.unpkg), dist);
+  if (info.unpkg) checkGraph(path.resolve(dir, info.unpkg), dist, true);
 }
 
 const example = String.raw`

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 
 const root = resolve(process.cwd());
 const outputDir = join(root, '.pages-dist');
@@ -24,6 +25,22 @@ const apps = [
     outputSubdir: 'ckeditor5',
     title: 'CKEditor 5 Demo',
     description: 'CKEditor 5 editing with FormulaX widgets and read-only rendering.',
+  },
+  {
+    name: 'tiptap',
+    dir: 'apps/host-tiptap-demo',
+    basePath: `${basePrefix}/tiptap/`,
+    outputSubdir: 'tiptap',
+    title: 'Tiptap Demo',
+    description: 'Tiptap editing with numbered formulas and document references.',
+  },
+  {
+    name: 'tinymce',
+    dir: 'apps/host-tinymce-demo',
+    basePath: `${basePrefix}/tinymce/`,
+    outputSubdir: 'tinymce',
+    title: 'TinyMCE Demo',
+    description: 'TinyMCE iframe and inline editing with formulas and references.',
   },
 ];
 
@@ -229,6 +246,25 @@ for (const app of apps) {
     if (!readFileSync(join(fontDir, name)).equals(readFileSync(join(publishedFonts, name)))) {
       throw new Error('Pages changed the published font asset: ' + app.outputSubdir + '/' + name);
     }
+  }
+}
+
+const tinyMceApp = createRequire(join(root, 'apps/host-tinymce-demo/package.json'));
+const tinyMceSource = dirname(tinyMceApp.resolve('tinymce/package.json'));
+const tinyMceAssets = [
+  'tinymce.min.js',
+  'themes/silver/theme.min.js',
+  'models/dom/model.min.js',
+  'icons/default/icons.min.js',
+  'skins/ui/oxide/skin.min.css',
+  'skins/content/default/content.min.css',
+  'license.md',
+  'notices.txt',
+];
+for (const asset of tinyMceAssets) {
+  const deployed = join(outputDir, 'tinymce/vendor/tinymce', asset);
+  if (!readFileSync(join(tinyMceSource, asset)).equals(readFileSync(deployed))) {
+    throw new Error('Pages changed the bundled TinyMCE asset: ' + asset);
   }
 }
 
