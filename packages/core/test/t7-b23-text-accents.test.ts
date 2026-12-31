@@ -35,7 +35,7 @@ function layout(source: string) {
   }, { fontSize: 56 }, true).root);
 }
 
-describe('T7-B23 text accents', () => {
+describe('text accents', () => {
   it.each(commands)('supports grouped and ungrouped %s, retaining its command spelling', (command, glyph) => {
     const name = '\\' + command;
     const argument = name + '{a}';
@@ -94,7 +94,7 @@ describe('T7-B23 text accents', () => {
   });
 });
 
-describe('T7-B23 literal primes', () => {
+describe('literal primes', () => {
   it.each([
     ["'", "'"], ["''", "''"], ["'^2", "'^{2}"], ["x'", "x'"], ["x''", "x''"], ["x'''", "x'''"],
     ["x'_0", "x_{0}'"], ["x_0'", "x_{0}'"], ["(x+y)'", "(x+y)'"], ["\\frac{a}{b}'", "\\frac{a}{b}'"],

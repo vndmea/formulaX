@@ -8,7 +8,7 @@ import type { FormulaFontNode, FormulaGroupNode, FormulaPmbNode } from '../src/k
 import type { FormulaLayoutBox } from '../src/layout/types';
 
 /**
- * 5-P7 批次三第三包（数学字族 22 条命令）。
+ * 批次三第三包（数学字族 22 条命令）。
  *
  * 语义裁定（glm，commit b7f950b + 31fa421 A1–A5 补充）：
  *  - 命令集：参数形 10 + 别名 3（\Bbb/\bold/\frak）+ bold 形 2（\boldsymbol/\bm）
@@ -68,7 +68,7 @@ function symbolBoxes(source: string): FormulaLayoutBox[] {
   return out;
 }
 
-describe('5-P7 数学字族 Unicode 映射（mapUnicodeLetter）', () => {
+describe('数学字族 Unicode 映射（mapUnicodeLetter）', () => {
   it('mathbb 大写/小写/数字按块 + 洞位 Letterlike 映射', () => {
     expect(mapUnicodeLetter('mathbb', 'A')).toBe('\u{1D538}');
     expect(mapUnicodeLetter('mathbb', 'C')).toBe('\u2102'); // 洞
@@ -107,7 +107,7 @@ describe('5-P7 数学字族 Unicode 映射（mapUnicodeLetter）', () => {
   });
 });
 
-describe('5-P7 数学字族解析（parse）', () => {
+describe('数学字族解析（parse）', () => {
   it('参数形解析为 font 节点（族/形态/体）', () => {
     const node = mustParse('\\mathrm{+}').root.children[0] as FormulaFontNode;
     expect(node).toMatchObject({ type: 'font', command: 'mathrm', family: 'mathrm', form: 'argument' });
@@ -168,7 +168,7 @@ describe('5-P7 数学字族解析（parse）', () => {
   });
 });
 
-describe('5-P7 数学字族序列化（serialize）', () => {
+describe('数学字族序列化（serialize）', () => {
   it('参数形 roundtrip：无括号/结构保持/多元素/别名保拼写', () => {
     const cases: Array<[string, string]> = [
       ['\\mathrm x', '\\mathrm{x}'],
@@ -210,7 +210,7 @@ describe('5-P7 数学字族序列化（serialize）', () => {
   });
 });
 
-describe('5-P7 数学字族间距类（spacing）', () => {
+describe('数学字族间距类（spacing）', () => {
   it('参数形体有效类透传：单原子取类、多元素/空 Ord', () => {
     expect(mathClassOfNode(mustParse('\\mathrm{+}').root.children[0])).toBe('bin');
     expect(mathClassOfNode(mustParse('\\mathrm{=}').root.children[0])).toBe('rel');
@@ -250,7 +250,7 @@ describe('5-P7 数学字族间距类（spacing）', () => {
   });
 });
 
-describe('5-P7 数学字族布局（layout）', () => {
+describe('数学字族布局（layout）', () => {
   it('系统栈族字体栈与字重/体式落到 symbol 盒', () => {
     expect(symbolBoxes('\\mathbf{x}')[0]).toMatchObject({ text: 'x', fontWeight: 700, fontStyle: 'normal' });
     expect(symbolBoxes('\\mathsf{x}')[0]).toMatchObject({ text: 'x', fontFamily: SANS });

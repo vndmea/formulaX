@@ -10,7 +10,7 @@ FormulaX supplies a LaTeX dialog, a read-only renderer, and a numbering coordina
 2. Keep a reference to the selection or target before opening a dialog. Confirm that it is still valid before applying the result inside the host's update operation. Preserve the ID for an edited formula. For an inserted formula, call `createId({ display, existingIds }, generateId?)` with the current model's ID set. The optional generator must return a legal unique string synchronously. FormulaX falls back to its default allocator when the custom result is unusable.
 3. Mount `mountReadonly(latex, { container, display })` from `/readonly` on a dedicated view element. Handle a failed render, update or replace the view when the formula changes, and call `destroy()` when the node goes away. The separate synchronous `render` takes `{ document, metrics, ... }` and returns a detached element on success.
 4. Rebuild `createNumberingCoordinator().setFormulas(...)` from the model's document order. Include each mounted formula's `element` for scroll and highlight behavior. For a reference, persist the target ID and call `mountRef(span, targetId, coordinator)` from `/numbering`. Its label follows the coordinator, including when an edit or reorder changes numbering. Release the reference binding and coordinator when the host unmounts. The shared example traverses registered anchors in document order after each host update, and connects a reference to the first numbered block.
-5. For JSON, use `codec.serialize(record)` and validate on reopen with `codec.deserialize(payload)`. For HTML, write the codec's attributes and its plain LaTeX fallback text to the supplied element. The formal input comes from `data-latex`. Reserve SVG for a transient preview. [Storage decision](../adr/0002-latex-only-formula-storage.md)
+5. For JSON, use `codec.serialize(record)` and validate on reopen with `codec.deserialize(payload)`. For HTML, write the codec's attributes and its plain LaTeX fallback text to the supplied element. The formal input comes from `data-latex`. Reserve SVG for a transient preview. Normalize supported MathML or Word OMML to LaTeX before saving. [MathML API](../../packages/core/README.md#mathml-and-office-clipboard) · [Storage decision](../adr/0002-latex-only-formula-storage.md)
 
 ### HTML exchange
 
@@ -45,7 +45,7 @@ const standardDecoded = standard.decodeHtml(element.localName, {
 
 ## Run the three examples
 
-The runnable project is in [examples/custom-host](examples/custom-host). It uses Node 22 and the package versions below. Copy its files to an empty directory outside the FormulaX repository. Build FormulaX, then pack `packages/core` and place its archive beside those files.
+The runnable project is in [examples/custom-host](examples/custom-host). Use Node.js 22.24.0 or later in the Node 22 line for this example, and use the package versions below. [Supported Node.js lines](../../SECURITY.md) Copy its files to an empty directory outside the FormulaX repository. Build FormulaX, then pack `packages/core` and place its archive beside those files.
 
 From the FormulaX repository root:
 

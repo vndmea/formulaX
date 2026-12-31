@@ -8,7 +8,7 @@ import type { FormulaColorNode, FormulaColorBoxNode, FormulaTextNode } from '../
 import type { FormulaLayoutBox } from '../src/layout/types';
 
 /**
- * 5-P6 批次三第二包（颜色 4 条命令：\textcolor \color \colorbox \fcolorbox）。
+ * 批次三第二包（颜色 4 条命令：\textcolor \color \colorbox \fcolorbox）。
  *
  * 语义裁定（glm，commit 4cf2758 修订后生效）：
  *  - 颜色值语法 KoTeX parseColorGroup 同口径：`#rgb`/`#rgba`/`#rrggbb`/`#rrggbbaa`、
@@ -70,7 +70,7 @@ function symbolPositions(source: string): Array<{ x: number; width: number }> {
   return out;
 }
 
-describe('5-P6 颜色值语法（parseColorValue）', () => {
+describe('颜色值语法（parseColorValue）', () => {
   it('accepts all 12 legal color forms with canonical storage', () => {
     const accepts: Array<[string, string]> = [
       ['#abc', '#abc'],
@@ -102,7 +102,7 @@ describe('5-P6 颜色值语法（parseColorValue）', () => {
   });
 });
 
-describe('5-P6 颜色命令解析（parse）', () => {
+describe('颜色命令解析（parse）', () => {
   it('parses each command to the correct node shape', () => {
     const tc = mustParse('\\textcolor{blue}{F}').root.children[0] as FormulaColorNode;
     expect(tc).toMatchObject({ type: 'color', command: 'textcolor', color: 'blue' });
@@ -152,7 +152,7 @@ describe('5-P6 颜色命令解析（parse）', () => {
   });
 });
 
-describe('5-P6 颜色序列化（serialize 往返规范形）', () => {
+describe('颜色序列化（serialize 往返规范形）', () => {
   it('preserves command, color and body spelling for textcolor/colorbox/fcolorbox', () => {
     expect(serializeFormulaDoc(mustParse('\\textcolor{#0000FF}{x}'))).toBe('\\textcolor{#0000FF}{x}');
     expect(serializeFormulaDoc(mustParse('\\textcolor{Red}{x}'))).toBe('\\textcolor{Red}{x}');
@@ -186,7 +186,7 @@ describe('5-P6 颜色序列化（serialize 往返规范形）', () => {
   });
 });
 
-describe('5-P6 文本模式交互', () => {
+describe('文本模式交互', () => {
   it('allows \\textcolor to wrap a text node (ruling 4)', () => {
     expect(serializeFormulaDoc(mustParse('\\textcolor{red}{\\text{x y}}'))).toBe('\\textcolor{red}{\\text{x y}}');
   });
@@ -200,7 +200,7 @@ describe('5-P6 文本模式交互', () => {
   });
 });
 
-describe('5-P6 间距类（\color 透传 / 其余 Ord）', () => {
+describe('间距类（\color 透传 / 其余 Ord）', () => {
   it('passes through the body boundary class for \\color (revised ruling 6)', () => {
     const group = mustParse('{\\color{red}2+}').root.children[0];
     expect(group.type).toBe('group');
@@ -223,7 +223,7 @@ describe('5-P6 间距类（\color 透传 / 其余 Ord）', () => {
   });
 });
 
-describe('5-P6 渲染管道（layout 几何与元数据）', () => {
+describe('渲染管道（layout 几何与元数据）', () => {
   it('records fill on color box and background/border on colorBox box', () => {
     const color = firstBox('\\textcolor{blue}{F=ma}');
     expect(color?.kind).toBe('color');
@@ -261,7 +261,7 @@ describe('5-P6 渲染管道（layout 几何与元数据）', () => {
   });
 });
 
-describe('5-P6 F1 粘贴守卫（不变项）', () => {
+describe('F1 粘贴守卫（不变项）', () => {
   it('rejects a color command pasted into a text slot (F1 guard unchanged)', () => {
     const session = createKernelSession();
     expect(session.loadLatex('\\text{a}')).toEqual({ ok: true });

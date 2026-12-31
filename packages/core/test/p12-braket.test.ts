@@ -8,7 +8,7 @@ import { leftMathClassOfNode, mathClassOfNode } from '../src/layout/spacing';
 import type { FormulaNode } from '../src/kernel/types';
 
 /**
- * P12（5-I12）：bra/ket 5 条 + 两项地基（数学字面 `|`、带参预定义宏）。
+ * P12：bra/ket 5 条 + 两项地基（数学字面 `|`、带参预定义宏）。
  * 断言值独立取自 KaTeX v0.19.1：`macros.ts:920-924`（bra/ket 展开）、
  * `symbols.ts:624`（`|` = math textord U+2223）、`delimiter.ts` 栈集合（`|` 可伸缩）。
  */

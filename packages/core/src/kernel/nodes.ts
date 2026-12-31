@@ -151,9 +151,9 @@ export function createCommandSymbol(value: string, command: string): FormulaSymb
 }
 
 /**
- * 键入式符号节点（5-I12）：字面 `|` 与解析路径同构——value 取定界符表字形
+ * 键入式符号节点：字面 `|` 与解析路径同构——value 取定界符表字形
  * （U+2223），literal 保留源拼写，保证键入/载入/保存三路一致且可挂角标。
- * T5-A：`/` 与 `.` 同样带 literal 标记（KaTeX 允许 `a/^2`、`a.^2` 挂角标）。
+ * `/` 与 `.` 同样带 literal 标记（KaTeX 允许 `a/^2`、`a.^2` 挂角标）。
  */
 export function createTypedSymbol(value: string): FormulaSymbolNode {
   if (value === '|') {
@@ -169,7 +169,7 @@ export function isOperatorNameCharacter(value: string): boolean {
   return /^[A-Za-z]$/.test(value);
 }
 
-/** 可直接键入的字符：字母数字、四则运算符、关系符、竖线与 T5-A 的 `/` `.`。 */
+/** 可直接键入的字符：字母数字、四则运算符、关系符、竖线、`/` 和 `.`。 */
 export function isFormulaCharacter(value: string): boolean {
   return /^[A-Za-z0-9=+\-<>|\/.!:']$/.test(value);
 }
@@ -198,7 +198,7 @@ export function canAttachScript(node: FormulaNode | undefined): node is FormulaN
   switch (node.type) {
     case 'symbol':
       // 表内命令符号（\alpha 等）可作底数；裸字符仅字母数字可。
-      // 5-I12：字面竖线（literal='|'）可作底数（KaTeX 允许 |x|^2 形式）。
+      // 字面竖线（literal='|'）可作底数（KaTeX 允许 |x|^2 形式）。
       return node.literal !== undefined || /^[A-Za-z0-9!:]$/.test(node.value) || node.command !== undefined;
     case 'operator':
     case 'customOperator':

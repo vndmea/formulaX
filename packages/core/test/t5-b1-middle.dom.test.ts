@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { render as renderReadonly } from '../src/readonly';
 
 /**
- * T5-B1 DOM 验收：`\middle` 以定界符字形绘制（与左右同字号），
+ * DOM 验收：`\middle` 以定界符字形绘制（与左右同字号），
  * `\middle.` 不产生空 `<text>`，字母控制字定界符重开后仍是字形而非命令名。
  */
 
@@ -38,7 +38,7 @@ function allTexts(root: Element): string[] {
   return Array.from(root.querySelectorAll('text')).map((node) => node.textContent ?? '');
 }
 
-describe('T5-B1 middle rendering', () => {
+describe('middle rendering', () => {
   it('draws a visible \\middle as its delimiter glyph between the atoms', () => {
     const svg = render('\\left( a \\middle| b \\right)');
     expect(middleTexts(svg)).toEqual([cp(0x2223)]); // ∣

@@ -20,6 +20,8 @@ description: Integrate FormulaX LaTeX editing and rendering into browser hosts, 
 
 Persist LaTeX as the formula content. Save host metadata such as stable IDs, display mode, numbering, and reference targets separately from rendering. Restore the saved formula before deciding whether an edit replaces a formula or inserts a new one. A cancelled dialog ends without a document update. Keep the ID when replacing an existing formula. Allocate new IDs against the document's IDs with `createId` and optional synchronous `generateId`. Use `createHostCodec` for the allowed structured metadata and HTML exchange. For HTML, set the codec's attributes and fallback text through DOM APIs; keep `data-latex` as the source and plain text for no-script readers. [Storage decision](../../docs/adr/0002-latex-only-formula-storage.md)
 
+For clipboard exchange with Word or WPS, check whether the browser exposes supported MathML or OMML. Save the converted LaTeX. [Office clipboard details](../../packages/core/README.md#mathml-and-office-clipboard)
+
 ## Tool calls and troubleshooting
 
 Run `formulax-ai validate_latex`, `formulax-ai render_formula_svg`, or `formulax-ai analyze_numbering` with one JSON object on stdin. Start MCP with `formulax-ai mcp` over stdio. Use the [AI tools README](../../packages/ai-tools/README.md) for the built entry point, MCP initialization, and input and output examples. Treat diagnostics and reference status as tool results. A generated SVG is a preview.

@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const { command, glyph } of arrows) {
-  test(`T7-B2 edits and reopens \\${command} as one symbol`, async ({ page }) => {
+  test(`edits and reopens \\${command} as one symbol`, async ({ page }) => {
     const latex = `a\\${command} b`;
     expect(await page.evaluate((source) => {
       const editor = window.formulaDemo.editor;
@@ -53,7 +53,7 @@ for (const { command, glyph } of arrows) {
   });
 }
 
-test('T7-B2 captures the visible readonly arrow glyphs', async ({ page, browser }, testInfo) => {
+test('captures the visible readonly arrow glyphs', async ({ page, browser }, testInfo) => {
   const fontSize = 56;
   await page.evaluate(({ cases, fontSize }) => {
     const sheet = document.createElement('section');

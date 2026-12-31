@@ -19,7 +19,7 @@ function read(source: string) {
   return result.doc;
 }
 
-describe('T7-A1 text symbols', () => {
+describe('text symbols', () => {
   const glyphs = [
     ['textasciicircum', '\u005E'], ['textasciitilde', '\u007E'], ['textbackslash', '\u005C'],
     ['textbar', '\u007C'], ['textbardbl', '\u2225'], ['textbraceleft', '\u007B'],
@@ -85,7 +85,7 @@ describe('T7-A1 text symbols', () => {
 });
 
 
-describe('T7-A1 text decorations and verbatim', () => {
+describe('text decorations and verbatim', () => {
   it('inherits emphasis from the effective font and preserves text arguments', () => {
     const source = latex`\textbf{\emph{a\emph{b\emph{c}}d}\textit{e\emph{f}}}`;
     const layout = layoutFormula(read(source), metrics);
@@ -150,7 +150,7 @@ describe('T7-A1 text decorations and verbatim', () => {
 });
 
 
-describe('T7-A1 comments and inline math', () => {
+describe('comments and inline math', () => {
   it.each([
     ['a%removed\nb', 'ab'],
     ['a%removed\rb', 'ab'],

@@ -17,7 +17,7 @@ function makeCell(id: string, width: number, height: number): MeasuredLayoutBox 
   return { kind: 'row', nodeId: id, x: 0, y: 0, width, height, ascent: height / 2 };
 }
 
-describe('EDITOR-005 matrix/cases grid layout', () => {
+describe('matrix/cases grid layout', () => {
   it('matrix 2x2 with uniform cells: one column gap, centered cells, no marks', () => {
     const cells = [
       makeCell('c0', 20, 10),

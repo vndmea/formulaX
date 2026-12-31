@@ -130,7 +130,7 @@ export function createEnvironmentReaders(
 
 
   /**
-   * 解析多行对齐环境体（5-P9）：`&` 切换对齐单元格、`\\` 分行。alignedat 必选取参
+   * 解析多行对齐环境体：`&` 切换对齐单元格、`\\` 分行。alignedat 必选取参
    * {n}（正整数列对数，裁定 2）；gather 系与 split 仅公式顶层合法（topLevel 口径，
    * 裁定 4）；gather 系单列居中（`&` 非法）；split 最多一对（2 列，越界诊断）。
    * 末尾 `\\` 直接产生的空行按矩阵既有口径丢弃；空环境退化为单空行结构（emptySingleRow）。

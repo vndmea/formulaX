@@ -13,10 +13,10 @@ export function createDelimiterReaders(
   function parseDelimiterAtom(command: DelimiterCommand, start: number): FormulaNode {
     switch (command) {
       case 'left': {
-        // 5-I11：左右定界符独立读取（KaTeX checkDelimiter 同口径），允许
+        // 左右定界符独立读取（KaTeX checkDelimiter 同口径），允许
         // `\left( … \right]` 这类不配对组合；节点显式存 close。
         const open = readDelimiterToken('\\left', true);
-        // T5-B1：深度在**读完合法左定界符之后**才增（`\left` 缺参不泄漏深度，
+        // 深度在**读完合法左定界符之后**才增（`\left` 缺参不泄漏深度，
         // 对齐 KaTeX delimsizing.ts:190-197）；`\right` 实参读完再减，
         // try/finally 保证异常路径（未闭合/坏实参）不泄漏深度。
         state.leftRightDepth += 1;
@@ -32,7 +32,7 @@ export function createDelimiterReaders(
       case 'right':
         throw new ParseError('unexpected-close', start, 'unexpected \\right');
       case 'middle': {
-        // T5-B1：`\middle` 只在未闭合的 `\left` 内合法（KaTeX 同口径）；
+        // `\middle` 只在未闭合的 `\left` 内合法（KaTeX 同口径）；
         // 裸用沿用 `unexpected-close`，位置为命令起点。
         if (state.leftRightDepth === 0) {
           throw new ParseError('unexpected-close', start, '\\middle without preceding \\left');

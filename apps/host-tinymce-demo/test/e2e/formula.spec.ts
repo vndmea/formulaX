@@ -37,7 +37,7 @@ async function history(page: Page, action: 'Undo' | 'Redo'): Promise<void> {
   await page.evaluate((command) => window.__fxTinyMceTestApi!.editor()!.execCommand(command), action);
 }
 
-test('T13 a cancelled TinyMCE paste leaves the generated ID available', async ({ page }) => {
+test('a cancelled TinyMCE paste leaves the generated ID available', async ({ page }) => {
   await page.goto('/?hostExtensions=1');
   await expect.poll(() => page.evaluate(() => window.__fxTinyMceTestApi?.ready())).toBe(true);
   await load(page, '<p>Destination</p>');
@@ -55,7 +55,7 @@ test.beforeEach(async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.__fxTinyMceTestApi?.ready())).toBe(true);
 });
 
-test('T12-03 and T12-07 Classic and inline own their dialogs, data and numbering', async ({ page }) => {
+test('Classic and inline own their dialogs, data and numbering', async ({ page }) => {
   const editor = classic(page);
   const long = editor.locator('[data-fx-id="long-example"]');
   const inlineEditor = page.locator('#inline');
@@ -119,7 +119,7 @@ test('T12-03 and T12-07 Classic and inline own their dialogs, data and numbering
   await expect(editor.locator(referenceView)).toHaveText('[formula 3]');
 });
 
-test('T12-04 Classic export emits plain LaTeX even for stale or invalid input', async ({ page, browser }) => {
+test('Classic export emits plain LaTeX even for stale or invalid input', async ({ page, browser }) => {
   const value = String.raw`\text{汉字 " & < >}`;
   const legacy = '<span ' + legacyFormulaAttribute + '="true" data-fx-id="legacy" data-latex="x+1">Stale</span>';
   const encoded = value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -148,7 +148,7 @@ test('T12-04 Classic export emits plain LaTeX even for stale or invalid input', 
 });
 
 for (const existing of [true, false]) {
-  test('T12-06 duplicate clipboard IDs preserve the original target, existing=' + existing, async ({ page }) => {
+  test('duplicate clipboard IDs preserve the original target, existing=' + existing, async ({ page }) => {
     const editor = classic(page);
     const destination = (existing ? block('A', 'shared') : '') + '<p>Destination</p>';
     const fixture = '<p>' + ref('shared') + ' <strong>Copied text</strong></p>' + block('B', 'shared') + block('C', 'shared');
@@ -183,7 +183,7 @@ for (const existing of [true, false]) {
   });
 }
 
-test('T12-06 unique clipboard match, reference only, and duplicate document import use distinct rules', async ({ page }) => {
+test('unique clipboard match, reference only, and duplicate document import use distinct rules', async ({ page }) => {
   const editor = classic(page);
   await load(page, block('A', 'shared') + '<p>Destination</p>');
   await paste(page, '<p>' + ref('shared') + '</p>' + block('B', 'shared'));
@@ -206,7 +206,7 @@ test('T12-06 unique clipboard match, reference only, and duplicate document impo
   await expect(editor.locator(referenceView)).toHaveText('[formula 3]');
 });
 
-test('T12-05 iframe viewport changes wrap, keeping identifier, label and bounds', async ({ page }) => {
+test('iframe viewport changes wrap, keeping identifier, label and bounds', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const editor = classic(page);
   const widget = editor.locator('[data-fx-id="long-example"]');
@@ -233,7 +233,7 @@ test('T12-05 iframe viewport changes wrap, keeping identifier, label and bounds'
   expect(Math.abs(toggle.y + toggle.height / 2 - (button.y + button.height / 2))).toBeLessThan(5);
 });
 
-test('T13 keeps custom IDs and allowlisted metadata through save, paste and history', async ({ page }) => {
+test('keeps custom IDs and allowlisted metadata through save, paste and history', async ({ page }) => {
   await page.goto('/?hostExtensions=1');
   await expect.poll(() => page.evaluate(() => window.__fxTinyMceTestApi?.ready())).toBe(true);
   await load(page, documentWithExtension);

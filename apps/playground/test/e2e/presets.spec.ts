@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.use({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: 2 });
 
-test('T10 API loading and one-shot failures preserve the formula and can be retried', async ({ page }, testInfo) => {
+test('API loading and one-shot failures preserve the formula and can be retried', async ({ page }, testInfo) => {
   await page.goto('/');
   const mounted = await page.evaluateHandle(() => window.playgroundEditor);
   await page.evaluate(() => window.playgroundEditor.loadLatex('q+2'));

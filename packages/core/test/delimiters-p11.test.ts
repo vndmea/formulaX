@@ -14,7 +14,7 @@ import type { FormulaDoc } from '../src/index';
 import type { FormulaLayoutBox } from '../src/layout/types';
 
 /**
- * P11（5-I11）：40 条定界符 + 16 条尺寸档。断言值独立取自 KaTeX v0.19.1
+ * P11：40 条定界符 + 16 条尺寸档。断言值独立取自 KaTeX v0.19.1
  * （symbols.ts `delimiters` / delimiter.ts `sizeToMaxHeight`），以码点锁定易混对。
  */
 
@@ -144,8 +144,8 @@ describe('P11 delimiter parse / serialize', () => {
     expect(mustFail('(x]').type).toBe('unexpected-close');
   });
 
-  it('parses the T5-A null delimiter and rejects unsupported \\left arguments', () => {
-    // T5-A／A1：KaTeX 的 `.` 是合法 null delimiter（无字形），不再是拒绝用例。
+  it('parses the null delimiter and rejects unsupported \\left arguments', () => {
+    // ／A1：KaTeX 的 `.` 是合法 null delimiter（无字形），不再是拒绝用例。
     expect(mustParse('\\left. x \\right)').root.children[0]).toMatchObject({
       type: 'delimiters',
       open: '.',
@@ -188,7 +188,7 @@ describe('P11 delimiter parse / serialize', () => {
     for (const entry of DELIMITER_ENTRIES) {
       const source = '\\' + entry.command;
       const doc = mustParse(source);
-      // T7-B14: the standalone relations use ASCII; in fence position they use angle glyphs.
+      // the standalone relations use ASCII; in fence position they use angle glyphs.
       const glyph = entry.command === 'lt' ? '\u003C' : entry.command === 'gt' ? '\u003E' : entry.glyph;
       expect(doc.root.children[0]).toMatchObject({ type: 'symbol', command: entry.command, value: glyph });
       expect(serializeFormulaDoc(doc)).toBe(source);

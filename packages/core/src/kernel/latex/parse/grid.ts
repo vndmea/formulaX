@@ -85,7 +85,7 @@ export function createGridReaders(
       rows[rows.length - 1].push(readers().parseRow(cellStops, { consume: false, eofReturns: true }));
       readers().skipWhitespace();
       if (src[state.cursor] === '&') {
-        // array 列数由规格钉死：本行再分列即越界（QA 参照 invalid-character@`&`）。
+        // array 列数由规格钉死：本行再分列即越界（错误位置为 invalid-character@`&`）。
         if (env === 'array' && rows[rows.length - 1].length >= arrayColumns) {
           throw new ParseError('invalid-character', state.cursor, 'array row cell count exceeds the declared columns');
         }
@@ -142,7 +142,7 @@ export function createGridReaders(
     }
 
     // 丢弃末尾 \\/\cr 直接产生的空行（既有口径）；但若其后紧跟行级横线（纯行行，
-    // boundary 恰好指向该空行上界），保留——QA 口径 a\\\hline\end 往返须保拼写。
+    // boundary 恰好指向该空行上界），保留，a\\\hline\end 往返须保拼写。
     const trailingEmpty =
       rows.length > 1 && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0].children.length === 0;
     const lastRowTop = rows.length - 1;
@@ -185,7 +185,7 @@ export function createGridReaders(
   }
 
 
-  /** 解析 \substack 体（5-P9）：单列居中行序列，`\\` 分行；末尾空行丢弃。 */
+  /** 解析 \substack 体：单列居中行序列，`\\` 分行；末尾空行丢弃。 */
   function parseSubstack(): FormulaNode {
     readers().skipWhitespace();
     if (src[state.cursor] !== '{') {

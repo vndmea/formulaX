@@ -4,7 +4,7 @@ import { parseLatex, serializeFormulaDoc } from '../src/index';
 import type { FormulaNode } from '../src/kernel/types';
 
 /**
- * P13（5-I13）：零参纯别名 63 条。
+ * P13：零参纯别名 63 条。
  * 展开体逐条取自 KaTeX v0.19.1 `src/macros.ts`（`defineMacro` 原样），
  * 与 HANDOVER「批次六第三包派单」台账一致；剔除 `\lq`（反引号）与 `\rq`（prime 语义）。
  * 序列化保存展开后形式（宏展开有损），故断言 = 展开体经解析器规范化后的字符串。
@@ -184,7 +184,7 @@ describe('P13 aliases: font family', () => {
 });
 
 describe('P13 aliases: boundaries', () => {
-  it('preserves T7-B16 quote spelling instead of expanding the commands as aliases', () => {
+  it('preserves quote spelling instead of expanding the commands as aliases', () => {
     expect(save('\\lq')).toBe('\\lq');
     expect(save('x\\rq')).toBe('x\\rq');
     expect(parseLatex('\\rq')).toMatchObject({

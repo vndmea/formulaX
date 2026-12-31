@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   await expect(input(page)).toBeAttached();
 });
 
-test('T7-A3 CD edits a long label and navigates visible objects in a sparse grid', async ({ page }) => {
+test('CD edits a long label and navigates visible objects in a sparse grid', async ({ page }) => {
   const from = String.raw`\begin{CD}A @>fgh>> B\\ @VVV @AAA\\ C\end{CD}`;
   await load(page, from);
   const diagram = formula(page).locator(diagramSelector);
@@ -43,7 +43,7 @@ test('T7-A3 CD edits a long label and navigates visible objects in a sparse grid
   await expectReopen(page, final);
 });
 
-test('T7-A3 CD rejects an unfinished arrow without changing the document or selection', async ({ page }) => {
+test('CD rejects an unfinished arrow without changing the document or selection', async ({ page }) => {
   const original = String.raw`x+\begin{CD}A @>>> B\end{CD}`;
   await load(page, original);
   const canonical = await saved(page);
@@ -57,7 +57,7 @@ test('T7-A3 CD rejects an unfinished arrow without changing the document or sele
   await expect(formula(page).locator(diagramSelector)).toHaveCount(1);
 });
 
-test('T7-A3 CD ArrowDown and ArrowUp target objects in the same visible column', async ({ page }) => {
+test('CD ArrowDown and ArrowUp target objects in the same visible column', async ({ page }) => {
   await load(page, String.raw`\begin{CD}A @= B\\ @| @|\\ C @= D\end{CD}`);
   const diagram = formula(page).locator(diagramSelector);
   const top = glyph(diagram, 'A');

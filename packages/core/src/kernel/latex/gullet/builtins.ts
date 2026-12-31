@@ -2,17 +2,17 @@ import type { BraketHelperKind, Namespace } from './scope';
 import { tokenizeLatex } from './tokens';
 
 /**
- * 预定义宏（5-I10 首批 + 5-I12 带参）：\R/\Z/\N/\cnums/\Complex → \mathbb{X}；
+ * 预定义宏（首批 + 带参）：\R/\Z/\N/\cnums/\Complex → \mathbb{X}；
  * \bra/\ket/\braket/\Bra/\Ket 为带参宏（numArgs = 1，body 用 #1）。
  * body tokens 为展开目标的 token 化（pos 相对字面量，展开时重定位到调用处）。
- * \mathinner 不实现（5-P10 裁定 6：不新增节点、丢弃包装，内容按 Ord），
+ * \mathinner 不实现（裁定 6：不新增节点、丢弃包装，内容按 Ord），
  * 故 bra/ket 展开体直接给 \langle … | 序列。
  */
 interface BuiltinMacroSpec {
   readonly name: string;
   readonly literal: string;
   readonly numArgs: number;
-  /** T5-B2：\Braket/\Set/\set 走专用助手，literal 仅占位不参与展开。 */
+  /** \Braket/\Set/\set 走专用助手，literal 仅占位不参与展开。 */
   readonly helper?: BraketHelperKind;
 }
 
@@ -22,16 +22,16 @@ const PREDEFINED_MACROS: readonly BuiltinMacroSpec[] = [
   { name: 'N', literal: '\\mathbb{N}', numArgs: 0 },
   { name: 'cnums', literal: '\\mathbb{C}', numArgs: 0 },
   { name: 'Complex', literal: '\\mathbb{C}', numArgs: 0 },
-  // 5-I12 bra/ket（KaTeX macros.ts:920-924；mathinner 包装按裁定 6 丢弃）。
+  // bra/ket（KaTeX macros.ts:920-924；mathinner 包装按裁定 6 丢弃）。
   // 实参用花括号包裹：展开后是文本流，`\langle` 后直接接字母会被读成 `\langlex`。
   { name: 'bra', literal: '\\langle{#1}|', numArgs: 1 },
   { name: 'ket', literal: '|{#1}\\rangle', numArgs: 1 },
   { name: 'braket', literal: '\\langle{#1}\\rangle', numArgs: 1 },
   { name: 'Bra', literal: '\\left\\langle{#1}\\right|', numArgs: 1 },
   { name: 'Ket', literal: '\\left|{#1}\\right\\rangle', numArgs: 1 },
-  // 5-I13 零参纯别名 63 条（KaTeX v0.19.1 src/macros.ts 逐条原样提取）。
+  // 零参纯别名 63 条（KaTeX v0.19.1 src/macros.ts 逐条原样提取）。
   // 剔除 \lq（反引号）与 \rq（prime 语义，非别名）；序列化保存展开后形式。
-  // T5-B2（KaTeX macros.ts:925-976 braketHelper）：\Braket/\Set/\set 为 JS 函数宏，
+  // （KaTeX macros.ts:925-976 braketHelper）：\Braket/\Set/\set 为 JS 函数宏，
   // 实参须按分隔竖线改写，字符串宏表无法表达，改由 expandBraketHelper 展开。
   // 三者 literal 仅占位；\bra@ket/\bra@set 不登记（用户直接写报 invalid-character，派单 §6 第 3 条）。
   { name: 'Braket', literal: '', numArgs: 1, helper: 'braket' },
@@ -106,7 +106,7 @@ const PREDEFINED_MACROS: readonly BuiltinMacroSpec[] = [
   { name: 'thinspace', literal: '\\,', numArgs: 0 },
   { name: 'thickspace', literal: '\\;', numArgs: 0 },
   { name: 'negthinspace', literal: '\\!', numArgs: 0 },
-  // T7-B13：P13 零参宏机制下的符号、双线箭头与复合关系别名。
+  // 零参宏机制下的符号、双线箭头与复合关系别名。
   { name: 'weierp', literal: '\\wp', numArgs: 0 },
   { name: 'supe', literal: '\\supseteq', numArgs: 0 },
   { name: 'Darr', literal: '\\Downarrow', numArgs: 0 },
@@ -131,8 +131,8 @@ const PREDEFINED_MACROS: readonly BuiltinMacroSpec[] = [
   { name: 'equalscoloncolon', literal: '\\Eqqcolon', numArgs: 0 },
   { name: 'minuscolon', literal: '\\eqcolon', numArgs: 0 },
   { name: 'minuscoloncolon', literal: '\\Eqcolon', numArgs: 0 },
-  // 5-I14（P14）逻辑蕴含宏（KaTeX macros.ts:383-385 原样展开体）：
-  // \DOTSB 为零宽标记不复刻（L4）；展开后保存为 `\;\Longleftrightarrow\;` 形式。
+  // 逻辑蕴含宏（KaTeX macros.ts:383-385 原样展开体）：
+  // \DOTSB 为零宽标记不复刻；展开后保存为 `\;\Longleftrightarrow\;` 形式。
   { name: 'iff', literal: '\\;\\Longleftrightarrow\\;', numArgs: 0 },
   { name: 'implies', literal: '\\;\\Longrightarrow\\;', numArgs: 0 },
   { name: 'impliedby', literal: '\\;\\Longleftarrow\\;', numArgs: 0 },

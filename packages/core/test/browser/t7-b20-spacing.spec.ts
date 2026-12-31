@@ -45,7 +45,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const [label, source] of spacingVisualSamples.slice(0, 11)) {
-  test('T7-B20 copies, deletes, undoes and reopens ' + label, async ({ page }) => {
+  test('copies, deletes, undoes and reopens' + label, async ({ page }) => {
     await load(page, source);
     await page.keyboard.press('End');
     await page.keyboard.press('ArrowLeft');
@@ -70,7 +70,7 @@ for (const [label, source] of spacingVisualSamples.slice(0, 11)) {
   });
 }
 
-test('T7-B20 picks the visible glyph even after spacing crosses the row origin', async ({ page }) => {
+test('picks the visible glyph even after spacing crosses the row origin', async ({ page }) => {
   await load(page, latex`a\kern{-2em}b`);
   const b = await page.locator(svg).getByText('b', { exact: true }).boundingBox();
   const a = await page.locator(svg).getByText('a', { exact: true }).boundingBox();
@@ -84,7 +84,7 @@ test('T7-B20 picks the visible glyph even after spacing crosses the row origin',
   expect(await selection(page)).toMatchObject({ offset: 1 });
 });
 
-test('T7-B20 selects a zero advance and preserves the control space at a text boundary', async ({ page }) => {
+test('selects a zero advance and preserves the control space at a text boundary', async ({ page }) => {
   await load(page, latex`\kern{0em}`);
   await page.keyboard.press('End');
   await page.keyboard.press('Shift+ArrowLeft');
@@ -102,7 +102,7 @@ test('T7-B20 selects a zero advance and preserves the control space at a text bo
   expect(await save(page)).toEqual({ ok: true, latex: latex`\text{a` + controlSpace + '}' });
 });
 
-test('T7-B20 keeps an unbreakable span together at narrow widths', async ({ page }) => {
+test('keeps an unbreakable span together at narrow widths', async ({ page }) => {
   await page.locator('#formula').evaluate((node) => { node.style.width = '70px'; });
   await load(page, latex`a\nobreakspace b\nobreakspace c\\d`);
   const top = async (glyph: string) => {
@@ -114,7 +114,7 @@ test('T7-B20 keeps an unbreakable span together at narrow widths', async ({ page
   expect(await top('d')).toBeGreaterThan(await top('c'));
 });
 
-test('T7-B20 rejects invalid scales without changing formula, selection or undo', async ({ page }) => {
+test('rejects invalid scales without changing formula, selection or undo', async ({ page }) => {
   await load(page, 'ab');
   await page.keyboard.press('End');
   await clipboard(page, latex`\kern{2pt}`);
@@ -127,7 +127,7 @@ test('T7-B20 rejects invalid scales without changing formula, selection or undo'
   expect(await save(page)).toEqual({ ok: true, latex: 'ab' });
 });
 
-test('T7-B20 renders a 56 px comparison sheet', async ({ page }) => {
+test('renders a 56 px comparison sheet', async ({ page }) => {
   await page.evaluate((samples) => {
     const sheet = document.createElement('main');
     sheet.id = 'b20-visual';

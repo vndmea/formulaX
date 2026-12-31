@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   await expect(input(page)).toBeAttached();
 });
 
-test('T7-A3 phantom suppresses styled content while its logical body still supports edit and undo', async ({ page }) => {
+test('phantom suppresses styled content while its logical body still supports edit and undo', async ({ page }) => {
   const original = String.raw`a\phantom{g}b`;
   await load(page, original);
   const svg = formula(page);
@@ -38,7 +38,7 @@ test('T7-A3 phantom suppresses styled content while its logical body still suppo
   expect(await selection(page)).toMatchObject({ offset: 4 });
 });
 
-test('T7-A3 left and right lap keep both edge overflows in the viewport and hit the painted slots', async ({ page }) => {
+test('left and right lap keep both edge overflows in the viewport and hit the painted slots', async ({ page }) => {
   const latex = String.raw`\mathllap{g}a\mathrlap{y}`;
   await load(page, latex);
   const svg = formula(page);
@@ -101,7 +101,7 @@ test('T7-A3 left and right lap keep both edge overflows in the viewport and hit 
   await expectReopen(page, modified);
 });
 
-test('T7-A3 explicit empty content saves and can be filled through its slot', async ({ page }) => {
+test('explicit empty content saves and can be filled through its slot', async ({ page }) => {
   await load(page, String.raw`a\llap{}b`);
   expect(await saved(page)).toBe(String.raw`a\llap{}b`);
   const svg = formula(page);
@@ -116,7 +116,7 @@ test('T7-A3 explicit empty content saves and can be filled through its slot', as
 });
 
 
-test('T7-A3 hits the numerator and denominator inside a smashed fraction', async ({ page }) => {
+test('hits the numerator and denominator inside a smashed fraction', async ({ page }) => {
   const original = 'a\\smash[t]{\\frac{p}{q}}b';
   await load(page, original);
   const svg = formula(page);

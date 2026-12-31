@@ -49,7 +49,7 @@ function laidOutMatrix(source: string): FormulaLayoutBox {
   return matrix;
 }
 
-describe('5-P8 matrix environments: parse/serialize roundtrip', () => {
+describe('matrix environments: parse/serialize roundtrip', () => {
   it.each([
     // 新基名三种（定界符随基名）。
     ['\\begin{Bmatrix}a&b\\\\c&d\\end{Bmatrix}'],
@@ -110,7 +110,7 @@ describe('5-P8 matrix environments: parse/serialize roundtrip', () => {
   });
 });
 
-describe('5-P8 matrix environments: diagnostics', () => {
+describe('matrix environments: diagnostics', () => {
   it.each([
     ['\\begin{pmatrix*}[q]a\\end{pmatrix*}', 'invalid-character', 17],
     ['\\begin{array}{q}a\\end{array}', 'invalid-character', 14],
@@ -125,7 +125,7 @@ describe('5-P8 matrix environments: diagnostics', () => {
   });
 });
 
-describe('5-P8 matrix environments: layout metrics (688px grid from KaTeX)', () => {
+describe('matrix environments: layout metrics (688px grid from KaTeX)', () => {
   it('matrix keeps 0.25em column gap / 0.1em row gap', () => {
     const matrix = laidOutMatrix('\\begin{matrix}a&b\\\\c&d\\end{matrix}');
     // 两列各 16 宽 + 单个 8px 列距；两行各 32 高 + 单个 3.2px 行距。
@@ -188,7 +188,7 @@ describe('5-P8 matrix environments: layout metrics (688px grid from KaTeX)', () 
   });
 });
 
-describe('5-P8 matrix environments: column alignment', () => {
+describe('matrix environments: column alignment', () => {
   function makeCell(id: string, width: number, height: number): MeasuredLayoutBox {
     return { kind: 'row', nodeId: id, x: 0, y: 0, width, height, ascent: height / 2 };
   }

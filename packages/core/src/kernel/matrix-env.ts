@@ -1,5 +1,5 @@
 /**
- * 矩阵/分段环境数据与口径（批次四第一包 5-P8）。
+ * 矩阵和分段函数环境的定义。
  *
  * 纯数据模块（无 DOM、无状态）：环境分类、定界符映射、列距/行距/cases
  * postgap/array 列规格解析，供 parse（校验 env 与 array 规格）、layout
@@ -52,7 +52,7 @@ export function isCasesFamily(env: FormulaMatrixEnv): boolean {
   return CASES_FAMILY.has(env);
 }
 
-/** 定界符（按基名）：* 变体同基名（裁定 2）。 */
+/** 定界符（按基名）：* 变体同基名。 */
 export function delimiterSpecOf(env: FormulaMatrixEnv): MatrixDelimiterSpec {
   if (env === 'cases' || env === 'dcases') {
     return { left: 'brace' };

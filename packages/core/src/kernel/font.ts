@@ -1,5 +1,5 @@
 /**
- * Phase-5 第三包（5-P7）数学字族注册表与 Unicode 映射。
+ * 数学字族注册表与 Unicode 映射。
  *
  * 纯数据模块（同 symbols.ts）：无 DOM、无副作用。parse/serialize/layout 共享，
  * 保证命令拼写、字族解析、Unicode 投影三处口径不漂移。
@@ -10,7 +10,7 @@
  *
  * Unicode 映射族（mathbb/mathcal/mathscr/mathfrak）按「base + 字母 0 基序号」规则的
  * Mathematical Alphanumeric Symbols 块确定性投影；块内洞（reserved/缺形）回退 Letterlike
- * 符号块（已由 unicodedata 逐码点核对，与 QA 的 unicode.org 参考同源）。
+ * 符号块（已由 unicodedata 逐码点核对，参照 Unicode 字符表）。
  * 无映射字符（数字/标点/非 ASCII 字母）回退正体衬线原字形。
  */
 

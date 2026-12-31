@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 /**
- * 4-I3 探针：内核入口在无 DOM lib 下可编译（AC30「内核入口类型面不要求 DOM lib」）。
+ * 探针：内核入口在无 DOM lib 下可编译（「内核入口类型面不要求 DOM lib」）。
  * 消费 packages/core/dist 产物（tsconfig paths 直接指向 dist 的 .d.ts）。
  * 跑之前 dist 必须已构建：corepack pnpm --filter @formulaxjs/core build。
  *
@@ -112,7 +112,7 @@ function isPureExpected(output, domNames, dtsRel) {
     };
   }
   const violations = [];
-  // AC30 追加（检查点 5 补充）：诊断落点须与对应 FormulaX dist 声明依赖图内，
+  // 追加（检查点 5 补充）：诊断落点须与对应 FormulaX dist 声明依赖图内，
   // 拒绝其它目录的同名声明（packages/other/dist/browser.d.ts）混过后缀匹配。
   const expected = declarationGraph(path.resolve(repoRoot, dtsRel));
   for (const line of lines) {
@@ -174,7 +174,7 @@ function selfTest() {
 
   expectFail('no diagnostics at all', '');
 
-  // AC30 追加（检查点 5 补充）：其它目录的同名声明即使点名 DOM 名也不得通过。
+  // 追加（检查点 5 补充）：其它目录的同名声明即使点名 DOM 名也不得通过。
   expectFail(
     'same-name wrong directory (browser)',
     "packages/other/dist/browser.d.ts(27,9): error TS2304: Cannot find name 'HTMLElement'.",
@@ -211,7 +211,7 @@ function checkControl(entry) {
   }
   const check = isPureExpected(result.output, ENTRY_DOM_NAMES[entry], ENTRY_DTS[entry]);
   if (check.pass) {
-    // 回传证据：列出实际观察到的诊断名与其落点，供 flash1017 独立复测比对。
+    // 回传证据：列出实际观察到的诊断名与其落点。
     const observed = parseErrorLines(result.output);
     const names = [...new Set(observed.flatMap((line) => line.names))].join(', ');
     const files = [...new Set(observed.map((line) => line.file))].join(', ');

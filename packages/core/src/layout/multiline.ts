@@ -170,7 +170,7 @@ export function layoutMultilineNode(
 }
 
 /**
- * 布局 \substack 节点（5-P9）：脚本尺寸（字号 ×0.7）、单列居中、行距 0.05em。
+ * 布局 \substack 节点：脚本尺寸（字号 ×0.7）、单列居中、行距 0.05em。
  * 整体 Ord（算符上下限位典型）。cellBoxes 为已按 0.7× 字号布好的行盒子。
  */
 export function layoutSubstackNode(

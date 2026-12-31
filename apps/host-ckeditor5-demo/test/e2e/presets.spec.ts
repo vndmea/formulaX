@@ -3,7 +3,7 @@ import { cancelModal, dialog, getFormulaLatex, openModalOnField, typeInModalEdit
 
 test.use({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: 2 });
 
-test('T10 keeps browser and injected API presets separate from each host document', async ({ page }, testInfo) => {
+test('keeps browser and injected API presets separate from each host document', async ({ page }, testInfo) => {
   await page.goto('/');
   const host = dialog(page);
   const trigger = host.getByRole('button', { name: '预设公式', exact: true });

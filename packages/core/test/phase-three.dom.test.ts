@@ -5,7 +5,7 @@ import type { FormulaStructure } from '../src/kernel/types';
 import { render } from '../src/readonly';
 import type { RenderResult } from '../src/readonly';
 
-// Phase-three DOM acceptance (EDITOR-005 structures + EDITOR-006 shared layout).
+// Phase-three DOM acceptance (structures + shared layout).
 // Conventions and helpers follow readonly.dom.test.ts / editor.dom.test.ts.
 
 function fixedMetrics() {
@@ -79,7 +79,7 @@ afterEach(() => {
 });
 
 describe('phase-three DOM acceptance', () => {
-  it('EDITOR-006 AC03 renders phase-three structures identically in the editor and readonly views', () => {
+  it('renders phase-three structures identically in the editor and readonly views', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const metrics = fixedMetrics();
@@ -114,7 +114,7 @@ describe('phase-three DOM acceptance', () => {
     host.remove();
   });
 
-  it('EDITOR-005 AC04 exposes glyph font-style on rendered text atoms', () => {
+  it('exposes glyph font-style on rendered text atoms', () => {
     expect(renderStyles('x')).toEqual([{ text: 'x', fontStyle: 'italic' }]);
     expect(renderStyles('2')).toEqual([{ text: '2', fontStyle: 'normal' }]);
     expect(renderStyles('\\sin x')).toEqual([
@@ -127,7 +127,7 @@ describe('phase-three DOM acceptance', () => {
     ]);
   });
 
-  it('EDITOR-005 AC06 renders empty matrix cells as dashed placeholders carrying the cell row id', () => {
+  it('renders empty matrix cells as dashed placeholders carrying the cell row id', () => {
     const metrics = fixedMetrics();
 
     const partial = render('\\begin{matrix}a&\\end{matrix}', { document, metrics });
@@ -169,7 +169,7 @@ describe('phase-three DOM acceptance', () => {
     empty.element.remove();
   });
 
-  it('EDITOR-005 AC06/AC08 fills a 2x2 matrix template through Tab, arrows and typing, then saves it', () => {
+  it('fills a 2x2 matrix template through Tab, arrows and typing, then saves it', () => {
     const el = makeEl();
     const editor = mount(el, { metrics: fixedMetrics() });
     const input = getInput(el);
@@ -208,7 +208,7 @@ describe('phase-three DOM acceptance', () => {
     editor.destroy();
   });
 
-  it('EDITOR-005 AC08 rejects invalid structure payloads atomically through the editor API', () => {
+  it('rejects invalid structure payloads atomically through the editor API', () => {
     const el = makeEl();
     const editor = mount(el, { metrics: fixedMetrics() });
     const input = getInput(el);
@@ -238,7 +238,7 @@ describe('phase-three DOM acceptance', () => {
     editor.destroy();
   });
 
-  it('EDITOR-005 AC03 fills an empty sum template through Tab and saves the operator', () => {
+  it('fills an empty sum template through Tab and saves the operator', () => {
     const el = makeEl();
     const editor = mount(el, { metrics: fixedMetrics() });
     const input = getInput(el);
@@ -266,7 +266,7 @@ describe('phase-three DOM acceptance', () => {
     editor.destroy();
   });
 
-  it('EDITOR-005 AC09/EDITOR-006 AC02 readonly rendering reports environment diagnostics and produces no view', () => {
+  it('readonly rendering reports environment diagnostics and produces no view', () => {
     const metrics = fixedMetrics();
     const unclosed = render('\\begin{matrix}a', { document, metrics });
     expect(unclosed.ok).toBe(false);
@@ -291,7 +291,7 @@ describe('phase-three DOM acceptance', () => {
     expect(document.body.querySelector('svg')).toBeNull();
   });
 
-  it('EDITOR-005 AC04 keeps the function serialization space through editor load and save', () => {
+  it('keeps the function serialization space through editor load and save', () => {
     const el = makeEl();
     const editor = mount(el, { metrics: fixedMetrics() });
     expect(editor.loadLatex('\\sin x')).toEqual({ ok: true });

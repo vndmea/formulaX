@@ -46,7 +46,7 @@ const reference = (target: string) => '<span data-fx-type="ref" data-fx-target="
 const sharedFragment = (duplicate: boolean) => '<p>Pasted paragraph ' + reference('shared') + '</p>'
   + block('B', 'shared') + (duplicate ? block('C', 'shared') : '');
 
-test('T12-04 exports canonical, readable formula text with JavaScript disabled', async ({ page, browser }, testInfo) => {
+test('exports canonical, readable formula text with JavaScript disabled', async ({ page, browser }, testInfo) => {
   await openHost(page);
   const sources = ['\\text{汉字 "<&>"}', '\\notAFormulaXCommand{x}', ''];
   const exported = await page.evaluate(({ sources, legacyAttribute }) => {
@@ -114,7 +114,7 @@ test('T12-04 exports canonical, readable formula text with JavaScript disabled',
 });
 
 for (const hasDestination of [false, true]) {
-  test('T12-06 handles repeated clipboard IDs ' + (hasDestination ? 'with destination' : 'without destination'), async ({ page }, testInfo) => {
+  test('handles repeated clipboard IDs' + (hasDestination ? 'with destination' : 'without destination'), async ({ page }, testInfo) => {
     const editor = await openHost(page);
     const start = (hasDestination ? block('A', 'shared') : '') + '<p>Existing paragraph</p>';
     await page.evaluate((html) => window.__fxHostTestApi.setData('a', html), start);
@@ -173,7 +173,7 @@ for (const hasDestination of [false, true]) {
   });
 }
 
-test('T12-06 does not allocate an unresolved clipboard target to a formula without an ID', async ({ page }) => {
+test('does not allocate an unresolved clipboard target to a formula without an ID', async ({ page }) => {
   const editor = await openHost(page);
   await editor.click();
   await paste(editor, '<p>Missing target ' + reference('fx-0') + '</p>' + block('A'));
@@ -183,7 +183,7 @@ test('T12-06 does not allocate an unresolved clipboard target to a formula witho
   expect(result.refs).toEqual([{ target: 'fx-0', label: '[??]' }]);
 });
 
-test('T13 keeps custom IDs and allowlisted metadata through save, paste and history', async ({ page }) => {
+test('keeps custom IDs and allowlisted metadata through save, paste and history', async ({ page }) => {
   await page.goto('/?hostExtensions=1');
   await expect.poll(() => page.evaluate(() => window.__fxHostTestApi.ready('a'))).toBe(true);
   const saved = await page.evaluate((source) => {

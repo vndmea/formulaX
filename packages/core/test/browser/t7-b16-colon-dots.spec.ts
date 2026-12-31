@@ -46,7 +46,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const [command, glyph] of mathCommands) {
-  test('T7-B16 imports and pastes math ' + command, async ({ page }) => {
+  test('imports and pastes math' + command, async ({ page }) => {
     const source = (command === 'rq' ? 'x' : '') + '\\' + command;
     const glyphs = page.locator(glyphSelector);
     const expected = command === 'rq' ? ['x', glyph] : [glyph];
@@ -62,7 +62,7 @@ for (const [command, glyph] of mathCommands) {
 }
 
 for (const [command, glyph] of textGlyphs) {
-  test('T7-B16 types and pastes the text glyph for ' + command, async ({ page }) => {
+  test('types and pastes the text glyph for' + command, async ({ page }) => {
     await openFormula(page, '\\text{}');
     await page.keyboard.insertText(glyph);
     await paste(page, glyph);
@@ -72,7 +72,7 @@ for (const [command, glyph] of textGlyphs) {
   });
 }
 
-test('T7-B16 updates the ellipsis when its following atom is edited', async ({ page }) => {
+test('updates the ellipsis when its following atom is edited', async ({ page }) => {
   const source = String.raw`a\dots`;
   await openFormula(page, source);
   const glyphs = page.locator(glyphSelector);
@@ -90,7 +90,7 @@ test('T7-B16 updates the ellipsis when its following atom is edited', async ({ p
   await saveAndReopen(page, source + ' b');
 });
 
-test('T7-B16 types and pastes literal colons', async ({ page }) => {
+test('types and pastes literal colons', async ({ page }) => {
   await openFormula(page, 'a');
   await page.keyboard.press('End');
   await page.keyboard.type(':b');
@@ -99,7 +99,7 @@ test('T7-B16 types and pastes literal colons', async ({ page }) => {
   await saveAndReopen(page, 'a:b:c');
 });
 
-test('T7-B16 moves and deletes a composite relationship as one atom', async ({ page }) => {
+test('moves and deletes a composite relationship as one atom', async ({ page }) => {
   const source = String.raw`a\approxcoloncolon b`;
   const glyphs = page.locator(glyphSelector);
   await openFormula(page, source);
@@ -126,7 +126,7 @@ test('T7-B16 moves and deletes a composite relationship as one atom', async ({ p
   await saveAndReopen(page, source + fragment);
 });
 
-test('T7-B16 preserves the prime scripts and rejects a conflicting paste atomically', async ({ page }) => {
+test('preserves the prime scripts and rejects a conflicting paste atomically', async ({ page }) => {
   const canonical = String.raw`x_{i}\rq\rq`;
   for (const source of [String.raw`x_i\rq\rq`, String.raw`x\rq\rq_i`]) {
     await openFormula(page, source);
@@ -149,7 +149,7 @@ test('T7-B16 preserves the prime scripts and rejects a conflicting paste atomica
   await saveAndReopen(page, canonical);
 });
 
-test('T7-B16 edits the right slots on relations, dots, mod and primes', async ({ page }) => {
+test('edits the right slots on relations, dots, mod and primes', async ({ page }) => {
   const source = String.raw`a\simcolon_i^2\dots_j\bmod_k^3 x\rq`;
   const canonical = String.raw`a\simcolon_{i}^{2}\dots_{j}\bmod_{k}^{3}x\rq`;
   await openFormula(page, source);
@@ -166,7 +166,7 @@ test('T7-B16 edits the right slots on relations, dots, mod and primes', async ({
     .replace('{i}', '{i1}').replace('{j}', '{j2}').replace('{k}', '{k3}') + '^{4}');
 });
 
-test('T7-B16 keeps explicit text spaces, straight quotes and color box isolation', async ({ page }) => {
+test('keeps explicit text spaces, straight quotes and color box isolation', async ({ page }) => {
   await openFormula(page, '\\text{}');
   await paste(page, String.raw`\space\lq\space abc\rq\space`);
   const fragment = await page.evaluate(() => window.formulaDemo.editor.save());
@@ -189,7 +189,7 @@ test('T7-B16 keeps explicit text spaces, straight quotes and color box isolation
   }
 });
 
-test('T7-B16 captures 56 px glyphs and checks composite geometry', async ({ page, browser }, testInfo) => {
+test('captures 56 px glyphs and checks composite geometry', async ({ page, browser }, testInfo) => {
   const fontSize = 56;
   await page.evaluate(async ({ samples, fontSize }) => {
     await document.fonts.ready;

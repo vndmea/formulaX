@@ -35,7 +35,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Formula editor' })).toBeAttached();
 });
 
-test('5-P5 text: renders every character with the default serif family and roundtrips', async ({ page }) => {
+test('text: renders every character with the default serif family and roundtrips', async ({ page }) => {
   await openFormula(page, '\\text{if and only if}');
   // 11 letters + 3 spaces, each a distinct <text> glyph box.
   await expect(page.locator('#formula .formula-editor__svg text')).toHaveCount(14);
@@ -50,7 +50,7 @@ test('5-P5 text: renders every character with the default serif family and round
   });
 });
 
-test('5-P5 text: a space spans a real word gap (0.15em–0.35em), not the 0.6em fallback', async ({ page }) => {
+test('text: a space spans a real word gap (0.15em–0.35em), not the 0.6em fallback', async ({ page }) => {
   await openFormula(page, '\\text{a b}');
   const withSpace = (await glyphCenterX(page, 'b')) - (await glyphCenterX(page, 'a'));
   await openFormula(page, '\\text{ab}');
@@ -64,7 +64,7 @@ test('5-P5 text: a space spans a real word gap (0.15em–0.35em), not the 0.6em 
   expect(spaceEm).toBeLessThan(0.35);
 });
 
-test('5-P5 text: \\textbf renders weight 700 and \\textit renders italic', async ({ page }) => {
+test('text: \\textbf renders weight 700 and \\textit renders italic', async ({ page }) => {
   await openFormula(page, '\\textbf{AB}');
   const weights = await page.evaluate(() =>
     Array.from(document.querySelectorAll('#formula .formula-editor__svg text')).map((node) =>
@@ -82,7 +82,7 @@ test('5-P5 text: \\textbf renders weight 700 and \\textit renders italic', async
   expect(styles).toEqual(['italic']);
 });
 
-test('5-P5 text: \\textsf and \\texttt render their QA-approved families（5-Q4 §16 转正）', async ({ page }) => {
+test('text: \\textsf and \\texttt render their configured font families', async ({ page }) => {
   await openFormula(page, '\\textsf{a}');
   expect(await fontFamilies(page)).toEqual(['Arial, Helvetica, sans-serif']);
 

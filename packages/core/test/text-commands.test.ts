@@ -7,17 +7,17 @@ import type { FormulaDoc } from '../src/index';
 import type { FormulaTextNode } from '../src/kernel/types';
 
 /**
- * 5-P5 批次三第一包（文本模式 7 条命令 + F3 一致化顺带项）。
+ * 批次三第一包（文本模式 7 条命令 + F3 一致化顺带项）。
  *
  * 命令：\text \textbf \textit \textnormal \textrm \textsf \texttt。
  * 语义裁定（glm，随派单生效）：
  *  - 文本字面集 = [A-Za-z0-9] + 空格 + `, . ; : ! ? ( ) ' " -`。
  *  - 空白显著但按空格语义折叠：连续空白折一个空格、首尾去除（保存往返稳定）。
  *  - 保拼写：语义不同命令不折叠（\textbf{a} ≠ \text{a}；\text ≠ \textrm）。
- *  - 嵌套数学命令 → unsupported-command。T7-B21 允许花括号局部文本作用域。
+ *  - 嵌套数学命令 → unsupported-command。允许花括号局部文本作用域。
  * 契约要点：内容为单一子行、整体按 Ord；文本字符正体（非数学变量斜体）、
  * 无自动间距（连字符 `-` 不得套 bin 间距）；内容逐字符成盒供光标按字符定位。
- * 字体族 sans/mono 栈已由 QA 核准（5-Q4 §16 转正），本文件锁定核准值。
+ * 字体族 sans/mono 默认字体栈由本文件断言。
  */
 
 function mustParse(source: string): FormulaDoc {
@@ -53,7 +53,7 @@ function contentChars(source: string) {
   return contentRow?.children ?? [];
 }
 
-describe('5-P5 文本模式命令（text node）', () => {
+describe('文本模式命令（text node）', () => {
   it('registers 9 text commands with distinct metadata', () => {
     expect(TEXT_COMMANDS.map((entry) => entry.command)).toEqual(COMMANDS);
     expect(getText('textbf')?.fontWeight).toBe(700);
@@ -111,7 +111,7 @@ describe('5-P5 文本模式命令（text node）', () => {
     expect(mustFail('\\text{a\\frac{b}{c}}').type).toBe('unsupported-command');
     // `+` 不在文本字面集（[A-Za-z0-9 ,.;:!?()'\"-] 无 +）。
     expect(mustFail('\\text{a+b}').type).toBe('invalid-character');
-    // T7-B21 局部组保留正文文本字面规则。
+    // 局部组保留正文文本字面规则。
     expect(serializeFormulaDoc(mustParse('\\text{a{b}}'))).toBe('\\text{a{b}}');
     expect(mustFail('\\text{a{+}}').type).toBe('invalid-character');
   });
@@ -136,10 +136,10 @@ describe('5-P5 文本模式命令（text node）', () => {
     expect(it?.fontStyle).toBe('italic');
 
     const [sf] = contentChars('\\textsf{a}');
-    expect(sf?.fontFamily).toBe('Arial, Helvetica, sans-serif'); // QA 已核准（5-Q4 §16 转正）
+    expect(sf?.fontFamily).toBe('Arial, Helvetica, sans-serif'); // 默认字体栈
 
     const [tt] = contentChars('\\texttt{a}');
-    expect(tt?.fontFamily).toBe('Consolas, Menlo, monospace'); // QA 已核准（5-Q4 §16 转正）
+    expect(tt?.fontFamily).toBe('Consolas, Menlo, monospace'); // 默认字体栈
   });
 
   it('does not apply math bin spacing to a hyphen in text content', () => {
@@ -205,7 +205,7 @@ describe('5-P5 文本模式命令（text node）', () => {
   });
 });
 
-describe('5-P5 F1 文本模式粘贴（pasteLatex context guard）', () => {
+describe('F1 文本模式粘贴（pasteLatex context guard）', () => {
   it('pastes multi-word text preserving the space symbol', () => {
     const session = createKernelSession();
     expect(session.loadLatex('\\text{}')).toEqual({ ok: true });

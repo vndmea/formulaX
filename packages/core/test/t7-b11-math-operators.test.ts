@@ -40,7 +40,7 @@ const cases = [
   ...t7b11LimitOperators.map((command) => ({ command, type: 'operator' as const })),
 ];
 
-describe('T7-B11 named math operators', () => {
+describe('named math operators', () => {
   it.each(cases)('imports \\$command as one upright $type with op spacing', ({ command, type }) => {
     const source = 'a\\' + command + ' x';
     const { root } = expectRoundTrip(source);

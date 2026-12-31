@@ -30,7 +30,7 @@ function cellLeft(element: Locator) {
   });
 }
 
-test('T7-A A01 preserves column, numbers and source row gap through row editing', async ({ page }, testInfo) => {
+test('preserves column, numbers and source row gap through row editing', async ({ page }, testInfo) => {
   const source = String.raw`\begin{align}a&=b\\[0.5em]c&=d\end{align}`;
   const surface = formula(page);
   const equals = glyph(surface, '=');
@@ -64,7 +64,7 @@ test('T7-A A01 preserves column, numbers and source row gap through row editing'
   await comparison.screenshot({ path: testInfo.outputPath('A01-alignment-56px.png') });
 });
 
-test('T7-A A02 deletes the full explicit mark on the edited second row', async ({ page }) => {
+test('deletes the full explicit mark on the edited second row', async ({ page }) => {
   const source = String.raw`\begin{align*}a&=b\\c&=d\tag{X}\end{align*}`;
   const surface = formula(page);
   await load(page, source);
@@ -88,7 +88,7 @@ test('T7-A A02 deletes the full explicit mark on the edited second row', async (
   await expectReopen(page, withoutLabel);
 });
 
-test('T7-A A04 removes, restores and keeps the alignat* pair limit', async ({ page }) => {
+test('removes, restores and keeps the alignat* pair limit', async ({ page }) => {
   const source = String.raw`\begin{alignat*}{2}a&=b&c&=d\tag*{X}\end{alignat*}`;
   const surface = formula(page);
   await load(page, source);
@@ -107,7 +107,7 @@ test('T7-A A04 removes, restores and keeps the alignat* pair limit', async ({ pa
   await expect(surface.locator(equationNumber)).toHaveText('X');
 });
 
-test('T7-A A05 centers the body at 56 px and keeps the equation a single cell', async ({ page }, testInfo) => {
+test('centers the body at 56 px and keeps the equation a single cell', async ({ page }, testInfo) => {
   const source = String.raw`\begin{equation}a^2+b^2=c^2\end{equation}`;
   const svg = await renderReadonly(page, source);
   await expect(svg.locator(equationNumber)).toHaveText('(1)');
@@ -144,7 +144,7 @@ test('T7-A A05 centers the body at 56 px and keeps the equation a single cell', 
   await expect(surface.locator(equationNumber)).toHaveText('(1)');
 });
 
-test('T7-A A06 exits the nested alignment into the unnumbered outer equation', async ({ page }) => {
+test('exits the nested alignment into the unnumbered outer equation', async ({ page }) => {
   const source = String.raw`\begin{equation*}\begin{aligned}a&=b\\c&=d\end{aligned}\end{equation*}`;
   const surface = formula(page);
   await load(page, source);
@@ -159,7 +159,7 @@ test('T7-A A06 exits the nested alignment into the unnumbered outer equation', a
   await expect(surface.locator(equationNumber)).toHaveCount(0);
 });
 
-test('T7-A A08 keeps suppression while editing and brings back the number when removed', async ({ page }) => {
+test('keeps suppression while editing and brings back the number when removed', async ({ page }) => {
   const source = String.raw`\begin{equation}x\notag\end{equation}`;
   const surface = formula(page);
   await load(page, source);
@@ -176,7 +176,7 @@ test('T7-A A08 keeps suppression while editing and brings back the number when r
   await expectReopen(page, withSuppression);
 });
 
-test('T7-A A09 and A10 render literal marks with and without parentheses at 56 px', async ({ page }, testInfo) => {
+test('render literal marks with and without parentheses at 56 px', async ({ page }, testInfo) => {
   for (const [command, expected] of [['tag', '(3.1c)'], ['tag*', '3.1c']]) {
     const svg = await renderReadonly(page, '\\' + command + '{3.1c}a^2+b^2=c^2');
     const label = svg.locator(equationNumber);

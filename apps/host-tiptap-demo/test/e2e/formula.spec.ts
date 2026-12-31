@@ -48,7 +48,7 @@ test.beforeEach(async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.__fxTiptapTestApi?.ready())).toBe(true);
 });
 
-test('T12-02 atom schema, read-only command checks and matched selection', async ({ page }) => {
+test('atom schema, read-only command checks and matched selection', async ({ page }) => {
   const original = await exported(page);
   const details = await page.evaluate(() => {
     const api = window.__fxTiptapTestApi;
@@ -75,7 +75,7 @@ test('T12-02 atom schema, read-only command checks and matched selection', async
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('T12-04 actual export preserves authoritative LaTeX and stand-alone no-script text', async ({ page, browser }) => {
+test('actual export preserves authoritative LaTeX and stand-alone no-script text', async ({ page, browser }) => {
   const values = ['\\text{汉字 " & < >}', '', '\\notAFormulaXCommand{x}'];
   const inline = values.map((latex, i) => formula('inline', latex, 'inline' + i)).join('');
   const legacy = '<span ' + legacyFormulaAttribute + '="true" data-latex="x+1" data-fx-id="legacy">Stale formula body</span>';
@@ -118,7 +118,7 @@ test('T12-04 actual export preserves authoritative LaTeX and stand-alone no-scri
 });
 
 for (const existing of [true, false]) {
-  test('T12-06 duplicate paste keeps the original target ' + (existing ? 'with destination' : 'without destination'), async ({ page }) => {
+  test('duplicate paste keeps the original target' + (existing ? 'with destination' : 'without destination'), async ({ page }) => {
     const target = existing ? formula('block', 'a=1', 'shared') : '';
     await load(page, target + '<p>Destination</p>');
     const fixture = '<p>' + ref('shared') + ' <strong>ordinary copied text</strong></p>'
@@ -157,7 +157,7 @@ for (const existing of [true, false]) {
   });
 }
 
-test('T12-06 unique match, reference-only paste, reserved IDs and duplicate document import', async ({ page }) => {
+test('unique match, reference-only paste, reserved IDs and duplicate document import', async ({ page }) => {
   await load(page, formula('block', 'a=1', 'shared') + '<p>Destination</p>');
   await paste(page, '<p>' + ref('shared') + '</p>' + formula('block', 'b=2', 'shared'));
   const copy = formulaNodes(page).filter({ hasNot: page.locator('[data-fx-id="shared"]') });
@@ -183,7 +183,7 @@ test('T12-06 unique match, reference-only paste, reserved IDs and duplicate docu
   await expect(references(page)).toHaveText('3');
 });
 
-test('T12-05 wide to narrow to restored wrapping preserves the same reference', async ({ page }) => {
+test('wide to narrow to restored wrapping preserves the same reference', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const long = page.locator('.tiptap [data-fx-id="observations"]');
   const svg = long.locator('.formula-readonly__svg');
@@ -199,7 +199,7 @@ test('T12-05 wide to narrow to restored wrapping preserves the same reference', 
   await expect(references(page)).toHaveText('4');
 });
 
-test('T12-07 numbered dialog, reference picker, undo and back to focus', async ({ page }) => {
+test('numbered dialog, reference picker, undo and back to focus', async ({ page }) => {
   const existing = page.locator('.tiptap [data-fx-id="observations"]');
   await existing.dblclick();
   const modal = page.getByRole('dialog');
@@ -237,7 +237,7 @@ test('T12-07 numbered dialog, reference picker, undo and back to focus', async (
   await expect(trigger).toBeFocused();
 });
 
-test('T12-07 read-only during a pending modal prevents writeback and destroy releases dialogs', async ({ page }) => {
+test('read-only during a pending modal prevents writeback and destroy releases dialogs', async ({ page }) => {
   await expect(formulaNodes(page)).toHaveCount(3);
   const html = await exported(page);
   await page.locator('.tiptap [data-fx-id="average"]').dblclick();
@@ -257,7 +257,7 @@ test('T12-07 read-only during a pending modal prevents writeback and destroy rel
   await expect(page.locator('.tiptap')).toHaveCount(0);
 });
 
-test('T13 keeps custom IDs and allowlisted metadata through save, paste and history', async ({ page }) => {
+test('keeps custom IDs and allowlisted metadata through save, paste and history', async ({ page }) => {
   await page.goto('/?hostExtensions=1');
   await expect.poll(() => page.evaluate(() => window.__fxTiptapTestApi?.ready())).toBe(true);
   await load(page, documentWithExtension);

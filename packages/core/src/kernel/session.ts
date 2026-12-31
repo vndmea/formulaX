@@ -367,7 +367,7 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
 }
 
 /**
- * T5-B1 剪贴板修复：复制片段若含「失去所属 `\left`」的 `\middle`（例如在
+ * 剪贴板修复：复制片段若含「失去所属 `\left`」的 `\middle`（例如在
  * `\left(a\middle|b\right)` 内选 `a\middle|b`，或在 `\frac{a\middle|b}{c}` 的分子里选中），
  * 直接序列化会得到裸 `\middle`，再粘贴会被 `parseLatex` 的顶层规则拒绝（诊断
  * `\middle without preceding \left`）。仅此情形用空定界符 `\left. … \right.` 包住片段。

@@ -7,7 +7,7 @@ import type { FormulaDoc } from '../src/index';
 import type { FormulaLayoutBox } from '../src/layout/types';
 
 /**
- * T5-A（EDITOR-008 已知限制收口）：界符与字面量。
+ * （已知限制收口）：界符与字面量。
  * KaTeX v0.19.1 oracle：`\left.`/`\big.` 为 null delimiter（无字形）；
  * `<`/`>` 作定界符渲染 `⟨`/`⟩` 且序列化保留原拼写；`/` `.` 为 ord 字面且可挂角标。
  */
@@ -43,7 +43,7 @@ function boxAt(source: string, index = 0): FormulaLayoutBox {
   return layoutFormula(mustParse(source), metrics, { fontSize: FONT_SIZE }).root.children![index];
 }
 
-describe('T5-A delimiter table additions', () => {
+describe('delimiter table additions', () => {
   it('registers the four literal delimiter spellings with KaTeX classes', () => {
     expect(getDelimiter('<')).toMatchObject({ glyph: cp(0x27e8), mathClass: 'open', sizeable: true });
     expect(getDelimiter('>')).toMatchObject({ glyph: cp(0x27e9), mathClass: 'close', sizeable: true });
@@ -52,7 +52,7 @@ describe('T5-A delimiter table additions', () => {
   });
 });
 
-describe('T5-A null / literal delimiter arguments', () => {
+describe('null / literal delimiter arguments', () => {
   it('accepts `.` as a null delimiter on either side', () => {
     expect(mustParse('\\left. x \\right|').root.children[0]).toMatchObject({
       type: 'delimiters',
@@ -102,7 +102,7 @@ describe('T5-A null / literal delimiter arguments', () => {
   });
 });
 
-describe('T5-A literal / and . atoms', () => {
+describe('literal / and . atoms', () => {
   it('parses / and . as ord literals and roundtrips them', () => {
     const divide = mustParse('a/b');
     expect(divide.root.children[1]).toMatchObject({ type: 'symbol', value: '/', literal: '/' });
@@ -138,7 +138,7 @@ describe('T5-A literal / and . atoms', () => {
   });
 });
 
-describe('T5-A empty-glyph layout', () => {
+describe('empty-glyph layout', () => {
   it('draws no marks for a double null delimiter and keeps finite geometry', () => {
     const box = boxAt('\\left. x \\right.');
     expect(box.marks ?? []).toHaveLength(0);

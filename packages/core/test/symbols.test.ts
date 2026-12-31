@@ -25,7 +25,7 @@ const symbolGroups = [
   miscSymbols,
 ];
 
-describe('EDITOR-005 symbol tables', () => {
+describe('symbol tables', () => {
   it('keeps the per-group inventory exact', () => {
     expect(greekLowercaseSymbols.map((entry) => entry.command)).toEqual([
       'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta',
@@ -56,15 +56,15 @@ describe('EDITOR-005 symbol tables', () => {
       'leq', 'geq', 'neq', 'approx', 'equiv', 'll', 'gg',
       'in', 'ni', 'subset', 'subseteq', 'sim', 'cong', 'propto', 'perp',
       'parallel',
-      // 5-I16（T5-B2）`\set` 首个分隔竖线展开目标 1 条
+      // `\set` 首个分隔竖线展开目标 1 条
       'mid',
       'prec', 'succ',
-      // 5-I14（P14）冒号关系族 13 条
+      // 冒号关系族 13 条
       'ratio', 'vcentcolon', 'approxcolon', 'approxcoloncolon', 'simcolon', 'simcoloncolon',
       'dblcolon', 'coloneqq', 'coloneq', 'eqqcolon', 'eqcolon',
       'colonapprox', 'colonsim', 'Coloneqq', 'Coloneq', 'Eqqcolon',
       'Eqcolon', 'Colonapprox', 'Colonsim',
-      // 5-I14（P14）否定/变体关系 15 条 + \not/\notin
+      // 否定/变体关系 15 条 + \not/\notin
       'notni', 'gvertneqq', 'lvertneqq', 'ngeqq', 'ngeqslant', 'nleqq',
       'nleqslant', 'nshortmid', 'nshortparallel', 'nsubseteqq', 'nsupseteqq',
       'varsubsetneq', 'varsubsetneqq', 'varsupsetneq', 'varsupsetneqq',
@@ -129,13 +129,13 @@ describe('EDITOR-005 symbol tables', () => {
       'sharp', 'spadesuit', 'surd', 'top', 'yen',
     ]);
 
-    // 阶段三 57 项 + S5-A 41 项（greekLowercase 27、greekUppercase 11、binary 9、
-    // relation 18、arrow 18、misc 15）+ 5-I14 P14 38 项（binary +1、relation +30、
-    // arrow +1、misc +6）+ 5-I16 T5-B2 1 项（relation +1，`\mid`）。
-    // T7-B1 and T7-B2 add four relation arrows each. T7-B3 adds fourteen and T7-B4 adds twenty-five.
-    // T7-B7 and T7-B8 each add 43 relations. T7-B9 adds 46 logic, letter, and geometry symbols.
-    // T7-B14 adds two relations and seven miscellaneous symbols.
-    // T7-B16 adds one binary, six relation and six miscellaneous symbols.
+    // 共 98 项（greekLowercase 27、greekUppercase 11、binary 9、
+    // relation 18、arrow 18、misc 15）+ P14 38 项（binary +1、relation +30、
+    // arrow +1、misc +6）+ 1 项（relation +1，`\mid`）。
+    // add four relation arrows each. adds fourteen and adds twenty-five.
+    // each add 43 relations. adds 46 logic, letter, and geometry symbols.
+    // adds two relations and seven miscellaneous symbols.
+    // adds one binary, six relation and six miscellaneous symbols.
     expect(SYMBOLS).toHaveLength(30 + 11 + 68 + 188 + 67 + 91);
     for (const group of symbolGroups) {
       for (const entry of group) {
@@ -154,8 +154,8 @@ describe('EDITOR-005 symbol tables', () => {
   });
 
   it('maps every symbol to a non-empty glyph and a valid math class', () => {
-    // 5-I14（P14）：多码点字形只允许登记在册的冒号关系族与 \TeX/\LaTeX/\KaTeX 文本字形；
-    // 其余符号必须是单码点，避免未来无意引入多字符字形时静默通过（5-Q14 N1）。
+    // 多码点字形只允许登记在册的冒号关系族与 \TeX/\LaTeX/\KaTeX 文本字形；
+    // 其余符号必须是单码点，避免未来无意引入多字符字形时静默通过（N1）。
     const multiCodepointAllowlist = new Set([
       ':−', ':≈', ':∼', '∷=', '∷−', '=∷', '−∷', '∷≈', '∷∼',
       'TeX', 'LaTeX', 'KaTeX',
@@ -190,7 +190,7 @@ describe('EDITOR-005 symbol tables', () => {
       ['sum', '∑', 'under-over', 1.4],
       ['prod', '∏', 'under-over', 1.4],
       ['lim', 'lim', 'under', 1],
-      // 5-I14（P14）新增 11 条：一律 under-over，字形按名内空格原样（L5/L6）。
+      // 新增 11 条：一律 under-over，字形按名内空格原样。
       ['argmax', 'arg max', 'under-over', 1],
       ['argmin', 'arg min', 'under-over', 1],
       ['injlim', 'inj lim', 'under-over', 1],

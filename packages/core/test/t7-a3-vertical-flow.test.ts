@@ -95,7 +95,7 @@ describe('soft break control', () => {
   });
 
   it('uses the latest allowed boundary when the current run overflows', () => {
-    // T11: reserve continuation indent after the same explicit break.
+    // reserve continuation indent after the same explicit break.
     expect(endpoints('a\\allowbreak bcdef', 90)).toEqual([[0, 2], [2, 4], [4, 6], [6, 7]]);
     expect(endpoints('a\\allowbreak b\\allowbreak cde', 90)).toEqual([[0, 4], [4, 6], [6, 7]]);
     expect(endpoints('a\\allowbreak bcdef', Infinity)).toEqual([[0, 7]]);

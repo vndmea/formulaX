@@ -35,7 +35,7 @@ function pathSegments(box: FormulaLayoutBox) {
     segment.slice(1).trim().split(' ').map(Number));
 }
 
-describe.each(arrows)('T7-B17 %s', (command) => {
+describe.each(arrows)('%s', (command) => {
   const word = '\\' + command;
   it.each([
     ['{abc}', '{abc}'],
@@ -135,7 +135,7 @@ const charCases = [
   ['\\char61', 61],
 ] as const;
 
-describe('T7-B17 character code', () => {
+describe('character code', () => {
   it.each(charCases)('keeps %s as one ordinary math atom', (source, code) => {
     const [node] = roundTrip(source, '\\char' + code);
     expect(node).toMatchObject({ type: 'symbol', command: 'char', value: String.fromCodePoint(code) });

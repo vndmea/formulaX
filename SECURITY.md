@@ -1,6 +1,6 @@
 # Security policy
 
-FormulaX's refactor branch is under active development. Use a reviewed build and a maintained Node.js version for the CLI, MCP server and workspace. The engine range is `>=22.24.0 <23 || >=24.24.0 <25 || >=26.15.0`. CI checks the minimum patch release in each listed line. Use a maintained line and its latest security patch in production. [December 2026 Node.js security release](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
+Use a reviewed FormulaX build and a maintained Node.js version for the CLI, MCP server and workspace. The engine range is `>=22.24.0 <23 || >=24.24.0 <25 || >=26.15.0`. CI checks the minimum patch release in each listed line. Use a maintained line and its latest security patch in production. [December 2026 Node.js security release](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
 
 ## Content and resource limits
 

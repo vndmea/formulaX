@@ -23,7 +23,7 @@ function textBoxes(source: string) {
   return layoutFormula(parse(source), metrics, { fontSize: 32 }).root.children![0].children![0].children!;
 }
 
-describe.each(textFontCommands)('T7-B15 %s text slot', (font) => {
+describe.each(textFontCommands)('%s text slot', (font) => {
   it.each(textLetters)('preserves %s through import, Unicode input and reopening', (command, glyph) => {
     const latex = '\\' + font + '{\\' + command + '}';
     const symbol = { type: 'symbol', command, value: glyph };
@@ -56,7 +56,7 @@ describe.each(textFontCommands)('T7-B15 %s text slot', (font) => {
   });
 });
 
-describe('T7-B15 whitespace, macros and diagnostics', () => {
+describe('whitespace, macros and diagnostics', () => {
   it.each(textSpaceCases)('keeps the visible atoms and advance of %s', (source, canonical, text) => {
     const doc = parse(source);
     expect(textRow(doc).children).toEqual(Array.from(text, (value) => expect.objectContaining({ value })));
@@ -124,8 +124,8 @@ describe('T7-B15 whitespace, macros and diagnostics', () => {
     expect(parseLatex(source)).toMatchObject({ ok: false, diagnostics: [{ type, position }] });
   });
 
-  // T7-B20 enables control space in text and \space in math. The color box still uses literal text.
-  it.each(['\\text{\\ }', '\\space'])('preserves the explicit space enabled by T7-B20 in %s', (source) => {
+  // enables control space in text and \space in math. The color box still uses literal text.
+  it.each(['\\text{\\ }', '\\space'])('preserves the explicit space enabled by in %s', (source) => {
     const result = parseLatex(source);
     if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
     expect(serializeFormulaDoc(result.doc)).toBe(source);

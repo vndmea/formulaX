@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { render as renderReadonly } from '../src/readonly';
 
 /**
- * T5-B2 DOM 验收：`\Braket` / `\Set` 展开后的定界符与中缀真的画出字形
+ * DOM 验收：`\Braket` / `\Set` 展开后的定界符与中缀真的画出字形
  * （宏本身不留节点，序列化只有展开文本，故 DOM 是唯一能证明「展开 → 解析 → 布局 → 绘制」通路的层）。
  */
 
@@ -43,7 +43,7 @@ function allTexts(root: Element): string[] {
   return Array.from(root.querySelectorAll('text')).map((node) => node.textContent ?? '');
 }
 
-describe('T5-B2 braket rendering', () => {
+describe('braket rendering', () => {
   it('draws \\Braket as angle delimiters around a single middle bar', () => {
     const svg = render('\\Braket{a|b}');
     expect(middleTexts(svg)).toEqual([VERT]);

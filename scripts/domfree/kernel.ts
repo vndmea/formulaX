@@ -1,5 +1,5 @@
 /**
- * 4-I3 探针·正例：内核入口（`.` 子路径）的类型面在无 DOM lib 下必须可编译。
+ * 探针·正例：内核入口（`.` 子路径）的类型面在无 DOM lib 下必须可编译。
  *
  * 只从 @formulaxjs/core 的 `.` 入口导入（dist/index.d.ts），
  * tsconfig.domfree 限定 lib: ["ES2022"]（无 dom / DOM / DOM.Iterable）。

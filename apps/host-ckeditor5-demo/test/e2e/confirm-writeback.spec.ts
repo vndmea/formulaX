@@ -13,7 +13,7 @@ import {
 } from './helpers';
 
 /**
- * EDITOR-007 AC01–AC05（S4-A01–A05）：确认后写回。
+ * 确认后写回。
  * 断言走可观察结果：模型值（window.__fxHostTestApi）、widget 只读 SVG、
  * 只读展示区状态。确认 = save() 成功才写回；save 失败弹窗保持、焦点回必填槽。
  */
@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#editor-b + .ck-editor').getByRole('button', { name: '公式', exact: true })).toBeVisible();
 });
 
-test('AC01 确认后把 LaTeX 写回宿主字段', async ({ page }) => {
+test('确认后把 LaTeX 写回宿主字段', async ({ page }) => {
   await openModalOnField(page, 'a');
   await typeInModalEditor(page, 'x+1');
   await confirmModal(page);
@@ -36,7 +36,7 @@ test('AC01 确认后把 LaTeX 写回宿主字段', async ({ page }) => {
     .toEqual({ ok: true, latex: 'x+1' });
 });
 
-test('AC02 只写目标字段，另一个宿主字段不受影响', async ({ page }) => {
+test('只写目标字段，另一个宿主字段不受影响', async ({ page }) => {
   await openModalOnField(page, 'a');
   await typeInModalEditor(page, 'x+1');
   await confirmModal(page);
@@ -46,7 +46,7 @@ test('AC02 只写目标字段，另一个宿主字段不受影响', async ({ pag
   await expect(fieldFormulaWidget(page, 'b')).toHaveCount(0);
 });
 
-test('AC03 保存失败不写回，弹窗保持并给出失败反馈', async ({ page }) => {
+test('保存失败不写回，弹窗保持并给出失败反馈', async ({ page }) => {
   const renderCountBefore = await getReadonlyRenderCount(page);
 
   await openModalOnField(page, 'a');
@@ -58,11 +58,11 @@ test('AC03 保存失败不写回，弹窗保持并给出失败反馈', async ({ 
   expect(await getReadonlyRenderCount(page)).toBe(renderCountBefore);
   // 失败反馈：弹窗内存在告警语义节点（可见失败提示），焦点回到必填槽。
   await expect(dialog(page).locator('[role="alert"], [aria-live]')).not.toHaveCount(0);
-  // S4-A03：首个必填槽 = 编辑器内 input（非为视觉容器 .formula-editor__surface）。
+  // 首个必填槽 = 编辑器内 input（非为视觉容器 .formula-editor__surface）。
   await expect(dialog(page).getByRole('textbox', { name: 'Formula editor' })).toBeFocused();
 });
 
-test('AC04 写回的是内核规范化串，且重开再确认幂等', async ({ page }) => {
+test('写回的是内核规范化串，且重开再确认幂等', async ({ page }) => {
   await openModalOnField(page, 'a');
   await typeInModalEditor(page, 'x+1');
   await confirmModal(page);
@@ -76,7 +76,7 @@ test('AC04 写回的是内核规范化串，且重开再确认幂等', async ({ 
   expect(await getFormulaLatex(page, 'a')).toBe(first);
 });
 
-test('AC05 连续确认链：多字段交替写回互不串扰', async ({ page }) => {
+test('连续确认链：多字段交替写回互不串扰', async ({ page }) => {
   await openModalOnField(page, 'a');
   await typeInModalEditor(page, 'a');
   await confirmModal(page);

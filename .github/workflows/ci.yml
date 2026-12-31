@@ -69,8 +69,7 @@ jobs:
 
       # Typecheck resolves the adapter package and its kernel subpath imports
       # (browser/readonly) in release form (dist, gitignored), so dist must
-      # exist on a fresh runner. (Cloud run 48267628222 finding, QA §9,
-      # glm ruling, checkpoint 12.)
+      # exist on a fresh runner.
       - name: Build packages for typecheck (dist resolution)
         run: corepack pnpm build:packages
 
@@ -150,6 +149,9 @@ jobs:
           node scripts/verify-t13-names.mjs
           node scripts/verify-publish-types.mjs
           node scripts/verify-publish-unpkg.mjs
+
+      - name: Verify release tree
+        run: node scripts/verify-release-tree.mjs
 
       - name: Set up font compiler checks
         uses: actions/setup-python@v5

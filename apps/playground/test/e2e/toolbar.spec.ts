@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test.use({ deviceScaleFactor: 2 });
 
 for (const width of [320, 768, 1280, 1800]) {
-  test('T10 scroll-free single row in the Playground at ' + width + ' px', async ({ page }, testInfo) => {
+  test('scroll-free single row in the Playground at' + width + ' px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 760 });
     await page.goto('/');
     const toolbar = page.getByRole('toolbar');

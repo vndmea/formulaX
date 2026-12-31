@@ -51,7 +51,7 @@ export function layoutNode(
   availableWidth = Number.POSITIVE_INFINITY,
 ): MeasuredBox {
   const { boundaryReuse, layoutRow, readonlyLayout } = context;
-  // T5-B1：第二遍布局时，边界节点（见 {@link isMiddleBoundary}）的子树不受本组
+  // 第二遍布局时，边界节点（见 {@link isMiddleBoundary}）的子树不受本组
   // 目标高度影响，直接复用第一遍量好的盒，避免逐层重入内层组的两遍布局（指数级）。
   // 只复制顶层盒：坐标由新父行写入，不可改变复用的原盒。
   const reused = boundaryReuse !== undefined && isMiddleBoundary(node)
@@ -87,7 +87,7 @@ export function layoutNode(
     const raise = node.command === 'raisebox' ? texLengthPixels(node.distance, rootFontSize, fontSize) : 0;
     return layoutUnaryBox(node, body, raise);
   }
-  // T5-B1：`middleHeight`（外层 `\left` 组的目标高度）只在同一 delimiters 组内
+  // `middleHeight`（外层 `\left` 组的目标高度）只在同一 delimiters 组内
   // 向 body 递归透传；止于 `\frac` 实参、矩阵类（matrix/multiline/substack）与
   // 嵌套 `delimiters`——那些上下文里的 `\middle` 取自然高度、不加 0.05em（§7.1）。
   const innerMiddleHeight = isMiddleBoundary(node) ? undefined : middleHeight;
@@ -164,7 +164,7 @@ export function layoutNode(
   }
   if (node.type === 'multiline') {
     // 多行对齐：单元格整字号布好，行参差（rows[r][c]），对齐列管道由 multiline 模块完成。
-    // 对齐模式（非 gather 系）单元格首 bin/rel 启用空组前缀左边间距（裁定 5）。
+    // 对齐模式（非 gather 系）单元格首 bin/rel 启用空组前缀左边间距。
     const leadingBinrel = !isCenteredEnv(node.env);
     const rowBoxes = node.rows.map((rowCells) =>
       rowCells.map((cell) =>
@@ -441,7 +441,7 @@ export function layoutNode(
       break;
     default: {
       // 编译期穷举保护：新增节点类型而未加布局分支时，这里立即报编译错误，
-      // 而不是在布局时静默产出零尺寸盒子（pro0813 §10 建议）。
+      // 而不是在布局时静默产出零尺寸盒子。
       const unhandled: never = node;
       throw new Error('unhandled node type in layout: ' + String((unhandled as FormulaNode).type));
     }

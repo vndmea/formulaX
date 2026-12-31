@@ -52,7 +52,7 @@ test.beforeEach(async ({ page }) => {
   await expect(input(page)).toBeAttached();
 });
 
-test('T7-B21 moves through consecutive declarations, highlights one, and restores it through history', async ({ page }) => {
+test('moves through consecutive declarations, highlights one, and restores it through history', async ({ page }) => {
   const source = latex`a\large\small b`;
   await load(page, source);
   await clickGlyph(page, 'b');
@@ -81,7 +81,7 @@ test('T7-B21 moves through consecutive declarations, highlights one, and restore
   expect(await save(page)).toEqual({ ok: true, latex: source });
 });
 
-test('T7-B21 inserts on each side of a declaration and copies a cross-declaration range', async ({ page }) => {
+test('inserts on each side of a declaration and copies a cross-declaration range', async ({ page }) => {
   await load(page, latex`a\Huge b`);
   await clickGlyph(page, 'b');
   await page.keyboard.press('ArrowLeft');
@@ -106,7 +106,7 @@ test('T7-B21 inserts on each side of a declaration and copies a cross-declaratio
   expect(await save(page)).toEqual({ ok: true, latex: latex`z\Huge xb` });
 });
 
-for (const command of ['textmd', 'textup']) test('T7-B21 enters ' + command + ' and copies or replaces text without losing the wrapper', async ({ page }) => {
+for (const command of ['textmd', 'textup']) test('enters ' + command + ' and copies or replaces text without losing the wrapper', async ({ page }) => {
   const prefix = '\\' + command;
   await load(page, 'a' + prefix + '{B}c');
   await clickGlyph(page, 'a');
@@ -124,7 +124,7 @@ for (const command of ['textmd', 'textup']) test('T7-B21 enters ' + command + ' 
   expect(await clipboard(page)).toBe('a' + prefix + '{' + latex`\small X` + '}c');
 });
 
-test('T7-B21 leaves text mode active in a nested group and rejects bad paste atomically', async ({ page }) => {
+test('leaves text mode active in a nested group and rejects bad paste atomically', async ({ page }) => {
   await load(page, latex`\text{a{\large B}c}`);
   await clickGlyph(page, 'B');
   const inside = await selection(page);
@@ -142,7 +142,7 @@ test('T7-B21 leaves text mode active in a nested group and rejects bad paste ato
   expect(await save(page)).toEqual({ ok: true, latex: latex`\text{a{\large B()}c}` });
 });
 
-test('T7-B21 keeps an unbreakable run across declarations at narrow width', async ({ page }) => {
+test('keeps an unbreakable run across declarations at narrow width', async ({ page }) => {
   await page.locator('#formula').evaluate((node) => { node.style.width = '65px'; });
   await load(page, latex`\large a\nobreakspace\normalsize\large b\\c`);
   const a = await outputGlyph(page, 'a').boundingBox();
@@ -153,7 +153,7 @@ test('T7-B21 keeps an unbreakable run across declarations at narrow width', asyn
   expect(c.y).toBeGreaterThan(b.y);
 });
 
-test('T7-B21 retains accessible empty scopes and targets required text slots', async ({ page }) => {
+test('retains accessible empty scopes and targets required text slots', async ({ page }) => {
   await load(page, latex`\Large`);
   expect(await save(page)).toEqual({ ok: true, latex: latex`\Large` });
   await page.keyboard.type('a');
@@ -197,7 +197,7 @@ const samples = [
   ['sans bold italic fallback', latex`\textsf{\textbf{\textit{A\textmd{B}\textup{C}D}}}`, true],
 ] as const;
 
-test('T7-B21 renders a 56 px comparison sheet and exposes text attributes', async ({ page }) => {
+test('renders a 56 px comparison sheet and exposes text attributes', async ({ page }) => {
   await page.evaluate((entries) => {
     const sheet = document.createElement('main');
     sheet.id = 'b21-visual';

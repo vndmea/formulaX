@@ -30,15 +30,15 @@ function firstFraction(session: ReturnType<typeof createKernelSession>) {
   return node;
 }
 
-describe('EDITOR-001 kernel acceptance', () => {
-  it('AC01 types text and saves the exact LaTeX', () => {
+describe('kernel acceptance', () => {
+  it('types text and saves the exact LaTeX', () => {
     const session = createKernelSession();
     expect(session.insertText('x')).toBe(true);
     expect(session.getSelection()).toMatchObject({ offset: 1 });
     expect(session.save()).toEqual({ ok: true, latex: 'x' });
   });
 
-  it('AC02 inserts a fraction, Tabs to the denominator and saves \\frac{a}{b}', () => {
+  it('inserts a fraction, Tabs to the denominator and saves \\frac{a}{b}', () => {
     const session = createKernelSession();
     expect(session.insertFraction()).toBe(true);
     const fraction = firstFraction(session);
@@ -50,7 +50,7 @@ describe('EDITOR-001 kernel acceptance', () => {
     expect(session.save()).toEqual({ ok: true, latex: '\\frac{a}{b}' });
   });
 
-  it('AC03 deleting the only denominator character makes save fail and targets the denominator', () => {
+  it('deleting the only denominator character makes save fail and targets the denominator', () => {
     const session = createKernelSession();
     expect(session.loadLatex('\\frac{a}{b}')).toEqual({ ok: true });
     const fraction = firstFraction(session);
@@ -68,7 +68,7 @@ describe('EDITOR-001 kernel acceptance', () => {
     });
   });
 
-  it('AC04 undo and redo restore the document and the selection of a deletion', () => {
+  it('undo and redo restore the document and the selection of a deletion', () => {
     const session = createKernelSession();
     session.loadLatex('\\frac{a}{b}');
     const fraction = firstFraction(session);
@@ -84,7 +84,7 @@ describe('EDITOR-001 kernel acceptance', () => {
     expect(session.getDoc().root.children[0]).toMatchObject({ denominator: { children: [] } });
   });
 
-  it('AC05 export then import is semantically equivalent and carries no placeholder markers', () => {
+  it('export then import is semantically equivalent and carries no placeholder markers', () => {
     const first = parseLatex('\\frac{a}{b}');
     expect(first.ok).toBe(true);
     if (!first.ok) {
@@ -101,7 +101,7 @@ describe('EDITOR-001 kernel acceptance', () => {
     expect(latex).not.toMatch(/placeholder|□|_|\{\s*\}/);
   });
 
-  it('AC06 a failed import reports diagnostics and keeps document, selection and history', () => {
+  it('a failed import reports diagnostics and keeps document, selection and history', () => {
     const session = createKernelSession();
     session.insertText('x');
     const doc = session.getDoc();
@@ -119,7 +119,7 @@ describe('EDITOR-001 kernel acceptance', () => {
     expect(session.save()).toEqual({ ok: true, latex: 'xy' });
   });
 
-  it('AC07 Shift+Tab from an empty denominator returns to the empty numerator', () => {
+  it('Shift+Tab from an empty denominator returns to the empty numerator', () => {
     const session = createKernelSession();
     session.insertFraction();
     expect(session.moveNextPlaceholder()).toBe(true);
@@ -135,7 +135,7 @@ describe('EDITOR-001 kernel acceptance', () => {
     });
   });
 
-  it('AC09 a reopened session rebuilds from the saved string with a fresh history', () => {
+  it('a reopened session rebuilds from the saved string with a fresh history', () => {
     const session = createKernelSession();
     session.loadLatex('\\frac{a}{b}');
     const saved = session.save();
@@ -150,7 +150,7 @@ describe('EDITOR-001 kernel acceptance', () => {
     expect(reopened.undo()).toBe(false);
   });
 
-  it('AC11 empty save fails without touching document or history; a no-target Tab is a no-op', () => {
+  it('empty save fails without touching document or history; a no-target Tab is a no-op', () => {
     const session = createKernelSession();
     expect(session.save()).toEqual({ ok: false, reason: 'empty' });
     expect(session.moveNextPlaceholder()).toBe(false);
@@ -162,7 +162,7 @@ describe('EDITOR-001 kernel acceptance', () => {
     expect(session.save()).toEqual({ ok: true, latex: 'x' });
   });
 
-  it('AC12 merges fast typing, starts a new transaction at 800 ms and undoes in two steps', () => {
+  it('merges fast typing, starts a new transaction at 800 ms and undoes in two steps', () => {
     let now = 0;
     const session = createKernelSession({ now: () => now });
     session.insertText('a');

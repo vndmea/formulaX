@@ -32,7 +32,7 @@ function closeTo(actual: readonly number[], expected: readonly number[]) {
   actual.forEach((value, index) => expect(value).toBeCloseTo(expected[index], 4));
 }
 
-describe('T7-B16 command and mode coverage', () => {
+describe('command and mode coverage', () => {
   it.each(mathCommands)('round-trips math %s', (command, glyph, mathClass) => {
     const source = (command === 'rq' ? 'x' : '') + '\\' + command;
     const doc = parse(source);
@@ -170,7 +170,7 @@ describe('T7-B16 command and mode coverage', () => {
   });
 });
 
-describe('T7-B16 math layout', () => {
+describe('math layout', () => {
   it.each([
     ['a:b', [5 / 18, 5 / 18]],
     [String.raw`a\colon b`, [0, 1 / 6]],

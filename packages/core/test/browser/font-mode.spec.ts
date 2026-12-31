@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-// 5-P7 批次三第三包（数学字族 22 条命令）——浏览器快照（font-mode）。
+// 批次三第三包（数学字族 22 条命令）——浏览器快照（font-mode）。
 // 覆盖：系统栈族 font-family/font-style/font-weight 实际落点、Unicode 映射族
 // 映射字形、\pmb 叠影、别名保拼写 roundtrip。约定照 text-mode.spec.ts。
 
@@ -61,7 +61,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Formula editor' })).toBeAttached();
 });
 
-test('5-P7 font: 系统栈族把 font-family / font-style / font-weight 落到字形', async ({ page }) => {
+test('font: 系统栈族把 font-family / font-style / font-weight 落到字形', async ({ page }) => {
   await openFormula(page, '\\mathbf{x}');
   expect(await fontWeights(page)).toEqual(['700']);
   const bfFamilies = await fontFamilies(page);
@@ -86,7 +86,7 @@ test('5-P7 font: 系统栈族把 font-family / font-style / font-weight 落到�
   expect(await fontStyles(page)).toEqual(['italic']);
 });
 
-test('5-P7 font: Unicode 映射族把映射字形渲染为正文（mathbb/mathcal/mathscr/mathfrak）', async ({ page }) => {
+test('font: Unicode 映射族把映射字形渲染为正文（mathbb/mathcal/mathscr/mathfrak）', async ({ page }) => {
   await openFormula(page, '\\mathbb{A}');
   expect(await glyphTexts(page)).toEqual(['\u{1D538}']);
 
@@ -100,7 +100,7 @@ test('5-P7 font: Unicode 映射族把映射字形渲染为正文（mathbb/mathca
   expect(await glyphTexts(page)).toEqual(['ℭ']); // 洞位 Letterlike
 });
 
-test('5-P7 font: 别名保拼写 roundtrip（\\Bbb/\\bold/\\frak 不折叠）', async ({ page }) => {
+test('font: 别名保拼写 roundtrip（\\Bbb/\\bold/\\frak 不折叠）', async ({ page }) => {
   await openFormula(page, '\\Bbb{R}');
   expect(await savedLatex(page)).toBe('\\Bbb{R}');
 
@@ -111,7 +111,7 @@ test('5-P7 font: 别名保拼写 roundtrip（\\Bbb/\\bold/\\frak 不折叠）', 
   expect(await savedLatex(page)).toBe('\\frak{x}');
 });
 
-test('5-P7 font: 开关形 \\rm 字母补空格 roundtrip、\\cal 解析为 mathcal', async ({ page }) => {
+test('font: 开关形 \\rm 字母补空格 roundtrip、\\cal 解析为 mathcal', async ({ page }) => {
   await openFormula(page, '\\rm x');
   expect(await savedLatex(page)).toBe('\\rm x');
 
@@ -123,7 +123,7 @@ test('5-P7 font: 开关形 \\rm 字母补空格 roundtrip、\\cal 解析为 math
   expect(await glyphTexts(page)).toEqual(['\u{1D49C}']); // A → mathcal 映射
 });
 
-test('5-P7 font: \\pmb 给后代字形加 text-shadow 叠影', async ({ page }) => {
+test('font: \\pmb 给后代字形加 text-shadow 叠影', async ({ page }) => {
   await openFormula(page, '\\pmb{x}');
   expect(await glyphShadows(page)).toEqual(['text-shadow: 0.02em 0.01em 0.04px']);
   expect(await glyphTexts(page)).toEqual(['x']);

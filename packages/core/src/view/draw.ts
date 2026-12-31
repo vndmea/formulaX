@@ -115,8 +115,8 @@ function appendBox(
   }
   if (drawsText(box)) {
     // 文字原子：symbol 为单字形，function 为函数名（sin/log 等），均以文本渲染。
-    // T5-B1：`\middle` 为定界符字形（与 delimiterSize 同口径）。
-    // T5-A：`\big.` 等空字形定界符的 box.text 保持 undefined，不产出空 `<text>`。
+    // `\middle` 为定界符字形（与 delimiterSize 同口径）。
+    // `\big.` 等空字形定界符的 box.text 保持 undefined，不产出空 `<text>`。
     const text = document.createElementNS(SVG_NAMESPACE, 'text');
     text.setAttribute('x', String(box.textX ?? box.width / 2));
     text.setAttribute('y', String(box.textY ?? box.height / 2));
@@ -125,7 +125,7 @@ function appendBox(
     text.setAttribute('font-size', String(box.fontSize ?? fontSize));
     text.setAttribute('font-family', box.fontFamily ?? FORMULA_FONT_FAMILY);
     if (box.fontStyle) {
-      // 变量斜体 / 其余正体：可观察的 font-style 属性（EDITOR-005 AC04）。
+      // 变量斜体 / 其余正体：可观察的 font-style 属性。
       text.setAttribute('font-style', box.fontStyle);
     }
     if (box.fontWeight) {
@@ -215,7 +215,7 @@ function appendBox(
   }
   for (const mark of box.marks ?? []) {
     if (mark.glyph !== undefined) {
-      // 字形记号（5-I11 定界符）：以 text 绘制，中心点对齐（与文本原子同口径）。
+      // 字形记号（定界符）：以 text 绘制，中心点对齐（与文本原子同口径）。
       const text = document.createElementNS(SVG_NAMESPACE, 'text');
       text.setAttribute('x', String(mark.glyphX ?? 0));
       text.setAttribute('y', String(mark.glyphY ?? 0));

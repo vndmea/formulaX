@@ -3,9 +3,9 @@ import type { Page } from '@playwright/test';
 import { dialog, formulaToolbarButton } from './helpers';
 
 /**
- * EDITOR-007 AC21–AC24（S4-E01–E04）：首开记录口径——只记录不判过。
+ * 首开记录口径——只记录不判过。
  *
- * 依据 ds-flash 执行清单（.qa-dflash/STAGE4-QA-EXECUTION.md）：
+ * 首开性能仅作记录，不设通过阈值。
  * - `fx:host:modal-open` / `fx:host:modal-first-frame` 标记**缺失**即失败（机制问题）；
  * - 每态 N≥10，报中位数与 p95；**阈值留空待用户**，任何数值不写成通过标准；
  * - E03 测量方法 = 两次 performance.mark 的时间差；E04 记录表 = 附件 JSON + 控制台输出。
@@ -71,17 +71,17 @@ function summarize(measurements: OpenMeasurement[]): Record<string, unknown> {
   };
 }
 
-test('AC21–AC24 冷启与热启首开记录（N≥10，中位数/p95，阈值留空）', async ({ page }, testInfo) => {
+test('冷启与热启首开记录（N≥10，中位数/p95，阈值留空）', async ({ page }, testInfo) => {
   const measurements: OpenMeasurement[] = [];
 
-  // E01 冷启：每次全新页面加载后的首次打开。
+  // 冷启：每次全新页面加载后的首次打开。
   for (let i = 0; i < SAMPLES_PER_STATE; i += 1) {
     await page.goto('/');
     await expect(page.locator('#editor-a + .ck-editor').getByRole('button', { name: '公式', exact: true })).toBeVisible();
     measurements.push(await measureOnce(page, 'cold'));
   }
 
-  // E02 热启：同一页面内连续开关。
+  // 热启：同一页面内连续开关。
   await page.goto('/');
   await expect(page.locator('#editor-a + .ck-editor').getByRole('button', { name: '公式', exact: true })).toBeVisible();
   for (let i = 0; i < SAMPLES_PER_STATE; i += 1) {
@@ -95,7 +95,7 @@ test('AC21–AC24 冷启与热启首开记录（N≥10，中位数/p95，阈值�
   // 只记录不判过：除「标记缺失即失败」外，不对数值做任何阈值断言。
   const report = {
     method: 'performance.getEntriesByName fx:host:modal-open → fx:host:modal-first-frame interval',
-    thresholdPolicy: 'record-only; thresholds pending user decision (QA execution checklist)',
+    thresholdPolicy: 'record-only; no timing threshold',
     cold: summarize(cold),
     hot: summarize(hot),
     raw: measurements,

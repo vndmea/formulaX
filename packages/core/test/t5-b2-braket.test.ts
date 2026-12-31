@@ -4,12 +4,12 @@ import { getSymbol } from '../src/kernel/symbols';
 import type { FormulaDoc, FormulaNode, FormulaRow } from '../src/index';
 
 /**
- * T5-B2（`\Braket` / `\Set` / `\set`，KaTeX v0.19.1 `macros.ts:925-976` braketHelper）。
+ * （`\Braket` / `\Set` / `\set`，KaTeX v0.19.1 `macros.ts:925-976` braketHelper）。
  *
  * 派单 §1 表 + §7.1 oracle 是唯一真值来源：
  * - `\Braket{…}`：实参内每根分隔竖线都变成**一个** `\,\middle\vert\,`；仅相邻**字面** `|`
  *   合并成一个（`||` → 1），两个 `\|` 命令各出一个（`\|\|` → 2，KaTeX v0.19.1 实测，
- *   professor 2026-12-15 裁定 B2-03）；
+ *   只合并相邻字面竖线）；
  * - `\Set{…}`：只改**首个**；`||` 合并为 `\;\middle\Vert\;`，单个 `\|` 也变 `\Vert` 但只吃一个，
  *   单个 `|` 变 `\;\middle\vert\;`，其后竖线保持普通；
  * - `\set{…}`：只改首个字面 `|` 为 `\mid`（关系符、不可伸缩），`||` 不合并、`\|` 不处理。
@@ -23,7 +23,7 @@ import type { FormulaDoc, FormulaNode, FormulaRow } from '../src/index';
  * (b) `\left`/`\right`/`\middle`/16 条 `\big*` 后紧跟的定界符实参不当作分隔竖线。
  *
  * `\bra@ket`/`\bra@set` 不登记：用户直接写固定报 `invalid-character`（派单 §6 第 3 条，
- * professor 2026-12-15 裁定口径）。
+ * 规格 2026-12-15 裁定口径）。
  */
 
 function mustParse(source: string): FormulaDoc {
@@ -85,7 +85,7 @@ function middles(source: string): string[] {
     ?? (n as unknown as { delimiter: string }).delimiter);
 }
 
-describe('T5-B2 \\Braket', () => {
+describe('\\Braket', () => {
   it('replaces a single bar with one thin middle', () => {
     const latex = roundTrip('\\Braket{a|b}');
     expect(latex).toBe('\\left\\langle a\\,\\middle\\vert\\,b\\right\\rangle');
@@ -98,7 +98,7 @@ describe('T5-B2 \\Braket', () => {
     expect(middles('\\Braket{a|b|c}')).toHaveLength(2);
   });
 
-  it('merges only adjacent literal bars, counting every other bar form separately (B2-03)', () => {
+  it('merges only adjacent literal bars, counting every other bar form separately', () => {
     // KaTeX v0.19.1 `<mo>` 实测（macros.ts:925-976 + gullet `midMacro(false)` 前瞻）：
     // | 1、|| 1、||| 2、\| 1、\|| 2、|\| 2、\|\| 2。`midMacro(false)` 只在「字面 `|` 且下一个
     // token 文本也是 `|`」时合并；`\|` 走 `midMacro(true)` 直接产出 middleDouble、不参与合并。
@@ -155,7 +155,7 @@ describe('T5-B2 \\Braket', () => {
   });
 });
 
-describe('T5-B2 \\Set', () => {
+describe('\\Set', () => {
   it('replaces only the first bar', () => {
     const latex = roundTrip('\\Set{a|b|c}');
     expect(latex).toBe('\\left\\{\\:a\\;\\middle\\vert\\;b|c\\:\\right\\}');
@@ -229,7 +229,7 @@ describe('T5-B2 \\Set', () => {
   });
 });
 
-describe('T5-B2 \\set', () => {
+describe('\\set', () => {
   it('replaces only the first literal bar with \\mid', () => {
     const latex = roundTrip('\\set{a|b|c}');
     expect(latex).toBe('\\{\\,a\\mid b|c\\,\\}');
@@ -270,7 +270,7 @@ describe('T5-B2 \\set', () => {
   });
 });
 
-describe('T5-B2 \\mid 符号登记', () => {
+describe('\\mid 符号登记', () => {
   it('typesets \\mid directly as a relation glyph', () => {
     expect(getSymbol('mid')).toEqual({ command: 'mid', glyph: '∣', mathClass: 'rel' });
     expect(roundTrip('a\\mid b')).toBe('a\\mid b');
@@ -284,7 +284,7 @@ describe('T5-B2 \\mid 符号登记', () => {
   });
 });
 
-describe('T5-B2 嵌套展开计入同一计数器', () => {
+describe('嵌套展开计入同一计数器', () => {
   it('counts nested helper expansions against macro-expansion-limit (pre-review 40cb4e60)', () => {
     // 预审第 2 条：原实现的嵌套 `emitHelper` 直调绕过 guardExpansion，1001 次展开也不报错。
     const build = (n: number): string => '\\Braket{' + '\\Set{a|b}'.repeat(n) + '}';
@@ -299,7 +299,7 @@ describe('T5-B2 嵌套展开计入同一计数器', () => {
   });
 });
 
-describe('T5-B2 既有 bra/ket 宏不受影响', () => {
+describe('既有 bra/ket 宏不受影响', () => {
   it('keeps the five bra-ket macros byte-identical', () => {
     expect(roundTrip('\\bra{x}')).toBe('\\langle{x}|');
     expect(roundTrip('\\ket{x}')).toBe('|{x}\\rangle');
@@ -309,7 +309,7 @@ describe('T5-B2 既有 bra/ket 宏不受影响', () => {
   });
 
   it('does not expose \\bra@ket or \\bra@set', () => {
-    // professor 裁定（§6 回写）：两个私有助手直接输入固定报 invalid-character。
+    // 规则（§6 回写）：两个私有助手直接输入固定报 invalid-character。
     for (const source of ['\\bra@ket{a|b}', '\\bra@set{a|b}']) {
       const diagnostic = mustFail(source);
       expect(diagnostic.type).toBe('invalid-character');

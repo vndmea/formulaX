@@ -5,11 +5,11 @@ import type { FormulaDoc } from '../src/index';
 import type { FormulaLayoutBox } from '../src/layout/types';
 
 /**
- * 5-P3 批次二第一包：分数变体（\dfrac/\tfrac）与显式限位（\limits/\nolimits）。
+ * 分数变体（\dfrac/\tfrac）与显式限位（\limits/\nolimits）。
  *
- * 语义不同的显式变体命令按导入拼写保存，不折叠为 \frac（EDITOR-008）；
+ * 语义不同的显式变体命令按导入拼写保存，不折叠为 \frac；
  * \dfrac 强制 display 档、\tfrac 强制 text 档，档位字号差异为断言点。
- * text 档字号比例 0.7 已 QA 核准（display 档 1.0× 与既有 \frac 一致）。
+ * text 档字号比例 0.7 为默认值（display 档 1.0× 与既有 \frac 一致）。
  * \limits/\nolimits 覆盖运算符默认限位模式（\limits→上下堆叠、\nolimits→右侧）。
  */
 
@@ -46,7 +46,7 @@ function firstBox(source: string): FormulaLayoutBox {
   return box;
 }
 
-describe('5-P3 分数变体 \\dfrac / \\tfrac', () => {
+describe('分数变体 \\dfrac / \\tfrac', () => {
   it('parses dfrac/tfrac to a frac node with the forced style, frac stays unstyled', () => {
     expect(mustParse('\\dfrac{a}{b}').root.children[0]).toMatchObject({ type: 'frac', style: 'display' });
     expect(mustParse('\\tfrac{a}{b}').root.children[0]).toMatchObject({ type: 'frac', style: 'text' });
@@ -73,7 +73,7 @@ describe('5-P3 分数变体 \\dfrac / \\tfrac', () => {
   });
 });
 
-describe('5-P3 显式限位 \\limits / \\nolimits', () => {
+describe('显式限位 \\limits / \\nolimits', () => {
   it('parses a \\limits suffix onto an operator', () => {
     const node = mustParse('\\sum\\limits_{i=1}^{n}').root.children[0];
     expect(node).toMatchObject({ type: 'operator', command: 'sum', limits: 'limits' });

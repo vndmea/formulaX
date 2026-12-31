@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { render as renderReadonly } from '../src/readonly';
 
 /**
- * T5-A DOM 验收：null delimiter（`.`）不产生空 `<text>`；
+ * DOM 验收：null delimiter（`.`）不产生空 `<text>`；
  * `<`/`>` 作定界符以 `⟨`/`⟩` 字形绘制；`/` `.` 字面正常渲染。
  */
 
@@ -30,7 +30,7 @@ function roles(root: Element, role: string): Element[] {
   return Array.from(root.querySelectorAll('[data-fx-role="' + role + '"]'));
 }
 
-describe('T5-A delimiter rendering', () => {
+describe('delimiter rendering', () => {
   it('emits no delimiter text nodes for a double null delimiter', () => {
     const svg = render('\\left. x \\right.');
     expect(roles(svg, 'delimiter-open')).toHaveLength(0);

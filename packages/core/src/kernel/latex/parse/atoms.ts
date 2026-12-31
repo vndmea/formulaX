@@ -69,13 +69,13 @@ export function createAtomReaders(
   ): FormulaNode {
     const start = state.cursor;
     const char = src[state.cursor];
-    // 5-I12：字面竖线 `|` 是可直接键入的定界符原子（KaTeX math textord U+2223，
+    // 字面竖线 `|` 是可直接键入的定界符原子（KaTeX math textord U+2223，
     // 可作 \left/\right 实参）。渲染字形取定界符表，literal 保留源拼写供序列化。
     if (char === '|') {
       state.cursor += 1;
       return createTypedSymbol('|');
     }
-    // T5-A：`/` `.` 按定界符表 ord 键入，literal 保源拼写（KaTeX 可挂角标）。
+    // `/` `.` 按定界符表 ord 键入，literal 保源拼写（KaTeX 可挂角标）。
     if (char === '/' || char === '.') {
       state.cursor += 1;
       return createTypedSymbol(char);
@@ -112,8 +112,8 @@ export function createAtomReaders(
     if (char !== '\\') {
       throw new ParseError('invalid-character', start, 'expected a supported formula item');
     }
-    // 顶层 \\ 换行（5-P9）：仅公式顶层合法（组内/环境内沿旧不支持口径——那里 \\ 是行
-    // 分隔符或不被识别）。`[size]` 可选取参不支持（裁定 6，登记延后）→ invalid-character。
+    // 顶层 \\ 换行：仅公式顶层合法（组内/环境内沿旧不支持口径——那里 \\ 是行
+    // 分隔符或不被识别）。`[size]` 可选取参不支持→ invalid-character。
     if (topLevel && src.startsWith('\\\\', state.cursor)) {
       state.cursor += 2;
       readers().skipWhitespace();
@@ -258,7 +258,7 @@ export function createAtomReaders(
         while (/[ \t\n\r\f\v]/.test(src[state.cursor] ?? '')) state.cursor += 1;
         const starred = command === 'operatorname' && src[state.cursor] === '*';
         state.cursor = starred ? state.cursor + 1 : afterCommand;
-        // S5-B（EDITOR-005 §27 预留路径）：\operatorname{arg} → 函数原子，
+        // \operatorname{arg} → 函数原子，
         // 与 \sin 复用同一布局（正立 + op 间距）与序列化机制。
         // 名字只接受非空连续字母：空/含空格或数字等按 invalid-character 拒绝。
         const name = readers().readGroupName();
@@ -287,7 +287,7 @@ export function createAtomReaders(
         if (isMathClassCommand(command)) {
           return { type: 'mathClass', id: createNodeId('mathClass'), command, body: readers().parseRequiredArgument(stops) };
         }
-        // 5-I14（M4）：大运算符统一查表分派（\int/\sum/\prod/\lim 与 P14 新增 11 条），
+        // 大运算符统一查表分派（\int/\sum/\prod/\lim 及其他已登记的大运算符），
         // 不再逐条硬编码 case。紧随其后的 _/^（任意顺序）是节点自身的限位，而非包一层
         // scripts；显式 \limits/\nolimits 后缀先于限位，覆盖该运算符默认限位模式。
         const bigOperator = getBigOperator(command);
@@ -349,7 +349,7 @@ export function createAtomReaders(
         if (getFunctionAtom(command)) {
           return { type: 'function', id: createNodeId('func'), name: command };
         }
-        // 5-I11 尺寸定界符（\bigl( 等 16 条）：实参只接受 sizeable 定界符，
+        // 尺寸定界符（\bigl( 等 16 条）：实参只接受 sizeable 定界符，
         // 非 sizeable 的 8 条宏定界符按 invalid-character 拒绝（KaTeX 同口径）。
         const sizeCommand = getSizeCommand(command);
         if (sizeCommand) {

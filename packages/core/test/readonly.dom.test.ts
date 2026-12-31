@@ -26,7 +26,7 @@ function mustSucceed(result: RenderResult): asserts result is { ok: true; elemen
   }
 }
 
-it('T7-A paints valid SVG geometry when an explicit align row gap exceeds the drawing range', () => {
+it('paints valid SVG geometry when an explicit align row gap exceeds the drawing range', () => {
   const gap = '1' + '0'.repeat(307) + 'em';
   const source = String.raw`\begin{align}a\\[${gap}]b\end{align}`;
   const metrics = fixedMetrics();
@@ -52,7 +52,7 @@ it('T7-A paints valid SVG geometry when an explicit align row gap exceeds the dr
   }
 });
 
-it('EDITOR-006 AC01 renders box geometry identical to the editor view under fixed metrics', () => {
+it('renders box geometry identical to the editor view under fixed metrics', () => {
   for (const latex of SAMPLES) {
     const metrics = fixedMetrics();
     const parsed = parseLatex(latex);
@@ -73,7 +73,7 @@ it('EDITOR-006 AC01 renders box geometry identical to the editor view under fixe
   }
 });
 
-it('EDITOR-006 AC01 readonly views are deterministic, feedback-free, coexistent and session-free', () => {
+it('readonly views are deterministic, feedback-free, coexistent and session-free', () => {
   const metrics = fixedMetrics();
   const first = render('\\frac{a}{b}', { document, metrics });
   const second = render('\\frac{a}{b}', { document, metrics });
@@ -95,7 +95,7 @@ it('EDITOR-006 AC01 readonly views are deterministic, feedback-free, coexistent 
   third.element.remove();
 });
 
-it('EDITOR-006 AC01 renders required slots as inactive dashed placeholders', () => {
+it('renders required slots as inactive dashed placeholders', () => {
   const metrics = fixedMetrics();
   const result = render('\\sqrt{}', { document, metrics });
   mustSucceed(result);
@@ -109,7 +109,7 @@ it('EDITOR-006 AC01 renders required slots as inactive dashed placeholders', () 
   result.element.remove();
 });
 
-it('EDITOR-006 AC01 maxWidth wraps readonly output through the shared layout rules', () => {
+it('maxWidth wraps readonly output through the shared layout rules', () => {
   const metrics = fixedMetrics();
   const plain = render('\\frac{a}{b}+\\sqrt{abc}', { document, metrics });
   const narrow = render('\\frac{a}{b}+\\sqrt{abc}', { document, metrics, maxWidth: 40 });
@@ -119,7 +119,7 @@ it('EDITOR-006 AC01 maxWidth wraps readonly output through the shared layout rul
   expect(Number(narrow.element.getAttribute('height'))).toBeGreaterThan(Number(plain.element.getAttribute('height')));
 });
 
-it('EDITOR-006 AC01 full editor and readonly render identical boxes with injected fixed metrics', () => {
+it('full editor and readonly render identical boxes with injected fixed metrics', () => {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const metrics = fixedMetrics();
@@ -154,7 +154,7 @@ it('createFormulaEditor rejects an invalid injected metrics object', () => {
   }
 });
 
-it('EDITOR-006 AC02 returns positioned diagnostics and produces no view', () => {
+it('returns positioned diagnostics and produces no view', () => {
   const metrics = fixedMetrics();
   const unclosed = render('\\frac{a}{b', { document, metrics });
   expect(unclosed.ok).toBe(false);
@@ -163,7 +163,7 @@ it('EDITOR-006 AC02 returns positioned diagnostics and produces no view', () => 
     expect(unclosed.diagnostics[0].type).toBe('unclosed-group');
     expect(unclosed.diagnostics[0].position).toBe(10);
   }
-  // \varepsilon 与 \operatorname{foo} 已分别进入 S5-A/S5-B 覆盖，不再锚定
+  // \varepsilon 与 \operatorname{foo} 均已支持，不能作为
   // unsupported；改用表外需信任命令 \htmlClass（覆盖路线登记为需信任，不在批次内）。
   const unknown = render('\\htmlClass{a}{b}', { document, metrics });
   expect(unknown.ok).toBe(false);

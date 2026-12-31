@@ -69,7 +69,7 @@ describe('P14 rendering', () => {
     expect(texts(svg)).toContain('n');
   });
 
-  // 5-Q14 N5：显式 \nolimits 走 sub-sup 分支时，本体装饰（线/箭头）仍须绘制。
+  // N5：显式 \nolimits 走 sub-sup 分支时，本体装饰（线/箭头）仍须绘制。
   it('keeps the \\varinjlim under-arrow with explicit \\nolimits', () => {
     const svg = render('\\varinjlim\\nolimits_{i}');
     const arrow = Array.from(svg.querySelectorAll('text')).find((node) => node.textContent === '→');

@@ -65,7 +65,7 @@ test.beforeEach(async ({ page }) => {
 for (const command of arrows) {
   const word = '\\' + command;
 
-  test('T7-B17 edits both labels, copies and reopens ' + command, async ({ page }) => {
+  test('edits both labels, copies and reopens' + command, async ({ page }) => {
     await openFormula(page, 'z');
     await page.keyboard.press('ControlOrMeta+a');
     await paste(page, 'p' + word + '[b]{xy}q');
@@ -115,7 +115,7 @@ for (const command of arrows) {
     await saveAndReopen(page, 'p' + word + '[b]{xk}q');
   });
 
-  test('T7-B17 uses distinct required and optional placeholders for ' + command, async ({ page }) => {
+  test('uses distinct required and optional placeholders for' + command, async ({ page }) => {
     await openFormula(page, word + '[]{}');
     const arrow = page.locator(formulaSelector + ' [data-fx-box="stretchyArrow"]');
     const slots = arrow.locator(':scope > [data-fx-box="row"]');
@@ -143,7 +143,7 @@ for (const command of arrows) {
   });
 }
 
-test('T7-B17 pastes and deletes a supplementary scalar as one mathematical atom', async ({ page }) => {
+test('pastes and deletes a supplementary scalar as one mathematical atom', async ({ page }) => {
   await openFormula(page, 'z');
   await page.keyboard.press('ControlOrMeta+a');
   await paste(page, '\\char"1f600\\char"41 7^2');
@@ -164,7 +164,7 @@ test('T7-B17 pastes and deletes a supplementary scalar as one mathematical atom'
   await expect(glyphs).toHaveText(['A', '7', '2']);
 });
 
-test('T7-B17 preserves explicit text space and copies the numeric source', async ({ page }) => {
+test('preserves explicit text space and copies the numeric source', async ({ page }) => {
   await openFormula(page, '\\textit{}');
   await paste(page, '\\char"41 7\\space\\char"1F600');
   const glyphs = page.locator(glyphSelector);
@@ -179,7 +179,7 @@ test('T7-B17 preserves explicit text space and copies the numeric source', async
   await saveAndReopen(page, canonical);
 });
 
-test('T7-B17 rejects failed math and text pastes without changing history', async ({ page }) => {
+test('rejects failed math and text pastes without changing history', async ({ page }) => {
   const missingLabel = ' a\\xtwoheadleftarrow[b]';
   for (const [source, invalid, position] of [
     ['x', " a\\char'1018", 12],
@@ -206,7 +206,7 @@ test('T7-B17 rejects failed math and text pastes without changing history', asyn
   }
 });
 
-test('T7-B17 renders numeric punctuation as text without mutating SVG structure', async ({ page }) => {
+test('renders numeric punctuation as text without mutating SVG structure', async ({ page }) => {
   await openFormula(page, '\\char60\\char38\\char62\\char92\\char123\\char95\\char125');
   const svg = page.locator(formulaSelector);
   await expect(svg.locator('text')).toHaveText(['<', '&', '>', '\\', '{', '_', '}']);
@@ -216,7 +216,7 @@ test('T7-B17 renders numeric punctuation as text without mutating SVG structure'
   expect(await save(page)).toEqual({ ok: true, latex: '\\char60\\char38\\char62\\char92\\char123\\char95\\char125' });
 });
 
-test('T7-B17 captures 56 px reference glyphs and identifies fallback fonts', async ({ page, browser }, testInfo) => {
+test('captures 56 px reference glyphs and identifies fallback fonts', async ({ page, browser }, testInfo) => {
   await page.evaluate(async (samples) => {
     await document.fonts.ready;
     const sheet = document.createElement('section');

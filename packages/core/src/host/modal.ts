@@ -17,14 +17,14 @@ import type {
 } from './types';
 
 /**
- * Host modal state machine on a native <dialog> (EDITOR-007).
+ * Host modal state machine on a native <dialog>.
  *
  * - resolve(latex): only on confirm AND a successful kernel save().
  * - resolve(null): cancel, close control, backdrop (when enabled) or Esc via
  *   the dialog `cancel` event — never during an active IME composition.
  * - save() failure keeps the promise pending, keeps the dialog open, shows a
  *   visible failure message and moves focus to the first required slot.
- * - Snapshot semantics (S4-F03): the editor starts from initialLatex at open
+ * - Snapshot semantics: the editor starts from initialLatex at open
  *   time; confirm overwrites the host value with the edited latex, cancel
  *   never writes back.
  * - All listeners attach to the dialog node itself, so external removal of
@@ -283,7 +283,7 @@ function mountFormulaHostModal(
     composing = false;
   }, eventOptions);
 
-  // AC15：原生 <dialog> 焦点陷阱在最后一个可聚焦元素（确认）后 Tab 会先把焦点落回
+  // 原生 <dialog> 焦点陷阱在最后一个可聚焦元素（确认）后 Tab 会先把焦点落回
   // <body>（activeElement 短暂逃出弹窗）而非直接回绕到首个元素。这里在首末两端显式
   // 回绕，其余位置沿用原生顺序导航；内核 input 的占位符 Tab 导航优先级不变（其
   // preventDefault 后本处理器因 active 非首末而不插手）。
@@ -359,7 +359,7 @@ function resolveModalToolbar(
   }
 }
 
-/** Public entry (EDITOR-007 adapter contract): open the host modal. */
+/** Public entry: open the host modal. */
 export function openHostModal(input: HostModalInput): Promise<string | null> {
   return mountFormulaHostModal(input).promise.then((result) => result?.latex ?? null);
 }
@@ -370,10 +370,10 @@ export function openHostNumberedModal(input: HostNumberedModalInput): Promise<Ho
 }
 
 /**
- * Package-internal owned open (AC28): registers the modal's close callback
+ * Package-internal owned open: registers the modal's close callback
  * under `owner` so `the host plugin destroy` can settle a still-open modal it
  * opened. Not exported from the public entry — the owned-close API stays
- * package-internal (glm 钉死：勿动公开导出面).
+ * package-internal.
  */
 export function openHostModalOwned(
   owner: object,
@@ -394,7 +394,7 @@ export function openOwnedDialog<T>(
   owner: object,
   mount: () => { readonly promise: Promise<T | null>; readonly close: () => void },
 ): Promise<T | null> {
-  // AC28 追加（拦截式）：同宿主同时至多一个活动弹窗。showModal 是阻断态，UI 无法
+  // 同一宿主同时至多一个活动弹窗。showModal 是阻断态，UI 无法
   // 二次触发，二次执行只来自宿主代码/测试 API；拦截直接消除整类失联弹窗——
   // 不开新窗、按 cancel 语义 resolve(null)（不写回）。
   if (ownedModals.has(owner)) {
@@ -414,7 +414,7 @@ export function openOwnedDialog<T>(
   return mounted.promise;
 }
 
-/** Package-internal owned close (AC28): cancel-settles the modal owned by `owner`. */
+/** Package-internal owned close: cancel-settles the modal owned by `owner`. */
 export function closeOwnedModal(owner: object, disposeUsage = true): void {
   const close = ownedModals.get(owner);
   if (close) {

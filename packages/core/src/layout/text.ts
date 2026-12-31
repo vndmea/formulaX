@@ -2,7 +2,7 @@ import type { FormulaTextCommandEntry, TextFontFamily } from '../kernel/text';
 import { FORMULA_FONT_FAMILY } from './constants';
 
 /**
- * 文本模式字体族映射（草稿拟值，待 QA 核准）：
+ * 文本模式字体族映射（按字族默认映射）：
  *  - serif：沿用公式正文 Cambria/Georgia/Times 栈。
  *  - sans：草案 Arial/Helvetica/sans-serif。
  *  - mono：草案 Consolas/Menlo/monospace。

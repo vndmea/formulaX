@@ -63,7 +63,7 @@ test('PG-01 playground mounts the refactored editor and round-trips a save', asy
   expect(reopened).toBe(savedText);
   await expect(page.locator('.formula-editor__surface')).toBeVisible();
 });
-test('T10 switches layouts in place and preserves explicit Frequent order after reload', async ({ page }) => {
+test('switches layouts in place and preserves explicit Frequent order after reload', async ({ page }) => {
   await page.goto('/');
   const selector = page.getByLabel('Toolbar layout');
   const frequent = page.locator('[data-fx-toolbar-section="frequent"]');

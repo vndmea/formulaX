@@ -4,7 +4,7 @@ import { layoutFormula } from '../src/layout/layout';
 import type { FormulaDoc } from '../src/index';
 
 /**
- * S5-B（pro0813 逐字契约）：\operatorname{arg} → {type:'function', name:arg}，
+ * \operatorname{arg} → {type:'function', name:arg}，
  * 复用 \sin 的函数布局（正立 + op 间距）与序列化（表外名输出 \operatorname{name}）。
  */
 
@@ -24,7 +24,7 @@ function mustFail(source: string): { type: string; position: number; message: st
   return result.diagnostics[0];
 }
 
-describe('phase 5 prep: \\operatorname parse and serialize (S5-B)', () => {
+describe('\\operatorname parse and serialize', () => {
   it('parses \\operatorname{arg} as a function atom', () => {
     const doc = mustParse('\\operatorname{foo}f');
     expect(doc.root.children[0]).toMatchObject({ type: 'function', name: 'foo' });
@@ -78,7 +78,7 @@ describe('phase 5 prep: \\operatorname parse and serialize (S5-B)', () => {
   });
 });
 
-describe('phase 5 prep: \\operatorname layout (S5-B)', () => {
+describe('\\operatorname layout', () => {
   const metrics = {
     measureText: (_text: string, style: { fontSize: number }) => ({
       width: style.fontSize / 2,

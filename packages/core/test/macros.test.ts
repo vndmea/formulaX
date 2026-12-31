@@ -1,5 +1,5 @@
-// 5-P10 宏机制验收测试：20 命令 + 23 诊断 + 23 roundtrip + 守卫 + 作用域 + arraystretch。
-// 诊断 type+position 硬断言以 .qa-dflash/acceptance-5p10/ref/expected-macros.json (v4, sha256 b88825f493f89c8263920b691698bc7d98f6ce0ad5fb573a787fd9ef0de15308) 逐条为准。
+// 宏机制验收测试：20 命令 + 23 诊断 + 23 roundtrip + 守卫 + 作用域 + arraystretch。
+// Assertions cover exact diagnostic types and source positions.
 import { describe, expect, it } from 'vitest';
 import { parseLatex, serializeFormulaDoc } from '../src/index';
 import type { FormulaDoc, FormulaMatrixEnv, FormulaMatrixNode, FormulaMultilineNode, MultilineEnv } from '../src/index';
@@ -35,7 +35,7 @@ function makeCell(id: string, width: number, height: number): MeasuredLayoutBox 
   return { kind: 'row', nodeId: id, x: 0, y: 0, width, height, ascent: height / 2 };
 }
 
-describe('5-P10 宏：定义族（def/gdef/edef/xdef/global/long/参数）', () => {
+describe('宏：定义族（def/gdef/edef/xdef/global/long/参数）', () => {
   it('\\def 定义 + 引用替换为展开规范形', () => {
     expect(serializeFormulaDoc(mustParse('\\def\\f{a+b} \\f'))).toBe('a+b');
   });
@@ -74,7 +74,7 @@ describe('5-P10 宏：定义族（def/gdef/edef/xdef/global/long/参数）', () 
   });
 });
 
-describe('5-P10 宏：let/futurelet/newcommand 族/relax/预定义宏', () => {
+describe('宏：let/futurelet/newcommand 族/relax/预定义宏', () => {
   it('\\let 别名指向已有命令', () => {
     expect(serializeFormulaDoc(mustParse('\\let\\ne=\\neq \\ne'))).toBe('\\neq');
   });
@@ -118,7 +118,7 @@ describe('5-P10 宏：let/futurelet/newcommand 族/relax/预定义宏', () => {
   });
 });
 
-describe('5-P10 宏：诊断（type+position 硬断言 = v4 参照）', () => {
+describe('宏：诊断（type+position 硬断言 = v4 参照）', () => {
   it.each([
     ['\\foo', 'unsupported-command', 0],
     ['{\\def\\f{a}\\f}\\f', 'unsupported-command', 13],
@@ -150,7 +150,7 @@ describe('5-P10 宏：诊断（type+position 硬断言 = v4 参照）', () => {
   });
 });
 
-describe('5-P10 宏：roundtrip（firstHop = secondHop）', () => {
+describe('宏：roundtrip（firstHop = secondHop）', () => {
   it.each([
     ['\\def\\f{a+b} \\f', 'a+b'],
     ['\\gdef\\sqr#1{#1^2} \\sqr{y}', 'y^{2}'],
@@ -182,7 +182,7 @@ describe('5-P10 宏：roundtrip（firstHop = secondHop）', () => {
   });
 });
 
-describe('5-P10 宏：守卫/作用域/arraystretch', () => {
+describe('宏：守卫/作用域/arraystretch', () => {
   it('守卫 macro-expansion-limit：自引用宏在最外层引用处中止', () => {
     const r = mustFail('\\def\\f{\\f}\\f');
     expect(r.type).toBe('macro-expansion-limit');

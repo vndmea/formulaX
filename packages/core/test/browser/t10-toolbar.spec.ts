@@ -4,7 +4,7 @@ const strip = '.fx-toolbar > .fx-toolbar__strip';
 const action = (id: string) => '[data-fx-toolbar-item="' + id + '"]';
 const popup = (id: string) => '[data-fx-toolbar-special="' + id + '"]';
 
-test('T10 resize preserves focused logical groups, keyboard tabs, and a single strip', async ({ page }) => {
+test('resize preserves focused logical groups, keyboard tabs, and a single strip', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 780 });
   await page.goto('/t10-toolbar.html');
   const ribbon = page.locator(strip);
@@ -63,7 +63,7 @@ test('T10 resize preserves focused logical groups, keyboard tabs, and a single s
   await expect.poll(() => page.evaluate(() => window.t10Editor.getLatex())).toBe(edited);
 });
 
-test('T10 compact toolbar gives presets and symbols layered Escape in one More dialog', async ({ page }) => {
+test('compact toolbar gives presets and symbols layered Escape in one More dialog', async ({ page }) => {
   await page.setViewportSize({ width: 680, height: 740 });
   await page.goto('/t10-toolbar.html');
   await page.locator('#formula').evaluate((element) => { element.style.width = '80px'; });
@@ -97,7 +97,7 @@ test('T10 compact toolbar gives presets and symbols layered Escape in one More d
   await expect(menu).toBeHidden();
 });
 
-test('T10 quick symbols and lazy dialog insertion use the editor and release previews on close', async ({ page }) => {
+test('quick symbols and lazy dialog insertion use the editor and release previews on close', async ({ page }) => {
   await page.goto('/t10-toolbar.html?zh=1');
   const root = page.getByRole('toolbar', { name: '公式工具栏' });
   const ribbon = root.locator('.fx-toolbar__strip').first();
@@ -123,10 +123,10 @@ test('T10 quick symbols and lazy dialog insertion use the editor and release pre
   await expect(trigger).toBeFocused();
 });
 
-test.describe('T10 quick symbols at DPR 2', () => {
+test.describe('quick symbols at DPR 2', () => {
   test.use({ deviceScaleFactor: 2 });
 
-  test('T10 pages through two symbol rows and opens the full palette with the keyboard', async ({ page }, testInfo) => {
+  test('pages through two symbol rows and opens the full palette with the keyboard', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 760 });
     await page.goto('/t10-toolbar.html');
     const root = page.getByRole('toolbar');
@@ -219,7 +219,7 @@ test.describe('T10 quick symbols at DPR 2', () => {
   });
 });
 
-test.describe('T10 fractional ribbon widths', () => {
+test.describe('fractional ribbon widths', () => {
   test.use({ deviceScaleFactor: 2 });
 
   test('rounds the room down and the measured controls up in device pixels', async ({ page }) => {

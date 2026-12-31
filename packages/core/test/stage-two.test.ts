@@ -8,7 +8,7 @@ function load(source: string) {
   return session;
 }
 
-describe('EDITOR-003 structural editing', () => {
+describe('structural editing', () => {
   it.each([
     ['\\sqrt[3]{\\frac{a}{b}}', '\\sqrt[3]{\\frac{a}{b}}'],
     ['x^2_n', 'x_{n}^{2}'],
@@ -24,7 +24,7 @@ describe('EDITOR-003 structural editing', () => {
     expect(load(expected).save()).toEqual(session.save());
   });
 
-  it('AC02 and AC04 diagnose failed imports without discarding state', () => {
+  it('diagnose failed imports without discarding state', () => {
     const session = load('xy');
     session.insertText('z');
     session.moveCaretLeft(true);
@@ -46,7 +46,7 @@ describe('EDITOR-003 structural editing', () => {
     expect(load('()').save()).toMatchObject({ ok: false, reason: 'incomplete' });
   });
 
-  it('AC03 fills and locates the required root slots', () => {
+  it('fills and locates the required root slots', () => {
     const session = createKernelSession();
     session.insertStructure({ type: 'radical', indexed: true });
     const index = session.getSelection().rowId;
@@ -61,7 +61,7 @@ describe('EDITOR-003 structural editing', () => {
     expect(session.getDoc().root.children[0]).toMatchObject({ index: { children: [{ value: '3' }] } });
   });
 
-  it('AC05 wraps a selected compound base and restores the selection on undo', () => {
+  it('wraps a selected compound base and restores the selection on undo', () => {
     const session = load('abc');
     const rowId = session.getDoc().root.id;
     session.setRange({ rowId, offset: 2 }, { rowId, offset: 0 });
@@ -84,7 +84,7 @@ describe('EDITOR-003 structural editing', () => {
     }
   });
 
-  it('AC06 scales the scripts and keeps root marks over the whole body', () => {
+  it('scales the scripts and keeps root marks over the whole body', () => {
     const parsed = parseLatex('a\\sqrt[3]{x_{n}^{2}}');
     if (!parsed.ok) {
       throw new Error('Invalid fixture');
@@ -107,8 +107,8 @@ describe('EDITOR-003 structural editing', () => {
   });
 });
 
-describe('EDITOR-004 selection and clipboard core', () => {
-  it('AC01 replaces a reverse selection and restores both endpoints on undo', () => {
+describe('selection and clipboard core', () => {
+  it('replaces a reverse selection and restores both endpoints on undo', () => {
     const session = load('abcd');
     const rowId = session.getDoc().root.id;
     session.setRange({ rowId, offset: 3 }, { rowId, offset: 1 });
@@ -120,7 +120,7 @@ describe('EDITOR-004 selection and clipboard core', () => {
     expect(session.getSelection()).toEqual({ rowId, offset: 2 });
   });
 
-  it('AC02 promotes a cross-slot selection to the common row', () => {
+  it('promotes a cross-slot selection to the common row', () => {
     const session = load('a\\frac{b}{c}d');
     const root = session.getDoc().root;
     const fraction = root.children[1];
@@ -134,7 +134,7 @@ describe('EDITOR-004 selection and clipboard core', () => {
     expect(session.copySelection()).toEqual({ ok: true, latex: '\\frac{b}{c}d' });
   });
 
-  it.each(['deleteBackward', 'deleteForward'] as const)('AC03 stages structural deletion with %s', (action) => {
+  it.each(['deleteBackward', 'deleteForward'] as const)('stages structural deletion with %s', (action) => {
     const session = load('a\\frac{b}{c}d');
     const root = session.getDoc().root;
     session.setCaret(root.id, action === 'deleteBackward' ? 2 : 1);
@@ -148,7 +148,7 @@ describe('EDITOR-004 selection and clipboard core', () => {
     expect(session.getSelection()).toEqual(selection);
   });
 
-  it('AC04 pastes atomically, preserving editable placeholders', () => {
+  it('pastes atomically, preserving editable placeholders', () => {
     const session = load('x');
     session.selectAll();
     const selection = session.getSelection();
@@ -164,12 +164,12 @@ describe('EDITOR-004 selection and clipboard core', () => {
     expect(serializeFormulaDoc(session.getDoc())).toBe('\\frac{}{}');
   });
 
-  it('AC05 wraps between root items and retains oversize structures', () => {
+  it('wraps between root items and retains oversize structures', () => {
     const session = load('a+\\sqrt{abc}bcd');
     const doc = session.getDoc();
     const metrics = { measureText: () => ({ width: 10, height: 20 }) };
     const narrow = layoutFormula(doc, metrics, { maxWidth: 25 });
-    // T11 §4.1: attach '+' to its operand, including an oversized radical.
+    // §4.1: attach '+' to its operand, including an oversized radical.
     expect(narrow.lines.map(({ start, end }) => [start, end])).toEqual([[0, 1], [1, 3], [3, 4], [4, 5], [5, 6]]);
     expect(narrow.width).toBeGreaterThan(25);
     expect(serializeFormulaDoc(doc)).toBe('a+\\sqrt{abc}bcd');

@@ -72,7 +72,7 @@ describe('mathClassOfNode', () => {
     ).toBe('ord');
   });
 
-  it('classifies delimiter groups asymmetrically by edge (QA `\sin(x)` gap defect)', () => {
+  it('classifies delimiter groups asymmetrically by edge (`\sin(x)` spacing regression)', () => {
     const group: FormulaNode = {
       type: 'delimiters',
       id: 'n',

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
-test('T9 starts in system mode without font downloads and supports a custom URL and font pack', async ({ page }) => {
+test('starts in system mode without font downloads and supports a custom URL and font pack', async ({ page }) => {
   const urls: URL[] = [];
   page.on('request', request => {
     const url = new URL(request.url());

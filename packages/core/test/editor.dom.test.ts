@@ -87,7 +87,7 @@ describe('EDITOR-001/002 DOM acceptance', () => {
     second.destroy();
   });
 
-  it('AC01 types through the input and saves only the LaTeX', () => {
+  it('types through the input and saves only the LaTeX', () => {
     const el = makeEl();
     const editor = mount(el);
     const input = getInput(el);
@@ -118,7 +118,7 @@ describe('EDITOR-001/002 DOM acceptance', () => {
     b.destroy();
   });
 
-  it('AC09 reopening from the saved string rebuilds the formula with fresh history', () => {
+  it('reopening from the saved string rebuilds the formula with fresh history', () => {
     const el = makeEl();
     const first = mount(el);
     first.loadLatex('\\frac{a}{b}');
@@ -155,7 +155,7 @@ describe('EDITOR-001/002 DOM acceptance', () => {
     editor.destroy();
   });
 
-  it('AC03 incomplete save moves focus to the empty slot', () => {
+  it('incomplete save moves focus to the empty slot', () => {
     const el = makeEl();
     const editor = mount(el);
     const input = getInput(el);
@@ -394,7 +394,7 @@ describe('EDITOR-001/002 DOM acceptance', () => {
   });
 });
 
-describe('T7-A structural editing', () => {
+describe('structural editing', () => {
   it('edits rows and columns through the mounted editor and keeps the terminal separator', () => {
     const el = makeEl();
     const editor = mount(el);

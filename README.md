@@ -41,7 +41,7 @@ The [`@formulaxjs/core` entry point table](packages/core/README.md#entry-points)
 | --- | ---: |
 | Editor mount, cold / warm (P50) | 51.70 / 31.60 ms |
 | Mount 50 read-only formulas (P50) | 60.10 ms |
-| Package runtime, Brotli, without fonts | 1,015.47 KiB |
+| Package runtime, Brotli, without fonts | 1,015.46 KiB |
 | Package runtime, Brotli, with fonts | 1,320.38 KiB |
 
 Measured on Windows with headless Chromium. Package results count both ESM and CommonJS. [Benchmark report](docs/benchmarks.md)

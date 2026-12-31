@@ -43,7 +43,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const { id, kind, cases } of catalogCaseGroups) {
-  test('T10 ' + kind + ' ' + id + ' clicks, saves and reopens each new insertion', async ({ page }) => {
+  test('' + kind + ' ' + id + ' clicks, saves and reopens each new insertion', async ({ page }) => {
     test.setTimeout(120_000);
     for (const { id: action, expected } of cases) {
       expect(await page.evaluate(() => window.catalogEditor.loadLatex('')), action).toEqual({ ok: true });

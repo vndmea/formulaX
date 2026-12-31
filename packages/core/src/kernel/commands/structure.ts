@@ -72,10 +72,10 @@ export function insertStructureAtSelection(
       return replaceItems(doc, row, start, end, [node], { rowId: slot.id, offset: 0 });
     }
     case 'delimiters': {
-      // 窄字面量并集的运行时守卫（pro0813 §10.3 非阻断观察的对称补齐）：
+      // 窄字面量并集的运行时守卫：
       // 宿主若以 `as any` 注入非法 open/stretchy，原子拒绝而非产生
       // `closeDelimiterOf(非法)=undefined` 之类的坏节点。
-      // 5-I11：open/close 可以是字面字符或定界符命令拼写；缺省 close 取旧字面配对。
+      // open/close 可以是字面字符或定界符命令拼写；缺省 close 取旧字面配对。
       const openEntry = getDelimiter(structure.open);
       const close = structure.close ?? closeDelimiterOf(structure.open);
       if (
@@ -158,7 +158,7 @@ export function insertStructureAtSelection(
       if (typeof structure.command !== 'string') {
         return { doc, selection, changed: false };
       }
-      // 5-I11：定界符命令（\langle 等）不在 symbols 表，字形取自定界符表。
+      // 定界符命令（\langle 等）不在 symbols 表，字形取自定界符表。
       const symbolEntry = getSymbol(structure.command);
       const delimiterEntry = getDelimiter('\\' + structure.command);
       if (!symbolEntry && !delimiterEntry) {
@@ -173,7 +173,7 @@ export function insertStructureAtSelection(
       return replaceItems(doc, row, start, end, [node, ...chosen], { rowId: row.id, offset: start + 1 });
     }
     case 'operator': {
-      // 5-I14（M4）：运算符命令合法性与规范拼写统一取自运算符表（parse 同源）。
+      // 运算符命令合法性与规范拼写统一取自运算符表（parse 同源）。
       const operatorSpec = typeof structure.command === 'string'
         ? getBigOperator(structure.command)
         : undefined;
@@ -192,7 +192,7 @@ export function insertStructureAtSelection(
       return replaceItems(doc, row, start, end, [node, ...chosen], { rowId: sub.id, offset: 0 });
     }
     case 'matrix': {
-      // rows/columns 必须为有限整数且 >= 1（C3-22）；非法载荷原子返回 false。
+      // rows/columns 必须为有限整数且 >= 1；非法载荷原子返回 false。
       const { rows, columns, env } = structure;
       if (
         typeof rows !== 'number' || !Number.isInteger(rows) || rows < 1
@@ -203,7 +203,7 @@ export function insertStructureAtSelection(
       }
       const cells = Array.from({ length: rows * columns }, () => createRow());
       cells[0] = createRow(chosen);
-      // F1 判修（glm 9a56d65）：array 是唯一带必选 {colSpec} 的环境，insert 路径若不合成
+      // array 是唯一带必选 {colSpec} 的环境，insert 路径若不合成
       // 列规格，save() 会得到 \begin{array}&\\&\end{array}（无 {spec}），再导入即
       // invalid-character@13。全居中 'c'.repeat(columns) 与非 array 环境的默认对齐档 c
       // 同义；显式列规格仍经导入路径，insert 载荷契约不变。

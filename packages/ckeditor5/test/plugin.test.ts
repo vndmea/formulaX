@@ -318,7 +318,7 @@ describe('FormulaXCommand', () => {
   });
 });
 
-describe('FormulaX destroy (AC28 owned-close)', () => {
+describe('FormulaX destroy (owned-close)', () => {
   it('closes the owner-annotated modal when the plugin is destroyed', () => {
     const { editor } = createMockEditor();
     const plugin = new FormulaX(editor as any);
@@ -328,7 +328,7 @@ describe('FormulaX destroy (AC28 owned-close)', () => {
   });
 });
 
-describe('editingDowncast widget (single-click reopen, S4-C02)', () => {
+describe('editingDowncast widget (single-click reopen,', () => {
   it('reopens the edit modal on a single click on the widget display', () => {
     const { editor, pipelines } = createMockEditor();
     const plugin = new FormulaX(editor as any);

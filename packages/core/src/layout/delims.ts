@@ -27,7 +27,7 @@ export function layoutDelimiterGroup(
   if (openEntry === undefined || closeEntry === undefined) {
     throw new Error('unknown delimiter in layout: ' + node.open + ' / ' + node.close);
   }
-  // T5-B1：组内含 `\middle` 时两遍布局——第一遍（slots）已量出内容高度，
+  // 组内含 `\middle` 时两遍布局——第一遍（slots）已量出内容高度，
   // 据此定目标高度；第二遍只给本组 body 传 middleHeight=targetHeight，
   // 中缀字形与左右同高拉伸。目标高度直接复用第一遍结果，**不得**用第二遍
   // body 高度重算或再叠加 0.2em（防膨胀漂移）；第二遍不再触发重排。
@@ -55,7 +55,7 @@ export function layoutDelimiterGroup(
   }
   const height = middleTarget ?? (node.stretchy ? body.height + fontSize * 0.2 : fontSize);
   if (!usesFontProvider(metrics) && isLegacyParenDelimiter(node.open) && isLegacyParenDelimiter(node.close)) {
-    // 存量路径（`(`/`[` 组，含 \left/\right 伸缩）：SVG 路径绘制，几何与 5-I11 前逐位一致。
+    // 存量路径（`(`/`[` 组，含 \left/\right 伸缩）：继续使用原有的 SVG 路径绘制规则。
     const markWidth = fontSize * 0.3;
     const markY = Math.max(0, body.ascent - height / 2);
     body.y = Math.max(0, height / 2 - body.ascent);
@@ -72,9 +72,9 @@ export function layoutDelimiterGroup(
     ];
     return;
   }
-  // 字形定界符（5-I11）：按字形度量布置，伸缩时按目标高度同比放大字号；
+  // 字形定界符：按字形度量布置，伸缩时按目标高度同比放大字号；
   // 左右两侧各自以组中线居中，字形由 draw 以 text 绘制。
-  // T5-A：`.`（null delimiter）字形为空——零宽、不产生 mark/DOM text，仅保留占位。
+  // `.`（null delimiter）字形为空——零宽、不产生 mark/DOM text，仅保留占位。
   const targetHeight = node.stretchy ? height : undefined;
   const openGlyph = openEntry.glyph === ''
     ? emptyDelimiter(fontSize)
@@ -122,14 +122,14 @@ export function layoutSizedDelimiter(
   fontSize: number,
   metrics: FormulaMetrics,
 ): void {
-  // 尺寸定界符原子（5-I11）：`\bigl(` 等，字形按 KaTeX sizeToMaxHeight 档位放大，
+  // 尺寸定界符原子：`\bigl(` 等，字形按 KaTeX sizeToMaxHeight 档位放大，
   // 单原子以字高中线对基线居半（与 symbol 叶同口径）。
   const entry = getSizeCommand(node.command);
   const delimiter = getDelimiter(node.delimiter);
   if (!entry || !delimiter) {
     throw new Error('unknown size delimiter in layout: \\' + node.command + node.delimiter);
   }
-  // T5-A：`.` 为空字形定界符——零宽、无 text/DOM 字形，但保留尺寸盒高度。
+  // `.` 为空字形定界符——零宽、无 text/DOM 字形，但保留尺寸盒高度。
   if (delimiter.glyph === '') {
     box.width = 0;
     box.height = fontSize * SIZE_TO_MAX_HEIGHT_EM[entry.level];
@@ -154,7 +154,7 @@ export function layoutMiddle(
   middleHeight: number | undefined,
   metrics: FormulaMetrics,
 ): void {
-  // T5-B1：中缀定界符——与左右同高（middleHeight 由本层 delimiters 两遍布局传入）；
+  // 中缀定界符——与左右同高（middleHeight 由本层 delimiters 两遍布局传入）；
   // 边界内（\frac/矩阵/嵌套组）middleHeight 为 undefined → 自然字形高度。
   // `\middle.` 为空定界符（KaTeX makeNullDelimiter 口径）：零宽、无 text、不拉伸。
   const entry = getDelimiter(node.delimiter);
@@ -200,11 +200,11 @@ function isLegacyParenDelimiter(delimiter: string): delimiter is '(' | ')' | '['
   return delimiter === '(' || delimiter === ')' || delimiter === '[' || delimiter === ']';
 }
 
-/** `\middle` 两侧的固定间距（KaTeX `lspace/rspace="0.05em"`，T5-B1）。 */
+/** `\middle` 两侧的固定间距（KaTeX `lspace/rspace="0.05em"`）。 */
 const MIDDLE_GAP_EM = 0.05;
 
 /**
- * T5-B1：中缀搜集与 `middleHeight` 透传的共同边界——`\frac` 实参、矩阵类
+ * 中缀搜集与 `middleHeight` 透传的共同边界——`\frac` 实参、矩阵类
  * （matrix/multiline/substack）与嵌套 `delimiters`。KaTeX 在这些上下文里的
  * `\middle` 合法但不取外层伸缩高度、上下文间距 0em（§7.1 oracle），故两处
  * 判定共用同一张边界表，避免搜集与透传口径漂移。
@@ -244,9 +244,9 @@ function isVisibleMiddle(node: FormulaNode): boolean {
 }
 
 /**
- * T5-B1：以单一可见 `\middle` 为底的 `scripts` 节点（`\middle|^{2}`、`\middle|_2`）。
+ * 以单一可见 `\middle` 为底的 `scripts` 节点（`\middle|^{2}`、`\middle|_2`）。
  * 角标把中缀包进 `scripts`，行缝判定拿到的邻居是这个节点而不是 middle 本身；
- * 不识别就会漏掉两侧 0.05em（qa 实测 32 px 下两侧皆 0）。
+ * 不识别就会漏掉两侧 0.05em。
  */
 function scriptsBaseIsVisibleMiddle(node: FormulaNode): boolean {
   const base = node.type === 'scripts' ? onlyMathAtom(node.base) : undefined;
@@ -258,7 +258,7 @@ function isVisibleMiddleEdge(node: FormulaNode): boolean {
   return isVisibleMiddle(node) || scriptsBaseIsVisibleMiddle(node);
 }
 
-/** T5-B1：相邻原子含可见 `\middle` 时两侧各 0.05em；否则交回通用类间距表。 */
+/** 相邻原子含可见 `\middle` 时两侧各 0.05em；否则交回通用类间距表。 */
 export function middleGapEm(previous: FormulaNode, current: FormulaNode): number | undefined {
   return isVisibleMiddleEdge(previous) || isVisibleMiddleEdge(current) ? MIDDLE_GAP_EM : undefined;
 }

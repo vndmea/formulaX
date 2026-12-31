@@ -70,7 +70,7 @@ const samples = [
   ['mod', 'a\\mod nb', 'a\\mod{n}b', 'ord', 1],
 ] as const;
 
-describe('T7-B18 import and editing', () => {
+describe('import and editing', () => {
   it.each(samples)('round-trips \\%s as an editable atom', (command, source, saved, cls, index) => {
     const doc = parse(source);
     const node = doc.root.children[index];
@@ -132,7 +132,7 @@ describe('T7-B18 import and editing', () => {
 });
 
 describe.each([{ name: 'regular', matrix: regular, compact: false }, { name: 'script', matrix: script, compact: true }])(
-  'T7-B18 $name spacing matrix',
+  '$name spacing matrix',
   ({ matrix, compact }) => {
     for (const [i, left] of classes.entries()) {
       it.each(classes.map((right, j) => ({ right, mu: matrix[i][j] })))(
@@ -155,7 +155,7 @@ it.each([
   ['a\\mathbin{+}\\mathbin{\\ast}b', [2], [4, 4, 0]],
   ['\\mathbin{+}\\mathbin{\\ast}b', [0], [4, 4]],
   ['a\\mathbin{+}\\bmod b', [2], [4, 4, 0]],
-] as const)('T7-B18 resolves binary neighbors in %s', (source, demoted, mu) => {
+] as const)('resolves binary neighbors in %s', (source, demoted, mu) => {
   expect([...demotedBinaryIndices(parse(source).root.children)]).toEqual(demoted);
   assertGaps(boxes(source), [...mu]);
 });
@@ -176,7 +176,7 @@ it('classifies subrows, scripts, explicit spaces and wraps independently of soft
   assertGaps(boxes('x_{a\\mathrel{=}b}')[0].children![1].children!, [5, 5], fontSize * 0.68);
 });
 
-describe.each(['mathop{x}', 'operatorname*{Foo}', 'operatornamewithlimits{Foo}'])('T7-B18 %s limits', (head) => {
+describe.each(['mathop{x}', 'operatorname*{Foo}', 'operatornamewithlimits{Foo}'])('%s limits', (head) => {
   it.each([true, false, 'script'] as const)('positions limit overrides for %s', (mode) => {
     for (const override of ['', '\\limits', '\\nolimits']) {
       const command = '\\' + head + override + '_i^j';
@@ -204,7 +204,7 @@ describe.each(['mathop{x}', 'operatorname*{Foo}', 'operatornamewithlimits{Foo}']
   });
 });
 
-it('T7-B18 lays out stacks at the base baseline and preserves their external relation class', () => {
+it('lays out stacks at the base baseline and preserves their external relation class', () => {
   for (const source of ['a\\stackrel{long}{=}b', 'a\\stackrel{x}{a=b}b']) {
     const nodes = boxes(source);
     const stack = nodes[1];
@@ -217,7 +217,7 @@ it('T7-B18 lays out stacks at the base baseline and preserves their external rel
   assertGaps(boxes('a\\stackrel{t}{=}_ib'), [5, 5]);
 });
 
-it('T7-B18 measures the fixed mod pads in every style and at a wrap', () => {
+it('measures the fixed mod pads in every style and at a wrap', () => {
   const wrapped = boxes('a\\mod{n}', true, 60)[1];
   expect(wrapped.x).toBe(0);
   for (const [node, leftMu, size] of [
@@ -258,11 +258,11 @@ const diagnostics = [
   ['\\mathop{x}_a\\limits', 'missing-base', 12],
 ] as const;
 
-it.each(diagnostics)('T7-B18 diagnoses %s at the original source position', (source, type, position) => {
+it.each(diagnostics)('diagnoses %s at the original source position', (source, type, position) => {
   expect(parseLatex(source)).toMatchObject({ ok: false, diagnostics: [{ type, position }] });
 });
 
-it.each(['A2', 'A B', 'A-B', 'A=', 'A{x}', 'A\u00e9'])('T7-B18 rejects name %s in both aliases', (name) => {
+it.each(['A2', 'A B', 'A-B', 'A=', 'A{x}', 'A\u00e9'])('rejects name %s in both aliases', (name) => {
   for (const command of ['operatorname*', 'operatornamewithlimits']) {
     expect(parseLatex('\\' + command + '{' + name + '}')).toMatchObject({
       ok: false, diagnostics: [{ type: 'invalid-character', position: command.length + 3 }],
@@ -276,7 +276,7 @@ const textContexts = [
   '\\fcolorbox{red}{blue}{',
 ];
 
-describe.each(samples)('T7-B18 %s mode and macro restrictions', (command) => {
+describe.each(samples)('%s mode and macro restrictions', (command) => {
   const args = command === 'stackrel' ? '{x}{y}' : '{x}';
   it.each(textContexts)('rejects %s in import and paste with original offsets', (prefix) => {
     const source = '\\' + command + args;
@@ -305,7 +305,7 @@ describe.each(samples)('T7-B18 %s mode and macro restrictions', (command) => {
   });
 });
 
-it('T7-B18 handles commands and names produced by macros', () => {
+it('handles commands and names produced by macros', () => {
   expect(serializeFormulaDoc(parse('\\newcommand{\\nm}{Foo}\\operatorname*{\\nm}_i')))
     .toBe('\\operatorname*{Foo}_{i}');
   expect(serializeFormulaDoc(parse('\\newcommand{\\wrap}[1]{\\mathrel{#1}}\\wrap{=}')))

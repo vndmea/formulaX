@@ -12,7 +12,7 @@ for (let start = 0; start < t7b10Symbols.length; start += groupSize) {
   const cases = t7b10Symbols.slice(start, start + groupSize);
   const first = start + 1;
   const last = start + cases.length;
-  test('T7-B10 edits and reopens miscellaneous symbols and ellipses ' + first + '–' + last, async ({ page }) => {
+  test('edits and reopens miscellaneous symbols and ellipses' + first + '–' + last, async ({ page }) => {
     for (const [command, glyph] of cases) {
       await test.step('\\' + command, async () => {
         await assertSymbolAtomEditing(page, command, glyph);
@@ -21,7 +21,7 @@ for (let start = 0; start < t7b10Symbols.length; start += groupSize) {
   });
 }
 
-test('T7-B10 captures readonly glyphs and checks their font style', async ({ page, browser }, testInfo) => {
+test('captures readonly glyphs and checks their font style', async ({ page, browser }, testInfo) => {
   await captureReadonlySymbolAtoms(page, browser, testInfo, {
     name: 'T7-B10',
     cases: t7b10Symbols,

@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Formula editor' })).toBeAttached();
 });
 
-test('T7-A cross-column paste preserves the next row and undo restores the drag selection', async ({ page, context }) => {
+test('cross-column paste preserves the next row and undo restores the drag selection', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const source = String.raw`\begin{align}a&b\\c&d\end{align}`;
   expect(await page.evaluate((latex) => window.formulaDemo.editor.loadLatex(latex), source)).toEqual({ ok: true });
@@ -59,7 +59,7 @@ test('T7-A cross-column paste preserves the next row and undo restores the drag 
   expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual(saved);
 });
 
-test('T7-A cross-column cut preserves unselected cells and keeps the clipboard if rejected', async ({ page, context }) => {
+test('cross-column cut preserves unselected cells and keeps the clipboard if rejected', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const partial = String.raw`\begin{align}xa&by\\c&d\end{align}`;
   expect(await page.evaluate((latex) => window.formulaDemo.editor.loadLatex(latex), partial)).toEqual({ ok: true });
@@ -86,7 +86,7 @@ test('T7-A cross-column cut preserves unselected cells and keeps the clipboard i
   expect(await page.evaluate(() => window.formulaDemo.editor.getSelection())).toEqual(rejectedSelection);
 });
 
-test('T7-A A03 ampersand fills the existing pair in a short alignat row', async ({ page }) => {
+test('ampersand fills the existing pair in a short alignat row', async ({ page }) => {
   const opening = String.raw`\begin{alignat}{2}a&=b&c&=d\\e&=f`;
   const end = String.raw`\end{alignat}`;
   expect(await page.evaluate((latex) => window.formulaDemo.editor.loadLatex(latex), opening + end)).toEqual({ ok: true });
@@ -117,7 +117,7 @@ test('T7-A A03 ampersand fills the existing pair in a short alignat row', async 
   expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual(saved);
 });
 
-test('EDITOR-001 AC01 clicks, types and saves a formula', async ({ page }) => {
+test('clicks, types and saves a formula', async ({ page }) => {
   const formula = page.locator('#formula');
   await formula.locator('.formula-editor__surface').click();
   await page.keyboard.type('x');
@@ -126,7 +126,7 @@ test('EDITOR-001 AC01 clicks, types and saves a formula', async ({ page }) => {
   await expect(page.locator('#result')).toHaveText('x');
 });
 
-test('EDITOR-001 AC02 enters numerator and denominator with Tab', async ({ page }) => {
+test('enters numerator and denominator with Tab', async ({ page }) => {
   await page.getByRole('button', { name: 'Insert fraction' }).click();
   await page.keyboard.type('a');
   await page.keyboard.press('Tab');
@@ -136,7 +136,7 @@ test('EDITOR-001 AC02 enters numerator and denominator with Tab', async ({ page 
   await expect(page.locator('#result')).toHaveText('\\frac{a}{b}');
 });
 
-test('EDITOR-001 AC07 uses Shift+Tab to return to the numerator', async ({ page }) => {
+test('uses Shift+Tab to return to the numerator', async ({ page }) => {
   await page.getByRole('button', { name: 'Insert fraction' }).click();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Shift+Tab');
@@ -149,7 +149,7 @@ test('EDITOR-001 AC07 uses Shift+Tab to return to the numerator', async ({ page 
   });
 });
 
-test('EDITOR-001 AC03 and AC04 restore the placeholder, undo and redo', async ({ page }) => {
+test('restore the placeholder, undo and redo', async ({ page }) => {
   const formula = page.locator('#formula');
   await page.evaluate(() => window.formulaDemo.editor.loadLatex('\\frac{a}{b}'));
   await clickAfterGlyph(page, formula, 'b');
@@ -167,7 +167,7 @@ test('EDITOR-001 AC03 and AC04 restore the placeholder, undo and redo', async ({
   await expect(formula.locator('[data-fx-box="placeholder"]')).toHaveCount(1);
 });
 
-test('EDITOR-001 B17 clicks the correct slot in a nested fraction after a symbol', async ({ page }) => {
+test('clicks the correct slot in a nested fraction after a symbol', async ({ page }) => {
   const formula = page.locator('#formula');
   await page.evaluate(() => window.formulaDemo.editor.loadLatex('x\\frac{\\frac{a}{b}}{c}'));
   await clickAfterGlyph(page, formula, 'b');
@@ -178,7 +178,7 @@ test('EDITOR-001 B17 clicks the correct slot in a nested fraction after a symbol
   });
 });
 
-test('EDITOR-001 AC09 reopens from the saved string with a clean history', async ({ page }) => {
+test('reopens from the saved string with a clean history', async ({ page }) => {
   await page.getByRole('button', { name: 'Insert fraction' }).click();
   await page.keyboard.type('a');
   await page.keyboard.press('Tab');
@@ -192,7 +192,7 @@ test('EDITOR-001 AC09 reopens from the saved string with a clean history', async
   });
 });
 
-test('EDITOR-001 AC11 lets browser Tab leave an empty editor', async ({ page }) => {
+test('lets browser Tab leave an empty editor', async ({ page }) => {
   const save = page.getByRole('button', { name: 'Save LaTeX' });
   await save.click();
   await expect(page.locator('#result')).toHaveText('Enter a formula');
@@ -206,7 +206,7 @@ test('EDITOR-001 AC11 lets browser Tab leave an empty editor', async ({ page }) 
 });
 
 for (const position of ['top', 'bottom', 'hidden'] as const) {
-  test('EDITOR-002 AC02/AC03/AC04 uses visual and keyboard order for ' + position, async ({ page }) => {
+  test('uses visual and keyboard order for' + position, async ({ page }) => {
     await page.evaluate((position) => {
       const editor = window.formulaDemo.mount({
         el: document.querySelector<HTMLElement>('#second')!,

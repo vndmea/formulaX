@@ -12,7 +12,7 @@ async function pasteLatex(page: Page, latex: string) {
   }, latex);
 }
 
-test('T7-A3 host persists mirrored boxes and a CD diagram, then reopens the visible mirror for editing', async ({ page }) => {
+test('host persists mirrored boxes and a CD diagram, then reopens the visible mirror for editing', async ({ page }) => {
   await page.goto('/');
   await openModalOnField(page, 'a');
   await pasteLatex(page, String.raw`\reflectbox{FJg}+\begin{CD}A @>fgh>> B\\ @VVV @AAA\\ C\end{CD}`);

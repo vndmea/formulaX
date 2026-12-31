@@ -49,7 +49,7 @@ const cases = [
 ];
 
 for (const { head, tail, kind, slotCount } of cases) {
-  test('T7-B18 edits, copies, undoes and reopens ' + head, async ({ page }) => {
+  test('edits, copies, undoes and reopens' + head, async ({ page }) => {
     const source = head + '{x}' + tail;
     const formula = page.locator(svg);
     const structure = formula.locator('[data-fx-box="' + kind + '"]');
@@ -108,7 +108,7 @@ for (const { head, tail, kind, slotCount } of cases) {
   });
 }
 
-test('T7-B18 invalid name input and paste leave the document and selection unchanged', async ({ page }) => {
+test('invalid name input and paste leave the document and selection unchanged', async ({ page }) => {
   await page.evaluate(() => {
     const editor = window.formulaDemo.editor;
     editor.loadLatex('\\operatornamewithlimits{F}');
@@ -123,7 +123,7 @@ test('T7-B18 invalid name input and paste leave the document and selection uncha
   expect(await page.evaluate(() => window.formulaDemo.editor.canUndo())).toBe(false);
 });
 
-test('T7-B18 editor displayMode: false keeps the default limit to the right', async ({ page }) => {
+test('editor displayMode: false keeps the default limit to the right', async ({ page }) => {
   const expected = '\\operatorname*{F}_{i}';
   await page.evaluate((source) => {
     window.formulaDemo.editor.loadLatex(source);
@@ -147,7 +147,7 @@ test('T7-B18 editor displayMode: false keeps the default limit to the right', as
   }
 });
 
-test('T7-B18 renders all 27 comparison rows in the readonly entry at 56px', async ({ page }) => {
+test('renders all 27 comparison rows in the readonly entry at 56px', async ({ page }) => {
   await page.evaluate((samples) => {
     const sheet = document.createElement('main');
     sheet.id = 'b18-visual';

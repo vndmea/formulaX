@@ -35,18 +35,18 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Formula editor' })).toBeAttached();
 });
 
-test('5-P6 color: \\textcolor colors every glyph via the fill attribute', async ({ page }) => {
+test('color: \\textcolor colors every glyph via the fill attribute', async ({ page }) => {
   await openFormula(page, '\\textcolor{blue}{F=ma}');
   // F = m a 四个字形，全部继承前景色 blue。
   expect(await glyphFills(page)).toEqual(['blue', 'blue', 'blue', 'blue']);
 });
 
-test('5-P6 color: \\textcolor{Red}{x} preserves named color spelling in fill', async ({ page }) => {
+test('color: \\textcolor{Red}{x} preserves named color spelling in fill', async ({ page }) => {
   await openFormula(page, '\\textcolor{Red}{x}');
   expect(await glyphFills(page)).toEqual(['Red']);
 });
 
-test('5-P6 color: \\colorbox draws a background rect and no border', async ({ page }) => {
+test('color: \\colorbox draws a background rect and no border', async ({ page }) => {
   await openFormula(page, '\\colorbox{red}{Black on red}');
   const bg = await rectAttributes(page, 'color-box-background');
   expect(bg).toHaveLength(1);
@@ -56,7 +56,7 @@ test('5-P6 color: \\colorbox draws a background rect and no border', async ({ pa
   expect(border).toHaveLength(0);
 });
 
-test('5-P6 color: \\fcolorbox draws a border frame and an inner background', async ({ page }) => {
+test('color: \\fcolorbox draws a border frame and an inner background', async ({ page }) => {
   await openFormula(page, '\\fcolorbox{red}{aqua}{A}');
   const border = await rectAttributes(page, 'color-box-border');
   expect(border).toHaveLength(1);

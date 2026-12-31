@@ -6,8 +6,8 @@ import { layoutOperatorNode } from '../src/layout/operators';
 import type { FormulaMetrics, MeasuredLayoutBox } from '../src/layout/types';
 
 /**
- * P14（5-I14）：html/MathML 38 条 + `\DOTSB` 14 条，共 52 条。
- * 台账与取支规则见 docs/refactor/dispatch/P14-html-dotsb-dispatch.md §3。
+ * P14：html/MathML 38 条 + `\DOTSB` 14 条，共 52 条。
+ * These cases check command recognition and position-sensitive diagnostics.
  * 断言口径：解析后的节点 value/command、序列化往返、运算符限位与本体装饰布局。
  */
 

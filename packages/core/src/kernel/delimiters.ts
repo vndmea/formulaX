@@ -1,5 +1,5 @@
 /**
- * P11 delimiter tables (EDITOR-008 · 5-I11), aligned with KaTeX v0.19.1.
+ * Delimiter tables aligned with KaTeX v0.19.1.
  *
  * Pure data module: no imports, no DOM. Parse, serialize, layout, and spacing all
  * consume these tables so delimiter spelling, rendered glyph, and math class never
@@ -14,9 +14,7 @@
  * its source spelling — a literal char (`(`, `[`, `)`, `]`) or `\` + command name —
  * so serialization round-trips the user's spelling (`\lbrack` stays `\lbrack`).
  *
- * Glyphs are the literal characters; the codepoints are the QA contract (EDITOR-008
- * discipline 2) — codepoint locks live in the tests, extracted independently from
- * KaTeX source. `\lBrace`/`\rBrace`/
+ * Glyphs are literal Unicode characters. Tests check their exact codepoints against KaTeX source. `\lBrace`/`\rBrace`/
  * `\llbracket`/`\rrbracket` carry the single MathML codepoint; KaTeX's browser HTML
  * rendering composes them from two glyphs, which is a registered limitation.
  * `\lBrace`, `\rBrace`, `\llbracket`, `\rrbracket`, `\ulcorner`, `\urcorner`,
@@ -100,8 +98,8 @@ export type FormulaDelimiter =
   | `\\${DelimiterCommand}`;
 
 /** Literal-char delimiters: the legacy `(`/`[` group and their `\right` partners,
- * plus the P12 typed bar `|` (KaTeX: math textord U+2223, sizeable in the delimiters set),
- * and the T5-A literals `<` `>` `/` `.` (KaTeX `delimsizing.ts` delimiter set: `<`/`>`
+ * plus the typed bar `|` (KaTeX: math textord U+2223, sizeable in the delimiters set),
+ * and the literals `<` `>` `/` `.` (KaTeX `delimsizing.ts` delimiter set: `<`/`>`
  * render as `⟨`/`⟩` in the HTML path, `.` is the null delimiter with no glyph). */
 const LITERAL_DELIMITERS: readonly FormulaDelimiterEntry[] = Object.freeze([
   { command: '(', glyph: '(', mathClass: 'open', sizeable: true },

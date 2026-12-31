@@ -1,7 +1,7 @@
 {
   "baseline": "ca0dd630a38c98ae8e578b075b7c94d213ef95cf",
   "reference": "KaTeX v0.19.1 @ 8000fbd4e29cca2c0cb1e88b745af3ed2f436b66",
-  "source": "QA normalized support-table keys from the T10 specification review and the FormulaX baseline symbol, function and big-operator tables.",
+  "source": "KaTeX support-table keys and FormulaX symbol, function, and big-operator mappings.",
   "columns": {
     "shown": ["status", "action", "canonicalLatex"],
     "alias": ["status", "action", "aliasLatex", "reason"],

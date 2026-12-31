@@ -57,7 +57,7 @@ function clipboard(
   return contents;
 }
 
-describe('T15 accessibility and browser clipboard', () => {
+describe('accessibility and browser clipboard', () => {
   it('pairs synchronous SVG without changing default output and keeps native MathML names', () => {
     const original = render(fraction, { document, metrics });
     const result = render(fraction, { document, metrics, mathml: true });

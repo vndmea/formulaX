@@ -55,7 +55,7 @@ const samples = [
 ] as const;
 
 for (const [source, expected] of samples) {
-  test('T7-B19 navigates, edits and reopens ' + source, async ({ page }) => {
+  test('navigates, edits and reopens' + source, async ({ page }) => {
     const slots = page.locator(svg + ' [data-fx-box="frac"] > [data-fx-box="row"]');
     await page.evaluate(() => window.formulaDemo.editor.focus());
     await clipboard(page, source);
@@ -101,7 +101,7 @@ for (const [source, expected] of samples) {
   });
 }
 
-test('T7-B19 attaches indices to the complete fraction or only the denominator', async ({ page }) => {
+test('attaches indices to the complete fraction or only the denominator', async ({ page }) => {
   await page.evaluate((source) => window.formulaDemo.editor.loadLatex(source), latex`{a\choose b}_i^j`);
   await expect(page.locator(svg + ' [data-fx-box="scripts"] > [data-fx-box="row"] > [data-fx-box="frac"]')).toHaveCount(1);
   expect(await save(page)).toEqual({ ok: true, latex: latex`{a\choose b}_{i}^{j}` });
@@ -110,7 +110,7 @@ test('T7-B19 attaches indices to the complete fraction or only the denominator',
   expect(await save(page)).toEqual({ ok: true, latex: latex`{a\choose b_{i}^{j}}` });
 });
 
-test('T7-B19 rejects malformed fractional paste without changing selection or undo', async ({ page }) => {
+test('rejects malformed fractional paste without changing selection or undo', async ({ page }) => {
   await page.evaluate(() => {
     const editor = window.formulaDemo.editor;
     editor.loadLatex('a');
@@ -128,7 +128,7 @@ test('T7-B19 rejects malformed fractional paste without changing selection or un
   expect(await save(page)).toEqual({ ok: true, latex: 'a' });
 });
 
-test('T7-B19 renders 28 readonly reference rows at 56px', async ({ page }) => {
+test('renders 28 readonly reference rows at 56px', async ({ page }) => {
   await page.evaluate((samples) => {
     const sheet = document.createElement('main');
     sheet.id = 'b19-visual';

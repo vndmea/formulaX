@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
   }, fraction);
 });
 
-test('T15 exposes one native equation to Chromium accessibility without changing the 56px surface', async ({ page }) => {
+test('exposes one native equation to Chromium accessibility without changing the 56px surface', async ({ page }) => {
   const surface = page.locator('#second .formula-editor__surface');
   const visual = surface.locator('svg');
   await expect(visual).toHaveAttribute('aria-hidden', 'true');
@@ -48,7 +48,7 @@ test('T15 exposes one native equation to Chromium accessibility without changing
   }
 });
 
-test('T15 reads HTML MIME through real paste and writes HTML alongside unmodified LaTeX', async ({ page, context }) => {
+test('reads HTML MIME through real paste and writes HTML alongside unmodified LaTeX', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('ControlOrMeta+c');

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { createFormulaEditor } from '../src/browser';
 
-it('EDITOR-004 AC06/AC07 commits composition once and isolates cancellation and rejection', () => {
+it('commits composition once and isolates cancellation and rejection', () => {
   const a = document.createElement('div');
   const b = document.createElement('div');
   document.body.append(a, b);

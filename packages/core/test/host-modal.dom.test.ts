@@ -6,7 +6,7 @@ import type { HostModalInput } from '../src/host/types';
 // Modal state machine tests (jsdom). jsdom provides HTMLDialogElement but no
 // showModal/close; the machine keeps working because native dialog mechanics
 // are isolated behind the dialog helpers. Native focus trapping and the
-// Esc->cancel browser path are exercised by Chromium E2E (4-I2).
+// Esc->cancel browser path are exercised by Chromium E2E.
 //
 // Note: openMounted returns the pending modal promise WRAPPED in an object.
 // Returning the promise itself through an async function would make callers
@@ -115,7 +115,7 @@ describe('host modal: open and accessibility structure', () => {
   });
 });
 
-describe('T8-B modal toolbar configuration', () => {
+describe('modal toolbar configuration', () => {
   it('mounts the default toolbar and supports an explicit false', async () => {
     const standard = await openMounted(baseInput({ modal: { locale: 'en' } }));
     expect(getDialog().querySelector('[role="toolbar"]')).toBeTruthy();
@@ -285,7 +285,7 @@ describe('host modal: cancel paths keep the host value (S4-B01..B04)', () => {
   });
 });
 
-describe('host modal: IME Esc guard (S4-D07)', () => {
+describe('host modal: IME Esc guard', () => {
   it('prevents the cancel event while composing and keeps the modal open', async () => {
     const { result } = await openMounted();
     let settled = false;
@@ -312,7 +312,7 @@ describe('host modal: IME Esc guard (S4-D07)', () => {
   });
 });
 
-describe('host modal: backdrop (S4-B03) and snapshot semantics (S4-F03)', () => {
+describe('host modal: backdrop and snapshot semantics', () => {
   it('closes on backdrop click by default', async () => {
     const { result } = await openMounted();
     getDialog().dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -348,7 +348,7 @@ describe('host modal: backdrop (S4-B03) and snapshot semantics (S4-F03)', () => 
   });
 });
 
-describe('host modal: lifecycle robustness (S4-F01, F04, F05)', () => {
+describe('host modal: lifecycle robustness', () => {
   it('survives twenty open/close cycles without residual nodes', async () => {
     for (let index = 0; index < 20; index += 1) {
       const { result } = await openMounted(baseInput({ initialLatex: `x_{${index}}` }));
@@ -358,7 +358,7 @@ describe('host modal: lifecycle robustness (S4-F01, F04, F05)', () => {
     expect(document.querySelectorAll('dialog.fx-host-modal')).toHaveLength(0);
   });
 
-  it('AC28 destroy safety: plugin-owned close settles the modal (cancel) and removes the dialog', async () => {
+  it('destroy safety: plugin-owned close settles the modal (cancel) and removes the dialog', async () => {
     // Closing owned dialogs is how the host releases them on destroy; cancel
     // semantics = resolve(null), no writeback, listeners aborted, dialog gone.
     const owner = {};
@@ -384,7 +384,7 @@ describe('host modal: lifecycle robustness (S4-F01, F04, F05)', () => {
     expect(document.querySelector('dialog.fx-host-modal')).toBeNull();
   });
 
-  it('AC28 追加：同宿主连开两次——第二次不开新窗并 resolve null，destroy 后 0 残留', async () => {
+  it('追加：同宿主连开两次——第二次不开新窗并 resolve null，destroy 后 0 残留', async () => {
     // 同宿主（同一 owner）连续两次执行：第一次正常挂载，第二次被拦截，不新增弹窗。
     const owner = {};
     const first = openHostModalOwned(owner, baseInput({ initialLatex: 'a' }));
@@ -403,7 +403,7 @@ describe('host modal: lifecycle robustness (S4-F01, F04, F05)', () => {
     expect(document.querySelectorAll('.formula-editor')).toHaveLength(0);
   });
 
-  it('AC28 追加：开 A → 取消 A → 再开 B → destroy → 0 残留', async () => {
+  it('追加：开 A → 取消 A → 再开 B → destroy → 0 残留', async () => {
     // 同一宿主先开 A、取消 A（forget 清理），再开 B，然后 destroy。
     const owner = {};
 

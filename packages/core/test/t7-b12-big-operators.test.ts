@@ -45,7 +45,7 @@ function assertLimitPlacement(base: FormulaLayoutBox, stacked: boolean) {
   }
 }
 
-describe('T7-B12 big math operators', () => {
+describe('big math operators', () => {
   it.each(t7b12Operators)('imports \\%s with op spacing, the registered glyph and limit placement', (command, glyph, mode, scale) => {
     const [referenceLeft, referenceRight] = gaps(boxes(roundTrip('a\\sum_{i=1}^{n}x')));
     for (const modifier of ['', 'limits', 'nolimits'] as const) {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '../src/readonly';
 import type { RenderResult } from '../src/readonly';
 
-// 5-P7 批次三第三包（数学字族 22 条命令）——draw 层 SVG 断言（font-mode jsdom）。
+// 批次三第三包（数学字族 22 条命令）——draw 层 SVG 断言（font-mode jsdom）。
 // 覆盖：字体栈族 font-family / font-style / font-weight 落点、Unicode 映射族
 // 映射字形 textContent、\pmb 叠影 textShadow 与非映射回退。约定照 readonly.dom.test.ts。
 
@@ -59,7 +59,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('5-P7 数学字族 draw 落点（font-mode DOM）', () => {
+describe('数学字族 draw 落点（font-mode DOM）', () => {
   it('系统栈族把 font-family / font-style / font-weight 落到 text 原子', () => {
     // 无包裹默认衬线 + 变量斜体 + 无字重。
     expect(renderTexts('x')).toEqual([

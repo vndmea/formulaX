@@ -53,7 +53,7 @@ async function insertAndFillOperator(page: Page, command: OperatorName) {
 const groupSize = 5;
 for (let start = 0; start < t7b12Operators.length; start += groupSize) {
   const cases = t7b12Operators.slice(start, start + groupSize);
-  test('T7-B12 edits and inserts big operators ' + (start + 1) + '–' + (start + cases.length), async ({ page }) => {
+  test('edits and inserts big operators' + (start + 1) + '–' + (start + cases.length), async ({ page }) => {
     for (const [command, glyph] of cases) {
       await test.step('\\' + command, async () => {
         await assertSymbolAtomEditing(page, command, glyph);
@@ -63,7 +63,7 @@ for (let start = 0; start < t7b12Operators.length; start += groupSize) {
   });
 }
 
-test('T7-B12 captures all 17 glyphs, limit styles and the integral control at 56 px', async ({ page, browser }, testInfo) => {
+test('captures all 17 glyphs, limit styles and the integral control at 56 px', async ({ page, browser }, testInfo) => {
   const cases = [...t7b12Operators, ['int', '\u222B', 'sub-sup', 1] as const]; // U+222B control
   const fontSize = 56;
   await page.evaluate(({ cases, fontSize }) => {

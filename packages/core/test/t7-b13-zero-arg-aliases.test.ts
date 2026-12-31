@@ -33,7 +33,7 @@ function expectEquivalent(source: string, canonical: string) {
   return alias;
 }
 
-describe('T7-B13 zero-argument aliases', () => {
+describe('zero-argument aliases', () => {
   it.each(t7b13Aliases)('normalizes \\%s to \\%s with the same tree and spacing', (name, target, glyph, mathClass) => {
     const alias = '\\' + name;
     const canonical = '\\' + target;

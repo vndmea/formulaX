@@ -45,7 +45,7 @@ for (const [command, mark] of [
   ['sout', '[data-fx-role="strikethrough"]'],
   ['emph', 'text[font-style="italic"]'],
 ]) {
-  test('T7-A1 edits the body of ' + command, async ({ page }) => {
+  test('edits the body of' + command, async ({ page }) => {
     const prefix = '\\text{a\\' + command + '{';
     await load(page, prefix + 'X}b}');
     await expect(svg(page).locator(mark)).toHaveCount(1);
@@ -59,7 +59,7 @@ for (const [command, mark] of [
   });
 }
 
-test('T7-A1 copies and replaces an opaque verbatim atom', async ({ page }) => {
+test('copies and replaces an opaque verbatim atom', async ({ page }) => {
   await load(page, '\\text{a\\verb|x%{}|b}');
   await clickGlyph(page, 'x%{}', 0.8);
   await page.keyboard.press('Shift+ArrowLeft');
@@ -71,7 +71,7 @@ test('T7-A1 copies and replaces an opaque verbatim atom', async ({ page }) => {
   await saved(page, '\\text{a\\verb|x%{}|b}');
 });
 
-test('T7-A1 crosses inline math and keeps typing and paste semantics distinct', async ({ page }) => {
+test('crosses inline math and keeps typing and paste semantics distinct', async ({ page }) => {
   await load(page, '\\textbf{a\\(x\\)b}');
   await expect(glyph(page, 'x')).toHaveAttribute('font-style', 'italic');
   await expect(glyph(page, 'b')).toHaveAttribute('font-weight', '700');
@@ -96,7 +96,7 @@ test('T7-A1 crosses inline math and keeps typing and paste semantics distinct', 
 });
 
 
-test('T7-A1 positions the strike from the rendered alphabetic baseline', async ({ page }) => {
+test('positions the strike from the rendered alphabetic baseline', async ({ page }) => {
   for (const source of ['\\text{\\sout{x}}', '\\textsf{\\textbf{\\sout{x}}}']) {
     await load(page, source);
     const geometry = await svg(page).evaluate((element) => {
@@ -115,7 +115,7 @@ test('T7-A1 positions the strike from the rendered alphabetic baseline', async (
   }
 });
 
-test('T7-A1 restores an expanded text and inline math selection after undo', async ({ page }) => {
+test('restores an expanded text and inline math selection after undo', async ({ page }) => {
   const source = '\\text{ab\\(x\\)cd}';
   await load(page, source);
   await clickGlyph(page, 'b', 0.2);

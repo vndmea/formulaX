@@ -83,9 +83,9 @@ export function layoutOperatorNode(
     fontStyle: 'normal',
   };
   const box: MeasuredLayoutBox = { kind: 'operator', nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
-  // 5-I14 M5：箭头装饰子盒（仅 \varinjlim/\varprojlim 使用；其它模式恒 undefined）。
+  // 箭头装饰子盒（仅 \varinjlim/\varprojlim 使用；其它模式恒 undefined）。
   let arrow: MeasuredLayoutBox | undefined;
-  // 显式 \limits/\nolimits 后缀覆盖默认限位模式（EDITOR-008）：
+  // 显式 \limits/\nolimits 后缀覆盖默认限位模式：
   // \limits → under-over（上下堆叠）、\nolimits → sub-sup（右侧）。
   const effectiveMode: OperatorLimitsMode = node.limits === 'nolimits' ? 'sub-sup'
     : node.limits === 'limits' ? 'under-over'
@@ -190,7 +190,7 @@ export function layoutOperatorNode(
   } else {
     // 求和求积类与 \lim 同一堆叠：上限 → 字形 → 下限，各项水平居中。
     const vgap = fontSize * 0.1;
-    // 5-I14 M5：\var*lim 本体装饰。线与箭头随基座（字形）宽度绘制在远离限位的一侧，
+    // \var*lim 本体装饰。线与箭头随基座（字形）宽度绘制在远离限位的一侧，
     // 上下限仍挂在同一 operator 盒内，不外包 \overline{\lim}（否则脚本会挂到外层注记）。
     const mark = spec.mark;
     const thickness = fontSize * 0.06; // 与 overline/underline 布局同一线厚口径

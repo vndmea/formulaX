@@ -5,9 +5,9 @@ import { getSpacing, SPACING_COMMANDS } from '../src/kernel/spacing';
 import type { FormulaDoc } from '../src/index';
 
 /**
- * 5-P3 批次二第一包：显式间距原子（\, \: \; \! \quad \qquad \enspace）。
+ * 显式间距原子（\, \: \; \! \quad \qquad \enspace）。
  *
- * 间距值来源（已 QA 参照 KaTeX 核准）：\, \: \; \! 为 mu 制（1mu=1/18em，
+ * 间距值来源（取自 KaTeX 度量）：\, \: \; \! 为 mu 制（1mu=1/18em，
  * 3/4/5/-3 mu），\quad=1em、\qquad=2em、\enspace=1/2em。
  * 断言口径：几何断言在 fontSize 32 ±0.01px；无字形命令用盒宽几何值；
  * spacing 原子不参与六类自动间距（显式间距优先）。
@@ -37,7 +37,7 @@ const metrics = {
   }),
 };
 
-describe('5-P3 显式间距原子（spacing node）', () => {
+describe('显式间距原子（spacing node）', () => {
   it('registers 7 commands with the draft em contract', () => {
     expect(SPACING_COMMANDS.map((entry) => [entry.command, entry.em, entry.mu])).toEqual([
       [',', 1 / 6, 3],

@@ -46,7 +46,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const [command, glyph] of textLetters) {
-  test('T7-B15 types and pastes ' + command, async ({ page }) => {
+  test('types and pastes' + command, async ({ page }) => {
     const spelling = '\\' + command;
     await openFormula(page, '\\text{}');
     const glyphs = page.locator(glyphSelector);
@@ -63,7 +63,7 @@ for (const [command, glyph] of textLetters) {
   });
 }
 
-test('T7-B15 moves, deletes, copies and re-pastes independent text atoms', async ({ page }) => {
+test('moves, deletes, copies and re-pastes independent text atoms', async ({ page }) => {
   const fragment = '\\ae\\space b';
   await openFormula(page, '\\text{a' + fragment + '}');
   const glyphs = page.locator(glyphSelector);
@@ -103,7 +103,7 @@ test('T7-B15 moves, deletes, copies and re-pastes independent text atoms', async
   await saveAndReopen(page, '\\text{a' + fragment + fragment + '}');
 });
 
-test('T7-B15 retains text shortcuts and math copyright scripts', async ({ page }) => {
+test('retains text shortcuts and math copyright scripts', async ({ page }) => {
   await openFormula(page, '\\text{}');
   await page.keyboard.type('#$%&_');
   await page.keyboard.press('Tab');
@@ -115,7 +115,7 @@ test('T7-B15 retains text shortcuts and math copyright scripts', async ({ page }
   await saveAndReopen(page, '\\copyright_{i}^{2}');
 });
 
-test('T7-B15 captures 56 px text and measures real space advance', async ({ page, browser }, testInfo) => {
+test('captures 56 px text and measures real space advance', async ({ page, browser }, testInfo) => {
   const fontSize = 56;
   await page.evaluate(async ({ samples, fontSize }) => {
     await document.fonts.ready;

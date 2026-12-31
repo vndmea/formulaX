@@ -44,7 +44,7 @@ async function expectPanelInsideModal(panel: Locator, modal: Locator, width: num
 }
 
 for (const width of [320, 768, 1280, 1800]) {
-  test('T10 keeps a single toolbar row in the CKEditor dialog at ' + width + ' px', async ({ page }, testInfo) => {
+  test('keeps a single toolbar row in the CKEditor dialog at' + width + ' px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 760 });
     await page.goto('/');
     await openModalOnField(page, 'a');
@@ -120,7 +120,7 @@ for (const width of [320, 768, 1280, 1800]) {
   });
 }
 
-test('T10 restores explicitly configured frequent usage independently per host field', async ({ page }) => {
+test('restores explicitly configured frequent usage independently per host field', async ({ page }) => {
   await page.goto('/?frequent=1');
   const frequent = dialog(page).locator('[data-fx-toolbar-section="frequent"]');
   const ranked = frequent.locator('button[data-fx-toolbar-item]').first();
@@ -154,7 +154,7 @@ test('T10 restores explicitly configured frequent usage independently per host f
   expect(histories[1].entries).toEqual([expect.objectContaining({ id: 's.times', count: 1 })]);
 });
 
-test('T10 retains size and color in explicit legacy layout and undoes one toolbar edit at a time', async ({ page }) => {
+test('retains size and color in explicit legacy layout and undoes one toolbar edit at a time', async ({ page }) => {
   await page.goto('/?frequent=1');
   await openModalOnField(page, 'a');
   const modal = dialog(page);
@@ -189,7 +189,7 @@ test('T10 retains size and color in explicit legacy layout and undoes one toolba
 });
 
 
-test('T10 default Style offers both new math faces without default size or color actions', async ({ page }) => {
+test('default Style offers both new math faces without default size or color actions', async ({ page }) => {
   await page.setViewportSize({ width: 1800, height: 760 });
   await page.goto('/');
   await openModalOnField(page, 'a');

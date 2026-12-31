@@ -6,7 +6,7 @@ import type { FormulaDoc, FormulaNode, FormulaRow } from '../src/index';
 import type { FormulaLayoutBox } from '../src/layout/types';
 
 /**
- * T5-B1（`\middle`，左/中/右定界符）。KaTeX v0.19.1 oracle 见派单 §7.1：
+ * （`\middle`，左/中/右定界符）。KaTeX v0.19.1 oracle 见派单 §7.1：
  * - `\middle` 只在未闭合 `\left` 内合法（裸用 = `unexpected-close`）；
  * - 组 body 内：中缀与左右定界符同高拉伸、两侧各 0.05em（MathML `lspace/rspace`）；
  * - `\middle.` 为空定界符（无字形、不拉伸、无间距）；
@@ -134,7 +134,7 @@ function measureCount(source: string): number {
   return calls;
 }
 
-describe('T5-B1 parse / serialize', () => {
+describe('parse / serialize', () => {
   it('accepts \\middle between \\left and \\right and round-trips the spelling', () => {
     for (const source of [
       '\\left( a \\middle| b \\right)',
@@ -213,7 +213,7 @@ describe('T5-B1 parse / serialize', () => {
   });
 });
 
-describe('T5-B1 rejections', () => {
+describe('rejections', () => {
   it('rejects a bare \\middle with unexpected-close at the command start', () => {
     const diagnostic = mustFail('a\\middle| b');
     expect(diagnostic.type).toBe('unexpected-close');
@@ -245,7 +245,7 @@ describe('T5-B1 rejections', () => {
   });
 });
 
-describe('T5-B1 layout', () => {
+describe('layout', () => {
   it('stretches the middle glyph with the group (>= content height)', () => {
     const root = layoutOf('\\left| x \\middle| \\frac{a}{b} \\right|');
     const middle = findBox(root, 'middle');
@@ -301,7 +301,7 @@ describe('T5-B1 layout', () => {
   });
 
   it('adds 0.05em on both sides of a scripted \\middle (superscript)', () => {
-    // qa 实测缺陷：`scripts` 包住中缀后行缝邻居是 scripts 而不是 middle，
+    // 回归场景：`scripts` 包住中缀后行缝邻居是 scripts 而不是 middle，
     // 两侧 0.05em 曾整体丢失（32 px 下两侧皆 0）。与 `\middle.` 版本比宽差，
     // 差额须恰为中缀字形宽 + 两侧各 0.05em。
     const spaced = groupAt(layoutOf('\\left( a \\middle|^{2} b \\right)'));
@@ -390,7 +390,7 @@ describe('T5-B1 layout', () => {
   });
 
   it('scopes the boundary reuse table to a single layoutFormula call', () => {
-    // professor 裁定：边界复用表不得跨 `measureText` 回调重入共享——同一文档
+    // 规则：边界复用表不得跨 `measureText` 回调重入共享——同一文档
     // 不同字号重入时 nodeId 相同，会取到外层字号的盒。这里在第二遍度量
     // `\middle` 字形（第 2 次见到该字形）时以 16 号字重入布局，断言内层 `\frac`
     // 盒与同字号单独布局逐值相同。
@@ -413,7 +413,7 @@ describe('T5-B1 layout', () => {
   });
 });
 
-describe('T5-B1 clipboard: orphaned \\middle survives copy → paste → reopen', () => {
+describe('clipboard: orphaned \\middle survives copy → paste → reopen', () => {
   function firstDelimiters(session: ReturnType<typeof createKernelSession>) {
     const node = session.getDoc().root.children[0];
     if (node.type !== 'delimiters') {
@@ -423,7 +423,7 @@ describe('T5-B1 clipboard: orphaned \\middle survives copy → paste → reopen'
   }
 
   it('wraps a copied fragment that lost its stretchy delimiter, then pastes and reopens', () => {
-    // professor 预审缺陷：片段按根序列化会得到裸 `a\middle|b`，同编辑器粘贴因
+    // 回归场景：片段按根序列化会得到裸 `a\middle|b`，同编辑器粘贴因
     // `parseLatex` 顶层拒绝 `\middle` 而失败。修复后仅在悬空时补空定界符包裹。
     const session = createKernelSession();
     expect(session.loadLatex('\\left( a \\middle| b \\right)')).toMatchObject({ ok: true });
@@ -498,7 +498,7 @@ describe('T5-B1 clipboard: orphaned \\middle survives copy → paste → reopen'
   });
 });
 
-describe('T5-B1 delimiter table contract', () => {
+describe('delimiter table contract', () => {
   it('renders the delimiter glyph of each visible \\middle argument', () => {
     const parallel = findBox(layoutOf('\\left( a \\middle\\Vert b \\right)'), 'middle')[0];
     expect(parallel.text).toBe(getDelimiter('\\Vert')!.glyph);

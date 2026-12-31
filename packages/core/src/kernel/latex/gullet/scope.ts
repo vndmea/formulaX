@@ -8,12 +8,12 @@ export interface MacroDef {
   readonly builtin?: boolean;
   /** 引擎参数标记（\arraystretch）：\begin 时读值，不参与普通宏展开语义。 */
   readonly engineParam?: boolean;
-  /** T5-B2 专用展开助手：`\Braket`/`\Set`/`\set` 的实参扫描方式（不暴露给用户）。 */
+  /** 专用展开助手：`\Braket`/`\Set`/`\set` 的实参扫描方式（不暴露给用户）。 */
   readonly helper?: BraketHelperKind;
 }
 
 /**
- * T5-B2 助手种类：三者外层定界符与首个分隔符规则不同。
+ * 助手种类：三者外层定界符与首个分隔符规则不同。
  * `set` 与 `smallset` 必须分开登记——`\Set` 外层是 `\left\{ … \right\}`，`\set` 是普通花括号。
  */
 export type BraketHelperKind = 'braket' | 'set' | 'smallset';

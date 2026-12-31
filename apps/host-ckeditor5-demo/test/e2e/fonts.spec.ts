@@ -7,7 +7,7 @@ import {
   readonlySpots,
 } from './helpers';
 
-test('T9 shares KaTeX downloads across CK5 views, switches fonts and releases on destruction', async ({ page }) => {
+test('shares KaTeX downloads across CK5 views, switches fonts and releases on destruction', async ({ page }) => {
   const requests: string[] = [];
   page.on('request', request => {
     const path = new URL(request.url()).pathname;

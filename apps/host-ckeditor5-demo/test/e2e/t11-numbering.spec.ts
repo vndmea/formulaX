@@ -6,7 +6,7 @@ const imported = '<p>See <span data-fx-type="ref" data-fx-target="eq-one">(1)</s
   + '<div data-fx-type="formula" data-fx-display="block" data-fx-id="eq-one" data-latex="' + latex + '"></div>'
   + '<p>End.</p>';
 
-test('T11 CKEditor updates numbering and references through resizing, toggling, and undo', async ({ page }) => {
+test('CKEditor updates numbering and references through resizing, toggling, and undo', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await expect.poll(() => page.evaluate(() => window.__fxHostTestApi.ready('a'))).toBe(true);
@@ -73,7 +73,7 @@ test('T11 CKEditor updates numbering and references through resizing, toggling, 
   await expect(ref).toHaveText('(1)');
 });
 
-test('T11 reference picker previews a numbered block and inserts its stable target with Enter', async ({ page }) => {
+test('reference picker previews a numbered block and inserts its stable target with Enter', async ({ page }) => {
   await page.goto('/');
   await expect.poll(() => page.evaluate(() => window.__fxHostTestApi.ready('a'))).toBe(true);
   const field = fieldRoot(page, 'a');

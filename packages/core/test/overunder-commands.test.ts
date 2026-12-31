@@ -7,14 +7,14 @@ import type { FormulaDoc } from '../src/index';
 import type { FormulaOverUnderNode } from '../src/kernel/types';
 
 /**
- * 5-P4 批次二第二包：over/under 族（decoration 特记法）。
+ * over/under 族（decoration 特记法）。
  *
  *  - 线 2 条：\overline / \underline（横线随 base 宽，无注记）
  *  - 花括号 2 条：\overbrace / \underbrace（水平花括号 + 可选注记，注记空合法）
  *  - 注记 2 条：\overset / \underset（注记槽 + base 槽，注记必填）
  *
  * 契约要点：三类结构共用同一 overunder 节点（command 区分结构），装饰整体按
- * Ord 参与六类自动间距；花括号/注记方向字形为草案拟值、待 QA 核准（本文件只
+ * Ord 参与六类自动间距；花括号/注记方向字形为草案拟值、按度量表定义（本文件只
  * 断言结构与几何关系）。
  */
 
@@ -34,7 +34,7 @@ const metrics = {
   }),
 };
 
-describe('5-P4 over/under 族（overunder node）', () => {
+describe('over/under 族（overunder node）', () => {
   it('registers all 23 commands with the expected structure kind and direction', () => {
     expect(OVERUNDER_COMMANDS.map((entry) => [entry.command, entry.kind, entry.above])).toEqual([
       ['overline', 'line', true],

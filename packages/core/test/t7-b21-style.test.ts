@@ -84,7 +84,7 @@ const coverage = [
   latex`\tiny tiny`,
 ];
 
-describe('T7-B21 modes and command identity', () => {
+describe('modes and command identity', () => {
   it.each(coverage)('round-trips coverage sample %s', (source) => {
     const canonical = saved(source);
     expect(saved(canonical)).toBe(canonical);
@@ -141,7 +141,7 @@ describe('T7-B21 modes and command identity', () => {
   });
 });
 
-describe('T7-B21 size, style and local geometry', () => {
+describe('size, style and local geometry', () => {
   const sequences = sizeRates.flatMap(([name, root, script, scriptScript]) =>
     declarations.flatMap((style, index) => [
       { source: '\\' + name + '\\' + style + ' x', ratio: index === 2 ? script : index === 3 ? scriptScript : root },
@@ -271,7 +271,7 @@ describe('T7-B21 size, style and local geometry', () => {
   });
 });
 
-describe('T7-B21 text inheritance', () => {
+describe('text inheritance', () => {
   it('resets only the intended property and restores the following glyph', () => {
     const { root } = layout(latex`\textsf{\textbf{\textit{A\textmd{B}\textup{C}D}}}`);
     const styles = [
@@ -292,7 +292,7 @@ describe('T7-B21 text inheritance', () => {
   });
 });
 
-describe('T7-B21 macro and edit boundaries', () => {
+describe('macro and edit boundaries', () => {
   it.each(added)('supports shadowing and noexpand for \\%s', (command) => {
     expect(saved('\\def\\' + command + '{Q}\\' + command + ' x')).toBe('Qx');
     const guarded = '\\noexpand\\' + command + ' x';

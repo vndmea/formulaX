@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   await expect(input(page)).toBeAttached();
 });
 
-test('T7-A3 mirror places glyphs and caret on their screen sides without reversing saved text', async ({ page }) => {
+test('mirror places glyphs and caret on their screen sides without reversing saved text', async ({ page }) => {
   const original = String.raw`\reflectbox{FJg}`;
   await load(page, original);
   const svg = formula(page);
@@ -33,7 +33,7 @@ test('T7-A3 mirror places glyphs and caret on their screen sides without reversi
   expect((await bounds(F)).x).toBeLessThan((await bounds(g)).x);
 });
 
-test('T7-A3 hbox normalizes inline math and paints a raised body', async ({ page }) => {
+test('hbox normalizes inline math and paints a raised body', async ({ page }) => {
   await load(page, String.raw`\hbox{a $x$ b}+\hbox{g}+\raisebox{.25em}{g}`);
   const svg = formula(page);
   const controls = glyph(svg, 'g');
@@ -47,7 +47,7 @@ test('T7-A3 hbox normalizes inline math and paints a raised body', async ({ page
   await expectReopen(page, canonical);
 });
 
-test('T7-A3 a preferred soft split and a hard split retain editable source positions', async ({ page }) => {
+test('a preferred soft split and a hard split retain editable source positions', async ({ page }) => {
   await load(page, String.raw`abcdef\\g`);
   const svg = formula(page);
   const starting = await bounds(svg);

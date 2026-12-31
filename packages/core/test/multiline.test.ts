@@ -39,7 +39,7 @@ function makeNode(env: MultilineEnv, extra: Partial<FormulaMultilineNode> = {}):
   return { type: 'multiline', id: 'm', env, rows: [], ...extra };
 }
 
-describe('5-P9 multiline environments: parse/serialize roundtrip', () => {
+describe('multiline environments: parse/serialize roundtrip', () => {
   it.each([
     ['\\begin{aligned}a&=b\\\\c&=d\\end{aligned}'],
     ['\\begin{alignedat}{2}a&=b&c&=d\\end{alignedat}'],
@@ -127,7 +127,7 @@ describe('5-P9 multiline environments: parse/serialize roundtrip', () => {
   });
 });
 
-describe('5-P9 multiline environments: diagnostics', () => {
+describe('multiline environments: diagnostics', () => {
   it('gather family is only legal at the top level (display mode)', () => {
     expect(mustFail('{\\begin{gather}a\\end{gather}}')).toEqual({ type: 'unsupported-command', position: 1 });
     expect(mustFail('\\frac{\\begin{split}a&=b\\end{split}}{1}')).toEqual({ type: 'unsupported-command', position: 6 });
@@ -152,7 +152,7 @@ describe('5-P9 multiline environments: diagnostics', () => {
   });
 });
 
-describe('5-P9 multiline environments: layout (column alignment + gaps)', () => {
+describe('multiline environments: layout (column alignment + gaps)', () => {
   it('aligned alternates r/l columns with 1em pair gap and 0em inner gap, 0.25em row gap', () => {
     const cells = [
       [makeCell('a', 30, 10), makeCell('b', 20, 10), makeCell('c', 10, 10)],
@@ -208,7 +208,7 @@ describe('5-P9 multiline environments: layout (column alignment + gaps)', () => 
   });
 });
 
-describe('5-P9 top-level \\\\ layout', () => {
+describe('top-level \\\\ layout', () => {
   it('breaks the root row into two visual lines with a zero-width cr box', () => {
     const { root, lines } = layoutFormula(mustParse('a+b\\\\c+d'), metrics);
     expect(lines).toHaveLength(2);
@@ -218,7 +218,7 @@ describe('5-P9 top-level \\\\ layout', () => {
   });
 });
 
-describe('T7-A numbered environments and hard line breaks', () => {
+describe('numbered environments and hard line breaks', () => {
   const latex = String.raw;
   type Box = ReturnType<typeof layoutFormula>['root'];
 

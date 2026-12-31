@@ -96,10 +96,10 @@ describe('phase 3: parse/serialize — operators, functions, symbols', () => {
   });
 
   it('still rejects unsupported commands and stray separators', () => {
-    // \varepsilon 进入 S5-A 覆盖表后不再锚定 unsupported；改用表外需信任命令。
+    // \varepsilon 已支持。这里使用受信任选项控制的命令覆盖失败路径。
     expect(mustFail('\\htmlClass{a}{b}')).toMatchObject({ type: 'unsupported-command', position: 0 });
     expect(mustFail('a&b')).toMatchObject({ type: 'invalid-character', position: 1 });
-    // 5-P9 裁定 6（旧断言位移）：顶层 `\\` 现为 cr 换行节点（合法，roundtrip 见
+    // 裁定 6（旧断言位移）：顶层 `\\` 现为 cr 换行节点（合法，roundtrip 见
     // multiline.test.ts）；组内（环境外非顶层）`\\` 仍沿用不支持口径。
     expect(mustFail('{a\\\\b}')).toMatchObject({ type: 'unsupported-command', position: 2 });
     expect(mustFail('\\end{matrix}')).toMatchObject({ type: 'unexpected-close', position: 0 });
@@ -191,7 +191,7 @@ describe('phase 3: insertStructure payloads', () => {
     expect(serializeFormulaDoc(session.getDoc())).toBe('\\begin{matrix}a&&\\\\&&\\end{matrix}');
   });
 
-  it('inserts an array template and synthesizes a centered column spec (5-P8 F1)', () => {
+  it('inserts an array template and synthesizes a centered column spec (F1)', () => {
     const session = createKernelSession();
     expect(session.insertStructure({ type: 'matrix', rows: 2, columns: 2, env: 'array' })).toBe(true);
     const node = matrixOf(session.getDoc());
@@ -213,7 +213,7 @@ describe('phase 3: insertStructure payloads', () => {
     expect(matrixOf(wide.getDoc()).colSpec).toBe('ccc');
   });
 
-  it('insert→save→reimport is stable across every matrix environment (5-P8 F1 self-check)', () => {
+  it('insert→save→reimport is stable across every matrix environment (F1 self-check)', () => {
     const envs: FormulaMatrixEnv[] = [
       'matrix', 'pmatrix', 'bmatrix', 'cases',
       'Bmatrix', 'vmatrix', 'Vmatrix',
@@ -268,7 +268,7 @@ describe('phase 3: insertStructure payloads', () => {
       { type: 'operator', command: 'oiintt' } as unknown as FormulaStructure,
       { type: 'operator' } as unknown as FormulaStructure,
       { type: 'bogus' } as unknown as FormulaStructure,
-      // 窄字面量并集的运行时守卫（pro0813 §10.3 观察的对称补齐）：
+      // 窄字面量并集的运行时守卫：
       { type: 'delimiters', open: '{' } as unknown as FormulaStructure,
       { type: 'delimiters', open: undefined } as unknown as FormulaStructure,
       { type: 'delimiters', open: '(', stretchy: 'yes' } as unknown as FormulaStructure,
@@ -363,12 +363,12 @@ describe('phase 3: atom spacing around delimiter groups (layout)', () => {
     }),
   };
 
-  it('keeps `\\sin(` flush (op|open = 0, QA gap defect regression)', () => {
+  it('keeps `\\sin(` flush (op|open = 0, operator spacing regression)', () => {
     const { root } = layoutFormula(mustParse('\\sin(x)'), metrics);
     const [fn, group] = root.children ?? [];
     expect(fn?.kind).toBe('function');
     expect(group?.kind).toBe('delimiters');
-    // QA 复现：1/6 em（5.333px @32）间距缺陷已修——现在紧贴。
+    // 回归场景：1/6 em（5.333px @32）间距缺陷已修——现在紧贴。
     expect(group.x - (fn.x + fn.width)).toBe(0);
   });
 

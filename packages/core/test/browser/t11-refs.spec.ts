@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type * as ReferenceFixture from './t11-refs-fixture';
 
-test('T11 reference follows the same target when it connects and disconnects', async ({ page }) => {
+test('reference follows the same target when it connects and disconnects', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(async () => {
     const fixtureUrl = '/t11-refs-fixture.ts';

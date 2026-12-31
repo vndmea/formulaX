@@ -10,7 +10,7 @@ const paragraph = ExtensionNode.create({ name: 'paragraph', group: 'block', cont
 const code = ExtensionNode.create({ name: 'codeBlock', group: 'block', content: 'text*', code: true });
 const schema = getSchema([doc, text, paragraph, code, FormulaXTiptap]);
 
-describe('T12 Tiptap model', () => {
+describe('Tiptap model', () => {
   it('keeps formula and reference atoms in the configured document positions', () => {
     for (const kind of [formulaNames.inline, referenceName]) {
       expect(schema.nodes[kind].create().isInline).toBe(true);

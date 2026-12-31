@@ -41,7 +41,7 @@ corepack pnpm dev
 | --- | ---: |
 | 编辑器冷启动 / 热挂载（P50） | 51.70 / 31.60 ms |
 | 挂载 50 条只读公式（P50） | 60.10 ms |
-| 各包运行产物，Brotli，不含字体包 | 1,015.47 KiB |
+| 各包运行产物，Brotli，不含字体包 | 1,015.46 KiB |
 | 各包运行产物，Brotli，含字体包 | 1,320.38 KiB |
 
 性能数据来自 Windows 无头 Chromium。包体积同时计入 ESM 和 CommonJS。 [完整基准报告](docs/benchmarks.md)

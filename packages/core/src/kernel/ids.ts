@@ -28,7 +28,7 @@ export function resetNodeIdsForTests(): void {
  * Run `fn` with a fresh, deterministic node-id sequence (ids restart at 1),
  * then restore the shared counter so live interactive sessions keep their
  * uniqueness invariant. The pure readonly render path uses this so that
- * rendering identical LaTeX twice yields byte-identical markup (AC29),
+ * rendering identical LaTeX twice yields byte-identical markup,
  * while a concurrently-open interactive editor that later inserts nodes
  * never collides with ids already handed out in its own document.
  */

@@ -44,7 +44,7 @@ for (const [command, mark] of [
   ['"', '\u00A8'], ["'", '\u02CA'], ['.', '\u02D9'], ['=', '\u02C9'], ['^', '\u02C6'],
   ['`', '\u02CB'], ['~', '\u02DC'], ['H', '\u02DD'], ['r', '\u02DA'], ['u', '\u02D8'], ['v', '\u02C7'],
 ]) {
-  test('T7-B23 edits the body of \\' + command, async ({ page }) => {
+  test('edits the body of \\' + command, async ({ page }) => {
     const start = '\\textsf{\\textbf{\\textit{a\\' + command + '{';
     await load(page, start + 'o}b}}}');
     for (const text of [mark, 'o']) {
@@ -65,7 +65,7 @@ for (const [command, mark] of [
   });
 }
 
-test('T7-B23 types a prime run and deletes its glyphs individually', async ({ page }) => {
+test('types a prime run and deletes its glyphs individually', async ({ page }) => {
   await load(page, 'f_{i}');
   await page.keyboard.type("'''");
   await expect(glyph(page, '\u2032')).toHaveCount(3);
@@ -86,7 +86,7 @@ test('T7-B23 types a prime run and deletes its glyphs individually', async ({ pa
   await expectSaved(page, "f_{i}'^{2}");
 });
 
-test('T7-B23 pastes an entire formula with primes and rolls back rejected input', async ({ page }) => {
+test('pastes an entire formula with primes and rolls back rejected input', async ({ page }) => {
   await load(page, 'x');
   await page.keyboard.press('Control+a');
   await clipboard(page, "\\frac{a}{b}''^{2}");
@@ -103,7 +103,7 @@ test('T7-B23 pastes an entire formula with primes and rolls back rejected input'
   await reopen(page, "\\frac{a}{b}''^{2}");
 });
 
-test('T7-B23 keeps pasted accents editable in both kinds of color box', async ({ page }) => {
+test('keeps pasted accents editable in both kinds of color box', async ({ page }) => {
   for (const prefix of ['\\colorbox{red}{', '\\fcolorbox{red}{blue}{']) {
     await load(page, prefix + 'x}');
     const bodyBounds = await glyph(page, 'x').boundingBox();

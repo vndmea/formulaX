@@ -35,7 +35,7 @@ function geometry(latex: string) {
   return JSON.parse(JSON.stringify(layout(latex), (key, value) => key === 'nodeId' ? undefined : value));
 }
 
-describe('T7-B14 B14-01: atoms, scripts and spacing', () => {
+describe('01: atoms, scripts and spacing', () => {
   it.each(t7b14Atoms)('parses, lays out and roundtrips %s', (spelling, glyph, mathClass) => {
     const latex = 'a' + spelling + ' b';
     const command = spelling === '!' ? undefined : spelling.slice(1);
@@ -123,7 +123,7 @@ describe('T7-B14 B14-01: atoms, scripts and spacing', () => {
   });
 });
 
-describe('T7-B14 B14-02: delimiters, macros and matrix lexer boundaries', () => {
+describe('02: delimiters, macros and matrix lexer boundaries', () => {
   const sizeCases = SIZE_COMMAND_ENTRIES.flatMap(({ command, mathClass, level }) => [
     [command, '\\lt', '<', '\u27E8', mathClass, level],
     [command, '\\gt', '>', '\u27E9', mathClass, level],
@@ -180,7 +180,7 @@ describe('T7-B14 B14-02: delimiters, macros and matrix lexer boundaries', () => 
   });
 });
 
-describe('T7-B14 B14-04 and B14-05: text fonts and rejection boundaries', () => {
+describe('04 and B14-05: text fonts and rejection boundaries', () => {
   it.each(['text', 'textbf', 'textit', 'textnormal', 'textrm', 'textsf', 'texttt'])(
     'roundtrips all five escapes and keeps the text style in \\%s', (command) => {
       const latex = '\\' + command + '{a\\#\\$\\%\\&\\_ b}';

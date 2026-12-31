@@ -23,13 +23,13 @@ import { demoHostExtensions } from '../../demo-extensions/options';
 import './style.css';
 
 /**
- * 阶段四宿主演示页（EDITOR-007）：真实 CKEditor 5 + 新适配器
+ * CKEditor 5 宿主演示页使用真实编辑器与 FormulaX 适配器
  * `@formulaxjs/ckeditor5`。
  *
  * 页面要素与验收场景对应：
  * - 两个宿主字段（#editor-a / #editor-b）：多字段隔离 AC26/F02；
  * - 每个字段一个 CKEditor 实例，工具栏提供公式和引用按钮；
- * - 只读展示区两处（#readonly-primary / #readonly-secondary）：AC29 多处只读，
+ * - 只读展示区两处（#readonly-primary / #readonly-secondary）：多处只读，
  *   渲染字段 A 的当前值（宿主文档变更时更新）；
  * - 外部改写按钮：AC27/F03 快照语义（弹窗打开期间宿主值被外部改写）；
  * - 销毁按钮：AC28/F04 打开中宿主卸载。
@@ -150,9 +150,8 @@ function setStatus(message: string): void {
 }
 
 /**
- * 模型元素约定（对 4-I1 适配器的契约假设）：
+ * 适配器的模型元素约定：
  * 元素名 = DEFAULT_MODEL_NAME 导出值；LaTeX 存于 'latex' 属性
- * （旧适配器同此约定，EDITOR-007「模型元素（属性存 LaTeX）」）。
  */
 const LATEX_ATTRIBUTE = 'latex';
 const api = createDemoPresetApi();
@@ -245,14 +244,14 @@ function renderReadonlySpot(spot: HTMLElement, latex: string): 'valid' | 'invali
     }
   }
 
-  // AC13（S4-C04）无效串容错：显示占位，不抛错，页面继续可用。
+  // 无效串容错：显示占位，不抛错，页面继续可用。
   spot.dataset.state = 'invalid';
   spot.dataset.invalidLatex = latex;
   return 'invalid';
 }
 
 function scheduleReadonlyRefresh(): void {
-  // 模型变更后同步重渲染两处只读展示（AC11 写回刷新 / AC29 多处只读）。
+  // 模型变更后同步重渲染两处只读展示（写回刷新 / 多处只读）。
   const source = tracked.a;
   const latex = source && source.ready ? readFormulaLatexFromModel(source.editor) : null;
 
@@ -330,7 +329,7 @@ window.__fxHostTestApi = {
     return readFormulaLatexFromModel(entry.editor);
   },
   externalModify(field, latex) {
-    // AC27（S4-F03）外部改写：模拟宿主在弹窗打开期间直接改模型值。
+    // 外部改写：模拟宿主在弹窗打开期间直接改模型值。
     const entry = tracked[field];
     if (!entry || !entry.ready) {
       return;
@@ -361,7 +360,7 @@ window.__fxHostTestApi = {
     return readonlyRenderCount;
   },
   async destroyEditor(field) {
-    // AC28（S4-F04）宿主卸载：弹窗可能仍打开；适配器应随宿主销毁清理自身。
+    // 宿主卸载：弹窗可能仍打开；适配器应随宿主销毁清理自身。
     const entry = tracked[field];
     tracked[field] = null;
     if (field === 'a') {

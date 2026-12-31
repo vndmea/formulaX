@@ -14,7 +14,7 @@ import {
 import type { FormulaDoc, FormulaNode, FormulaSymbolNode } from '../src/index';
 
 /**
- * S5-A 符号补全（pro0813 逐字契约，阶段五预研）：
+ * 符号补全：
  * 纯数据补 symbols.ts 六族命令；mathClass 须与 KaTeX v0.19.1 支持表逐项一致
  * （错类→间距错）；serialize 往返保持命令拼写；未支持命令仍是 unsupported-command。
  * 验证口径：每命令 import 渲染对字形+数学类正确（mathClassOfNode 单测）。
@@ -87,7 +87,7 @@ function symbolNodeOf(doc: FormulaDoc): FormulaSymbolNode {
   return node;
 }
 
-describe('phase 5 prep: S5-A symbol table extension', () => {
+describe('extended symbol table', () => {
   it('keeps the extended per-group inventory exact', () => {
     expect(greekLowercaseSymbols.map((entry) => entry.command)).toEqual([
       'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta',
@@ -118,15 +118,15 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'leq', 'geq', 'neq', 'approx', 'equiv', 'll', 'gg',
       'in', 'ni', 'subset', 'subseteq', 'sim', 'cong', 'propto', 'perp',
       'parallel',
-      // 5-I16（T5-B2）`\set` 首个分隔竖线展开目标 1 条
+      // `\set` 首个分隔竖线展开目标 1 条
       'mid',
       'prec', 'succ',
-      // 5-I14（P14）冒号关系族 13 条
+      // 冒号关系族 13 条
       'ratio', 'vcentcolon', 'approxcolon', 'approxcoloncolon', 'simcolon', 'simcoloncolon',
       'dblcolon', 'coloneqq', 'coloneq', 'eqqcolon', 'eqcolon',
       'colonapprox', 'colonsim', 'Coloneqq', 'Coloneq', 'Eqqcolon',
       'Eqcolon', 'Colonapprox', 'Colonsim',
-      // 5-I14（P14）否定/变体关系 15 条 + \not/\notin
+      // 否定/变体关系 15 条 + \not/\notin
       'notni', 'gvertneqq', 'lvertneqq', 'ngeqq', 'ngeqslant', 'nleqq',
       'nleqslant', 'nshortmid', 'nshortparallel', 'nsubseteqq', 'nsupseteqq',
       'varsubsetneq', 'varsubsetneqq', 'varsupsetneq', 'varsupsetneqq',
@@ -191,9 +191,9 @@ describe('phase 5 prep: S5-A symbol table extension', () => {
       'sharp', 'spadesuit', 'surd', 'top', 'yen',
     ]);
 
-    // 30 + 11 + 67 + 180 + 67 + 77 = 432（阶段三 57 + S5-A 41 + 5-I14 P14 38 + 5-I16 T5-B2 1 + T7-B1 4 + T7-B2 4 + T7-B3 14 + T7-B4 25 + T7-B5 40 + T7-B6 47 + T7-B7 43 + T7-B8 43 + T7-B9 46 + T7-B10 29）。
-    // T7-B14 adds two relations and seven miscellaneous symbols.
-    // T7-B16 adds one binary, six relation and six miscellaneous symbols.
+    // 30 + 11 + 67 + 180 + 67 + 77 = 432（阶段三 57 + 41 + P14 38 + 1 + 4 + 4 + 14 + 25 + 40 + 47 + 43 + 43 + 46 +。
+    // adds two relations and seven miscellaneous symbols.
+    // adds one binary, six relation and six miscellaneous symbols.
     expect(SYMBOLS).toHaveLength(30 + 11 + 68 + 188 + 67 + 91);
   });
 

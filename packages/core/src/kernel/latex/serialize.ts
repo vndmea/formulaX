@@ -124,7 +124,7 @@ function serializeSuperscript(sup: FormulaRow): string {
 function serializeNode(node: FormulaNode, isLast: boolean): string {
   switch (node.type) {
     case 'symbol':
-      // 5-I12：字面键入保留源拼写（`|` 不写成 `\vert`；与命令 `\|` 区分）。
+      // 字面键入保留源拼写（`|` 不写成 `\vert`；与命令 `\|` 区分）。
       if (isPostfixPrime(node)) return '\\prime';
       if (node.literal !== undefined) {
         return node.literal;
@@ -280,7 +280,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       return base + sub + (node.sup ? serializeSuperscript(node.sup) : '');
     }
     case 'delimiters': {
-      // 拼写保真（5-I11）：open/close 存源拼写——字面 `(`/`)` 或 `\langle`/`\{`。
+      // 拼写保真：open/close 存源拼写——字面 `(`/`)` 或 `\langle`/`\{`。
       const open = (node.stretchy ? '\\left' : '') + node.open;
       const body = serializeRow(node.body);
       // 开符号为控制字（\left\langle）时，后继字母须补分隔空格避免粘连。
@@ -293,7 +293,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       return '\\' + node.command + node.delimiter;
     }
     case 'middle':
-      // T5-B1：中缀定界符保留原拼写（与 open/close 同口径；`\middle.` 不折叠）。
+      // 中缀定界符保留原拼写（与 open/close 同口径；`\middle.` 不折叠）。
       return '\\middle' + node.delimiter;
     case 'group':
       return braced(node.body);
@@ -338,7 +338,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       if (node.command === 'textcolor') {
         return '\\textcolor{' + node.color + '}' + (node.textBody ? '{' + serializeTextRow(node.body) + '}' : braced(node.body));
       }
-      // `\color{red}x` 紧邻（} 自定界，无需分隔空格，QA 往返口径：\color{red}x）。
+      // `\color{red}x` 紧邻（} 自定界，无需分隔空格，往返得到 \color{red}x）。
       const body = serializeRow(node.body);
       const core = '\\color{' + node.color + '}' + body;
       return isLast ? core : '{' + core + '}';
@@ -368,7 +368,7 @@ function serializeNode(node: FormulaNode, isLast: boolean): string {
       return '\\pmb' + braced(node.body);
     default: {
       // 编译期穷举保护：新增节点类型而未加序列化分支时立即报编译错误，
-      // 而不是把节点静默序列化成空串（pro0813 §10 建议）。
+      // 而不是把节点静默序列化成空串。
       const unhandled: never = node;
       throw new Error('unhandled node type in serialize: ' + String((unhandled as FormulaNode).type));
     }

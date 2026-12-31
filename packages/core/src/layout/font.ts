@@ -4,13 +4,13 @@ import { fontStyleOfNode } from './spacing';
 import { MONO_FAMILY, SANS_FAMILY } from './text';
 
 /**
- * 数学字族语境（5-P7）的字形解析：把 mathFamily 语境 + 符号节点解析为
+ * 数学字族语境的字形解析：把 mathFamily 语境 + 符号节点解析为
  * 渲染所需的 { glyph（Unicode 映射后字形）/ fontFamily / fontStyle / fontWeight }。
  *
- * 系统栈族 7（mathrm/mathit/mathbf/mathnormal/mathsf/mathtt/boldsymbol）沿用 5-P5
+ * 系统栈族 7（mathrm/mathit/mathbf/mathnormal/mathsf/mathtt/boldsymbol）使用
  * 核准字体栈 + fontStyle/fontWeight 覆盖；Unicode 映射族 4（mathbb/mathcal/mathscr/
  * mathfrak）走 kernel/font.ts 的 ASCII→Mathematical Alphanumeric Symbols 投影。
- * 无映射字符按 A2 裁定原样保留、以「无字体上下文」口径（自然体式）渲染。
+ * 无映射字符原样保留、以「无字体上下文」口径（自然体式）渲染。
  */
 
 export interface ResolvedGlyph {

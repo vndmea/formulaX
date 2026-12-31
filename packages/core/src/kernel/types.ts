@@ -24,7 +24,7 @@ export interface FormulaSymbolNode {
   value: string;
   /** 命令式符号（\times、\to 等）的原始拼写；序列化时优先于 value 输出以保留别名。 */
   command?: string;
-  /** 5-I12：可直接键入字面（目前仅 `|`）的源拼写；value 存渲染字形（U+2223），
+  /** 可直接键入字面（目前仅 `|`）的源拼写；value 存渲染字形（U+2223），
    * 序列化优先输出本字段，保证 `|` 原样往返（与命令 `\|` 的 U+2225 区分）。 */
   literal?: string;
 }
@@ -75,7 +75,7 @@ export interface FormulaScriptsNode {
 export interface FormulaDelimitersNode {
   type: 'delimiters';
   id: FormulaNodeId;
-  /** 左定界符拼写：字面 `(`/`[` 或命令式 `\langle` 等（5-I11）。 */
+  /** 左定界符拼写：字面 `(`/`[` 或命令式 `\langle` 等。 */
   open: FormulaDelimiter;
   /** 右定界符拼写：与 open 独立（`\left( … \right]` 合法，KaTeX 同口径）。 */
   close: FormulaDelimiter;
@@ -84,7 +84,7 @@ export interface FormulaDelimitersNode {
 }
 
 /**
- * `\middle` 中缀定界符（T5-B1）：只允许出现在未闭合的 `\left` 内，与左右定界符
+ * `\middle` 中缀定界符：只允许出现在未闭合的 `\left` 内，与左右定界符
  * 同高拉伸、两侧各 0.05em。`\middle.` 为空定界符（无字形、不拉伸、无间距），
  * 序列化保留原拼写（不反推字形）。
  */
@@ -112,7 +112,7 @@ export interface FormulaGroupNode {
   body: FormulaRow;
 }
 
-/** 大运算符命令：由 kernel/symbols.ts 的 BIG_OPERATOR_ENTRIES 表推导（5-I14 M4），
+/** 大运算符命令：由 kernel/symbols.ts 的 BIG_OPERATOR_ENTRIES 表推导，
  *  新增运算符只改表，不再逐条改本类型。 */
 export type FormulaOperatorCommand = BigOperatorCommand;
 
@@ -297,7 +297,7 @@ export interface FormulaVerbatimNode {
 }
 
 /**
- * 颜色命令（\textcolor 显式体 / \color 隐式体，批次三第二包）。
+ * 颜色命令（\textcolor 显式体 / \color 隐式体）。
  * color 串按 parseColorGroup 同口径规范存储（保拼写，裸 6 位补 `#`）。
  * body 为数学模式子行。间距类：\textcolor（显式体）整体按 Ord；\color（隐式体）
  * 按间距类透传（修订裁定 6——对外边界取体内首/末元素的有效间距类）。
@@ -313,7 +313,7 @@ export interface FormulaColorNode {
 }
 
 /**
- * 色盒命令（\colorbox 背景 / \fcolorbox 背景 + 边框，批次三第二包）。
+ * 色盒命令（\colorbox 背景 / \fcolorbox 背景 + 边框）。
  * border 缺省 = \colorbox；存在 = \fcolorbox（首颜色参数为边框色）。
  * body 为文本模式子行（KaTeX hbox 同口径：字面集 + 空格折叠，嵌套命令拒绝）。
  */
@@ -326,9 +326,9 @@ export interface FormulaColorBoxNode {
 }
 
 /**
- * 数学字体族（批次三第三包）。11 族：
+ * 数学字体族。11 族：
  * 系统栈族 7（mathrm/mathit/mathbf/mathnormal/mathsf/mathtt/boldsymbol）复用
- * 5-P5 字体栈 + fontStyle/fontWeight；Unicode 映射族 4（mathbb/mathcal/mathfrak/
+ * 字体栈 + fontStyle/fontWeight；Unicode 映射族 4（mathbb/mathcal/mathfrak/
  * mathscr）按 kernel/font.ts 的 ASCII→Mathematical Alphanumeric Symbols 确定性映射，
  * 无映射字符回退正体衬线。
  */
@@ -349,7 +349,7 @@ export type MathFontFamily =
 export type MathFontForm = 'argument' | 'switch' | 'binrel';
 
 /**
- * 数学字体命令（\mathrm/\mathit/…/\boldsymbol/\rm/\bf/… 及别名 \Bbb/\bold/\frak/\bm，批次三第三包）。
+ * 数学字体命令（\mathrm/\mathit/…/\boldsymbol/\rm/\bf/… 及别名 \Bbb/\bold/\frak/\bm）。
  * command 存原始拼写（序列化保拼写）；family 存解析后目标族（别名解析入族，渲染/间距判定用）；
  * form 决定序列化与间距类（参数形透传 / 开关形 Ord / binrel）。
  * body 为数学模式子行。
@@ -364,7 +364,7 @@ export interface FormulaFontNode {
 }
 
 /**
- * 多行对齐环境（批次四第二包 5-P9）：aligned/alignedat/gather/gather*、gathered/split。
+ * 多行对齐环境：aligned/alignedat/gather/gather*、gathered/split。
  * alignedat 带必选取参 {n}（正整数列对数）；gather/gather*、split 仅公式顶层合法。
  */
 export type MultilineEnv =
@@ -379,7 +379,7 @@ export type MultilineEnv =
 export type NumberingEnv = 'align' | 'align*' | 'alignat' | 'alignat*' | 'equation' | 'equation*';
 
 /**
- * 多行对齐节点（5-P9）：rows 为行序列，行 = 对齐单元格序列（`&` 切换对齐单元，
+ * 多行对齐节点：rows 为行序列，行 = 对齐单元格序列（`&` 切换对齐单元，
  * 与矩阵列分隔语义分叉，故不复用 matrix 节点）。对齐模式列 0=r、1=l 交替，
  * 对间列距 1em、对内 0em（alignedat 全 0em）；gather 系单列居中。行距 0.25em
  * （AMS 多行族）。整体按 Ord 参与六类自动间距。空体合法（单空行结构）。
@@ -404,7 +404,7 @@ export interface FormulaMultilineNode {
 }
 
 /**
- * \substack 节点（5-P9）：脚本尺寸（字号 ×0.7）、单列居中、行距 0.05em，
+ * \substack 节点：脚本尺寸（字号 ×0.7）、单列居中、行距 0.05em，
  * 体为行序列按 `\\` 分行。整体按 Ord（算符上下限典型位，脚本档不改变间距类）。
  */
 export interface FormulaSubstackNode {
@@ -413,7 +413,7 @@ export interface FormulaSubstackNode {
   rows: FormulaRow[];
 }
 
-/** 顶层 `\\` 换行节点（5-P9）：行流内联、无子槽、无间距类（break 节点），布局折行无附加间距。 */
+/** 顶层 `\\` 换行节点：行流内联、无子槽、无间距类（break 节点），布局折行无附加间距。 */
 export interface FormulaCrNode {
   type: 'cr';
   id: FormulaNodeId;
@@ -434,7 +434,7 @@ export interface FormulaNumberSuppressionNode {
 }
 
 /**
- * \pmb 伪粗体（批次三第三包）。体为显式参数（parseArgument）。
+ * \pmb 伪粗体。体为显式参数（parseArgument）。
  * 渲染以 textShadow "0.02em 0.01em 0.04px" 叠影近似粗体，体盒度量不变（影不参与布局）。
  * 间距类 = binrelClass（取 body 首元素的有效间距类——参数括号已由 parseArgument 消费，体原样）。
  */
@@ -445,7 +445,7 @@ export interface FormulaPmbNode {
 }
 
 /**
- * 矩阵/分段环境（批次四第一包扩展）：cells 按行主序扁平存储，行数 = cells.length / columns。
+ * 矩阵/分段环境：cells 按行主序扁平存储，行数 = cells.length / columns。
  * align = * 变体可选取参（显式 [l|c|r] 才存，缺省 c 不序列化 [c]）；
  * colSpec = array 列规格原始串（保拼写 roundtrip）；hlines = 行级横线记号串
  * （hlines[i] 为第 i 行上边界、hlines[rows] 为末行下边界）；rowSeparators =

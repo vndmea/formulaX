@@ -146,7 +146,7 @@ export function moveNextPlaceholderTarget(doc: FormulaDoc, selection: FormulaCar
   const parent = entry?.parent;
   if (parent) {
     const { node, row, index } = parent;
-    // 矩阵内 Tab 按行主序移到下一单元，末单元移出矩阵（C3-13 落点）。
+    // 矩阵内 Tab 按行主序移到下一单元，末单元移出矩阵（落点）。
     if (node.type === 'matrix') {
       const position = node.cells.findIndex((cell) => cell.id === caret.rowId);
       if (position >= 0) {

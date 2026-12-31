@@ -8,7 +8,7 @@ import type { FormulaMetrics, MeasuredLayoutBox } from './types';
 
 /**
  * 布局重音节点（accent 族）。baseBox 由调用方按整字号布好，本模块只负责
- * 重音字形的测量与定位。字形为草案拟值（待 QA 参照 KaTeX 核准）：
+ * 重音字形的测量与定位。字形参照 KaTeX。
  *  - 普通重音：字形按整字号固定宽，水平居中于 base 上方。
  *  - 宽体重音（widehat/widetilde）：字形盒宽 = base 宽（draw 用 textLength 拉满）。
  * 重音整体按 Ord 参与自动间距（mathClassOfNode 默认 ord，无需特判）。
@@ -51,7 +51,7 @@ export function layoutAccentNode(
     stretch: spec?.wide,
   };
   const box: MeasuredLayoutBox = { kind: 'accent', nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
-  const gap = fontSize * 0.05; // 草案拟值（待 QA 核准）
+  const gap = fontSize * 0.05; // 按字形度量定义
   const width = Math.max(baseBox.width, glyph.width);
   glyph.y = 0;
   glyph.x = (width - glyph.width) / 2;

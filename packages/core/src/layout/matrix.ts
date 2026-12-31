@@ -12,7 +12,7 @@ import type { FormulaMatrixNode, MatrixAlign } from '../kernel/types';
 import type { FormulaLayoutMark, MeasuredLayoutBox } from './types';
 
 /**
- * 布局矩阵/分段环境（批次四 5-P8 扩展）。
+ * 布局矩阵和分段环境。
  *
  * cellBoxes 为按行主序、已按单元格字号布好的盒子（长度 = 行数 × 列数；smallmatrix
  * 由调用方以 0.7× 字号布好、array 已在 parse 侧按列规格重塑）。本函数负责：

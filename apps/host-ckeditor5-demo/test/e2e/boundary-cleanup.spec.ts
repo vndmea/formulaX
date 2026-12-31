@@ -18,7 +18,7 @@ import {
 } from './helpers';
 
 /**
- * EDITOR-007 AC25–AC29（S4-F01–F05）：边界与清理。
+ * 边界与清理。
  * 20 次开关 / 多字段隔离 / 外部改写快照语义 / 宿主销毁清理 / 多处只读。
  */
 
@@ -33,7 +33,7 @@ async function writeFormulaToFieldA(page: Page, latex = 'x+1'): Promise<void> {
   await confirmModal(page);
 }
 
-test('AC25 连续 20 次开关：无节点累积，状态干净，终值正确', async ({ page }) => {
+test('连续 20 次开关：无节点累积，状态干净，终值正确', async ({ page }) => {
   for (let i = 0; i < 20; i += 1) {
     await openModalOnField(page, 'a');
     if (i % 2 === 0) {
@@ -55,7 +55,7 @@ test('AC25 连续 20 次开关：无节点累积，状态干净，终值正确',
   expect(await getFormulaLatex(page, 'a')).toBe('z');
 });
 
-test('AC26 多字段隔离：字段 A 的公式不进字段 B', async ({ page }) => {
+test('多字段隔离：字段 A 的公式不进字段 B', async ({ page }) => {
   await writeFormulaToFieldA(page, 'a+1');
 
   expect(await getFormulaLatex(page, 'a')).toBe('a+1');
@@ -75,7 +75,7 @@ test('AC26 多字段隔离：字段 A 的公式不进字段 B', async ({ page })
   expect(await getFormulaLatex(page, 'a')).toBe('a+1');
 });
 
-test('AC27 外部改写（快照语义）：确认覆盖宿主当前值，取消不回写', async ({ page }) => {
+test('外部改写（快照语义）：确认覆盖宿主当前值，取消不回写', async ({ page }) => {
   await writeFormulaToFieldA(page, 'x+1');
 
   // 确认路径：弹窗以打开时的值为基线，确认覆盖外部改写。
@@ -94,7 +94,7 @@ test('AC27 外部改写（快照语义）：确认覆盖宿主当前值，取消
   expect(await getFormulaLatex(page, 'a')).toBe('w+7');
 });
 
-test('AC28 打开中宿主卸载：销毁无未捕获异常，无残留弹窗', async ({ page }) => {
+test('打开中宿主卸载：销毁无未捕获异常，无残留弹窗', async ({ page }) => {
   const errors = await collectPageErrors(page);
   await writeFormulaToFieldA(page, 'x+1');
 
@@ -115,7 +115,7 @@ test('AC28 打开中宿主卸载：销毁无未捕获异常，无残留弹窗', 
   expect(errors).toEqual([]);
 });
 
-test('AC29 多处只读：两处展示同值且同步更新', async ({ page }) => {
+test('多处只读：两处展示同值且同步更新', async ({ page }) => {
   await writeFormulaToFieldA(page, 'x+1');
 
   const spots = readonlySpots(page);
@@ -146,7 +146,7 @@ test('AC29 多处只读：两处展示同值且同步更新', async ({ page }) =
   await expectMatchingRenderedViews('x+12');
 });
 
-test('T7-A1 saves comments and inline math through the CKEditor host and reopens for editing', async ({ page }) => {
+test('saves comments and inline math through the CKEditor host and reopens for editing', async ({ page }) => {
   await openModalOnField(page, 'a');
   await dialog(page).locator('input.formula-editor__input').evaluate((input) => {
     const clipboardData = new DataTransfer();

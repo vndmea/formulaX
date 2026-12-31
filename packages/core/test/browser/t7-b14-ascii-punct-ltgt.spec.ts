@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const [spelling, glyph] of t7b14Atoms) {
-  test('T7-B14 edits, copies and reopens ' + spelling, async ({ page }) => {
+  test('edits, copies and reopens' + spelling, async ({ page }) => {
     const glyphs = page.locator('#formula .formula-editor__svg text');
     const input = page.getByRole('textbox', { name: 'Formula editor' });
     const canonical = 'a' + spelling + (/^\\[a-z]/i.test(spelling) ? ' ' : '') + 'b';
@@ -72,7 +72,7 @@ for (const [spelling, glyph] of t7b14Atoms) {
   });
 }
 
-test('T7-B14 types factorial and opens real subscript and superscript slots', async ({ page }) => {
+test('types factorial and opens real subscript and superscript slots', async ({ page }) => {
   await loadFormula(page, 'n');
   await page.keyboard.insertText('!');
   await page.keyboard.insertText('^');
@@ -90,7 +90,7 @@ test('T7-B14 types factorial and opens real subscript and superscript slots', as
   expect(await page.evaluate(() => window.formulaDemo.editor.save())).toEqual({ ok: true, latex: 'n!_{k}^{2}x' });
 });
 
-test('T7-B14 types, copies and pastes literal and escaped text characters in a text slot', async ({ page }) => {
+test('types, copies and pastes literal and escaped text characters in a text slot', async ({ page }) => {
   await loadFormula(page, '\\textbf{}');
   await page.keyboard.type('#$%&_');
   const glyphs = page.locator('#formula .formula-editor__svg text');
@@ -118,7 +118,7 @@ test('T7-B14 types, copies and pastes literal and escaped text characters in a t
   await expect(glyphs).toHaveCount(11);
 });
 
-test('T7-B14 captures glyphs, delimiters and punctuation at 56 px', async ({ page, browser }, testInfo) => {
+test('captures glyphs, delimiters and punctuation at 56 px', async ({ page, browser }, testInfo) => {
   const fontSize = 56;
   await page.evaluate(({ samples, fontSize }) => {
     const sheet = document.createElement('section');

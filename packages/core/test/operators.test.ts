@@ -10,7 +10,7 @@ const metrics: FormulaMetrics = {
   measureText: (text, style) => ({ width: text.length * style.fontSize * 0.5, height: style.fontSize }),
 };
 
-describe('EDITOR-005 big operator layout', () => {
+describe('big operator layout', () => {
   it('places \\int limits as right-side scripts around the baseline', () => {
     const node: FormulaOperatorNode = { type: 'operator', id: 'op-int', command: 'int' };
     const subBox: MeasuredLayoutBox = { kind: 'row', nodeId: 'sub1', x: 0, y: 0, width: 10, height: 8, ascent: 4 };

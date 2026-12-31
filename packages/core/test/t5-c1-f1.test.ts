@@ -18,7 +18,7 @@ function parsed(source: string) {
   return result.doc;
 }
 
-describe('T5-C1 zero-argument builtins in macro bodies and arguments', () => {
+describe('zero-argument builtins in macro bodies and arguments', () => {
   it.each([
     [tex`\def\x{\R}\x`, tex`\mathbb{R}`],
     [tex`\newcommand{\x}{\R}\x`, tex`\mathbb{R}`],

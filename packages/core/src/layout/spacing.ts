@@ -1,5 +1,5 @@
 /**
- * EDITOR-005 间距与字形规则：数学类别判定、相邻原子间距表与字形倾斜。
+ * 间距与字形规则：数学类别判定、相邻原子间距表与字形倾斜。
  *
  * 纯函数模块（无 DOM、无状态）：布局与渲染共用同一份规则，
  * 保证度量与绘制使用的间距与 font-style 一致。
@@ -121,8 +121,8 @@ export function mathRowGapEm(
 }
 
 /**
- * 相邻原子间距表（左类 → 右类 → em 值，0 表示不加间距），规则见
- * EDITOR-005「间距与字形规范」。行间不对称（open 行全为 0、bin|close
+ * 相邻原子间距表（左类 → 右类 → em 值，0 表示不加间距）。
+ * 行间不对称（open 行全为 0、bin|close
  * 为 0），因此按显式双行表实现，不做对称假设。
  */
 const INTER_ATOM_GAP_TABLE: Record<MathClass, Record<MathClass, number>> = {
@@ -141,19 +141,19 @@ const GREEK_LOWERCASE_COMMANDS: ReadonlySet<string> = new Set(
   greekLowercaseSymbols.map((entry) => entry.command),
 );
 
-/** 数学间距类：规则见 EDITOR-005。定界符组（`(...)`、`[...]`）的左右缘
+/** 数学间距类：定界符组（`(...)`、`[...]`）的左右缘
  * 类别不对称：左缘是开符号、右缘是闭符号；`mathClassOfNode` 的单一返回值
  * 取其左缘（开），行内相邻间距请改用 `leftMathClassOfNode`/
  * `rightMathClassOfNode` 这对边缘函数。 */
 export function mathClassOfNode(node: FormulaNode): MathClass {
   switch (node.type) {
     case 'symbol':
-      // 5-I12：字面竖线按定界符表取类（ord），先于命令拼写查表。
+      // 字面竖线按定界符表取类（ord），先于命令拼写查表。
       if (node.literal !== undefined) {
         return getDelimiter(node.literal)?.mathClass ?? 'ord';
       }
       if (node.command !== undefined) {
-        // 5-I11：定界符命令（\langle/\lVert 等）不在 symbols 表，类别读定界符表。
+        // 定界符命令（\langle/\lVert 等）不在 symbols 表，类别读定界符表。
         const entry = getSymbol(node.command) ?? getDelimiter('\\' + node.command);
         return entry?.mathClass ?? 'ord';
       }
@@ -169,7 +169,7 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
       if (base?.type === 'stretchyArrow' || base?.type === 'overunder') return mathClassOfNode(base);
       if (base?.type === 'mathClass') return wrappedMathClass(base.command);
       if (base?.type === 'symbol') {
-        // Preserve the classes introduced in T7-B14 without changing older scripted atoms.
+        // Postfix punctuation and scripted relation symbols retain their spacing classes.
         if (base.value === '!' && base.command === undefined) {
           return 'close';
         }
@@ -192,7 +192,7 @@ export function mathClassOfNode(node: FormulaNode): MathClass {
       // 尺寸定界符的间距类由命令族决定（l→open、r→close、m→rel、裸→ord）。
       return getSizeCommand(node.command)?.mathClass ?? 'ord';
     case 'middle':
-      // T5-B1：`\middle` 默认按 Ord 参与类间距；两侧固定 0.05em 由 layoutRow
+      // `\middle` 默认按 Ord 参与类间距；两侧固定 0.05em 由 layoutRow
       // 局部特判给出（不扩 MathClass 表），此处保持表驱动口径。
       return 'ord';
     case 'function':

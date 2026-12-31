@@ -95,7 +95,7 @@ for (const [mode, latex] of [
   ['math', 'x\\rule{1em}{.2em}x'],
   ['text', '\\text{x\\rule{1em}{.2em}x}'],
 ] as const) {
-  test('T7-A2 places a zero-rise rule on both rendered x baselines in ' + mode, async ({ page }) => {
+  test('places a zero-rise rule on both rendered x baselines in' + mode, async ({ page }) => {
     expect(await page.evaluate(() => devicePixelRatio)).toBe(1);
     const measured = await measureBaselineAndInk(await renderReadonly(page, latex));
     expect(Math.abs(measured.width - fontSize)).toBeLessThanOrEqual(0.05);
@@ -110,7 +110,7 @@ for (const [mode, latex] of [
   });
 }
 
-test('T7-A2 preserves the full signed rule rise and its ink below text', async ({ page }) => {
+test('preserves the full signed rule rise and its ink below text', async ({ page }) => {
   const measured = await measureBaselineAndInk(await renderReadonly(page, '\\text{x\\rule[-.75em]{1em}{.2em}x}'));
   for (const letter of measured.letters) {
     expect(Math.abs(measured.ruleTop - letter.baseline - 30.8)).toBeLessThanOrEqual(0.05);
@@ -154,7 +154,7 @@ async function clickAfterGlyph(page: Page, glyph: Locator) {
   await page.mouse.click(bounds.x + bounds.width * 0.8, bounds.y + bounds.height / 2);
 }
 
-test('T7-A2 selects, deletes, restores and replaces a text rule as one atom', async ({ page }) => {
+test('selects, deletes, restores and replaces a text rule as one atom', async ({ page }) => {
   const command = '\\rule{1em}{0.2em}';
   const original = '\\text{x' + command + 'y}';
   await load(page, original);
@@ -180,7 +180,7 @@ test('T7-A2 selects, deletes, restores and replaces a text rule as one atom', as
 });
 
 for (const command of ['boxed', 'pmod']) {
-  test('T7-A2 enters, edits and exits the ' + command + ' body', async ({ page }) => {
+  test('enters, edits and exits the' + command + ' body', async ({ page }) => {
     const opening = 'a\\' + command + '{';
     await load(page, opening + 'x}b');
     await clickAfterGlyph(page, formula(page).getByText('a', { exact: true }));
@@ -199,7 +199,7 @@ for (const command of ['boxed', 'pmod']) {
   });
 }
 
-test('T7-A2 edits both labels of a new stretchy arrow', async ({ page }) => {
+test('edits both labels of a new stretchy arrow', async ({ page }) => {
   await load(page, 'a\\xhookrightarrow[]{}b');
   const arrow = formula(page).locator('[data-fx-box="stretchyArrow"]');
   const slots = arrow.locator(':scope > [data-fx-box="row"]');

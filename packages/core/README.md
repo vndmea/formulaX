@@ -50,7 +50,7 @@ if (presentation.ok) {
 }
 ```
 
-Use `mathml: true` on `createFormulaEditor` or `mountReadonly` to add native MathML for assistive technology. For synchronous `render`, append the successful result's SVG `element` and optional `mathmlElement` together. In the editor, `clipboardMathML: true` adds Presentation MathML in the HTML clipboard format for a complete math selection. The LaTeX text format is still available. Pasting MathML or OMML requires the source application and browser to expose a supported XML or HTML representation. Office clipboard support varies by version and platform. [Microsoft 365 MathML support](https://learn.microsoft.com/en-us/office/math/mathml)
+Use `mathml: true` on `createFormulaEditor` or `mountReadonly` to add native MathML for assistive technology. For synchronous `render`, append the successful result's SVG `element` and optional `mathmlElement` together. In the editor, `clipboardMathML: true` adds Presentation MathML in the HTML clipboard format for a complete math selection. The LaTeX text format is still available. Pasting MathML or OMML requires the source application and browser to expose a supported XML or HTML representation. Word or WPS clipboard behavior varies by version, operating system, and browser. The supported interchange depends on the markup available to FormulaX. [Microsoft 365 MathML support](https://learn.microsoft.com/en-us/office/math/mathml)
 
 Store the LaTeX as the source of truth. See the [security policy](../../SECURITY.md) for XML limits and application sanitization.
 

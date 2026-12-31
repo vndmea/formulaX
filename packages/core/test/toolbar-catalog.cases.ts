@@ -11,7 +11,7 @@ export type LedgerRow =
   | [status: 'compatibility', id: string | null, reason: string]
   | [status: 'excluded', reason: string];
 
-const ledgerPath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../docs/refactor/dispatch/T10-katex-catalog-ledger.json');
+const ledgerPath = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures/toolbar-catalog.json');
 const ledger = JSON.parse(readFileSync(ledgerPath, 'utf8')) as {
   baseline: string;
   keys: Record<string, LedgerRow>;

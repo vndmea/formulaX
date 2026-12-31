@@ -79,7 +79,7 @@ const commands = [
 ];
 
 for (const command of commands) {
-  test('T7-B22 edits the single body of \\' + command, async ({ page }) => {
+  test('edits the single body of \\' + command, async ({ page }) => {
     const start = 'a\\' + command;
     await load(page, start + '{x}b');
 
@@ -118,7 +118,7 @@ for (const [command, noteScript, sideScript, toNote, toBody] of [
   ['overbracket', '^', '_', 'ArrowUp', 'ArrowDown'],
   ['underbracket', '_', '^', 'ArrowDown', 'ArrowUp'],
 ] as const) {
-  test('T7-B22 gives \\' + command + ' a body and a same-side note in traversal order', async ({ page }) => {
+  test('gives \\' + command + ' a body and a same-side note in traversal order', async ({ page }) => {
     const canonical = '\\' + command + '{x}' + noteScript + '{n}';
     await load(page, 'a' + canonical + 'b');
 
@@ -155,7 +155,7 @@ for (const [command, noteScript, sideScript, toNote, toBody] of [
   });
 }
 
-test('T7-B22 opens empty bracket slots and keeps the note after editing', async ({ page }) => {
+test('opens empty bracket slots and keeps the note after editing', async ({ page }) => {
   const slots = page.locator(overUnderBox + ' > ' + rowBox);
   await load(page, latex`a\overbracket{}^{}b`);
   await expect(slots).toHaveCount(2);
@@ -177,7 +177,7 @@ test('T7-B22 opens empty bracket slots and keeps the note after editing', async 
   await reopen(page, latex`a\overbracket{x}^{n}b`);
 });
 
-test('T7-B22 drags over an entire decoration and copies, deletes and restores the atom', async ({ page }) => {
+test('drags over an entire decoration and copies, deletes and restores the atom', async ({ page }) => {
   const source = latex`a\overleftrightarrow{x}b`;
   await load(page, source);
   const start = await pointAt(glyph(page, 'a'), 0.8);
@@ -203,7 +203,7 @@ test('T7-B22 drags over an entire decoration and copies, deletes and restores th
   await reopen(page, source);
 });
 
-test('T7-B22 retains text fonts, grouping and collapsed spaces inside an underbar', async ({ page }) => {
+test('retains text fonts, grouping and collapsed spaces inside an underbar', async ({ page }) => {
   await load(page, latex`\textsf{\textbf{\textit{A\underbar{BC   D}E}}}`);
   const source = latex`\textsf{\textbf{\textit{A\underbar{BC D}E}}}`;
   expect(await save(page)).toEqual({ ok: true, latex: source });
@@ -227,7 +227,7 @@ test('T7-B22 retains text fonts, grouping and collapsed spaces inside an underba
   await reopen(page, expected);
 });
 
-test('T7-B22 rejects bad load and math paste atomically', async ({ page }) => {
+test('rejects bad load and math paste atomically', async ({ page }) => {
   await load(page, 'a');
   await clickAt(page, glyph(page, 'a'));
   await clipboard(page, 'b');
@@ -247,7 +247,7 @@ test('T7-B22 rejects bad load and math paste atomically', async ({ page }) => {
   expect(await save(page)).toEqual({ ok: true, latex: 'a' });
 });
 
-test('T7-B22 pastes an underbar into a color box and edits its styled text', async ({ page }) => {
+test('pastes an underbar into a color box and edits its styled text', async ({ page }) => {
   await load(page, latex`\colorbox{red}{A}`);
   await clickAt(page, glyph(page, 'A'));
   await clipboard(page, latex`\underbar{\textbf{B}}`);
@@ -259,7 +259,7 @@ test('T7-B22 pastes an underbar into a color box and edits its styled text', asy
   await reopen(page, latex`\colorbox{red}{A\underbar{\textbf{BC}}}`);
 });
 
-test('T7-B22 rejects a math command in underbar text paste and preserves redo', async ({ page }) => {
+test('rejects a math command in underbar text paste and preserves redo', async ({ page }) => {
   const before = latex`\underbar{A}`;
   await load(page, before);
   await clickAt(page, glyph(page, 'A'));

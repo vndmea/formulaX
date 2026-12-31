@@ -5,7 +5,7 @@ import { guardExpansion } from './context';
 import type { BraketHelperKind, MacroDef } from './scope';
 
 /* ---------------------------------------------------------------------------
- * T5-B2：`\Braket` / `\Set` / `\set` 专用展开助手（KaTeX v0.19.1 `macros.ts:925-976`）
+ * `\Braket` / `\Set` / `\set` 专用展开助手（KaTeX v0.19.1 `macros.ts:925-976`）
  * 三者在 KaTeX 是 JS 函数宏：读实参后按分隔竖线改写 token 流，字符串宏表表达不了。
  * 展开结果直接拼回主 token 流，由主循环继续处理（`\left`/`\middle` 由 B1 解析）。
  * ------------------------------------------------------------------------- */
@@ -137,7 +137,7 @@ function scanBraketArg(
     const paired = isBar ? isBarTok(adjacent) : isVertCommandTok(adjacent);
 
     if (helper === 'braket') {
-      // professor 裁定 B2-03：只合并相邻**字面** `|`；两个 `\|` 命令各自出一个 middle。
+      // 只合并相邻**字面** `|`；两个 `\|` 命令各自出一个 middle。
       // KaTeX v0.19.1 实测（`<mo>` 计数）：| 1、|| 1、||| 2、\| 1、\|| 2、|\| 2、\|\| 2。
       append(...tokensAt('\\,\\middle\\vert\\,', tok.pos));
       if (isBar && isBarTok(adjacent)) {

@@ -19,8 +19,8 @@ declare global {
 /**
  * 宿主演示页共享助手。
  *
- * 断言原则（EDITOR-007）：只走可观察结果与语义选择器——
- * - 弹窗：原生 `dialog[open]`；标题/按钮用 EDITOR-007 钉死的 zh_CN 缺省可访问名
+ * 断言原则：只走可观察结果与语义选择器——
+ * - 弹窗：原生 `dialog[open]`；标题/按钮用 钉死的 zh_CN 缺省可访问名
  *   （「公式编辑器」「确认」「取消」「关闭」），不猜适配器内部 class。
  * - 弹窗内内核编辑器：`.formula-editor__surface`（role=textbox）、
  *   `.formula-editor__svg text`（既有内核浏览器 DOM 契约）。

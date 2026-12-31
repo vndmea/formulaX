@@ -55,7 +55,7 @@ function inspectDecoration(source: string, fontSize: number, readonly = false) {
   return { box, decoration: box.decoration, body: box.children[0], note: box.children[1] };
 }
 
-describe('T7-B22 modes and round-trips', () => {
+describe('modes and round-trips', () => {
   it.each(commands)('preserves %s in math, with bare, empty and nested bodies', (command) => {
     const name = '\\' + command;
     expect(save(name + ' x')).toBe(name + '{x}');
@@ -118,7 +118,7 @@ describe('T7-B22 modes and round-trips', () => {
   });
 });
 
-describe('T7-B22 decoration metrics', () => {
+describe('decoration metrics', () => {
   it.each(commands)('sizes and centers the %s mark', (command, above, minimum, height, gap) => {
     for (const bodyLatex of ['x', command === 'underbar' ? 'AB CD' : 'x+y+z']) {
       const { box, decoration, body } = inspectDecoration('\\' + command + '{' + bodyLatex + '}', 56);

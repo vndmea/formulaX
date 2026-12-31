@@ -13,7 +13,7 @@ import {
 } from './helpers';
 
 /**
- * EDITOR-007 AC10–AC13（S4-C01–C04）：只读展示与再编辑。
+ * 只读展示与再编辑。
  * 同源布局：widget 与只读展示都出自内核 render（formula-readonly__svg）；
  * 写回刷新：宿主模型变更驱动只读区重渲染；只读不占 Tab；无效串容错。
  */
@@ -29,10 +29,10 @@ async function writeFormulaToFieldA(page: Page): Promise<void> {
   await confirmModal(page);
 }
 
-test('AC10 同源布局：widget 与只读展示都渲染内核只读 SVG', async ({ page }) => {
+test('同源布局：widget 与只读展示都渲染内核只读 SVG', async ({ page }) => {
   await writeFormulaToFieldA(page);
 
-  // 编辑器内 widget：内嵌只读 SVG（EDITOR-007 视图 widget）。
+  // 编辑器内 widget：内嵌只读 SVG（视图 widget）。
   await expect(fieldFormulaWidget(page, 'a')).toBeVisible();
   // 演示页两处只读展示：同样产出 formula-readonly__svg（同一渲染入口）。
   const spots = readonlySpots(page);
@@ -44,7 +44,7 @@ test('AC10 同源布局：widget 与只读展示都渲染内核只读 SVG', asyn
     .toEqual({ ok: true, latex: 'x+1' });
 });
 
-test('AC11 写回刷新：确认后只读展示区更新到新值', async ({ page }) => {
+test('写回刷新：确认后只读展示区更新到新值', async ({ page }) => {
   await writeFormulaToFieldA(page);
   const countAfterFirst = await page.evaluate(
     () => window.__fxHostTestApi.getReadonlyRenderCount(),
@@ -64,7 +64,7 @@ test('AC11 写回刷新：确认后只读展示区更新到新值', async ({ pag
   );
 });
 
-test('AC12 只读不占 Tab：Tab 序不进入只读展示区', async ({ page }) => {
+test('只读不占 Tab：Tab 序不进入只读展示区', async ({ page }) => {
   await writeFormulaToFieldA(page);
 
   // 从页面工具按钮开始正向 Tab 多次，焦点始终不落入只读展示区。
@@ -79,7 +79,7 @@ test('AC12 只读不占 Tab：Tab 序不进入只读展示区', async ({ page })
   }
 });
 
-test('AC13 无效串容错：外部写入无效 LaTeX，只读区容错不崩溃', async ({ page }) => {
+test('无效串容错：外部写入无效 LaTeX，只读区容错不崩溃', async ({ page }) => {
   await writeFormulaToFieldA(page);
 
   await page.evaluate(() => {

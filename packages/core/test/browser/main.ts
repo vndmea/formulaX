@@ -46,7 +46,7 @@ document.querySelector('#insert')?.addEventListener('click', () => {
   editor.insertFraction();
 });
 
-// Phase-3 toolbar (EDITOR-005): big operators, functions, common symbols and
+// toolbar: big operators, functions, common symbols and
 // 2x2 matrix environments, inserted through the same editor.insertStructure
 // kernel command that the import path uses.
 interface PhaseThreeTemplate {

@@ -1,7 +1,6 @@
 /**
- * Phase-3 symbol, function, and big-operator tables (EDITOR-005), extended in
- * phase-5 prep with the S5-A symbol families (greek variants, sets, logic,
- * relations, arrows, misc) per the KaTeX v0.19.1 support table.
+ * Symbol, function, and big-operator tables, including Greek variants, sets, logic,
+ * relations, arrows, and other symbols listed in the KaTeX v0.19.1 support table.
  *
  * Pure data module: no imports, no DOM. Parse, serialize, and layout all
  * consume these tables so command spelling, rendered glyph, and math class
@@ -25,7 +24,7 @@ export interface FormulaFunctionAtom {
 
 export type OperatorLimitsMode = 'sub-sup' | 'under-over' | 'under';
 
-/** 运算符本体装饰标记（5-I14 M5）：随基座宽度绘制在字形上/下侧，限位仍挂同一盒子。 */
+/** 运算符本体装饰标记随基座宽度绘制在字形上/下侧，限位仍挂同一盒子。 */
 export type OperatorMark = 'overline' | 'underline' | 'underrightarrow' | 'underleftarrow';
 
 export interface FormulaBigOperator {
@@ -81,12 +80,12 @@ export const greekLowercaseSymbols: readonly FormulaSymbolEntry[] = Object.freez
   symbolEntry('chi', 'χ', 'ord'),
   symbolEntry('psi', 'ψ', 'ord'),
   symbolEntry('omega', 'ω', 'ord'),
-  // S5-A 希腊变体（KaTeX 支持表 Letters/Greek，类 ord）：
+  // 希腊变体（KaTeX 支持表 Letters/Greek，类 ord）：
   symbolEntry('varepsilon', '\u03B5', 'ord'), // ε U+03B5，勿与 \epsilon 的 ϵ U+03F5 对调
   symbolEntry('vartheta', 'ϑ', 'ord'),
   symbolEntry('varphi', '\u03C6', 'ord'), // φ U+03C6，勿与 \phi 的 ϕ U+03D5 对调
   symbolEntry('varsigma', 'ς', 'ord'),
-  // T7-B9: logic, mathematical letters, and geometry.
+  // logic, mathematical letters, and geometry.
   symbolEntry('omicron', '\u03BF', 'ord'), // U+03BF
   symbolEntry('varpi', '\u03D6', 'ord'), // U+03D6
   symbolEntry('varrho', '\u03F1', 'ord'), // U+03F1
@@ -113,14 +112,14 @@ export const binarySymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('cdot', '\u22C5', 'bin'), // ⋅ U+22C5 DOT OPERATOR，非 · U+00B7 MIDDLE DOT
   symbolEntry('pm', '±', 'bin'),
   symbolEntry('mp', '∓', 'bin'),
-  // S5-A 集合/逻辑二元运算（KaTeX 支持表 Operators/Binary，类 bin）：
+  // 集合/逻辑二元运算（KaTeX 支持表 Operators/Binary，类 bin）：
   symbolEntry('cap', '∩', 'bin'),
   symbolEntry('cup', '∪', 'bin'),
   symbolEntry('wedge', '∧', 'bin'),
   symbolEntry('vee', '∨', 'bin'),
-  // 5-I14（P14）：\minuso —— KaTeX MathML 支 `\char`⦵`（U+29B5 PLIMSOLL，macros.ts:828），类 bin。
+  // \minuso —— KaTeX MathML 支 `\char`⦵`（U+29B5 PLIMSOLL，macros.ts:828），类 bin。
   symbolEntry('minuso', '⦵', 'bin'),
-  // T7-B6: KaTeX 0.19.1 binary symbols.
+  // KaTeX 0.19.1 binary symbols.
   symbolEntry('ast', '\u2217', 'bin'), // U+2217
   symbolEntry('bullet', '\u2219', 'bin'), // U+2219
   symbolEntry('circ', '\u2218', 'bin'), // U+2218
@@ -168,7 +167,7 @@ export const binarySymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('intercal', '\u22BA', 'bin'), // U+22BA
   symbolEntry('wr', '\u2240', 'bin'), // U+2240
   symbolEntry('And', '\u0026', 'bin'), // U+0026
-  // T7-B9: logic, mathematical letters, and geometry.
+  // logic, mathematical letters, and geometry.
   symbolEntry('land', '\u2227', 'bin'), // U+2227
   symbolEntry('lor', '\u2228', 'bin'), // U+2228
   symbolEntry('bigtriangledown', '\u25BD', 'bin'), // U+25BD
@@ -191,7 +190,7 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('equiv', '≡', 'rel'),
   symbolEntry('ll', '≪', 'rel'),
   symbolEntry('gg', '≫', 'rel'),
-  // S5-A 集合关系与关系补全（KaTeX 支持表 Relations + Logic and Set Theory，类 rel）：
+  // 集合关系与关系补全（KaTeX 支持表 Relations + Logic and Set Theory，类 rel）：
   symbolEntry('in', '∈', 'rel'),
   symbolEntry('ni', '∋', 'rel'),
   symbolEntry('subset', '⊂', 'rel'),
@@ -201,13 +200,13 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('propto', '∝', 'rel'),
   symbolEntry('perp', '⊥', 'rel'),
   symbolEntry('parallel', '∥', 'rel'),
-  // 5-I16（T5-B2）`\set` 首个分隔竖线的展开目标：关系符、不可伸缩（KaTeX `\mid` 同口径）。
+  // `\set` 首个分隔竖线的展开目标：关系符、不可伸缩（KaTeX `\mid` 同口径）。
   // 区分三者，勿混同：源码字符仍是 `|`（U+007C）；展开后的渲染字形为 ∣（U+2223，与 `\mid` 同形）；
   // 定界符 `\vert`（`delimiters.ts`）同为 U+2223 但属可伸缩 ord，语义与伸缩性都不同。
   symbolEntry('mid', '∣', 'rel'), // U+2223
   symbolEntry('prec', '≺', 'rel'),
   symbolEntry('succ', '≻', 'rel'),
-  // 5-I14（P14）冒号关系族（mathrel 语义；MathML 支为 \char 序列，macros.ts:670-718）：
+  // 冒号关系族（mathrel 语义；MathML 支为 \char 序列，macros.ts:670-718）：
   symbolEntry('ratio', '\u003A', 'rel'), // U+003A
   symbolEntry('vcentcolon', '\u003A', 'rel'), // U+003A
   symbolEntry('approxcolon', '\u2248\u003A', 'rel'), // U+2248 U+003A
@@ -227,7 +226,7 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('Eqcolon', '−∷', 'rel'), // U+2212 U+2237
   symbolEntry('Colonapprox', '∷≈', 'rel'), // U+2237 U+2248
   symbolEntry('Colonsim', '∷∼', 'rel'), // U+2237 U+223C
-  // 5-I14（P14）否定/变体关系（MathML 支为单码点，macros.ts:759-787）：
+  // 否定/变体关系（MathML 支为单码点，macros.ts:759-787）：
   symbolEntry('notni', '∌', 'rel'), // U+220C
   symbolEntry('gvertneqq', '≩', 'rel'), // U+2269
   symbolEntry('lvertneqq', '≨', 'rel'), // U+2268
@@ -243,11 +242,11 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('varsubsetneqq', '⫋', 'rel'), // ⫋
   symbolEntry('varsupsetneq', '⊋', 'rel'), // U+228B
   symbolEntry('varsupsetneqq', '⫌', 'rel'), // ⫌
-  // 5-I14（P14）\not：KaTeX MathML 支 U+0338 组合长斜线（macros.ts:288）。
+  // \not：KaTeX MathML 支 U+0338 组合长斜线（macros.ts:288）。
   // 按 L3 登记为独立组合符，不实现「叠加后一符号」；\not= 的叠加视觉不复刻。
   symbolEntry('not', '̸', 'rel'),
   symbolEntry('notin', '∉', 'rel'), // U+2209
-  // T7-B5: KaTeX v0.19.1 negated relation symbols.
+  // KaTeX v0.19.1 negated relation symbols.
   symbolEntry('nless', '\u226E', 'rel'), // U+226E
   symbolEntry('ngtr', '\u226F', 'rel'), // U+226F
   symbolEntry('nleq', '\u2270', 'rel'), // U+2270
@@ -288,7 +287,7 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('nvDash', '\u22AD', 'rel'), // U+22AD
   symbolEntry('nVdash', '\u22AE', 'rel'), // U+22AE
   symbolEntry('nVDash', '\u22AF', 'rel'), // U+22AF
-  // T7-B7: KaTeX v0.19.1 order and comparison relations.
+  // KaTeX v0.19.1 order and comparison relations.
   symbolEntry('le', '\u2264', 'rel'), // U+2264
   symbolEntry('ge', '\u2265', 'rel'), // U+2265
   symbolEntry('leqq', '\u2266', 'rel'), // U+2266
@@ -332,7 +331,7 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('Doteq', '\u2251', 'rel'), // U+2251
   symbolEntry('doteqdot', '\u2251', 'rel'), // U+2251
   symbolEntry('eqcirc', '\u2256', 'rel'), // U+2256
-  // T7-B8: collection, geometry, and logic relations.
+  // collection, geometry, and logic relations.
   symbolEntry('eqsim', '\u2242', 'rel'), // U+2242
   symbolEntry('fallingdotseq', '\u2252', 'rel'), // U+2252
   symbolEntry('risingdotseq', '\u2253', 'rel'), // U+2253
@@ -376,7 +375,7 @@ export const relationSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('origof', '\u22B6', 'rel'), // U+22B6
   symbolEntry('imageof', '\u22B7', 'rel'), // U+22B7
   symbolEntry('multimap', '\u22B8', 'rel'), // U+22B8
-  // T7-B9: logic, mathematical letters, and geometry.
+  // logic, mathematical letters, and geometry.
   symbolEntry('because', '\u2235', 'rel'), // U+2235
   symbolEntry('therefore', '\u2234', 'rel'), // U+2234
   symbolEntry('supset', '\u2283', 'rel'), // U+2283
@@ -392,10 +391,10 @@ export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('Leftarrow', '⇐', 'rel'),
   symbolEntry('leftrightarrow', '↔', 'rel'),
   symbolEntry('Leftrightarrow', '⇔', 'rel'),
-  // S5-A 箭头补全（KaTeX 支持表 Arrows，类 rel；\uparrow/\downarrow 页面双列于
-  // Delimiters，按 TeX class 3 与本表箭头约定取 rel，pro0813 复核点）：
+  // 箭头补全（KaTeX 支持表 Arrows，类 rel；\uparrow/\downarrow 页面双列于
+  // 按 TeX class 3 将以下箭头记为关系符：
   symbolEntry('mapsto', '↦', 'rel'),
-  // 5-I14（P14）：\mapsfrom —— MathML 支 U+21A4（macros.ts:815；814 为 U+21A4 的别名宏）。
+  // \mapsfrom —— MathML 支 U+21A4（macros.ts:815；814 为 U+21A4 的别名宏）。
   symbolEntry('mapsfrom', '↤', 'rel'),
   symbolEntry('uparrow', '↑', 'rel'),
   symbolEntry('downarrow', '↓', 'rel'),
@@ -405,19 +404,19 @@ export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('Longleftarrow', '⟸', 'rel'),
   symbolEntry('Longrightarrow', '⟹', 'rel'),
   symbolEntry('Longleftrightarrow', '⟺', 'rel'),
-  // T7-B2: KaTeX v0.19.1 AMS relation arrows.
+  // KaTeX v0.19.1 AMS relation arrows.
   symbolEntry('twoheadleftarrow', '\u219E', 'rel'), // U+219E
   symbolEntry('twoheadrightarrow', '\u21A0', 'rel'), // U+21A0
   symbolEntry('leftarrowtail', '\u21A2', 'rel'), // U+21A2
   symbolEntry('rightarrowtail', '\u21A3', 'rel'), // U+21A3
   symbolEntry('hookrightarrow', '↪', 'rel'),
   symbolEntry('hookleftarrow', '↩', 'rel'),
-  // T7-B1: KaTeX v0.19.1 curved and circular relation arrows.
+  // KaTeX v0.19.1 curved and circular relation arrows.
   symbolEntry('curvearrowleft', '\u21B6', 'rel'), // U+21B6
   symbolEntry('curvearrowright', '\u21B7', 'rel'), // U+21B7
   symbolEntry('circlearrowleft', '\u21BA', 'rel'), // U+21BA
   symbolEntry('circlearrowright', '\u21BB', 'rel'), // U+21BB
-  // T7-B3: KaTeX v0.19.1 harpoon and diagonal relation arrows.
+  // KaTeX v0.19.1 harpoon and diagonal relation arrows.
   symbolEntry('leftharpoondown', '\u21BD', 'rel'),
   symbolEntry('leftharpoonup', '\u21BC', 'rel'),
   symbolEntry('rightharpoondown', '\u21C1', 'rel'),
@@ -432,7 +431,7 @@ export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('nwarrow', '\u2196', 'rel'),
   symbolEntry('searrow', '\u2198', 'rel'),
   symbolEntry('swarrow', '\u2199', 'rel'),
-  // T7-B4: KaTeX v0.19.1 single-code-point relation arrows.
+  // KaTeX v0.19.1 single-code-point relation arrows.
   symbolEntry('nleftarrow', '\u219A', 'rel'), // U+219A
   symbolEntry('nrightarrow', '\u219B', 'rel'), // U+219B
   symbolEntry('nLeftarrow', '\u21CD', 'rel'), // U+21CD
@@ -458,7 +457,7 @@ export const arrowSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('leadsto', '\u21DD', 'rel'), // U+21DD
   symbolEntry('restriction', '\u21BE', 'rel'), // U+21BE
   symbolEntry('longmapsto', '\u27FC', 'rel'), // U+27FC
-  // T7-B9: logic, mathematical letters, and geometry.
+  // logic, mathematical letters, and geometry.
   symbolEntry('gets', '\u2190', 'rel'), // U+2190
 ]);
 
@@ -481,7 +480,7 @@ export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('partial', '∂', 'ord'),
   symbolEntry('cdots', '⋯', 'ord'),
   symbolEntry('ldots', '…', 'ord'),
-  // S5-A 空集/逻辑量词/misc（KaTeX 支持表 Logic and Set Theory + Other Letters，类 ord）：
+  // 空集/逻辑量词/misc（KaTeX 支持表 Logic and Set Theory + Other Letters，类 ord）：
   symbolEntry('varnothing', '∅', 'ord'),
   symbolEntry('emptyset', '∅', 'ord'),
   symbolEntry('forall', '∀', 'ord'),
@@ -493,17 +492,17 @@ export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('aleph', 'ℵ', 'ord'),
   symbolEntry('Re', 'ℜ', 'ord'),
   symbolEntry('Im', 'ℑ', 'ord'),
-  // 5-I14（P14）：无点字母（MathML 支 U+0131/U+0237，macros.ts:788-789），类 ord。
+  // 无点字母（MathML 支 U+0131/U+0237，macros.ts:788-789），类 ord。
   symbolEntry('imath', 'ı', 'ord'), // ı
   symbolEntry('jmath', 'ȷ', 'ord'), // ȷ
-  // 5-I14（P14）：\textregistered —— MathML 支 `\char`®`（U+00AE，macros.ts:253），类 ord。
+  // \textregistered —— MathML 支 `\char`®`（U+00AE，macros.ts:253），类 ord。
   symbolEntry('textregistered', '®', 'ord'),
-  // 5-I14（P14）：徽标按文本符号登记（KaTeX MathML 支原样文字，macros.ts:624/644/649），
-  // 不复刻 \kern/\raisebox 字距（L1）。
+  // 徽标按文本符号登记（KaTeX MathML 支原样文字，macros.ts:624/644/649），
+  // 不复刻 \kern/\raisebox 字距。
   symbolEntry('TeX', 'TeX', 'ord'),
   symbolEntry('LaTeX', 'LaTeX', 'ord'),
   symbolEntry('KaTeX', 'KaTeX', 'ord'),
-  // T7-B9: logic, mathematical letters, and geometry.
+  // logic, mathematical letters, and geometry.
   symbolEntry('complement', '\u2201', 'ord'), // U+2201
   symbolEntry('lnot', '\u00AC', 'ord'), // U+00AC
   symbolEntry('nexists', '\u2204', 'ord'), // U+2204
@@ -531,7 +530,7 @@ export const miscSymbols: readonly FormulaSymbolEntry[] = Object.freeze([
   symbolEntry('blacktriangle', '\u25B2', 'ord'), // U+25B2
   symbolEntry('blacktriangledown', '\u25BC', 'ord'), // U+25BC
   symbolEntry('bigstar', '\u2605', 'ord'), // U+2605
-  // T7-B10: ordinary miscellaneous symbols and ellipses.
+  // ordinary miscellaneous symbols and ellipses.
   symbolEntry('backprime', '\u2035', 'ord'), // U+2035
   symbolEntry('bot', '\u22A5', 'ord'), // U+22A5
   symbolEntry('checkmark', '\u2713', 'ord'), // U+2713
@@ -610,7 +609,7 @@ export const FUNCTION_ATOMS: readonly FormulaFunctionAtom[] = Object.freeze([
 ]);
 
 /**
- * 大运算符表（5-I14 M4/M5 扩展）：命令 → 字形 + 限位模式 + 字形缩放 + 可选本体装饰。
+ * 大运算符表命令 → 字形 + 限位模式 + 字形缩放 + 可选本体装饰。
  * 解析、布局与命令插入统一查本表（parse.ts 不再硬编码 int/sum/prod/lim 分支）。
  */
 const BIG_OPERATOR_ENTRIES = [
@@ -618,7 +617,7 @@ const BIG_OPERATOR_ENTRIES = [
   operatorEntry('sum', '∑', 'under-over', 1.4),
   operatorEntry('prod', '∏', 'under-over', 1.4),
   operatorEntry('lim', 'lim', 'under', 1),
-  // 5-I14（P14）：KaTeX \operatorname* / \limits 语义 → 一律 under-over（L5/L6）。
+  // KaTeX \operatorname* / \limits 语义 → 一律 under-over。
   operatorEntry('argmax', 'arg max', 'under-over', 1),
   operatorEntry('argmin', 'arg min', 'under-over', 1),
   operatorEntry('injlim', 'inj lim', 'under-over', 1),
@@ -626,8 +625,8 @@ const BIG_OPERATOR_ENTRIES = [
   operatorEntry('limsup', 'lim sup', 'under-over', 1),
   operatorEntry('projlim', 'proj lim', 'under-over', 1),
   operatorEntry('plim', 'plim', 'under-over', 1),
-  // 5-I14（P14）M5：\var*lim = `lim` + 运算符本体装饰（macros.ts:767-770）；
-  // 不用 \overline{\lim} 宏包裹，避免脚本挂到外层注记（L7）。
+  // \var*lim = `lim` + 运算符本体装饰（macros.ts:767-770）；
+  // 不用 \overline{\lim} 宏包裹，避免脚本挂到外层注记。
   operatorEntry('varlimsup', 'lim', 'under-over', 1, 'overline'),
   operatorEntry('varliminf', 'lim', 'under-over', 1, 'underline'),
   operatorEntry('varinjlim', 'lim', 'under-over', 1, 'underrightarrow'),

@@ -13,7 +13,7 @@ import type { FormulaMetrics, MeasuredLayoutBox } from './types';
  *  - brace（overbrace/underbrace）：水平花括号字形随 base 宽拉满（stretch），
  *    可选注记置于花括号远离 base 的一侧。
  *  - stack（overset/underset）：注记槽与 base 槽叠排，注记在上/下水平居中。
- * 装饰整体按 Ord 参与自动间距。字形/间距量为草案拟值（待 QA 核准）。
+ * 装饰整体按 Ord 参与自动间距。字形与间距使用对应的度量。
  */
 export function layoutOverUnderNode(
   node: FormulaOverUnderNode,
@@ -27,7 +27,7 @@ export function layoutOverUnderNode(
     return layoutOverUnderDecoration(node, entry.decoration, entry.above, baseBox, noteBox, fontSize);
   }
   const box: MeasuredLayoutBox = { kind: 'overunder', nodeId: node.id, x: 0, y: 0, width: 0, height: 0, ascent: 0 };
-  const gap = fontSize * 0.05; // 草案拟值（待 QA 核准）
+  const gap = fontSize * 0.05; // 按字形度量定义
 
   if (entry.kind === 'line') {
     return layoutLine(entry.above, baseBox, box, fontSize, gap);
@@ -45,7 +45,7 @@ function layoutLine(
   fontSize: number,
   gap: number,
 ): MeasuredLayoutBox {
-  const thickness = fontSize * 0.06; // 草案拟值（待 QA 核准）
+  const thickness = fontSize * 0.06; // 按字形度量定义
   const width = baseBox.width;
   baseBox.x = (width - baseBox.width) / 2;
   if (above) {

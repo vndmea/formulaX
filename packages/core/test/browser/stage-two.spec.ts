@@ -34,7 +34,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Formula editor' })).toBeAttached();
 });
 
-test('EDITOR-003 AC01 and AC06 edit a nested fraction inside an indexed root and reopen it', async ({ page }) => {
+test('edit a nested fraction inside an indexed root and reopen it', async ({ page }) => {
   await openFormula(page, 'x\\sqrt[3]{\\frac{a}{b}}');
   const target = await point(page.locator(glyphs).getByText('b', { exact: true }), 0.95);
   await page.mouse.click(target.x, target.y);
@@ -46,7 +46,7 @@ test('EDITOR-003 AC01 and AC06 edit a nested fraction inside an indexed root and
   await expect(page.locator(glyphs)).toHaveText(['x', '3', 'a', 'b', 'y']);
 });
 
-test('EDITOR-003 AC03 inserts an indexed root and jumps to an empty body', async ({ page }) => {
+test('inserts an indexed root and jumps to an empty body', async ({ page }) => {
   await page.evaluate(() => window.formulaDemo.editor.insertStructure({ type: 'radical', indexed: true }));
   await page.keyboard.type('3');
   await page.keyboard.press('Tab');
@@ -62,14 +62,14 @@ test('EDITOR-003 AC03 inserts an indexed root and jumps to an empty body', async
   await expect(page.locator('#result')).toHaveText('\\sqrt[3]{a}');
 });
 
-test('EDITOR-003 AC04 enters a paired bracket and leaves it using the closing key', async ({ page }) => {
+test('enters a paired bracket and leaves it using the closing key', async ({ page }) => {
   await openFormula(page, '');
   await page.keyboard.type('(x+1)y');
   await page.locator('#save').click();
   await expect(page.locator('#result')).toHaveText('(x+1)y');
 });
 
-test('EDITOR-003 AC05 applies keyboard and plugin scripts through the same undo steps', async ({ page }) => {
+test('applies keyboard and plugin scripts through the same undo steps', async ({ page }) => {
   const second = page.locator('#second');
   await page.evaluate(() => {
     const editor = window.formulaDemo.mount({
@@ -101,7 +101,7 @@ test('EDITOR-003 AC05 applies keyboard and plugin scripts through the same undo 
   await expect(second.locator('.formula-editor__svg text')).toHaveText('x');
 });
 
-test('EDITOR-004 AC01 reverses a drag selection and restores it on undo', async ({ page }) => {
+test('reverses a drag selection and restores it on undo', async ({ page }) => {
   await openFormula(page, 'abcd');
   const b = page.locator(glyphs).getByText('b', { exact: true });
   const c = page.locator(glyphs).getByText('c', { exact: true });
@@ -116,7 +116,7 @@ test('EDITOR-004 AC01 reverses a drag selection and restores it on undo', async 
   await expect(page.locator(glyphs)).toHaveText(['a', 'x', 'd']);
 });
 
-test('EDITOR-004 AC02 copies a complete fraction when dragging between slots', async ({ page, context }) => {
+test('copies a complete fraction when dragging between slots', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openFormula(page, 'a\\frac{b}{c}d');
   const start = await point(page.locator(glyphs).getByText('b', { exact: true }), 0.1);
@@ -128,7 +128,7 @@ test('EDITOR-004 AC02 copies a complete fraction when dragging between slots', a
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('\\frac{b}{c}d');
 });
 
-test('EDITOR-004 AC03 highlights a structure before deleting it', async ({ page }) => {
+test('highlights a structure before deleting it', async ({ page }) => {
   await openFormula(page, '\\frac{a}{b}');
   await page.keyboard.press('Backspace');
   await expect(page.locator('[data-fx-role="selection"]')).toHaveCount(1);
@@ -143,7 +143,7 @@ test('EDITOR-004 AC03 highlights a structure before deleting it', async ({ page 
   await expect(page.locator('[data-fx-role="selection"]')).toHaveCount(1);
 });
 
-test('EDITOR-004 AC04 cuts and pastes LaTeX between editors and reports malformed paste', async ({ page, context }) => {
+test('cuts and pastes LaTeX between editors and reports malformed paste', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openFormula(page, '\\sqrt{x}');
   await page.keyboard.press('ControlOrMeta+a');
@@ -164,7 +164,7 @@ test('EDITOR-004 AC04 cuts and pastes LaTeX between editors and reports malforme
   await expect(second.locator('.formula-editor__svg text')).toHaveCount(0);
 });
 
-test('EDITOR-004 AC05 uses visual lines for vertical movement without changing LaTeX', async ({ page }) => {
+test('uses visual lines for vertical movement without changing LaTeX', async ({ page }) => {
   const latex = 'a+\\sqrt{x}bcdefghijklmnopqrst';
   await openFormula(page, latex);
   const svg = page.locator(`${surface} .formula-editor__svg`);

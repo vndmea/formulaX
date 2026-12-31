@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('T11 Playground stretches, wraps and restores the same numbered formula and reference', async ({ page }) => {
+test('Playground stretches, wraps and restores the same numbered formula and reference', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await page.locator('#numbering-heading').click();

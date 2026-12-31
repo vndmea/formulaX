@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Formula editor' })).toBeAttached();
 });
 
-test('EDITOR-005 AC03/AC08 inserts a sum template from the toolbar and fills its limits with Tab', async ({ page }) => {
+test('inserts a sum template from the toolbar and fills its limits with Tab', async ({ page }) => {
   await page.getByRole('button', { name: 'Insert \\sum' }).click();
   // The empty template keeps both limits as required slots; the caret starts in the lower limit.
   expect(await page.evaluate(() => window.formulaDemo.editor.getLatex())).toBe('\\sum_{}^{}');
@@ -38,7 +38,7 @@ test('EDITOR-005 AC03/AC08 inserts a sum template from the toolbar and fills its
   await expect(page.locator('#result')).toHaveText('\\sum_{n}^{m}x');
 });
 
-test('EDITOR-005 AC06/AC08 fills a 2×2 matrix template with Tab and exits after the last cell', async ({ page }) => {
+test('fills a 2×2 matrix template with Tab and exits after the last cell', async ({ page }) => {
   await page.getByRole('button', { name: 'Insert matrix 2×2' }).click();
   await page.keyboard.type('a');
   await page.keyboard.press('Tab');
@@ -49,7 +49,7 @@ test('EDITOR-005 AC06/AC08 fills a 2×2 matrix template with Tab and exits after
   await page.keyboard.type('d');
   await page.getByRole('button', { name: 'Save LaTeX' }).click();
   await expect(page.locator('#result')).toHaveText('\\begin{matrix}a&b\\\\c&d\\end{matrix}');
-  // Tab from the last cell leaves the matrix, so typing continues after it (C3-13 landing).
+  // Tab from the last cell leaves the matrix, so typing continues after it (landing).
   await page.evaluate(() => window.formulaDemo.editor.focus());
   await page.keyboard.press('Tab');
   await page.keyboard.type('x');
@@ -59,7 +59,7 @@ test('EDITOR-005 AC06/AC08 fills a 2×2 matrix template with Tab and exits after
   });
 });
 
-test('EDITOR-005 AC06 moves the caret one column up with ArrowUp inside a matrix', async ({ page }) => {
+test('moves the caret one column up with ArrowUp inside a matrix', async ({ page }) => {
   const formula = page.locator('#formula');
   await openFormula(page, '\\begin{matrix}a&b\\\\c&d\\end{matrix}');
   await clickAfterGlyph(page, formula, 'c');
@@ -72,7 +72,7 @@ test('EDITOR-005 AC06 moves the caret one column up with ArrowUp inside a matrix
   await expect(page.locator('#result')).toHaveText('\\begin{matrix}az&b\\\\c&d\\end{matrix}');
 });
 
-test('EDITOR-005 AC05 types < and > as relation characters', async ({ page }) => {
+test('types < and > as relation characters', async ({ page }) => {
   await openFormula(page, '');
   await page.keyboard.type('a<b');
   await page.getByRole('button', { name: 'Save LaTeX' }).click();
@@ -83,14 +83,14 @@ test('EDITOR-005 AC05 types < and > as relation characters', async ({ page }) =>
   await expect(page.locator('#result')).toHaveText('a>b');
 });
 
-test('EDITOR-005 AC04/AC08 inserts \\sin from the toolbar and saves with a space before letters', async ({ page }) => {
+test('inserts \\sin from the toolbar and saves with a space before letters', async ({ page }) => {
   await page.getByRole('button', { name: 'Insert \\sin' }).click();
   await page.keyboard.type('x');
   await page.getByRole('button', { name: 'Save LaTeX' }).click();
   await expect(page.locator('#result')).toHaveText('\\sin x');
 });
 
-test('EDITOR-005 AC01 roundtrips pmatrix and \\lim formulas through load and save', async ({ page }) => {
+test('roundtrips pmatrix and \\lim formulas through load and save', async ({ page }) => {
   await openFormula(page, '\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}');
   await page.getByRole('button', { name: 'Save LaTeX' }).click();
   await expect(page.locator('#result')).toHaveText('\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}');
@@ -99,7 +99,7 @@ test('EDITOR-005 AC01 roundtrips pmatrix and \\lim formulas through load and sav
   await expect(page.locator('#result')).toHaveText('\\lim_{x\\to0}f');
 });
 
-test('EDITOR-005 C3-22 rejects an invalid matrix payload without changing the document', async ({ page }) => {
+test('rejects an invalid matrix payload without changing the document', async ({ page }) => {
   await openFormula(page, 'x');
   const outcome = await page.evaluate(() => {
     const editor = window.formulaDemo.editor;

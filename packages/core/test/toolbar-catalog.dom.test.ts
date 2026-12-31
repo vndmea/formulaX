@@ -16,10 +16,10 @@ const metrics = {
   }),
 };
 
-describe('T10 KaTeX catalog coverage', () => {
+describe('KaTeX catalog coverage', () => {
   it('accounts for every reference and baseline key and exposes every new insertion once', () => {
     expect(catalogRows).toHaveLength(1007);
-    // Compare against the sorted key set from the independent T10 specification probe.
+    // Compare against the sorted key set from the independent specification probe.
     const keySet = catalogRows.map(([key]) => key).sort().join('\n');
     expect(createHash('sha256').update(keySet).digest('hex'))
       .toBe('b44e6f1f059f198dd680a1f4cabc4a0d5b0f6a6c60992da67434b186bb633845');

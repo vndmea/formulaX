@@ -67,7 +67,7 @@ async function insertNamedOperator(page: Page, name: string, withLimits: boolean
 
 for (let start = 0; start < commands.length; start += groupSize) {
   const names = commands.slice(start, start + groupSize);
-  test('T7-B11 edits and inserts math operators ' + (start + 1) + '–' + (start + names.length), async ({ page }) => {
+  test('edits and inserts math operators' + (start + 1) + '–' + (start + names.length), async ({ page }) => {
     for (const name of names) {
       await test.step('\\' + name, async () => {
         await assertCommandAtomEditing(page, name, name);
@@ -77,7 +77,7 @@ for (let start = 0; start < commands.length; start += groupSize) {
   });
 }
 
-test('T7-B11 captures upright names and centered limits at 56 px', async ({ page, browser }, testInfo) => {
+test('captures upright names and centered limits at 56 px', async ({ page, browser }, testInfo) => {
   const withLimits = [...t7b11LimitOperators];
   await page.evaluate(({ commands, withLimits }) => {
     const sheet = document.createElement('section');

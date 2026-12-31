@@ -88,7 +88,7 @@ export function expandWithArgs(
 }
 
 /**
- * 带参预定义宏展开（5-I12）：读实参后把 body 的 #N 替换为实参 token。
+ * 带参预定义宏展开：读实参后把 body 的 #N 替换为实参 token。
  * body token 的位置相对定义字面量，按调用处起点重定位（与 0 参预定义宏同口径）；
  * 实参 token 保留调用处位置。body 里的命令原样直通，由结构 parser 处理。
  */

@@ -10,14 +10,14 @@ test.beforeEach(async ({ page }) => {
 const groupSize = 5;
 for (let start = 0; start < t7b13Aliases.length; start += groupSize) {
   const cases = t7b13Aliases.slice(start, start + groupSize);
-  test('T7-B13 edits and saves aliases ' + (start + 1) + '–' + (start + cases.length), async ({ page }) => {
+  test('edits and saves aliases' + (start + 1) + '–' + (start + cases.length), async ({ page }) => {
     for (const [alias, target, glyph] of cases) {
       await test.step('\\' + alias, () => assertCommandAtomEditing(page, alias, glyph, target));
     }
   });
 }
 
-test('T7-B13 captures all alias glyphs and a delimiter pair at 56 px', async ({ page, browser }, testInfo) => {
+test('captures all alias glyphs and a delimiter pair at 56 px', async ({ page, browser }, testInfo) => {
   const fontSize = 56;
   const delimiter = '\\left\\Darr x\\right\\Uarr';
   const samples = t7b13Aliases.map(([alias]) => ({ label: '\\' + alias, latex: 'a\\' + alias + ' b' }));

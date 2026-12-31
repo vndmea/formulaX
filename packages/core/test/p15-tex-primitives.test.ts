@@ -1,5 +1,5 @@
-// 5-I15（P15）TeX 编程原语验收测试：\begingroup/\endgroup、\expandafter、\noexpand、\mathchoice。
-// 机制见 docs/refactor/dispatch/P15-tex-primitives-dispatch.md §2（M1–M4）与 §5（L1–L4）。
+// TeX 编程原语验收测试：\begingroup/\endgroup、\expandafter、\noexpand、\mathchoice。
+// These cases cover macro expansion and supported TeX conditionals.
 // 诊断 type + position 均为源坐标（gullet 展开阶段的诊断不经 posMap）。
 import { describe, expect, it } from 'vitest';
 import { parseLatex, serializeFormulaDoc } from '../src/index';
@@ -31,7 +31,7 @@ function mustFail(source: string): { type: string; position: number } {
   return { type: result.diagnostics[0].type, position: result.diagnostics[0].position };
 }
 
-describe('5-I15 M1：\\begingroup / \\endgroup 作用域', () => {
+describe('M1：\\begingroup / \\endgroup 作用域', () => {
   it('组内 \\def 在 \\endgroup 前可见', () => {
     expect(parseText('\\begingroup\\def\\x{1}\\x\\endgroup')).toBe('1');
   });
@@ -73,7 +73,7 @@ describe('5-I15 M1：\\begingroup / \\endgroup 作用域', () => {
   });
 });
 
-describe('5-I15 M2：\\expandafter 一次展开重注入', () => {
+describe('M2：\\expandafter 一次展开重注入', () => {
   it('A、B 均为零参用户宏：先展开 B、再处理 A', () => {
     expect(parseText('\\def\\a{1}\\def\\b{2}\\expandafter\\a\\b')).toBe('12');
   });
@@ -95,7 +95,7 @@ describe('5-I15 M2：\\expandafter 一次展开重注入', () => {
   });
 });
 
-describe('5-I15 M3：\\noexpand 抑制一次展开', () => {
+describe('M3：\\noexpand 抑制一次展开', () => {
   it('\\edef 体内 \\noexpand 原样存回，调用期按新定义展开', () => {
     expect(parseText('\\def\\a{1}\\edef\\x{\\noexpand\\a}\\def\\a{2}\\x')).toBe('2');
   });
@@ -117,7 +117,7 @@ describe('5-I15 M3：\\noexpand 抑制一次展开', () => {
   });
 });
 
-describe('5-I15 M4：\\mathchoice 恒取 D 支', () => {
+describe('M4：\\mathchoice 恒取 D 支', () => {
   it('四组齐全：取第一组（D）', () => {
     expect(parseText('\\mathchoice{a}{b}{c}{d}')).toBe('a');
   });
@@ -151,7 +151,7 @@ describe('5-I15 M4：\\mathchoice 恒取 D 支', () => {
   });
 });
 
-describe('5-Q15 D1 回归：`}`/`\\end` 不得静默关闭 `\\begingroup`', () => {
+describe('D1 回归：`}`/`\\end` 不得静默关闭 `\\begingroup`', () => {
   it('花括号组结束遇未闭合 \\begingroup：unexpected-close @ `}`', () => {
     expect(mustFail('{\\begingroup x}')).toEqual({ type: 'unexpected-close', position: 14 });
   });
@@ -172,7 +172,7 @@ describe('5-Q15 D1 回归：`}`/`\\end` 不得静默关闭 `\\begingroup`', () =
   });
 });
 
-describe('5-Q15 D2 回归：`\\mathchoice` D 支是独立组（赋值不外泄）', () => {
+describe('D2 回归：`\\mathchoice` D 支是独立组（赋值不外泄）', () => {
   it('D 支内 \\def 在 D 支结束后不可见', () => {
     expect(mustFail('\\mathchoice{\\def\\a{2}}{}{}{}\\a')).toEqual({ type: 'unsupported-command', position: 28 });
   });
@@ -190,7 +190,7 @@ describe('5-Q15 D2 回归：`\\mathchoice` D 支是独立组（赋值不外泄�
   });
 });
 
-describe('5-Q15 D3 回归：`\\noexpand` 判据对齐 KaTeX isExpandable', () => {
+describe('D3 回归：`\\noexpand` 判据对齐 KaTeX isExpandable', () => {
   it('`\\mathchoice` 是 primitive：不被消费，照常取 D 支', () => {
     expect(parseText('\\noexpand\\mathchoice{a}{b}{c}{d}')).toBe('a');
   });
@@ -221,7 +221,7 @@ describe('5-Q15 D3 回归：`\\noexpand` 判据对齐 KaTeX isExpandable', () =>
   });
 });
 
-describe('5-I15 位置映射：注入 token 保留源坐标', () => {
+describe('位置映射：注入 token 保留源坐标', () => {
   it('\\expandafter 注入的 A 与 B 展开体指向各自源位置', () => {
     const result = expandLatex('\\def\\a{1}\\expandafter\\a x');
     expect(result.ok).toBe(true);
@@ -244,7 +244,7 @@ describe('5-I15 位置映射：注入 token 保留源坐标', () => {
   });
 });
 
-describe('5-Q15 N1 加固：组类型冲突防御性诊断', () => {
+describe('N1 加固：组类型冲突防御性诊断', () => {
   it('`}` 遇环境栈顶报 unexpected-close @ `}`', () => {
     expect(mustFail('\\begin{matrix}}\\end{matrix}')).toEqual({ type: 'unexpected-close', position: 14 });
   });
@@ -254,7 +254,7 @@ describe('5-Q15 N1 加固：组类型冲突防御性诊断', () => {
   });
 });
 
-describe('5-Q15 N2 守护：`\\noexpand` 判据覆盖解析层注册表命令', () => {
+describe('N2 守护：`\\noexpand` 判据覆盖解析层注册表命令', () => {
   const evaluated: string[] = [
     'frac', 'dfrac', 'tfrac', 'sqrt', 'substack', 'operatorname',
     'textcolor', 'color', 'colorbox', 'fcolorbox', PMB_COMMAND,
@@ -277,7 +277,7 @@ describe('5-Q15 N2 守护：`\\noexpand` 判据覆盖解析层注册表命令', 
   });
 });
 
-describe('5-Q15 N7 加固：内建宏重定位位置钳制在源长度内', () => {
+describe('N7 加固：内建宏重定位位置钳制在源长度内', () => {
   it('多码点字形与文本宏的 posMap 不越界', () => {
     for (const source of ['\\coloneq', '\\Colonapprox', '\\LaTeX', '\\KaTeX', '\\R', 'x\\coloneq']) {
       const result = expandLatex(source);

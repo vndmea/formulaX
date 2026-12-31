@@ -103,7 +103,7 @@ export function layoutRow(
   let separateLabel = false;
   let continuing = false;
   let start = 0;
-  // 对齐单元格空组前缀技巧（5-P9 裁定 5）：行首 =/+ 等关系/二元符按二元口径参与
+  // 对齐单元格空组前缀技巧行首 =/+ 等关系/二元符按二元口径参与
   // 左边间距（KaTeX 在每个 & 单元首 bin/rel 前置空 Ord 组同义）——探针 `a&=b`
   // 的 `=` 两侧间距与行内 `a=b` 同值。仅多行对齐单元启用（matrix 网格单元不受影响）。
   let width = 0;
@@ -233,7 +233,7 @@ export function layoutRow(
   startSource(0);
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index];
-    // 顶层 `\\` 换行节点（5-P9）：结束当前行；cr 占位零宽落当前行尾，
+    // 顶层 `\\` 换行节点：结束当前行；cr 占位零宽落当前行尾，
     // 下一行自 index+1 起、行首不加自动间距（与软换行同口径）。
     const current = nodes[index];
     // Keep the source and caret position without adding an atom to the line.
