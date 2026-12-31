@@ -289,3 +289,7 @@ export function fontStyleOfNode(node: FormulaNode): 'italic' | 'normal' {
   }
   return SINGLE_LETTER.test(node.value) ? 'italic' : 'normal';
 }
+
+export function isLowEllipsisCommand(command: string | undefined): boolean {
+  return command === 'dots' || command === 'dotsc' || command === 'dotso';
+}

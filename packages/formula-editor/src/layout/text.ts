@@ -1,5 +1,5 @@
 import type { FormulaTextCommandEntry, TextFontFamily } from '../kernel/text';
-import { FORMULA_FONT_FAMILY } from './layout';
+import { FORMULA_FONT_FAMILY } from './constants';
 
 /**
  * 文本模式字体族映射（草稿拟值，待 QA 核准）：

@@ -1,25 +1,14 @@
 import { createNodeId } from './ids';
-import { tokenizeLatex } from './latex/gullet';
-import type { FormulaRow } from './types';
+import { tokenizeLatex } from './latex/gullet/tokens';
+import type { FormulaNode, FormulaRow } from './types';
 
-type LabeledDelimiter = '>' | '<' | 'V' | 'A';
-type UnlabeledDelimiter = '=' | '|' | '.';
-type CdDelimiter = LabeledDelimiter | UnlabeledDelimiter;
-type CdSeparator = '\\\\' | '\\cr' | '&';
+export type FormulaCdNode = Extract<FormulaNode, { type: 'cd' }>;
+export type CdCell = FormulaCdNode['rows'][number][number];
+export type CdArrow = Extract<CdCell, { kind: 'arrow' }>;
 
-export type CdArrow = { kind: 'arrow'; id: string } & (
-  | { delimiter: LabeledDelimiter; labels: [FormulaRow, FormulaRow] }
-  | { delimiter: UnlabeledDelimiter; labels?: undefined }
-);
-
-export type CdCell = { kind: 'object'; row: FormulaRow } | CdArrow;
-
-export interface FormulaCdNode {
-  type: 'cd';
-  id: string;
-  rows: CdCell[][];
-  separators: CdSeparator[];
-}
+type CdDelimiter = CdArrow['delimiter'];
+type CdSeparator = FormulaCdNode['separators'][number];
+type LabeledDelimiter = Extract<CdArrow, { labels: [FormulaRow, FormulaRow] }>['delimiter'];
 
 interface CdParser {
   readRow(offset: number, stops: readonly string[], labelDelimiter?: LabeledDelimiter): { row: FormulaRow; end: number };

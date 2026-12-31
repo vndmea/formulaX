@@ -1,7 +1,7 @@
 import { withFreshNodeIds } from '../kernel/ids';
 import { parseLatex } from '../kernel/latex/parse';
 import type { FormulaDiagnostic } from '../kernel/types';
-import type { FormulaNumberingSource } from './core';
+import type { FormulaNumberingSource } from './types';
 import { inspectFormulaNumbering } from './source';
 
 export type NumberingSourceResult =

@@ -1,7 +1,7 @@
 import { getOverUnder } from '../kernel/accents';
 import type { FormulaOverUnderNode } from '../kernel/types';
 import { layoutOverUnderDecoration } from './decoration';
-import { FORMULA_FONT_FAMILY } from './layout';
+import { FORMULA_FONT_FAMILY } from './constants';
 import { measureGlyph } from './typography';
 import type { FormulaMetrics, MeasuredLayoutBox } from './types';
 

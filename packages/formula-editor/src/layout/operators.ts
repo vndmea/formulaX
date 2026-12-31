@@ -1,7 +1,7 @@
 import { getBigOperator } from '../kernel/symbols';
 import type { OperatorLimitsMode } from '../kernel/symbols';
 import type { FormulaOperatorNode } from '../kernel/types';
-import { FORMULA_FONT_FAMILY } from './layout';
+import { FORMULA_FONT_FAMILY } from './constants';
 import { clampFontSize } from './declarations';
 import type { MathStyle } from './declarations';
 import { measureGlyph } from './typography';

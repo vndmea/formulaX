@@ -1,7 +1,7 @@
 import { getAccent, getTextAccent, textAccentGlyph } from '../kernel/accents';
 import type { FormulaAccentNode } from '../kernel/types';
 import { layoutAccentDecoration } from './decoration';
-import { FORMULA_FONT_FAMILY } from './layout';
+import { FORMULA_FONT_FAMILY } from './constants';
 import { textFamilyOf, type TextStyle } from './text';
 import { measureGlyph } from './typography';
 import type { FormulaMetrics, MeasuredLayoutBox } from './types';

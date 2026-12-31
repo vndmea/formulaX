@@ -2,7 +2,7 @@ import { serializeRow } from '../kernel/latex/serialize';
 import { isNumberingEnv } from '../kernel/multiline-env';
 import { getChildRows } from '../kernel/nodes';
 import type { FormulaDoc, FormulaNode, FormulaRow, FormulaTagNode } from '../kernel/types';
-import type { FormulaNumberingSource, FormulaNumberingSourceRow } from './core';
+import type { FormulaNumberingSource, FormulaNumberingSourceRow } from './types';
 
 function hasBody(node: FormulaNode): boolean {
   switch (node.type) {

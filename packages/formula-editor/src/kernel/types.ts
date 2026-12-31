@@ -1,7 +1,6 @@
 import type { FractionInfixCommand, FractionLength } from './fraction';
 import type { FormulaDelimiter, SizeCommandLevel } from './delimiters';
 import type { BigOperatorCommand } from './symbols';
-import type { FormulaCdNode } from './cd';
 
 export type { FormulaDelimiter } from './delimiters';
 
@@ -487,6 +486,24 @@ export interface FormulaDeclarationNode {
   type: 'declaration';
   id: FormulaNodeId;
   command: FormulaDeclarationCommand;
+}
+
+type LabeledDelimiter = '>' | '<' | 'V' | 'A';
+type UnlabeledDelimiter = '=' | '|' | '.';
+type CdSeparator = '\\\\' | '\\cr' | '&';
+
+type CdArrow = { kind: 'arrow'; id: string } & (
+  | { delimiter: LabeledDelimiter; labels: [FormulaRow, FormulaRow] }
+  | { delimiter: UnlabeledDelimiter; labels?: undefined }
+);
+
+type CdCell = { kind: 'object'; row: FormulaRow } | CdArrow;
+
+interface FormulaCdNode {
+  type: 'cd';
+  id: string;
+  rows: CdCell[][];
+  separators: CdSeparator[];
 }
 
 export type FormulaNode =

@@ -10,7 +10,7 @@ import type {
   FormulaNumberingSnapshot,
   FormulaNumberingSource,
   FormulaNumberingSourceRow,
-} from './core';
+} from './types';
 import { inspectFormulaNumbering } from './source';
 import type { NumberingSourceResult } from './parse-source';
 
