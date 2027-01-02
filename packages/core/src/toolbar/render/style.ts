@@ -67,7 +67,7 @@ export const TOOLBAR_CSS = `
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.fx-toolbar__button:not([aria-disabled="true"], [aria-expanded="true"]):hover {
+.fx-toolbar__button:is(.fx-toolbar__panel *, .fx-toolbar__quick *):not([aria-disabled="true"], [aria-expanded="true"]):hover {
   border-color: var(--fx-toolbar-hover-border, #a9d9ab);
   background: var(--fx-toolbar-hover, #ebf7e6);
 }
@@ -196,24 +196,16 @@ export const TOOLBAR_CSS = `
   inset: auto;
   min-inline-size: 0;
   margin: 0;
-  padding: 4px 7px;
-  border: none;
-  border-radius: 3px;
-  background: var(--fx-toolbar-text, #000);
-  color: var(--fx-toolbar-surface, #fff);
-  font: inherit;
-  font-size: 11px;
+  padding: 4px;
+  border: 1px solid var(--fx-toolbar-cell-border, #e0dfd5);
+  border-radius: 4px;
+  background: #fff;
+  color: #111827;
+  box-shadow: 0 2px 8px rgb(0 0 0 / .14);
   pointer-events: none;
-  overflow-wrap: anywhere;
+  overflow: visible;
 }
-.fx-toolbar__preview-icon {
-  display: block;
-  max-inline-size: 100%;
-  margin: 0 auto 3px;
-  border-radius: 2px;
-  background: var(--fx-toolbar-surface, #fff);
-  color: var(--fx-toolbar-text, #000);
-}
+.fx-toolbar__preview-icon { display: block; overflow: visible; }
 .fx-toolbar__status:empty {
   position: absolute;
   inline-size: 1px;
@@ -304,15 +296,15 @@ export const TOOLBAR_CSS = `
 }
 .fx-toolbar__special--presets > svg { inline-size: 20px; block-size: 20px; }
 .fx-toolbar__special--more {
+  align-self: stretch;
+  inline-size: 36px;
+  min-block-size: 54px;
+  grid-template-rows: 22px 15px;
   margin-inline-start: auto;
-  gap: 3px;
-  padding-inline: 3px;
+  padding: 3px 1px;
 }
+.fx-toolbar__special--more > svg { inline-size: 22px; block-size: 22px; }
 .fx-toolbar__special--compact > .fx-toolbar__button-label { display: none; }
-.fx-toolbar__special--more.fx-toolbar__special--compact {
-  inline-size: min(30px, 100%);
-  overflow: hidden;
-}
 .fx-toolbar__quick {
   display: grid;
   grid-template-columns: repeat(6, 21px);
@@ -410,11 +402,11 @@ export const TOOLBAR_CSS = `
   max-block-size: inherit;
 }
 .fx-toolbar__tabs--vertical > .fx-toolbar__tab-body { max-block-size: inherit; overflow: auto; }
-.fx-toolbar__panel--symbols { overflow: hidden; }
+.fx-toolbar__panel:is(.fx-toolbar__panel--symbols, .fx-toolbar__panel--more) { overflow: hidden; }
 .fx-toolbar__tabs--scroll {
   grid-template-columns: minmax(0, min(34%, 8.5rem)) minmax(0, 1fr);
   align-items: stretch;
-  block-size: min(25rem, var(--fx-toolbar-symbols-height, 25rem));
+  block-size: min(25rem, var(--fx-toolbar-gallery-height, 25rem));
 }
 .fx-toolbar__tabs--scroll > .fx-toolbar__tab-body {
   padding: 0;
@@ -423,13 +415,14 @@ export const TOOLBAR_CSS = `
   scroll-behavior: auto;
   scroll-padding-block-start: 29px;
 }
-.fx-toolbar__symbol-category:last-child { min-block-size: 100%; }
-.fx-toolbar__symbol-heading {
+.fx-toolbar__scroll-category:last-child { min-block-size: 100%; }
+.fx-toolbar__scroll-heading {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
 }
-.fx-toolbar__symbol-category > .fx-toolbar__items { padding: 5px 6px; }
+.fx-toolbar__scroll-category > .fx-toolbar__items { padding: 5px 6px; }
+.fx-toolbar__scroll-category > .fx-toolbar__items > .fx-preset { flex: 1 1 100%; }
 .fx-toolbar__panel--more .fx-toolbar__quick {
   grid-template-columns: repeat(6, minmax(0, 21px));
   min-inline-size: 0;

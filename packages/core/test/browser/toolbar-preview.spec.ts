@@ -96,15 +96,29 @@ test('hover and keyboard focus show an enlarged icon without moving tool buttons
   const quick = grid.locator('[data-fx-toolbar-item="s.times"]');
   const sibling = grid.locator('[data-fx-toolbar-item="s.div"]');
   const initial = await sibling.boundingBox();
+  const tooltip = page.locator('.fx-toolbar__tooltip');
+  const outer = page.getByRole('button', { name: 'Fractions and roots', exact: true });
+  const outerIcon = await outer.locator('svg').boundingBox();
+  await outer.hover();
+  await expect(tooltip).toBeHidden();
+  expect(await outer.locator('svg').boundingBox()).toEqual(outerIcon);
+  await page.screenshot({ path: testInfo.outputPath('outer-toolbar-hover.png') });
   await quick.hover();
-  const tooltip = page.getByRole('tooltip');
   await expect(tooltip).toBeVisible();
   await expect(quick).toHaveAttribute('title', 'Times');
-  await expect(quick).toHaveAccessibleDescription('Times');
   const quickIcon = await quick.locator('svg').boundingBox();
   const preview = tooltip.locator('.fx-toolbar__preview-icon');
   const enlarged = await preview.boundingBox();
-  expect(enlarged!.width).toBeGreaterThan(quickIcon!.width * 1.25);
+  expect(enlarged!.width).toBeGreaterThanOrEqual(quickIcon!.width * 1.75);
+  expect(enlarged!.height).toBeGreaterThanOrEqual(quickIcon!.height * 1.75);
+  expect(enlarged!.x).toBeGreaterThanOrEqual(0);
+  expect(enlarged!.y).toBeGreaterThanOrEqual(0);
+  expect(enlarged!.x + enlarged!.width).toBeLessThanOrEqual(1280);
+  expect(enlarged!.y + enlarged!.height).toBeLessThanOrEqual(900);
+  await expect(tooltip).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(tooltip).toHaveCSS('transition-duration', '0s');
+  expect(await tooltip.evaluate((element) =>
+    Array.from(element.childNodes).map((node) => node.nodeName.toLowerCase()))).toEqual(['svg']);
   expect(await sibling.boundingBox()).toEqual(initial);
   await expect(tooltip).toHaveCSS('pointer-events', 'none');
   await page.screenshot({ path: testInfo.outputPath('quick-tool-hover-preview.png') });
@@ -120,6 +134,60 @@ test('hover and keyboard focus show an enlarged icon without moving tool buttons
   const inside = panel.getByRole('tabpanel', { name: 'Basic math' }).locator('button').first();
   await inside.hover();
   await expect(preview).toBeVisible();
+  const original = await inside.locator('svg').boundingBox();
+  const enlargedInside = await preview.boundingBox();
+  expect(enlargedInside!.width).toBeGreaterThanOrEqual(original!.width * 1.75);
+  expect(enlargedInside!.height).toBeGreaterThanOrEqual(original!.height * 1.75);
   await expect.poll(() => tooltip.evaluate((element) => element.matches(':popover-open'))).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('symbol-panel-hover-preview.png') });
+});
+
+test('folded More keeps the three-dot card and scrolls with its category tabs', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 520, height: 780 });
+  await page.goto('/t10-toolbar.html');
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  await expect(more).toHaveText('More');
+  await expect(more).toHaveCSS('display', 'grid');
+  await expect(more.locator('.fx-toolbar__chevron')).toHaveCount(0);
+  const centers = await more.locator('svg circle').evaluateAll((dots) =>
+    dots.map((dot) => [dot.getAttribute('cx'), dot.getAttribute('cy'), dot.getAttribute('r')]));
+  expect(centers).toEqual([['5', '12', '2'], ['12', '12', '2'], ['19', '12', '2']]);
+  await page.screenshot({ path: testInfo.outputPath('folded-more-english.png') });
+
+  await more.click();
+  const panel = page.getByRole('dialog', { name: 'More', exact: true });
+  const tabs = panel.getByRole('tablist', { name: 'More', exact: true });
+  await expect(tabs).toHaveAttribute('aria-orientation', 'vertical');
+  const second = tabs.getByRole('tab').nth(1);
+  await second.click();
+  const sectionId = await second.getAttribute('aria-controls');
+  const section = panel.locator('[id="' + sectionId + '"]');
+  const title = section.getByRole('heading', { level: 3 }).first();
+  await expect(title).toHaveCSS('position', 'sticky');
+  await expect(second).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => section.evaluate((element) => {
+    const body = element.parentElement!;
+    return Math.abs(element.getBoundingClientRect().top - body.getBoundingClientRect().top);
+  })).toBeLessThanOrEqual(1);
+  await expect(panel).toHaveCSS('overflow', 'hidden');
+  await page.screenshot({ path: testInfo.outputPath('folded-more-sticky-categories.png') });
+
+  const nextId = await section.evaluate((element) => element.nextElementSibling!.id);
+  await section.evaluate((element) => {
+    const next = element.nextElementSibling as HTMLElement;
+    element.parentElement!.scrollTop = next.offsetTop;
+  });
+  const selected = tabs.getByRole('tab', { selected: true });
+  await expect(selected).toHaveAttribute('aria-controls', nextId);
+  await selected.press('End');
+  await expect(tabs.getByRole('tab').last()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+
+  await page.goto('/t10-toolbar.html?zh=1');
+  const localized = page.getByRole('button', { name: '更多', exact: true });
+  await expect(localized).toHaveText('更多');
+  await expect(localized.locator('svg circle')).toHaveCount(3);
+  await page.screenshot({ path: testInfo.outputPath('folded-more-chinese.png') });
 });

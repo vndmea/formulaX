@@ -73,7 +73,7 @@ export function createButtons(
       text.textContent = caption ?? label;
       children.push(text);
     }
-    if (caption !== undefined) {
+    if (caption !== undefined && control.button.dataset.fxToolbarSpecial !== 'more') {
       const chevron = document.createElement('span');
       chevron.setAttribute('aria-hidden', 'true');
       chevron.className = 'fx-toolbar__chevron';

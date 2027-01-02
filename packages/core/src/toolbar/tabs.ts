@@ -105,7 +105,7 @@ export function createToolbarTabs(
       buttons = nextButtons;
       const next = buttons.has(preferred) ? preferred : tabs[0]?.id ?? '';
       for (const [key, button] of buttons) {
-        // Only the active body is rendered. Inactive tab targets stay hidden.
+        // Scrolling galleries render all panels; single-body tabs use hidden ARIA targets.
         const bodyId = button.id + '-body';
         button.setAttribute('aria-controls', bodyId);
         let placeholder = element.querySelector<HTMLElement>('[data-tab-body="' + key + '"]');

@@ -56,6 +56,13 @@ export function boxBounds(box: FormulaLayoutBox, outset = 0, map = INITIAL_X): B
   };
 }
 
+export function placeholderInset(box: FormulaLayoutBox): number {
+  // Arrow labels can sit flush against the outer SVG. Keep their outline inside the box.
+  return box.placeholderRole === 'above' || box.placeholderRole === 'below'
+    ? Math.min(0.5, box.width / 2, box.height / 2)
+    : 0;
+}
+
 export function unionBounds(a: BoxBounds | undefined, b: BoxBounds | undefined): BoxBounds | undefined {
   if (!a || !b) return a ?? b;
   return {
@@ -77,6 +84,7 @@ export function measureViewGeometry(root: FormulaLayoutBox) {
   const hiddenRows = new Set<string>();
   const diagrams = new Map<string, DiagramGeometry>();
   const paintHits: PaintHit[] = [];
+  const slots = new Map<string, BoxBounds>();
   const overflowBoxes = new Map<FormulaLayoutBox, BoxBounds>();
   let overflowBounds: BoxBounds | undefined;
   let hasBoxEffects = false;
@@ -104,6 +112,7 @@ export function measureViewGeometry(root: FormulaLayoutBox) {
 
     // Backgrounds are painted before their editable children, decoration strokes after them.
     let bounds: BoxBounds | undefined;
+    if (box.kind === 'placeholder') slots.set(row.nodeId, boxBounds(box, -placeholderInset(box), map));
     if (box.background !== undefined || box.border !== undefined || box.kind === 'placeholder' || box.text?.trim()) {
       bounds = boxBounds(box, 0, map);
       paintHits.push({ row, bounds });
@@ -134,7 +143,7 @@ export function measureViewGeometry(root: FormulaLayoutBox) {
   }
 
   visit(root, root, INITIAL_X, false);
-  return { rows, rowMaps, hiddenRows, diagrams, overflowBoxes, overflowBounds, hasBoxEffects, paintHits };
+  return { rows, rowMaps, hiddenRows, diagrams, slots, overflowBoxes, overflowBounds, hasBoxEffects, paintHits };
 }
 
 export function viewBounds(layout: FormulaLayout, geometry = measureViewGeometry(layout.root), focus?: BoxBounds): BoxBounds {

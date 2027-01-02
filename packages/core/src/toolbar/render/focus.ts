@@ -102,8 +102,8 @@ export function createFocus({
       const gallery = control.button.closest<HTMLElement>('.fx-toolbar__tabs--scroll > .fx-toolbar__tab-body');
       const scroller = gallery ?? panel;
       const frame = scroller.getBoundingClientRect();
-      const heading = gallery && control.button.closest('.fx-toolbar__symbol-category')
-        ?.querySelector('.fx-toolbar__symbol-heading');
+      const heading = gallery && control.button.closest('.fx-toolbar__scroll-category')
+        ?.querySelector('.fx-toolbar__scroll-heading');
       const top = frame.top + (heading?.getBoundingClientRect().height ?? 0);
       if (item.bottom > frame.bottom - 3) scroller.scrollTop += item.bottom - frame.bottom + 3;
       if (item.top < top + 3) scroller.scrollTop -= top - item.top + 3;

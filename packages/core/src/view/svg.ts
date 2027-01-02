@@ -8,7 +8,7 @@ import { layoutFormula } from '../layout/layout';
 import { DEFAULT_FONT_SIZE } from '../layout/constants';
 import type { FormulaLayout, FormulaLayoutBox, FormulaLayoutWrapOptions, FormulaMetrics, FormulaNumberingPlacement, FormulaVisualLine } from '../layout/types';
 import { applyFormulaSvgSize, createPlaceholder, createSvgLine, drawFormulaContent, stylePlaceholder } from './draw';
-import { type BoxBounds, boxBounds, childrenX, containsPoint, displayX, measureViewGeometry, sourceX, unionBounds, viewBounds } from './geometry';
+import { type BoxBounds, boxBounds, childrenX, containsPoint, displayX, measureViewGeometry, placeholderInset, sourceX, unionBounds, viewBounds } from './geometry';
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
@@ -52,6 +52,7 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
   let renderedWidth: number | undefined;
   let hasInvisibleItems = false;
   let activePlaceholder: SVGRectElement | undefined;
+  let hiddenSlot: BoxBounds | undefined;
   let activeRowId: string | undefined;
   let affinity: { offset: number; line: number } | undefined;
   let numbering: FormulaNumberingPlacement = options;
@@ -64,7 +65,6 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
       });
       geometry = measureViewGeometry(layout.root);
       hasInvisibleItems = [...geometry.rows.values()].some((row) => row.children?.some(isInvisibleItem));
-      svg.style.overflow = hasInvisibleItems || geometry.hasBoxEffects ? 'visible' : '';
       renderedDoc = doc;
       renderedWidth = maxWidth;
       const drawn = drawFormulaContent(document, layout, fontSize);
@@ -93,15 +93,18 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     if (activePlaceholder) {
       stylePlaceholder(activePlaceholder, true);
     }
+    hiddenSlot = undefined;
     if (hiddenRow && !range) {
       const placeholder = hiddenRow.children?.find((child) => child.kind === 'placeholder');
       if (placeholder) {
+        hiddenSlot = boxBounds(placeholder, -placeholderInset(placeholder), rowMap);
         const rect = createPlaceholder(document, placeholder, boxBounds(placeholder, 0, rowMap).left, placeholder.y);
         rect.setAttribute('data-fx-role', 'hidden-placeholder');
         stylePlaceholder(rect, true);
         adornments.appendChild(rect);
       }
     }
+    let caretX: number | undefined;
     if (range) {
       for (const part of [range, ...(range.followingCells ?? [])]) {
         const selectedRow = geometry.rows.get(part.row.id);
@@ -130,16 +133,38 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     } else if (row) {
       const lineIndex = row === layout.root ? lineForOffset(layout, selection.offset) : -1;
       const visualLine = layout.lines[lineIndex];
-      const x = displayX(offsetX(row, selection.offset, visualLine), rowMap);
-      const y = visualLine?.y ?? row.y;
+      const slot = geometry.slots.get(rowId) ?? hiddenSlot;
+      const inset = slot ? Math.min(2.5, (slot.right - slot.left) / 4, (slot.bottom - slot.top) / 4) : 0;
       const height = visualLine?.height ?? row.height;
-      const bottom = y + (height || (geometry.hasBoxEffects ? fontSize : 0));
-      adornments.appendChild(createSvgLine(document, x, y, x, bottom, '#2563eb', 'caret'));
+      const y = slot ? slot.top + inset : visualLine?.y ?? row.y;
+      const bottom = slot ? slot.bottom - inset : y + (height || (geometry.hasBoxEffects ? fontSize : 0));
+      let x = slot ? (rowMap?.direction === -1 ? slot.right - inset : slot.left + inset)
+        : displayX(offsetX(row, selection.offset, visualLine), rowMap);
+      if (!slot) {
+        // Keep the taller parent-line caret visually separate from a child's dashed edge.
+        for (const edge of geometry.slots.values()) {
+          if (edge.top >= bottom || edge.bottom <= y) continue;
+          if (Math.abs(x - edge.left) < 0.75) {
+            x = edge.left - 2.5;
+            break;
+          }
+          if (Math.abs(x - edge.right) < 0.75) {
+            x = edge.right + 2.5;
+            break;
+          }
+        }
+      }
+      const line = createSvgLine(document, x, y, x, bottom, '#2563eb', 'caret');
+      if (slot && inset < 1.5) line.setAttribute('stroke-width', String(inset));
+      adornments.appendChild(line);
       if (bottom > layout.height && !height) focusBounds = { left: x, top: y, right: x, bottom };
+      caretX = x;
     }
     const logical = viewBounds(layout, geometry, focusBounds);
     const bounds = unionBounds(logical, inkBounds) ?? logical;
     if (hasInvisibleItems) bounds.right = Math.max(bounds.right, bounds.left + 2);
+    const caretOutside = caretX !== undefined && (caretX < bounds.left || caretX > bounds.right);
+    svg.style.overflow = hasInvisibleItems || geometry.hasBoxEffects || caretOutside ? 'visible' : '';
     applyFormulaSvgSize(svg, bounds);
   }
 
@@ -162,6 +187,25 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
     if (!layout || !geometry || !point) {
       return null;
     }
+    let slotId: string | undefined;
+    let slotArea = Number.POSITIVE_INFINITY;
+    for (const [rowId, bounds] of geometry.slots) {
+      const area = (bounds.right - bounds.left) * (bounds.bottom - bounds.top);
+      if (area <= slotArea && containsPoint(bounds, point)) {
+        slotId = rowId;
+        slotArea = area;
+      }
+    }
+    if (hiddenSlot && activeRowId && containsPoint(hiddenSlot, point)) slotId = activeRowId;
+    if (slotId) {
+      const row = geometry.rows.get(slotId);
+      if (row) {
+        affinity = undefined;
+        const x = sourceX(point.x, geometry.rowMaps.get(slotId));
+        return { rowId: slotId, offset: offsetNearX(row, x, undefined, point.y) };
+      }
+    }
+
     let best = layout.root;
     let smallest = Number.POSITIVE_INFINITY;
     for (const row of geometry.rows.values()) {

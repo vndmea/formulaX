@@ -207,8 +207,8 @@ test.describe('quick symbols at DPR 2', () => {
     await page.locator('#formula').evaluate(host => { host.style.width = '760px'; });
     const more = ribbon.getByRole('button', { name: 'More', exact: true });
     await expect(more).toHaveText('More');
-    await expect(more.locator('svg')).toHaveCount(0);
-    await expect(more.locator('.fx-toolbar__chevron')).toBeVisible();
+    await expect(more.locator('svg circle')).toHaveCount(3);
+    await expect(more.locator('.fx-toolbar__chevron')).toHaveCount(0);
     await more.click();
     const overflow = root.getByRole('dialog', { name: 'More', exact: true });
     await expect(overflow.getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical');

@@ -24,6 +24,20 @@ export const nextSymbolsIcon = (document: Document) => toolbarGlyph(document, '0
 export const expandSymbolsIcon = (document: Document) => toolbarGlyph(document, '0 0 12 12',
   'M2 3h8v1.25H2Z M2.5 5.25h7L6 9Z');
 
+export function moreIcon(document: Document): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'currentColor');
+  for (const center of [5, 12, 19]) {
+    const dot = document.createElementNS(SVG_NS, 'circle');
+    dot.setAttribute('cx', String(center));
+    dot.setAttribute('cy', '12');
+    dot.setAttribute('r', '2');
+    svg.append(dot);
+  }
+  return svg;
+}
+
 export function resetIcon(document: Document): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');

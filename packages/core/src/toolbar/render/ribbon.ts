@@ -251,7 +251,6 @@ export function createRibbon({
     const visibleKeys = new Set(visibleUnits.map(({ key }) => key));
     overflow = units.filter(({ key }) => !visibleKeys.has(key));
     const showMore = overflow.length > 0;
-    more.trigger.button.classList.toggle('fx-toolbar__special--compact', visibleUnits.length === 0);
     const activeMoved = openPanel === more && !overflow.some(({ key }) => key === moreSelection);
     const restored = activeMoved ? visibleUnits.find(({ key }) => key === moreSelection) : undefined;
     let transfer: HTMLElement | undefined;
@@ -262,7 +261,6 @@ export function createRibbon({
     } else if (openPanel === more && activeMoved && overflow.length) {
       panelContent.setSelection(overflow[Math.min(Math.max(previousMoreIndex, 0), overflow.length - 1)].key);
       focusMoreTab = focusInPanel;
-      panelContent.clearMoreContent();
     } else if (openPanel && openPanel !== more &&
       !visibleUnits.some(({ element }) => element.contains(openPanel!.trigger.button))) {
       closePanel(false);

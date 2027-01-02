@@ -1,6 +1,6 @@
 import type { ToolbarRendererContext, ToolbarViewItem, ToolbarViewPalette, ToolbarViewSnapshot } from '../types';
 import { orderChildren } from './controls';
-import { expandSymbolsIcon, nextSymbolsIcon, presetsIcon, previousSymbolsIcon } from './icons';
+import { expandSymbolsIcon, moreIcon, nextSymbolsIcon, presetsIcon, previousSymbolsIcon } from './icons';
 import type { Buttons, Control, Messages, Panel, ViewNode } from './types';
 
 const QUICK_PAGE_SIZE = 12;
@@ -119,8 +119,8 @@ export function createPalette({
     heading.hidden = true;
     const items = document.createElement('div');
     element.append(heading, items);
-    if (kind === 'presets') trigger.button.classList.add('fx-toolbar__button--palette');
-    const icon = kind === 'presets' ? presetsIcon : kind === 'symbols' ? expandSymbolsIcon : undefined;
+    if (kind !== 'symbols') trigger.button.classList.add('fx-toolbar__button--palette');
+    const icon = kind === 'presets' ? presetsIcon : kind === 'symbols' ? expandSymbolsIcon : moreIcon;
     updateButton(trigger, messages[kind], messages[kind], icon,
       kind === 'presets' ? messages.presetsCaption : messages[kind]);
     const panel = { element, trigger, heading, items, special: kind };

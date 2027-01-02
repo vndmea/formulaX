@@ -1,7 +1,7 @@
 import type { FontPaint } from '../layout/font-types';
 import { FORMULA_FONT_FAMILY, SVG_TEXT_SHIFT_EM } from '../layout/constants';
 import type { FormulaLayout, FormulaLayoutBox, FormulaLayoutDecoration } from '../layout/types';
-import { type BoxBounds, drawsText } from './geometry';
+import { type BoxBounds, drawsText, placeholderInset } from './geometry';
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
@@ -56,10 +56,7 @@ export function stylePlaceholder(rect: SVGRectElement, active: boolean): void {
 
 export function createPlaceholder(document: Document, box: FormulaLayoutBox, x = 0, y = 0): SVGRectElement {
   const rect = document.createElementNS(SVG_NAMESPACE, 'rect');
-  // Arrow labels can sit flush against the outer SVG. Keep their outline inside the box.
-  const inset = box.placeholderRole === 'above' || box.placeholderRole === 'below'
-    ? Math.min(0.5, box.width / 2, box.height / 2)
-    : 0;
+  const inset = placeholderInset(box);
   if (x + inset !== 0) rect.setAttribute('x', String(x + inset));
   if (y + inset !== 0) rect.setAttribute('y', String(y + inset));
   rect.setAttribute('width', String(box.width - inset * 2));

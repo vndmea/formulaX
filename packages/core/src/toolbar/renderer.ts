@@ -46,8 +46,7 @@ function renderToolbar(
 
   const tooltip = document.createElement('div');
   tooltip.className = 'fx-toolbar__tooltip';
-  tooltip.id = root.id + '-hint';
-  tooltip.setAttribute('role', 'tooltip');
+  tooltip.setAttribute('aria-hidden', 'true');
   tooltip.hidden = true;
 
   const strip = document.createElement('div');
@@ -106,7 +105,6 @@ function renderToolbar(
 
   function hideTooltip(): void {
     if (!tooltipFor) return;
-    tooltipFor.button.removeAttribute('aria-describedby');
     tooltipFor = undefined;
     conceal(tooltip);
   }
@@ -114,19 +112,19 @@ function renderToolbar(
   function showTooltip(control: Control): void {
     if (tooltipFor === control) return;
     hideTooltip();
-    if (!control.tooltip || !visible(control)) return;
+    const { button } = control;
+    if (!control.available || !visible(control) || !button.dataset.fxToolbarItem ||
+      !button.closest('.fx-toolbar__panel, .fx-toolbar__quick')) return;
+    const icon = button.querySelector('svg');
+    if (!icon) return;
+    const bounds = icon.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    const preview = icon.cloneNode(true) as SVGSVGElement;
+    preview.classList.add('fx-toolbar__preview-icon');
+    preview.style.inlineSize = Math.ceil(bounds.width * 2) + 'px';
+    preview.style.blockSize = Math.ceil(bounds.height * 2) + 'px';
+    tooltip.replaceChildren(preview);
     tooltipFor = control;
-    control.button.setAttribute('aria-describedby', tooltip.id);
-    tooltip.textContent = control.tooltip;
-    const icon = control.available ? control.button.querySelector('svg') : null;
-    if (icon) {
-      const preview = icon.cloneNode(true) as SVGSVGElement;
-      const bounds = icon.getBoundingClientRect();
-      preview.classList.add('fx-toolbar__preview-icon');
-      preview.style.inlineSize = Math.ceil(bounds.width * 1.45) + 'px';
-      preview.style.blockSize = Math.ceil(bounds.height * 1.45) + 'px';
-      tooltip.prepend(preview);
-    }
     reveal(tooltip);
     placeLayer(tooltip, control.button, { ideal: 230, maximum: false });
   }
