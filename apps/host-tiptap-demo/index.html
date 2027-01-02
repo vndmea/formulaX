@@ -1,36 +1,38 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FormulaX · Tiptap</title>
+  <title>FormulaX for Tiptap</title>
 </head>
 <body>
-  <main class="host-shell">
-    <header class="host-title">
-      <h1>FormulaX <span>Tiptap</span></h1>
-      <a href="./OFL.txt">数学字体许可</a>
+  <main class="demo-shell">
+    <header class="demo-header">
+      <h1>FormulaX for Tiptap</h1>
+      <p>Edit formulas and references with Tiptap's document history.</p>
+      <div class="demo-fonts"><a href="./OFL.txt">Math font license</a></div>
     </header>
-    <section class="host-surface" aria-label="Tiptap 宿主演示">
-      <div class="host-toolbar" aria-label="编辑操作">
-        <button type="button" data-action="insert-inline">行内公式</button>
-        <button type="button" data-action="insert-block">块级公式</button>
-        <button type="button" data-action="insert-reference">插入公式引用</button>
+    <section class="demo-panel" aria-labelledby="editor-title">
+      <h2 id="editor-title">Document editor</h2>
+      <div class="demo-actions" aria-label="Editing actions">
+        <button type="button" data-action="insert-inline">Insert inline formula</button>
+        <button type="button" data-action="insert-block">Insert block formula</button>
+        <button type="button" data-action="insert-reference">Insert formula reference</button>
         <span class="host-history">
-          <button type="button" data-action="undo">撤销</button>
-          <button type="button" data-action="redo">重做</button>
+          <button type="button" data-action="undo">Undo</button>
+          <button type="button" data-action="redo">Redo</button>
         </span>
       </div>
       <div id="editor"></div>
     </section>
-    <section class="host-source" aria-labelledby="source-label">
-      <div class="host-source__toolbar">
-        <h2 id="source-label"><label for="source">文档 HTML</label></h2>
-        <button type="button" data-action="export-html">保存 HTML</button>
-        <button type="button" data-action="import-html">打开 HTML</button>
+    <section class="demo-panel demo-source" aria-labelledby="source-label">
+      <h2 id="source-label"><label for="source">Document HTML</label></h2>
+      <textarea id="source" rows="5" spellcheck="false"></textarea>
+      <div class="demo-actions">
+        <button type="button" data-action="export-html">Save HTML</button>
+        <button type="button" data-action="import-html">Reopen HTML</button>
       </div>
-      <textarea id="source" rows="6" spellcheck="false"></textarea>
-      <p id="status" role="status"></p>
+      <p id="status" class="demo-status" role="status"></p>
     </section>
   </main>
   <script type="module" src="./src/main.ts"></script>

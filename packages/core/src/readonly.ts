@@ -235,14 +235,29 @@ export function mountReadonly(latex: string, options: MountReadonlyOptions): Mou
   function draw(): void {
     if (destroyed) return;
     renderedWidth = viewWidth();
-    const layout = readonlyLayout(doc, metrics, {
+    const layoutOptions = {
       ...settings,
       displayMode,
       fontSize,
       maxWidth: renderedWidth,
       numbered: settings.numbered ?? (settings.display === 'inline' ? false : undefined),
-    });
-    const bounds = readonlyViewBounds(document, layout, metrics, fontSize);
+    };
+    let layout = readonlyLayout(doc, metrics, layoutOptions);
+    let bounds = readonlyViewBounds(document, layout, metrics, fontSize);
+    if (renderedWidth !== undefined && layout.width <= renderedWidth) {
+      // A numbered line can fill its logical width before the view adds glyph overhang.
+      // Give that ink room without scaling it or treating the line as truly too wide.
+      const paintedWidth = bounds.right - bounds.left;
+      const fittedWidth = renderedWidth - Math.ceil(paintedWidth - layout.width);
+      if (paintedWidth > renderedWidth && fittedWidth > 0) {
+        const fitted = readonlyLayout(doc, metrics, { ...layoutOptions, maxWidth: fittedWidth });
+        const fittedBounds = readonlyViewBounds(document, fitted, metrics, fontSize);
+        if (fittedBounds.right - fittedBounds.left < paintedWidth) {
+          layout = fitted;
+          bounds = fittedBounds;
+        }
+      }
+    }
     applyFormulaSvgSize(svg, bounds);
     const { content } = drawFormulaContent(document, layout, fontSize);
     if (font) {

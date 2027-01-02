@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { cancelModal, confirmModal, dialog, fieldRoot, openModalOnField } from './helpers';
+import { openBlankHost, cancelModal, confirmModal, dialog, fieldRoot, openModalOnField } from './helpers';
 
 const latex = 'S_n=\\frac{x^2+1}{2}+a_1b_1-a_2b_2+\\sqrt{1+x^2}+a_3b_3\\pm a_4b_4+a_5b_5+b_6+c_7+d_8';
 const imported = '<p>See <span data-fx-type="ref" data-fx-target="eq-one">(1)</span>.</p>'
@@ -8,10 +8,10 @@ const imported = '<p>See <span data-fx-type="ref" data-fx-target="eq-one">(1)</s
 
 test('CKEditor updates numbering and references through resizing, toggling, and undo', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/');
+  await openBlankHost(page);
   await expect.poll(() => page.evaluate(() => window.__fxHostTestApi.ready('a'))).toBe(true);
   await openModalOnField(page, 'a');
-  const checkbox = dialog(page).getByRole('checkbox', { name: '显示编号' });
+  const checkbox = dialog(page).getByRole('checkbox', { name: 'Show number' });
   await expect(checkbox).not.toBeChecked();
   await cancelModal(page);
   await page.locator('#insert-numbered-block').click();
@@ -74,13 +74,13 @@ test('CKEditor updates numbering and references through resizing, toggling, and 
 });
 
 test('reference picker previews a numbered block and inserts its stable target with Enter', async ({ page }) => {
-  await page.goto('/');
+  await openBlankHost(page);
   await expect.poll(() => page.evaluate(() => window.__fxHostTestApi.ready('a'))).toBe(true);
   const field = fieldRoot(page, 'a');
-  const pickerButton = field.getByRole('button', { name: '插入公式引用' });
+  const pickerButton = field.getByRole('button', { name: 'Insert formula reference' });
   await pickerButton.click();
-  const picker = page.getByRole('dialog', { name: '插入公式引用' });
-  await expect(picker.getByText('本文档暂无可引用的编号公式。')).toBeVisible();
+  const picker = page.getByRole('dialog', { name: 'Insert formula reference' });
+  await expect(picker.getByText('No numbered formulas in this document.')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();
 

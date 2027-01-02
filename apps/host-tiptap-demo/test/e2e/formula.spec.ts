@@ -66,12 +66,12 @@ test('atom schema, read-only command checks and matched selection', async ({ pag
   expect([details.inline, details.block, details.ref, details.missingRef]).toEqual([true, true, true, false]);
   expect(await exported(page)).toBe(original);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '撤销', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 
   await load(page, '<pre><code>blocked place</code></pre>');
   await page.locator('.tiptap pre').click();
   expect(await page.evaluate(() => window.__fxTiptapTestApi.canOpen('inline'))).toBe(false);
-  await page.getByRole('button', { name: '行内公式', exact: true }).click();
+  await page.getByRole('button', { name: 'Insert inline formula', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -111,9 +111,9 @@ test('actual export preserves authoritative LaTeX and stand-alone no-script text
     await context.close();
   }
 
-  await page.getByRole('button', { name: '保存 HTML' }).click();
-  await expect(page.getByRole('textbox', { name: '文档 HTML' })).toHaveValue(result);
-  await page.getByRole('button', { name: '打开 HTML' }).click();
+  await page.getByRole('button', { name: 'Save HTML' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document HTML' })).toHaveValue(result);
+  await page.getByRole('button', { name: 'Reopen HTML' }).click();
   expect(await exported(page)).toBe(result);
 });
 
@@ -142,10 +142,10 @@ for (const existing of [true, false]) {
       await expect(references(page)).not.toHaveAttribute('tabindex', '0');
     }
 
-    await page.getByRole('button', { name: '撤销', exact: true }).click();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(formulaNodes(page)).toHaveCount(existing ? 1 : 0);
     await expect(references(page)).toHaveCount(0);
-    await page.getByRole('button', { name: '重做', exact: true }).click();
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
     await expect(references(page)).toHaveAttribute('data-fx-target', 'shared');
     for (const id of copied) await expect(page.locator('.tiptap [data-fx-id="' + id + '"]')).toHaveCount(1);
 
@@ -204,14 +204,14 @@ test('numbered dialog, reference picker, undo and back to focus', async ({ page 
   await existing.dblclick();
   const modal = page.getByRole('dialog');
   await expect(modal).toBeVisible();
-  const numbered = modal.getByRole('checkbox', { name: /编号/ });
+  const numbered = modal.getByRole('checkbox', { name: 'Show number' });
   await expect(numbered).toBeChecked();
   await numbered.uncheck();
-  await modal.getByRole('button', { name: '确认', exact: true }).click();
+  await modal.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(modal).toHaveCount(0);
   await expect(existing).toHaveAttribute('data-fx-numbered', 'false');
   await expect(references(page)).toHaveText('[??]');
-  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(references(page)).toHaveText('4');
   await expect(references(page)).toHaveAttribute('role', 'link');
 
@@ -220,15 +220,15 @@ test('numbered dialog, reference picker, undo and back to focus', async ({ page 
   await page.keyboard.press('Backspace');
   await expect(existing).toHaveCount(0);
   await expect(references(page)).toHaveText('[??]');
-  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(existing).toHaveAttribute('data-fx-id', 'observations');
   await expect(references(page)).toHaveText('4');
 
   await page.locator('.tiptap').focus();
   await page.keyboard.press('Control+End');
-  const trigger = page.getByRole('button', { name: '插入公式引用', exact: true });
+  const trigger = page.getByRole('button', { name: 'Insert formula reference', exact: true });
   await trigger.click();
-  const picker = page.getByRole('dialog', { name: '插入公式引用' });
+  const picker = page.getByRole('dialog', { name: 'Insert formula reference' });
   await expect(picker).toBeVisible();
   await expect(picker.locator('.fx-host-reference__choice')).toHaveCount(2);
   await expect(picker.locator('.formula-readonly__svg').first()).toBeVisible();
@@ -242,11 +242,11 @@ test('read-only during a pending modal prevents writeback and destroy releases d
   const html = await exported(page);
   await page.locator('.tiptap [data-fx-id="average"]').dblclick();
   const modal = page.getByRole('dialog');
-  const numbered = modal.getByRole('checkbox', { name: /编号/ });
+  const numbered = modal.getByRole('checkbox', { name: 'Show number' });
   await expect(numbered).toBeChecked();
   await numbered.uncheck();
   await page.evaluate(() => window.__fxTiptapTestApi.setEditable(false));
-  await modal.getByRole('button', { name: '确认', exact: true }).click();
+  await modal.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(modal).toHaveCount(0);
   expect(await exported(page)).toBe(html);
   await page.evaluate(() => window.__fxTiptapTestApi.setEditable(true));

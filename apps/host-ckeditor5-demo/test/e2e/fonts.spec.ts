@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  openBlankHost,
   dialog,
   externalModify,
   fieldFormulaWidget,
@@ -13,9 +14,9 @@ test('shares KaTeX downloads across CK5 views, switches fonts and releases on de
     const path = new URL(request.url()).pathname;
     if (path.endsWith('.woff2')) requests.push(path);
   });
-  await page.goto('/');
+  await openBlankHost(page);
   await page.waitForFunction(() => window.__fxHostTestApi?.ready('a'));
-  const font = page.getByLabel('数学字体');
+  const font = page.getByLabel('Math font');
   const widget = fieldFormulaWidget(page, 'a');
   const views = [widget, ...readonlySpots(page)];
   await externalModify(page, 'a', 'y');

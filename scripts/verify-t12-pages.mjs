@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
@@ -11,6 +11,8 @@ const buildRoot = resolve('.pages-dist');
 const repo = process.env.PAGES_REPO ?? 'formulaX';
 const prefix = '/' + encodeURIComponent(repo) + '/';
 const extensions = process.env.T13_CHECK_EXTENSIONS === '1';
+const screenshotDir = process.env.FORMULAX_PAGES_SCREENSHOTS;
+const readonlyViewport = '.formula-readonly__viewport';
 const formats = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -67,6 +69,27 @@ const formulaRecords = [
   { display: 'inline', latex: invalid, id: 'invalid-demo' },
   { display: 'inline', latex: '', id: 'empty-demo' },
 ];
+
+async function assertFits(locator, label) {
+  await locator.first().waitFor({ state: 'visible' });
+  const widths = await locator.evaluateAll(async (elements) => {
+    await document.fonts.ready;
+    await new Promise((done) => window.requestAnimationFrame(() => window.requestAnimationFrame(done)));
+    return elements.filter((element) => element.clientWidth > 0)
+      .map((element) => ({ client: element.clientWidth, scroll: element.scrollWidth }));
+  });
+  assert.ok(widths.length > 0, label + ': no rendered formula containers');
+  assert.ok(widths.every(({ client, scroll }) => scroll <= client),
+    label + ': horizontal overflow ' + JSON.stringify(widths));
+  console.log('[pass] ' + label + ' formula widths (client/scroll): ' +
+    widths.map(({ client, scroll }) => client + '/' + scroll).join(', '));
+}
+
+async function screenshot(page, name) {
+  if (!screenshotDir) return;
+  await mkdir(screenshotDir, { recursive: true });
+  await page.screenshot({ path: resolve(screenshotDir, name + '.png'), fullPage: true, animations: 'disabled' });
+}
 
 async function createFixture(page) {
   return page.evaluate(({ records, extensions }) => {
@@ -160,12 +183,20 @@ try {
   const indexFailures = await watch(index, url);
   const routes = ['playground', ...hosts.map((host) => host.path)];
   for (const width of [320, 1280]) {
-    await index.setViewportSize({ width, height: 800 });
+    await index.setViewportSize({ width, height: 900 });
     assert.equal((await index.goto(url)).status(), 200);
     assert.ok(await index.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       'The hub must fit a viewport of ' + width + ' px.');
-    const links = index.getByRole('navigation', { name: 'Demos', exact: true }).getByRole('link');
+    const demos = index.getByRole('navigation', { name: 'Demos', exact: true }).getByRole('list');
+    const links = demos.getByRole('link');
+    assert.equal(await demos.getByRole('listitem').count(), routes.length);
     assert.equal(await links.count(), routes.length);
+    const rows = await demos.getByRole('listitem').evaluateAll((items) => items.map((item) => {
+      const rect = item.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, top: rect.top };
+    }));
+    assert.ok(rows.every((row, i) => row.left === rows[0].left && row.right === rows[0].right
+      && (i === 0 || row.top > rows[i - 1].top)), 'The demo links must form vertically stacked rows.');
     for (const [position, route] of routes.entries()) {
       assert.equal(await links.nth(position).getAttribute('href'), prefix + route + '/');
       await index.keyboard.press('Tab');
@@ -192,13 +223,23 @@ try {
     execFileSync('git', ['cat-file', '-e', revision + ':' + path]);
   }
   assert.deepEqual(indexFailures, []);
+  await index.evaluate(() => document.activeElement?.blur());
+  await screenshot(index, 'hub');
   const playground = await browser.newPage();
   const playgroundFailures = await watch(playground, url);
   for (const width of [320, 1280]) {
-    await playground.setViewportSize({ width, height: 800 });
+    await playground.setViewportSize({ width, height: 900 });
     assert.equal((await playground.goto(url + 'playground/')).status(), 200);
     await playground.locator('.fx-toolbar').waitFor();
   }
+  await assertFits(playground.locator('#editor .formula-editor__surface'), 'Playground editor');
+  await assertFits(playground.locator('#readonly-preview ' + readonlyViewport), 'Playground read-only');
+  await playground.evaluate(() => window.playgroundEditor.loadLatex(Array(32).fill('x_1+x_2').join('+')));
+  await playground.locator('#save-latex').click();
+  await assertFits(playground.locator('#editor .formula-editor__surface'), 'Playground long editor');
+  await assertFits(playground.locator('#readonly-preview ' + readonlyViewport), 'Playground long read-only');
+  await playground.locator('#numbering-heading').click();
+  await assertFits(playground.locator('#numbering-demo ' + readonlyViewport), 'Playground numbered examples');
   assert.deepEqual(playgroundFailures, []);
   console.log('[pass] Pages index and Playground at the repository subpath.');
 
@@ -208,10 +249,26 @@ try {
     const page = await browser.newPage();
     const failures = await watch(page, url);
     for (const width of [320, 1280]) {
-      await page.setViewportSize({ width, height: 800 });
+      await page.setViewportSize({ width, height: 900 });
       assert.equal((await page.goto(url + host.path + '/' + (extensions ? '?hostExtensions=1' : ''))).status(), 200);
       await page.waitForFunction(({ hook, field }) => window[hook]?.ready(field), host);
     }
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en', host.path);
+    assert.equal(await page.getByRole('heading', { level: 1, name: /^FormulaX for /u }).count(), 1, host.path);
+    const hubLink = page.getByRole('navigation', { name: 'FormulaX demos' }).getByRole('link');
+    assert.equal(await hubLink.getAttribute('href'), prefix, host.path);
+    const fontLicense = await page.getByRole('link', { name: 'Math font license', exact: true }).getAttribute('href');
+    assert.equal(new URL(fontLicense, page.url()).href, url + host.path + '/OFL.txt', host.path);
+    for (const name of ['Save HTML', 'Reopen HTML']) {
+      assert.equal(await page.getByRole('button', { name, exact: true }).count(), 1, host.path);
+    }
+    if (host.path === 'tinymce') {
+      await assertFits(page.frameLocator('#classic_ifr').locator(readonlyViewport), 'TinyMCE Classic');
+      await assertFits(page.locator('#inline ' + readonlyViewport), 'TinyMCE Inline');
+    } else {
+      await assertFits(page.locator('main ' + readonlyViewport + ':visible'), host.path);
+    }
+    await screenshot(page, host.path);
     const output = await saveReload(page, host, await createFixture(page));
     await inspectOutput(browser, output, host.path);
     assert.deepEqual(failures, [], host.path);

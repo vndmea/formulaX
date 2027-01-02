@@ -5,37 +5,14 @@ import { createKaTeXFontPack } from '@formulaxjs/fonts';
 import { createFontLoader } from '@formulaxjs/fonts/browser';
 import { FormulaXTiptap } from '@formulaxjs/tiptap';
 import { demoHostExtensions } from '../../demo-extensions/options';
+import { sampleContent } from '../../demo-hosts/content';
+import '../../demo-hosts/style.css';
 import './style.css';
 
 function requiredElement<T extends HTMLElement>(selector: string): T {
   const element = document.querySelector<T>(selector);
   if (!element) throw new Error('Missing demo element: ' + selector);
   return element;
-}
-
-function sampleFormula(latex: string, id: string, display: 'block' | 'inline'): HTMLElement {
-  const formula = document.createElement(display === 'block' ? 'div' : 'span');
-  formula.dataset.fxType = 'formula';
-  formula.dataset.fxDisplay = display;
-  formula.dataset.fxId = id;
-  formula.dataset.latex = latex;
-  formula.textContent = latex;
-  return formula;
-}
-
-function sampleContent(): string {
-  const content = document.createElement('section');
-  const introduction = document.createElement('p');
-  introduction.append('取 ', sampleFormula('n=12', 'samples', 'inline'), ' 个观测值。式 ');
-  const reference = document.createElement('span');
-  reference.dataset.fxType = 'ref';
-  reference.dataset.fxTarget = 'observations';
-  reference.textContent = '4';
-  introduction.append(reference, ' 展示总量。');
-  const summary = sampleFormula(String.raw`\bar{x}=\frac{1}{n}\sum_{k=1}^{n} x_k`, 'average', 'block');
-  const long = sampleFormula('S=x_1+x_2+x_3+x_4+x_5+x_6+x_7+x_8+x_9+x_{10}+x_{11}+x_{12}', 'observations', 'block');
-  content.append(introduction, summary, long, document.createElement('p'));
-  return content.innerHTML;
 }
 
 const base = new URL(import.meta.env.BASE_URL, document.baseURI);
@@ -45,7 +22,7 @@ const source = requiredElement<HTMLTextAreaElement>('#source');
 const status = requiredElement<HTMLParagraphElement>('#status');
 const editor = new Editor({
   element: editorRoot,
-  content: sampleContent(),
+  content: sampleContent(document),
   extensions: [
     StarterKit,
     FormulaXTiptap.configure({
@@ -53,10 +30,10 @@ const editor = new Editor({
       numbering: { startNumber: 3, formatNumber: '({n})', formatRef: '{n}', leader: 'dots' },
       wrap: { block: { continuationIndent: 16 } },
       editor: { font: { provider: pack.provider, loader: createFontLoader(pack.faces), display: 'reserve' } },
-      modal: { locale: 'zh_CN' },
+      modal: { locale: 'en' },
     }),
   ],
-  editorProps: { attributes: { 'aria-label': '文档编辑区', role: 'textbox' } },
+  editorProps: { attributes: { 'aria-label': 'Document editor', role: 'textbox' } },
 });
 
 function bind(action: string, handler: () => unknown): HTMLButtonElement {
@@ -80,11 +57,11 @@ refreshHistory();
 
 bind('export-html', () => {
   source.value = editor.getHTML();
-  status.textContent = '已保存到 HTML 文本框。';
+  status.textContent = 'Saved the document to the HTML field.';
 });
 bind('import-html', () => {
   editor.commands.setContent(source.value);
-  status.textContent = '已从 HTML 文本框打开。';
+  status.textContent = 'Reopened the document from the HTML field.';
 });
 
 interface DemoTiptapApi {

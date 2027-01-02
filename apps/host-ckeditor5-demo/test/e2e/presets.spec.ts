@@ -1,34 +1,36 @@
 import { expect, test } from '@playwright/test';
-import { cancelModal, dialog, getFormulaLatex, openModalOnField, typeInModalEditor } from './helpers';
+import { openBlankHost, cancelModal, dialog, getFormulaLatex, openModalOnField, typeInModalEditor } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: 2 });
 
 test('keeps browser and injected API presets separate from each host document', async ({ page }, testInfo) => {
-  await page.goto('/');
+  await openBlankHost(page);
   const host = dialog(page);
-  const trigger = host.getByRole('button', { name: '预设公式', exact: true });
-  const panel = host.getByRole('dialog', { name: '预设公式', exact: true });
+  const trigger = host.getByRole('button', { name: 'Formula presets', exact: true });
+  const panel = host.getByRole('dialog', { name: 'Formula presets', exact: true });
   const localCard = panel.getByRole('button', { name: '仅在此浏览器', exact: true });
   const apiCard = panel.getByRole('button', { name: '仅在演示 API', exact: true });
-  const add = panel.getByRole('button', { name: '新增预设', exact: true });
+  const add = panel.getByRole('button', { name: 'Add preset', exact: true });
 
   async function createPreset(field: 'a' | 'b', name: string): Promise<void> {
     await add.click();
-    await panel.getByRole('textbox', { name: '名称', exact: true }).fill(name);
-    await panel.getByRole('button', { name: '带入当前公式', exact: true }).click();
+    await panel.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+    await panel.getByRole('button', { name: 'Use current formula', exact: true }).click();
     await expect(panel.getByRole('textbox', { name: 'LaTeX', exact: true })).toHaveValue('x+1');
     await page.screenshot({ path: testInfo.outputPath('ck-preset-edit-' + field + '.png') });
-    await panel.getByRole('button', { name: '保存预设', exact: true }).click();
+    await panel.getByRole('button', { name: 'Save preset', exact: true }).click();
     await expect(panel.getByRole('button', { name, exact: true })).toBeVisible();
   }
 
   await openModalOnField(page, 'a');
   await typeInModalEditor(page, 'x+1');
   await trigger.click();
-  const edit = panel.getByRole('button', { name: '修改 二次公式', exact: true });
-  const remove = panel.getByRole('button', { name: '删除 二次公式', exact: true });
-  await expect(edit).toHaveAttribute('title', '修改 二次公式');
-  await expect(remove).toHaveAttribute('title', '删除 二次公式');
+  const quadratic = panel.getByRole('button', { name: 'Quadratic formula', exact: true });
+  await quadratic.hover();
+  const edit = panel.getByRole('button', { name: 'Edit Quadratic formula', exact: true });
+  const remove = panel.getByRole('button', { name: 'Delete Quadratic formula', exact: true });
+  await expect(edit).toHaveAttribute('title', 'Edit Quadratic formula');
+  await expect(remove).toHaveAttribute('title', 'Delete Quadratic formula');
   await expect(edit.locator('svg')).toHaveAttribute('aria-hidden', 'true');
   await expect(remove.locator('svg')).toHaveAttribute('aria-hidden', 'true');
   const editBox = await edit.boundingBox();
@@ -36,8 +38,7 @@ test('keeps browser and injected API presets separate from each host document', 
   if (!editBox || !removeBox) throw new Error('Preset card controls are missing.');
   expect(editBox.x).toBe(removeBox.x);
   expect(editBox.y + editBox.height).toBeLessThanOrEqual(removeBox.y);
-  await expect(panel.getByRole('button', { name: '二次公式', exact: true })
-    .locator('[data-fx-formula-paint]')).toHaveCSS('opacity', '1');
+  await expect(quadratic.locator('[data-fx-formula-paint]')).toHaveCSS('opacity', '1');
   await page.screenshot({ path: testInfo.outputPath('ck-presets.png') });
   await createPreset('a', '仅在此浏览器');
   await page.keyboard.press('Escape');

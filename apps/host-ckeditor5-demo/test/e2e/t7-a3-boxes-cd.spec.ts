@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
+  openBlankHost,
   confirmModal, dialog, fieldFormulaWidget, getFormulaLatex, getReadonlyState, openModalOnField, readonlySpots,
 } from './helpers';
 
@@ -13,7 +14,7 @@ async function pasteLatex(page: Page, latex: string) {
 }
 
 test('host persists mirrored boxes and a CD diagram, then reopens the visible mirror for editing', async ({ page }) => {
-  await page.goto('/');
+  await openBlankHost(page);
   await openModalOnField(page, 'a');
   await pasteLatex(page, String.raw`\reflectbox{FJg}+\begin{CD}A @>fgh>> B\\ @VVV @AAA\\ C\end{CD}`);
   await confirmModal(page);

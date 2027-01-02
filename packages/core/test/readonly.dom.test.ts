@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { createFormulaEditor } from '../src/browser';
 import { parseLatex } from '../src/kernel/latex/parse';
-import { render } from '../src/readonly';
+import { mountReadonly, render } from '../src/readonly';
 import type { RenderOptions, RenderResult } from '../src/readonly';
 import { createSvgView } from '../src/view/svg';
 
@@ -117,6 +117,28 @@ it('maxWidth wraps readonly output through the shared layout rules', () => {
   mustSucceed(narrow);
   expect(narrow.element.getAttribute('width')).not.toBe(plain.element.getAttribute('width'));
   expect(Number(narrow.element.getAttribute('height'))).toBeGreaterThan(Number(plain.element.getAttribute('height')));
+});
+
+it('reserves ink space for a fitting numbered line while keeping true overflow scrollable', () => {
+  const host = document.createElement('div');
+  Object.defineProperty(host, 'clientWidth', { value: 180 });
+  document.body.appendChild(host);
+  const mounted = mountReadonly('x+1', { container: host, metrics: fixedMetrics(), display: 'block', numbered: true });
+  if (!mounted.ok) throw new Error('expected x+1 to mount');
+  try {
+    const viewport = host.querySelector<HTMLElement>('.formula-readonly__viewport')!;
+    const svg = viewport.querySelector('.formula-readonly__svg')!;
+    expect(Number(svg.getAttribute('width'))).toBeLessThanOrEqual(180);
+    expect(viewport.style.overflowX).toBe('');
+    expect(svg.querySelector('[data-fx-box="equationNumber"]')?.textContent).toBe('(1)');
+    expect(mounted.update(String.raw`	ext{unsplittable content wider than the container}`).ok).toBe(true);
+    expect(Number(svg.getAttribute('width'))).toBeGreaterThan(180);
+    expect(viewport.style.overflowX).toBe('auto');
+    expect(viewport.getAttribute('tabindex')).toBe('0');
+  } finally {
+    mounted.destroy();
+    host.remove();
+  }
 });
 
 it('full editor and readonly render identical boxes with injected fixed metrics', () => {

@@ -84,13 +84,14 @@ const renderIndex = () => `<!doctype html>
   body { margin: 0; }
   main { width: min(64rem, 100%); margin-inline: auto; padding: clamp(1.25rem, 5vw, 4rem); }
   h1 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.08; margin: 0 0 .75rem; }
-  h2 { font-size: 1.2rem; margin: 0 0 .4rem; }
   p { margin: 0; color: #42536a; }
   a { color: #1450a3; text-underline-offset: .2em; }
   a:focus-visible { outline: .175rem solid #1450a3; outline-offset: .25rem; border-radius: .15rem; }
-  .demos { list-style: none; padding: 0; margin-block: 2rem; display: grid; gap: 1rem;
-    grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); }
-  .demos li { padding: 1.25rem; border-radius: .75rem; border: 1px solid #d2dcea; background: #fff; }
+  .demos { list-style: none; padding: 0; margin-block: 1.75rem; border-block-start: 1px solid #d2dcea; }
+  .demos li { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: .25rem 1rem;
+    align-items: baseline; padding-block: .75rem; border-block-end: 1px solid #d2dcea; }
+  .demos a { justify-self: start; font-weight: 650; }
+  @media (max-width: 36rem) { .demos li { grid-template-columns: minmax(0, 1fr); } }
   footer nav { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; }
     </style>
   </head>
@@ -101,10 +102,10 @@ const renderIndex = () => `<!doctype html>
         <p>Write, edit, and reuse LaTeX formulas in the standalone editor or a rich-text editor.</p>
       </header>
       <nav aria-label="Demos">
-        <ul class="demos">
+        <ul class="demos" role="list">
           ${apps.map((app) => `
             <li>
-              <h2><a href="${app.basePath}">${app.title}</a></h2>
+              <a href="${app.basePath}">${app.title}</a>
               <p>${app.description}</p>
             </li>`).join('')}
         </ul>
@@ -128,7 +129,7 @@ function addHubNavigation(outDir, name) {
   const body = /<body(?:\s[^>]*)?>/iu;
   if (!body.test(html)) throw new Error('Cannot add hub navigation to ' + name);
   const backLink = `
-    <nav aria-label="FormulaX demos" style="padding: .65rem 1rem; font: 600 .875rem/1.5 system-ui, sans-serif">
+    <nav class="formula-demo-back" aria-label="FormulaX demos">
       <a href="${basePrefix}/">All FormulaX demos</a>
     </nav>`;
   writeFileSync(indexPath, html.replace(body, (tag) => tag + backLink), 'utf8');

@@ -61,7 +61,7 @@ test('Classic and inline own their dialogs, data and numbering', async ({ page }
   const inlineEditor = page.locator('#inline');
   await expect(long).toHaveAttribute('contenteditable', 'false');
   await expect(inlineEditor.locator(referenceView)).toHaveText('[inline 10]');
-  await expect(editor.locator(referenceView)).toHaveText('[formula 3]');
+  await expect(editor.locator(referenceView)).toHaveText('[formula 4]');
 
   await long.dblclick();
   const modal = page.getByRole('dialog', { name: 'Formula Editor' });
@@ -74,7 +74,7 @@ test('Classic and inline own their dialogs, data and numbering', async ({ page }
   await expect(editor.locator(referenceView)).toHaveText('[??]');
   await expect(inlineEditor.locator(referenceView)).toHaveText('[inline 10]');
   await history(page, 'Undo');
-  await expect(editor.locator(referenceView)).toHaveText('[formula 3]');
+  await expect(editor.locator(referenceView)).toHaveText('[formula 4]');
   await editor.locator(referenceView).press('Enter');
   await expect(long).toHaveClass(/fx-formula--highlight/);
   await history(page, 'Redo');
@@ -92,7 +92,7 @@ test('Classic and inline own their dialogs, data and numbering', async ({ page }
   await expect(editor.locator(referenceView)).toHaveText('[??]');
   await history(page, 'Undo');
   await expect(long).toHaveAttribute('data-fx-id', 'long-example');
-  await expect(editor.locator(referenceView)).toHaveText('[formula 3]');
+  await expect(editor.locator(referenceView)).toHaveText('[formula 4]');
 
   await editor.locator('p').last().click();
   await page.keyboard.press('End');
@@ -116,7 +116,7 @@ test('Classic and inline own their dialogs, data and numbering', async ({ page }
   await expect(numbered).toBeChecked();
   await page.evaluate(() => window.__fxTinyMceTestApi!.editor('inline')!.remove());
   await expect(modal).toHaveCount(0);
-  await expect(editor.locator(referenceView)).toHaveText('[formula 3]');
+  await expect(editor.locator(referenceView)).toHaveText('[formula 4]');
 });
 
 test('Classic export emits plain LaTeX even for stale or invalid input', async ({ page, browser }) => {
@@ -215,13 +215,13 @@ test('iframe viewport changes wrap, keeping identifier, label and bounds', async
   const wide = await svg.evaluate((element) => element.getBoundingClientRect().height);
   await page.getByRole('button', { name: 'Narrow editor' }).click();
   await expect.poll(() => svg.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(wide + 10);
-  await expect(editor.locator(referenceView)).toHaveText('[formula 3]');
+  await expect(editor.locator(referenceView)).toHaveText('[formula 4]');
   await page.getByRole('button', { name: 'Restore editor width' }).click();
   await expect.poll(() => svg.evaluate((element) => element.getBoundingClientRect().height)).toBeCloseTo(wide, 0);
   await page.setViewportSize({ width: 320, height: 800 });
   await expect.poll(() => svg.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(wide + 10);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await expect(editor.locator(referenceView)).toHaveText('[formula 3]');
+  await expect(editor.locator(referenceView)).toHaveText('[formula 4]');
   await widget.dblclick();
   const modal = page.getByRole('dialog', { name: 'Formula Editor' });
   const checkbox = modal.getByRole('checkbox', { name: 'Show number' });

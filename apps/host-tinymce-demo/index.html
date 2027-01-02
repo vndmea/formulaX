@@ -6,42 +6,45 @@
     <title>FormulaX for TinyMCE</title>
   </head>
   <body>
-    <main>
-      <header>
+    <main class="demo-shell">
+      <header class="demo-header">
         <h1>FormulaX for TinyMCE</h1>
-        <p>Write and number formulas, and link to them from the text.</p>
+        <p>Edit the same kinds of formulas in an iframe editor and an inline editor.</p>
+        <div class="demo-fonts"><a href="./OFL.txt">Math font license</a></div>
       </header>
-      <section id="classic-panel" aria-labelledby="classic-title">
-        <h2 id="classic-title">Classic editor</h2>
-        <div class="actions">
+      <section class="demo-panel" id="classic-panel" aria-labelledby="classic-title">
+        <h2 id="classic-title">Document editor (classic)</h2>
+        <div class="demo-actions">
           <button type="button" id="classic-inline">Insert inline formula</button>
           <button type="button" id="classic-block">Insert block formula</button>
           <button type="button" id="classic-narrow" aria-pressed="false">Narrow editor</button>
         </div>
         <textarea id="classic" aria-label="Classic editor"></textarea>
-        <div class="actions">
+      </section>
+      <section class="demo-panel demo-source" aria-labelledby="source-title">
+        <h2 id="source-title"><label for="serialized">Document HTML</label></h2>
+        <textarea id="serialized" rows="5" spellcheck="false"></textarea>
+        <div class="demo-actions">
           <button type="button" id="save-html">Save HTML</button>
           <button type="button" id="load-html">Reopen HTML</button>
         </div>
-        <label for="serialized">Document HTML</label>
-        <textarea id="serialized" rows="4" spellcheck="false"></textarea>
+        <p id="status" class="demo-status" role="status"></p>
       </section>
-      <section aria-labelledby="inline-title">
+      <section class="demo-panel" aria-labelledby="inline-title">
         <h2 id="inline-title">Inline editor</h2>
-        <div class="actions">
+        <div class="demo-actions">
           <button type="button" id="inline-formula">Insert inline formula</button>
           <button type="button" id="inline-block">Insert block formula</button>
           <button type="button" id="inline-reference">Insert reference</button>
         </div>
         <div id="inline" aria-label="Inline editor"></div>
       </section>
-      <footer>
+      <footer class="demo-footer">
         <a id="tiny-license">TinyMCE license</a>
         <a id="tiny-notices">Third-party notices</a>
         <a href="https://github.com/tinymce/tinymce/tree/b3a5ccf5869c982c116ea64543f3d4aba1c09efc">TinyMCE 8.12.0 source</a>
         <a href="https://github.com/vndmea/formulaX">Project source</a>
       </footer>
-      <p id="status" role="status"></p>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

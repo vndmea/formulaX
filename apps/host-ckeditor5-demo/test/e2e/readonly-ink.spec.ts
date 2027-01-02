@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { expectUnclippedInk } from '../../../../packages/core/test/readonly-pixels';
-import { externalModify, fieldFormulaWidget, readonlySpots } from './helpers';
+import { openBlankHost, externalModify, fieldFormulaWidget, readonlySpots } from './helpers';
 
 for (const latex of ['y', 'y+9', 'g_i']) {
   test(`displays all ink in both readonly panels and the CKEditor widget for ${latex}`, async ({ page }) => {
-    await page.goto('/');
+    await openBlankHost(page);
     await page.waitForFunction(() => window.__fxHostTestApi?.ready('a'));
     await externalModify(page, 'a', latex);
 

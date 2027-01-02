@@ -1,0 +1,79 @@
+:root {
+  color: #172334;
+  background: #f5f7fb;
+  color-scheme: light;
+  font: 16px/1.55 system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+a { color: #1450a3; text-underline-offset: .18em; }
+
+.demo-shell, .formula-demo-back {
+  width: min(68rem, 100%);
+  margin-inline: auto;
+  padding-inline: clamp(.75rem, 4vw, 2.5rem);
+}
+
+.formula-demo-back { padding-block-start: 1rem; font-size: .9rem; }
+.demo-shell { padding-block: 1rem 2rem; }
+.demo-header { margin-block-end: 1rem; }
+.demo-header h1 {
+  margin: 0;
+  font-size: clamp(1.65rem, 4vw, 2.5rem);
+  line-height: 1.2;
+  letter-spacing: -.025em;
+}
+
+.demo-header p { margin: .25rem 0; color: #42536a; }
+.demo-fonts, .demo-actions, .demo-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .7rem;
+}
+
+.demo-fonts { font-size: .9rem; }
+.demo-panel {
+  min-inline-size: 0;
+  margin-block-end: .85rem;
+  padding: clamp(.5rem, 2vw, .9rem);
+  border: 1px solid #d2dcea;
+  border-radius: .55rem;
+  background: #fff;
+}
+
+.demo-panel h2 { margin: 0 0 .5rem; font-size: 1rem; }
+.demo-actions { margin-block: .5rem; }
+.demo-actions button {
+  min-block-size: 2rem;
+  padding: .25rem .6rem;
+  border: 1px solid #aabbd0;
+  border-radius: .35rem;
+  background: #fbfdff;
+  color: #193864;
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.demo-actions button:hover:not(:disabled) { background: #eaf2fd; }
+.demo-actions button:disabled { opacity: .65; cursor: default; }
+.demo-actions button:focus-visible, .demo-shell a:focus-visible, .formula-demo-back a:focus-visible,
+.demo-source textarea:focus-visible, .demo-fonts select:focus-visible {
+  outline: 2px solid #2265bc;
+  outline-offset: 2px;
+}
+
+.demo-source textarea {
+  display: block;
+  inline-size: 100%;
+  padding: .55rem;
+  border: 1px solid #aabbd0;
+  border-radius: .35rem;
+  resize: vertical;
+  font: .875rem/1.45 ui-monospace, monospace;
+}
+
+.demo-status { margin: .35rem 0 0; color: #42536a; font-size: .875rem; }
+.demo-status:empty { display: none; }
+.demo-footer { font-size: .875rem; }

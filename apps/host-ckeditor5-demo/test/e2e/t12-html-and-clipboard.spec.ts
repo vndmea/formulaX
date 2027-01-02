@@ -2,7 +2,7 @@ import { documentWithExtension, expectHostExtensionOutput } from '../../../test-
 import { legacyFormulaAttribute } from '../../../test-utils/legacy-formula.mjs';
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { fieldRoot } from './helpers';
+import { openBlankHost, fieldRoot } from './helpers';
 
 interface SavedDocument {
   formulas: { id: string | null; source: string | null; tag: string }[];
@@ -11,7 +11,7 @@ interface SavedDocument {
 }
 
 async function openHost(page: Page): Promise<Locator> {
-  await page.goto('/');
+  await openBlankHost(page);
   await expect.poll(() => page.evaluate(() => window.__fxHostTestApi.ready('a'))).toBe(true);
   return fieldRoot(page, 'a').locator('.ck-editor__editable');
 }
@@ -184,7 +184,7 @@ test('does not allocate an unresolved clipboard target to a formula without an I
 });
 
 test('keeps custom IDs and allowlisted metadata through save, paste and history', async ({ page }) => {
-  await page.goto('/?hostExtensions=1');
+  await openBlankHost(page, '/?hostExtensions=1');
   await expect.poll(() => page.evaluate(() => window.__fxHostTestApi.ready('a'))).toBe(true);
   const saved = await page.evaluate((source) => {
     const api = window.__fxHostTestApi;

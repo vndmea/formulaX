@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  openBlankHost,
   confirmButton,
   confirmModal,
   dialog,
@@ -19,9 +20,9 @@ import {
  */
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-  await expect(page.locator('#editor-a + .ck-editor').getByRole('button', { name: '公式', exact: true })).toBeVisible();
-  await expect(page.locator('#editor-b + .ck-editor').getByRole('button', { name: '公式', exact: true })).toBeVisible();
+  await openBlankHost(page);
+  await expect(page.locator('#editor-a + .ck-editor').getByRole('button', { name: 'Formula', exact: true })).toBeVisible();
+  await expect(page.locator('#editor-b + .ck-editor').getByRole('button', { name: 'Formula', exact: true })).toBeVisible();
 });
 
 test('确认后把 LaTeX 写回宿主字段', async ({ page }) => {

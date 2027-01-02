@@ -20,6 +20,8 @@ import { customManifest } from '../../demo-fonts/custom-manifest';
 import { createApiPresetStorage, createLocalStorageUsageStorage } from '@formulaxjs/core/toolbar';
 import { createDemoPresetApi } from '../../demo-presets/storage';
 import { demoHostExtensions } from '../../demo-extensions/options';
+import { sampleContent } from '../../demo-hosts/content';
+import '../../demo-hosts/style.css';
 import './style.css';
 
 /**
@@ -91,44 +93,56 @@ function queryRequiredElement<T extends Element>(selector: string): T {
 }
 
 const app = queryRequiredElement<HTMLDivElement>('#app');
+const blank = new URLSearchParams(window.location.search).get('document') === 'empty';
+const initialContent = blank ? '' : sampleContent(document);
 
 app.innerHTML = `
-  <main class="fx-host-shell">
-    <header class="fx-host-header">
-      <h1>FormulaX 宿主演示（CKEditor 5 适配器）</h1>
-      <p>两个宿主字段共用页面；只读展示区跟踪字段 A 的当前公式值；工具与测试钩子供验收场景驱动。</p>
-      <div class="fx-host-font-controls">
-        <label for="formula-font">数学字体</label>
+  <main class="demo-shell">
+    <header class="demo-header">
+      <h1>FormulaX for CKEditor 5</h1>
+      <p>Edit formulas in two independent fields and see field A update in both read-only previews.</p>
+      <div class="demo-fonts">
+        <label for="formula-font">Math font</label>
         <select id="formula-font">
           <option value="katex">KaTeX</option>
-          <option value="system">系统字体</option>
-          <option value="custom">自定义示例（x、y）</option>
+          <option value="system">System font</option>
+          <option value="custom">Custom example (x, y)</option>
         </select>
-        <a id="formula-font-license">字体许可</a>
+        <a id="formula-font-license">Math font license</a>
       </div>
     </header>
 
-    <section class="fx-host-field" aria-label="宿主字段 A">
-      <h2>字段 A · 浏览器预设</h2>
-      <div id="editor-a"></div>
+    <section class="demo-panel" aria-labelledby="editor-a-title">
+      <h2 id="editor-a-title">Document editor</h2>
+      <div id="editor-a">${initialContent}</div>
+      <div class="demo-actions">
+        <button id="insert-numbered-block" type="button">Insert block formula</button>
+      </div>
     </section>
 
-    <section class="fx-host-field" aria-label="宿主字段 B">
-      <h2>字段 B · API 预设</h2>
+    <section class="demo-panel demo-source" aria-labelledby="document-html-title">
+      <h2 id="document-html-title"><label for="document-html">Document HTML</label></h2>
+      <textarea id="document-html" rows="5" spellcheck="false"></textarea>
+      <div class="demo-actions">
+        <button id="save-html" type="button">Save HTML</button>
+        <button id="load-html" type="button">Reopen HTML</button>
+      </div>
+    </section>
+
+    <section class="demo-panel" aria-labelledby="editor-b-title">
+      <h2 id="editor-b-title">Second editor</h2>
       <div id="editor-b"></div>
     </section>
 
-    <section class="fx-host-readonly" aria-label="只读展示区">
-      <h2>只读展示（字段 A 当前值）</h2>
-      <div id="readonly-primary" class="fx-host-readonly-spot" data-state="empty" aria-label="公式只读展示"></div>
-      <div id="readonly-secondary" class="fx-host-readonly-spot" data-state="empty" aria-label="公式只读展示（副本）"></div>
-    </section>
-
-    <section class="fx-host-tools" aria-label="演示工具">
-      <button id="external-modify" type="button">外部改写字段 A 为 y+9</button>
-      <button id="insert-numbered-block" type="button">插入块级公式</button>
-      <button id="destroy-a" type="button">销毁编辑器 A</button>
-      <p id="demo-status" class="fx-host-status" role="status" aria-live="polite"></p>
+    <section class="demo-panel" aria-labelledby="previews-title">
+      <h2 id="previews-title">Read-only previews</h2>
+      <div id="readonly-primary" class="fx-host-readonly-spot" data-state="empty" aria-label="Read-only formula"></div>
+      <div id="readonly-secondary" class="fx-host-readonly-spot" data-state="empty" aria-label="Read-only formula copy"></div>
+      <div class="demo-actions">
+        <button id="external-modify" type="button">Replace the latest formula in field A with y+9</button>
+        <button id="destroy-a" type="button">Remove editor A</button>
+      </div>
+      <p id="demo-status" class="demo-status" role="status"></p>
     </section>
   </main>
 `;
@@ -236,6 +250,7 @@ function renderReadonlySpot(spot: HTMLElement, latex: string): 'valid' | 'invali
       font: getFont(),
       metrics: readonlyMetrics,
       fontSize: 32,
+      display: 'block',
     });
     if (result.ok) {
       readonlyMounts.set(spot, result);
@@ -285,6 +300,7 @@ async function createFieldEditor(container: HTMLElement, field: FieldId): Promis
     formulaX: {
       ...demoHostExtensions(),
       numbering: { leader: 'dots' },
+      modal: { locale: 'en' },
       editor: {
         font: getFont(),
         toolbar: {
@@ -388,13 +404,25 @@ fontSelector.addEventListener('change', () => {
 
 queryRequiredElement<HTMLButtonElement>('#external-modify').addEventListener('click', () => {
   window.__fxHostTestApi.externalModify('a', 'y+9');
-  setStatus('字段 A 已被外部改写为 y+9（快照语义：已打开的弹窗不受影响）。');
+  setStatus('Field A was updated to y+9. An open formula editor keeps its original value.');
 });
 
 queryRequiredElement<HTMLButtonElement>('#destroy-a').addEventListener('click', () => {
   void window.__fxHostTestApi.destroyEditor('a').then(() => {
-    setStatus('编辑器 A 已销毁。');
+    setStatus('Editor A was removed.');
   });
+});
+
+const source = queryRequiredElement<HTMLTextAreaElement>('#document-html');
+queryRequiredElement<HTMLButtonElement>('#save-html').addEventListener('click', () => {
+  if (!tracked.a) return;
+  source.value = tracked.a.editor.getData();
+  setStatus('Saved the document to the HTML field.');
+});
+queryRequiredElement<HTMLButtonElement>('#load-html').addEventListener('click', () => {
+  if (!tracked.a) return;
+  tracked.a.editor.setData(source.value);
+  setStatus('Reopened the document from the HTML field.');
 });
 
 window.addEventListener('beforeunload', () => {
@@ -403,15 +431,15 @@ window.addEventListener('beforeunload', () => {
 });
 
 async function init(): Promise<void> {
-  setStatus('正在初始化 CKEditor 5……');
+  setStatus('Loading editors…');
   try {
     await createFieldEditor(queryRequiredElement<HTMLDivElement>('#editor-a'), 'a');
     await createFieldEditor(queryRequiredElement<HTMLDivElement>('#editor-b'), 'b');
-    setStatus('就绪：字段 A / B 均已挂载。');
+    setStatus('');
   } catch (error) {
     console.error('[host-ckeditor5-demo] init failed:', error);
     setStatus(
-      error instanceof Error ? `初始化失败：${error.message}` : '初始化失败。',
+      error instanceof Error ? error.message : 'The editors could not be initialized.',
     );
   }
 }

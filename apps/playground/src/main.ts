@@ -144,7 +144,7 @@ let preview: ReturnType<typeof mountReadonly> | undefined;
 function resetPreview(host: HTMLElement): void {
   if (preview?.ok) preview.destroy();
   preview = mountReadonly(savedLatex ?? DEFAULT_LATEX, {
-    container: host, font: getFont(), fontSize: 32,
+    container: host, font: getFont(), fontSize: 32, display: 'block',
   });
 }
 

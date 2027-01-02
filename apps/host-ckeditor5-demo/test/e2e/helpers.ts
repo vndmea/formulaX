@@ -20,14 +20,19 @@ declare global {
  * 宿主演示页共享助手。
  *
  * 断言原则：只走可观察结果与语义选择器——
- * - 弹窗：原生 `dialog[open]`；标题/按钮用 钉死的 zh_CN 缺省可访问名
- *   （「公式编辑器」「确认」「取消」「关闭」），不猜适配器内部 class。
+ * - Dialog: use its native open state and accessible button names.
  * - 弹窗内内核编辑器：`.formula-editor__surface`（role=textbox）、
  *   `.formula-editor__svg text`（既有内核浏览器 DOM 契约）。
  * - 宿主字段：CKEditor 框架 DOM（.ck-toolbar 按钮 / .ck-editor__editable）。
  */
 
 export type FieldId = 'a' | 'b';
+
+export async function openBlankHost(page: Page, url = '/'): Promise<void> {
+  const separator = url.includes('?') ? '&' : '?';
+  await page.goto(url + separator + 'document=empty');
+  await page.waitForFunction(() => window.__fxHostTestApi?.ready('a') && window.__fxHostTestApi.ready('b'));
+}
 
 export function fieldRoot(page: Page, field: FieldId): Locator {
   // CKEditor 5 v46 隐藏源元素（#editor-x → display:none）并把 UI 挂载到其相邻
@@ -50,15 +55,15 @@ export function dialog(page: Page): Locator {
 }
 
 export function confirmButton(page: Page): Locator {
-  return page.getByRole('button', { name: '确认' });
+  return page.getByRole('button', { name: 'Confirm' });
 }
 
 export function cancelButton(page: Page): Locator {
-  return page.getByRole('button', { name: '取消' });
+  return page.getByRole('button', { name: 'Cancel' });
 }
 
 export function closeButton(page: Page): Locator {
-  return page.getByRole('button', { name: '关闭' });
+  return page.getByRole('button', { name: 'Close' });
 }
 
 /** 弹窗内的内核编辑器表面（初始焦点落点）。 */

@@ -15,6 +15,11 @@ body {
   background-color: #fff;
 }
 
+.formula-demo-back {
+  padding: 6px 12px;
+  font: 13px system-ui, sans-serif;
+}
+
 #playground-controls {
   display: flex;
   flex-wrap: wrap;
