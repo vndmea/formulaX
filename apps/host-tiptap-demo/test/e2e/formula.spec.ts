@@ -60,8 +60,13 @@ test('atom schema, read-only command checks and matched selection', async ({ pag
       missingRef: api.canReference('missing'),
     };
   });
-  expect(details.doc.content?.[0]?.content?.map((node) => node.type))
-    .toEqual(['text', 'formulaXInline', 'text', 'formulaXReference', 'text']);
+  const content = details.doc.content;
+  expect(content?.[0]?.content?.map((node) => node.type))
+    .toEqual(['text', 'formulaXInline', 'text']);
+  const referenceContent = content?.[2]?.content;
+  expect(referenceContent?.map((node) => node.type))
+    .toEqual(['text', 'formulaXReference', 'text']);
+  expect(referenceContent?.[1]?.attrs).toMatchObject({ target: 'observations' });
   expect(details.doc.content?.filter((node) => node.type === 'formulaXBlock')).toHaveLength(2);
   expect([details.inline, details.block, details.ref, details.missingRef]).toEqual([true, true, true, false]);
   expect(await exported(page)).toBe(original);

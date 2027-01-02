@@ -98,7 +98,10 @@ test('Classic and inline own their dialogs, data and numbering', async ({ page }
   await page.keyboard.press('End');
   await page.locator('#classic-panel').getByRole('button', { name: 'Insert formula reference', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Insert formula reference' });
-  await expect(picker.locator('.formula-readonly__svg')).toBeVisible();
+  await expect(picker.locator('.formula-readonly__svg')).toHaveCount(2);
+  for (const target of ['average', 'long-example']) {
+    await expect(picker.locator('button[data-fx-target="' + target + '"] .formula-readonly__svg')).toBeVisible();
+  }
   await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
 
@@ -126,7 +129,7 @@ test('Classic export emits plain LaTeX even for stale or invalid input', async (
   await load(page, '<p><strong>Ordinary text</strong> ' + legacy + ' ' + ref('b') + '</p>'
     + block('x+y', 'b') + block(encoded, 'special') + block(String.raw`\notAFormulaXCommand{x}`, 'invalid'));
   await page.getByRole('button', { name: 'Save HTML' }).click();
-  const output = await page.getByLabel('Document HTML').inputValue();
+  const output = await page.getByRole('textbox', { name: 'Document HTML', exact: true }).inputValue();
   expect(output).not.toContain(legacyFormulaAttribute);
   expect(output).not.toMatch(/<svg|contenteditable|Stale|Imported label/u);
   const context = await browser.newContext({ javaScriptEnabled: false });
