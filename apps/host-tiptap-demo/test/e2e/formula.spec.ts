@@ -66,7 +66,7 @@ test('atom schema, read-only command checks and matched selection', async ({ pag
   const referenceContent = content?.[2]?.content;
   expect(referenceContent?.map((node) => node.type))
     .toEqual(['text', 'formulaXReference', 'text']);
-  expect(referenceContent?.[1]?.attrs).toMatchObject({ target: 'observations' });
+  expect(referenceContent?.[1]).toMatchObject({ type: 'formulaXReference', attrs: { target: 'observations' } });
   expect(details.doc.content?.filter((node) => node.type === 'formulaXBlock')).toHaveLength(2);
   expect([details.inline, details.block, details.ref, details.missingRef]).toEqual([true, true, true, false]);
   expect(await exported(page)).toBe(original);
