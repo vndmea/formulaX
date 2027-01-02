@@ -26,7 +26,16 @@ import type {
 
 const liveEditors = new WeakMap<HTMLElement, FormulaEditorHandle>();
 
-const CARET_STYLES = `
+const EDITOR_STYLES = `
+.formula-editor > .formula-editor__plugin:has(> .fx-toolbar:not([hidden])):has(+ .formula-editor__surface) > .fx-toolbar {
+  --fx-toolbar-shadow: none;
+  border-inline: 1px solid #d1d5db;
+}
+.formula-editor__plugin:has(> .fx-toolbar:not([hidden])) + .formula-editor__surface {
+  margin-block-start: calc(0px - var(--formula-editor-gap, 6px));
+  --formula-editor-surface-top-border: 0px;
+  --formula-editor-surface-top-radius: 0px;
+}
 .formula-editor__svg [data-fx-role="caret"] {
   visibility: hidden;
 }
@@ -90,7 +99,8 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     minHeight: 'var(--formula-editor-surface-min-height, 56px)',
     padding: 'var(--formula-editor-surface-padding, 8px 12px)',
     border: '1px solid #d1d5db',
-    borderRadius: '6px',
+    borderBlockStartWidth: 'var(--formula-editor-surface-top-border, 1px)',
+    borderRadius: 'var(--formula-editor-surface-top-radius, 6px) var(--formula-editor-surface-top-radius, 6px) 6px 6px',
     background: 'var(--formula-editor-surface-background, #ffffff)',
     cursor: 'text',
     overflowX: 'auto',
@@ -150,9 +160,9 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     numberPlacement: 'svg',
   });
   surface.appendChild(view.getElement());
-  const caretStyle = document.createElement('style');
-  caretStyle.textContent = CARET_STYLES;
-  root.append(feedback, caretStyle);
+  const editorStyle = document.createElement('style');
+  editorStyle.textContent = EDITOR_STYLES;
+  root.append(feedback, editorStyle);
   el.appendChild(root);
 
   const composition = { active: false };
@@ -250,7 +260,13 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
     const padding = (Number.parseFloat(style?.paddingLeft ?? '') || 0)
       + (Number.parseFloat(style?.paddingRight ?? '') || 0);
     const doc = session.getDoc();
-    view.sync(doc, session.getSelection(), surface.clientWidth - padding);
+    const computed = Number.parseFloat(style?.width ?? '');
+    const borders = style?.boxSizing === 'border-box'
+      ? (Number.parseFloat(style.borderLeftWidth) || 0) + (Number.parseFloat(style.borderRightWidth) || 0) : 0;
+    const available = Number.isFinite(computed)
+      ? computed - (style?.boxSizing === 'border-box' ? padding + borders : 0)
+      : surface.clientWidth - padding;
+    view.sync(doc, session.getSelection(), available);
     if (mathml) syncMathML(doc);
   }
   function setNumberingView(placement: FormulaNumberingPlacement): void {

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
   openBlankHost,
-  cancelButton,
+  closeButton,
   cancelModal,
   collectPageErrors,
   confirmButton,
@@ -38,13 +38,13 @@ test('连续 20 次开关：无节点累积，状态干净，终值正确', asyn
   for (let i = 0; i < 20; i += 1) {
     await openModalOnField(page, 'a');
     if (i % 2 === 0) {
-      await cancelButton(page).click();
+      await closeButton(page).click();
       await expect(dialog(page)).not.toBeVisible();
     } else {
       // 不输入直接确认（空内容保存失败，弹窗保持）后取消收尾。
       await confirmButton(page).click();
       await expect(dialog(page)).toBeVisible();
-      await cancelButton(page).click();
+      await closeButton(page).click();
       await expect(dialog(page)).not.toBeVisible();
     }
     // 无弹窗节点累积：任一时刻 DOM 中的 dialog 元素至多一个。

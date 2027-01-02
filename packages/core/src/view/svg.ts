@@ -3,7 +3,7 @@ import { getSelectionRange } from '../kernel/selection';
 import type { FormulaCaretSelection, FormulaDoc, FormulaSelection } from '../kernel/types';
 import { paintedFaceIds } from '../layout/typography';
 import type { FontController } from '../metrics/font-controller';
-import { readonlyViewBounds } from './ink-bounds';
+import { fitFormulaInk, readonlyViewBounds } from './ink-bounds';
 import { layoutFormula } from '../layout/layout';
 import { DEFAULT_FONT_SIZE } from '../layout/constants';
 import type { FormulaLayout, FormulaLayoutBox, FormulaLayoutWrapOptions, FormulaMetrics, FormulaNumberingPlacement, FormulaVisualLine } from '../layout/types';
@@ -37,6 +37,11 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
   svg.setAttribute('class', 'formula-editor__svg');
   svg.setAttribute('role', 'img');
   svg.style.flexShrink = '0';
+  if (options.wrap !== false) {
+    // Indivisible structures still fit without clipping when they cannot wrap.
+    svg.style.maxInlineSize = '100%';
+    svg.style.height = 'auto';
+  }
   const highlights = document.createElementNS(SVG_NAMESPACE, 'g');
   const content = document.createElementNS(SVG_NAMESPACE, 'g');
   if (options.fonts) content.setAttribute('data-fx-formula-paint', '');
@@ -59,10 +64,20 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
 
   function sync(doc: FormulaDoc, selection: FormulaSelection, maxWidth?: number): void {
     if (!layout || !geometry || renderedDoc !== doc || renderedWidth !== maxWidth) {
-      layout = layoutFormula(doc, metrics, {
-        ...numbering, numberPlacement: 'svg', fontSize, maxWidth,
+      const layoutAt = (width: number | undefined) => layoutFormula(doc, metrics, {
+        ...numbering, numberPlacement: 'svg', fontSize, maxWidth: width,
         displayMode: options.displayMode, wrap: options.wrap,
       });
+      const fittingWidth = options.wrap !== false && maxWidth !== undefined && maxWidth > 0 ? maxWidth : undefined;
+      if (options.fonts || fittingWidth !== undefined) {
+        const fitted = fitFormulaInk((width) => layoutAt(width ?? maxWidth),
+          (candidate) => readonlyViewBounds(document, candidate, metrics, fontSize), fittingWidth);
+        layout = fitted.layout;
+        inkBounds = fitted.bounds;
+      } else {
+        layout = layoutAt(maxWidth);
+        inkBounds = undefined;
+      }
       geometry = measureViewGeometry(layout.root);
       hasInvisibleItems = [...geometry.rows.values()].some((row) => row.children?.some(isInvisibleItem));
       renderedDoc = doc;
@@ -72,7 +87,6 @@ export function createSvgView(document: Document, metrics: FormulaMetrics, optio
       activePlaceholder = undefined;
       content.replaceChildren(drawn.content);
       if (options.fonts) {
-        inkBounds = readonlyViewBounds(document, layout, metrics, fontSize);
         options.fonts.commit(svg, paintedFaceIds(layout.root));
       }
     }

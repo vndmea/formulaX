@@ -78,13 +78,11 @@ function mountFormulaHostModal(
       <p class="fx-host-modal__error" role="alert" data-fx-host-role="error"></p>
     </section>
     <footer class="fx-host-modal__footer">
-      <button class="fx-host-modal__button" type="button" data-action="cancel"></button>
       <button class="fx-host-modal__button fx-host-modal__button--primary" type="button" data-action="confirm"></button>
     </footer>
   `;
 
   setText(dialog, '.fx-host-modal__title', messages.title);
-  setText(dialog, '[data-action="cancel"]', messages.cancelText);
   setText(dialog, '[data-action="confirm"]', messages.confirmText);
 
   const confirm = requireChild<HTMLButtonElement>(dialog, '[data-action="confirm"]');
@@ -142,7 +140,10 @@ function mountFormulaHostModal(
   const previewPlugin: FormulaEditorMountPlugin = {
     id: 'formulax-number-preview',
     slot: confirm.parentElement ?? 'bottom',
-    mount: (context) => context.subscribe(refreshPreview),
+    mount: (context) => {
+      context.container.hidden = true;
+      return context.subscribe(refreshPreview);
+    },
   };
 
   const mounted = waitForDoubleAnimationFrame(document.defaultView).then(() => {
@@ -157,7 +158,7 @@ function mountFormulaHostModal(
         el: host,
         metrics: input.editor?.metrics ?? (input.editor?.font ? undefined : createCanvasMetrics(document)),
         font: input.editor?.font,
-        layout: input.editor?.wrap !== undefined ? { wrap: input.editor.wrap } : undefined,
+        layout: { wrap: input.editor?.wrap ?? {} },
         plugins: [...(toolbar ? [toolbar] : []), ...(checkbox ? [previewPlugin] : [])],
       });
     } catch (error) {
@@ -256,7 +257,7 @@ function mountFormulaHostModal(
       submit();
       return;
     }
-    if (action === 'cancel' || action === 'close') {
+    if (action === 'close') {
       settle(null);
       return;
     }

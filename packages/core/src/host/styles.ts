@@ -64,8 +64,9 @@ dialog.fx-host-modal:has(.fx-toolbar:not([hidden])) {
 .fx-host-modal__body {
   padding: 12px 16px;
 }
-.fx-host-modal__body:has(.fx-toolbar:not([hidden])) {
-  padding-inline: 8px;
+.fx-host-modal__body:has(.formula-editor__plugin:first-child > .fx-toolbar:not([hidden])) {
+  padding-block-start: 0;
+  padding-inline: 0;
 }
 .fx-host-modal__editor-host {
   display: block;
@@ -89,6 +90,7 @@ dialog.fx-host-modal:has(.fx-toolbar:not([hidden])) {
   border-top: 1px solid #e5e7eb;
 }
 .fx-host-modal__numbered {
+  margin-inline-end: auto;
   align-self: center;
   display: inline-flex;
   align-items: center;

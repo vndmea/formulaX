@@ -58,10 +58,6 @@ export function confirmButton(page: Page): Locator {
   return page.getByRole('button', { name: 'Confirm' });
 }
 
-export function cancelButton(page: Page): Locator {
-  return page.getByRole('button', { name: 'Cancel' });
-}
-
 export function closeButton(page: Page): Locator {
   return page.getByRole('button', { name: 'Close' });
 }
@@ -106,7 +102,7 @@ export async function confirmModal(page: Page): Promise<void> {
 }
 
 export async function cancelModal(page: Page): Promise<void> {
-  await cancelButton(page).click();
+  await closeButton(page).click();
   await expect(dialog(page)).not.toBeVisible();
 }
 

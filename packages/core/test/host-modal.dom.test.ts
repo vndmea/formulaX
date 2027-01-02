@@ -76,7 +76,8 @@ describe('host modal: open and accessibility structure', () => {
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(dialog.getAttribute('aria-label')).toBe('公式编辑器');
     expect(getAction('confirm').textContent).toBe('确认');
-    expect(getAction('cancel').textContent).toBe('取消');
+    expect(dialog.querySelector('[data-action="cancel"]')).toBeNull();
+    expect(dialog.querySelector('footer')?.children).toHaveLength(1);
     expect(getAction('close').getAttribute('aria-label')).toBe('关闭');
   });
 
@@ -84,7 +85,7 @@ describe('host modal: open and accessibility structure', () => {
     await openMounted(baseInput({ modal: { locale: 'en' } }));
     expect(getDialog().getAttribute('aria-label')).toBe('Formula Editor');
     expect(getAction('confirm').textContent).toBe('Confirm');
-    expect(getAction('cancel').textContent).toBe('Cancel');
+    expect(getAction('close').getAttribute('aria-label')).toBe('Close');
   });
 
   it('applies explicit modal chrome overrides', async () => {
@@ -93,15 +94,15 @@ describe('host modal: open and accessibility structure', () => {
     }));
     expect(getDialog().getAttribute('aria-label')).toBe('T');
     expect(getAction('confirm').textContent).toBe('OK');
-    expect(getAction('cancel').textContent).toBe('Nope');
+    expect(getDialog().querySelector('[data-action="cancel"]')).toBeNull();
   });
 
   it('injects host modal styles once per document', async () => {
     const first = await openMounted();
-    await settle(getAction('cancel'));
+    await settle(getAction('close'));
     expect(await first.result).toBeNull();
     const second = await openMounted();
-    await settle(getAction('cancel'));
+    await settle(getAction('close'));
     expect(await second.result).toBeNull();
     expect(document.querySelectorAll('style#fx-host-modal-styles')).toHaveLength(1);
   });
@@ -119,12 +120,12 @@ describe('modal toolbar configuration', () => {
   it('mounts the default toolbar and supports an explicit false', async () => {
     const standard = await openMounted(baseInput({ modal: { locale: 'en' } }));
     expect(getDialog().querySelector('[role="toolbar"]')).toBeTruthy();
-    await settle(getAction('cancel'));
+    await settle(getAction('close'));
     expect(await standard.result).toBeNull();
 
     const hidden = await openMounted(baseInput({ editor: { metrics: fixedMetrics(), toolbar: false } }));
     expect(getDialog().querySelector('[role="toolbar"]')).toBeNull();
-    await settle(getAction('cancel'));
+    await settle(getAction('close'));
     expect(await hidden.result).toBeNull();
   });
 
@@ -150,7 +151,7 @@ describe('modal toolbar configuration', () => {
         metrics: fixedMetrics(),
         toolbar: {
           render() {
-            getAction('cancel').click();
+            getAction('close').click();
             return cleanup;
           },
         },
@@ -251,12 +252,12 @@ describe('host modal: confirm writes back LaTeX only (S4-A01..A05)', () => {
 });
 
 describe('host modal: cancel paths keep the host value (S4-B01..B04)', () => {
-  it('cancel button resolves null, focuses the trigger and removes the dialog', async () => {
+  it('backdrop click resolves null, focuses the trigger and removes the dialog', async () => {
     const trigger = document.createElement('button');
     document.body.appendChild(trigger);
     trigger.focus();
     const { result } = await openMounted(baseInput({ trigger }));
-    await settle(getAction('cancel'));
+    getDialog().dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(await result).toBeNull();
     expect(document.querySelector('dialog.fx-host-modal')).toBeNull();
     expect(document.activeElement).toBe(trigger);
@@ -276,7 +277,7 @@ describe('host modal: cancel paths keep the host value (S4-B01..B04)', () => {
 
   it('reopening after cancel starts fresh with no residual nodes', async () => {
     const first = await openMounted(baseInput({ initialLatex: 'a' }));
-    await settle(getAction('cancel'));
+    await settle(getAction('close'));
     expect(await first.result).toBeNull();
     const second = await openMounted(baseInput({ initialLatex: 'b' }));
     await settle(getAction('confirm'));
@@ -328,7 +329,7 @@ describe('host modal: backdrop and snapshot semantics', () => {
     getDialog().dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(settled).toBe(false);
     expect(getDialog()).toBeTruthy();
-    await settle(getAction('cancel'));
+    await settle(getAction('close'));
     expect(await result).toBeNull();
   });
 
@@ -342,7 +343,7 @@ describe('host modal: backdrop and snapshot semantics', () => {
     let hostValue = 'a';
     const { result } = await openMounted(baseInput({ initialLatex: hostValue }));
     hostValue = 'changed-externally';
-    await settle(getAction('cancel'));
+    await settle(getAction('close'));
     expect(await result).toBeNull();
     expect(hostValue).toBe('changed-externally');
   });
@@ -352,7 +353,7 @@ describe('host modal: lifecycle robustness', () => {
   it('survives twenty open/close cycles without residual nodes', async () => {
     for (let index = 0; index < 20; index += 1) {
       const { result } = await openMounted(baseInput({ initialLatex: `x_{${index}}` }));
-      await settle(index % 2 === 0 ? getAction('confirm') : getAction('cancel'));
+      await settle(index % 2 === 0 ? getAction('confirm') : getAction('close'));
       expect(await result).toBe(index % 2 === 0 ? `x_{${index}}` : null);
     }
     expect(document.querySelectorAll('dialog.fx-host-modal')).toHaveLength(0);
@@ -409,7 +410,7 @@ describe('host modal: lifecycle robustness', () => {
 
     const a = openHostModalOwned(owner, baseInput({ initialLatex: 'a' }));
     await waitForDoubleAnimationFrame(window);
-    await settle(getAction('cancel'));
+    await settle(getAction('close'));
     expect(await a).toBeNull();
     expect(document.querySelectorAll('dialog.fx-host-modal')).toHaveLength(0);
 
@@ -435,7 +436,7 @@ describe('host modal: lifecycle robustness', () => {
   it('loadLatex failure shows diagnostics while the modal stays usable', async () => {
     const { result } = await openMounted(baseInput({ initialLatex: '\\error{' }));
     expect(getError().textContent).toContain('解析失败');
-    await settle(getAction('cancel'));
+    await settle(getAction('close'));
     expect(await result).toBeNull();
   });
 });
@@ -455,7 +456,7 @@ describe('host modal: focus return (S4-D04/D05)', () => {
     document.body.appendChild(trigger);
     trigger.focus();
     const { result } = await openMounted();
-    await settle(getAction('cancel'));
+    await settle(getAction('close'));
     expect(await result).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });

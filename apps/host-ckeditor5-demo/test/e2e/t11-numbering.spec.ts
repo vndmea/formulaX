@@ -102,3 +102,58 @@ test('reference picker previews a numbered block and inserts its stable target w
   await expect(picker).toBeHidden();
   await expect(field.locator('[data-fx-target="eq-one"]')).toHaveCount(2);
 });
+test('numbered modal wraps on resize and keeps the editor and footer aligned', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openBlankHost(page);
+  await expect.poll(() => page.evaluate(() => window.__fxHostTestApi.ready('a'))).toBe(true);
+  await page.evaluate((html) => window.__fxHostTestApi.setData('a', html), imported);
+  await fieldRoot(page, 'a').locator('[data-fx-id="eq-one"] .fx-formula__content').click();
+
+  const modal = dialog(page);
+  const surface = modal.locator('.formula-editor__surface');
+  const svg = surface.locator('.formula-editor__svg');
+  const label = svg.locator('[data-fx-box="equationNumber"]');
+  await expect(label).toHaveText('(1)');
+  const wide = (await svg.boundingBox())!.height;
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expect.poll(async () => (await svg.boundingBox())!.height).toBeGreaterThan(wide + 8);
+  await expect.poll(() => modal.evaluate((element) => {
+    const body = element.querySelector('.fx-host-modal__body')!;
+    const surface = body.querySelector('.formula-editor__surface')!;
+    const plugin = body.querySelector('.formula-editor__plugin')!;
+    return {
+      overflow: [element, body, surface].map((node) => node.scrollWidth - node.clientWidth),
+      headerGap: plugin.getBoundingClientRect().top - body.getBoundingClientRect().top,
+      editorGap: surface.getBoundingClientRect().top - plugin.getBoundingClientRect().bottom,
+    };
+  })).toEqual({ overflow: [0, 0, 0], headerGap: 0, editorGap: 0 });
+
+  await expect(label).toBeInViewport();
+  await expect.poll(() => surface.evaluate((element) => {
+    const number = element.querySelector('[data-fx-box="equationNumber"]')!.getBoundingClientRect();
+    const bounds = element.getBoundingClientRect();
+    return number.left >= bounds.left && number.right <= bounds.right
+      && number.top >= bounds.top && number.bottom <= bounds.bottom;
+  })).toBe(true);
+  const footer = modal.locator('footer');
+  await expect(footer.locator('[data-action="cancel"]')).toHaveCount(0);
+  await expect.poll(() => footer.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const checkbox = element.querySelector('.fx-host-modal__numbered')!.getBoundingClientRect();
+    const confirm = element.querySelector('[data-action="confirm"]')!.getBoundingClientRect();
+    return [
+      Math.abs(checkbox.left - bounds.left - parseFloat(style.paddingLeft)),
+      Math.abs(bounds.right - confirm.right - parseFloat(style.paddingRight)),
+    ];
+  })).toEqual([0, 0]);
+
+  await svg.locator('text').getByText('S', { exact: true }).click();
+  const caret = svg.locator('[data-fx-role="caret"]');
+  const firstLine = Number(await caret.getAttribute('y1'));
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async () => Number(await caret.getAttribute('y1'))).toBeGreaterThan(firstLine);
+
+  await confirmModal(page);
+  await expect(fieldRoot(page, 'a').locator('[data-fx-id="eq-one"]')).toHaveAttribute('data-latex', latex);
+});

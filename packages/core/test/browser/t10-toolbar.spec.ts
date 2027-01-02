@@ -323,3 +323,39 @@ test('inserts a style at the caret or applies it to a math selection', async ({ 
   await page.locator('.fx-toolbar__panel:visible').locator(action('u.italic')).click();
   await expect.poll(current).toBe(String.raw`\mathit{a+b}`);
 });
+
+for (const locale of ['en', 'zh'] as const) {
+  test('toolbar labels have room for descenders in ' + locale, async ({ page }) => {
+    await page.setViewportSize({ width: 1320, height: 780 });
+    await page.goto('/t10-toolbar.html' + (locale === 'zh' ? '?zh' : ''));
+    const ribbon = page.locator(strip);
+    const spacing = ribbon.locator('[data-fx-toolbar-palette="p.spacing-boxes"] .fx-toolbar__button-label');
+    await expect(spacing).toBeVisible();
+    await expect(spacing).toHaveCSS('line-height', '16px');
+    await expect.poll(() => spacing.evaluate((label) => label.clientHeight - label.scrollHeight)).toBeGreaterThanOrEqual(0);
+    await page.setViewportSize({ width: 320, height: 780 });
+    const more = ribbon.locator(popup('more'));
+    await expect(more).toBeVisible();
+    await expect.poll(() => more.evaluate((button) => {
+      const unit = button.previousElementSibling!;
+      const gap = parseFloat(getComputedStyle(button.parentElement!).columnGap);
+      const spacing = button.getBoundingClientRect().left - unit.getBoundingClientRect().right;
+      return spacing > 0 && spacing <= gap + 0.5;
+    })).toBe(true);
+    const label = more.locator('.fx-toolbar__button-label');
+    await expect(label).toHaveText(locale === 'zh' ? '更多' : 'More');
+    await expect(label).toHaveCSS('line-height', '16px');
+    await expect.poll(() => label.evaluate((element) => element.clientHeight - element.scrollHeight)).toBeGreaterThanOrEqual(0);
+
+    await more.click();
+    const tab = page.getByRole('tab', { name: locale === 'zh' ? '空白、盒与规则' : 'Spacing, boxes and rules', exact: true });
+    await expect(tab).toBeVisible();
+    await expect.poll(() => tab.evaluate((element) => element.clientHeight - element.scrollHeight)).toBeGreaterThanOrEqual(0);
+
+    await page.goto('/t10-toolbar.html?regular' + (locale === 'zh' ? '&zh' : ''));
+    const regular = page.getByRole('toolbar').locator('.fx-toolbar__button--palette .fx-toolbar__button-label');
+    await expect(regular).toHaveText(locale === 'zh' ? '空白 间距' : 'Gap styles');
+    await expect(regular).toHaveCSS('line-height', '16px');
+    await expect.poll(() => regular.evaluate((element) => element.clientHeight)).toBeGreaterThanOrEqual(32);
+  });
+}

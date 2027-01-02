@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
   openBlankHost,
-  cancelButton,
   cancelModal,
   closeButton,
   confirmModal,
@@ -19,7 +18,7 @@ import {
 
 /**
  * 取消保留原值。
- * 三条关闭路径（取消按钮 / Esc / 关闭控件）都不写回；重开无残留。
+ * 三条关闭路径（背景点击 / Esc / 关闭控件）都不写回；重开无残留。
  */
 
 test.beforeEach(async ({ page }) => {
@@ -33,12 +32,12 @@ async function writeFormulaToFieldA(page: Page): Promise<void> {
   await confirmModal(page);
 }
 
-test('取消按钮：保留原值，焦点返回触发器', async ({ page }) => {
+test('背景点击：保留原值，焦点返回触发器', async ({ page }) => {
   await writeFormulaToFieldA(page);
   const before = await getFormulaLatex(page, 'a');
 
   await openModalOnField(page, 'a');
-  await cancelButton(page).click();
+  await page.mouse.click(1, 1);
   await expect(dialog(page)).not.toBeVisible();
 
   expect(await getFormulaLatex(page, 'a')).toBe(before);

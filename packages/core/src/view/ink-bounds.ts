@@ -13,6 +13,29 @@ function inkCanvas(document: Document): CanvasRenderingContext2D | null {
   return inkCanvases.get(document) ?? null;
 }
 
+/** Fit glyph overhang by reducing the wrap budget before drawing. */
+export function fitFormulaInk(
+  layoutAt: (width: number | undefined) => FormulaLayout,
+  measure: (layout: FormulaLayout) => BoxBounds,
+  width: number | undefined,
+): { layout: FormulaLayout; bounds: BoxBounds } {
+  let layout = layoutAt(width);
+  let bounds = measure(layout);
+  if (width !== undefined && layout.width <= width) {
+    const paintedWidth = bounds.right - bounds.left;
+    const fittedWidth = width - Math.ceil(paintedWidth - layout.width);
+    if (paintedWidth > width && fittedWidth > 0) {
+      const fitted = layoutAt(fittedWidth);
+      const fittedBounds = measure(fitted);
+      if (fittedBounds.right - fittedBounds.left < paintedWidth) {
+        layout = fitted;
+        bounds = fittedBounds;
+      }
+    }
+  }
+  return { layout, bounds };
+}
+
 export function readonlyViewBounds(
   document: Document,
   layout: FormulaLayout,

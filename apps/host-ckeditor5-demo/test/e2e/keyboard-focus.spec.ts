@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   openBlankHost,
-  cancelButton,
+  closeButton,
   confirmModal,
   dialog,
   expectToolbarButtonFocused,
@@ -68,7 +68,7 @@ test('确认关闭后焦点返回触发器（确认路径）', async ({ page }) 
 test('取消关闭后焦点返回触发器（取消路径）', async ({ page }) => {
   await openModalOnField(page, 'a');
   await typeInModalEditor(page, 'x+1');
-  await cancelButton(page).click();
+  await closeButton(page).click();
   await expect(dialog(page)).not.toBeVisible();
 
   expect(await focusInsideDialog(page)).toBe(false);
@@ -82,9 +82,9 @@ test('弹窗语义可访问：dialog 语义、aria-modal、标题与按钮可访
   await expect(modal).toHaveAttribute('aria-modal', 'true');
   await expect(modal).toHaveAttribute('aria-label', 'Formula Editor');
 
-  // 三条关闭路径与确认/取消/关闭按钮都有可访问名（按演示页英语配置）。
+  // 确认与关闭控件使用演示页的英文无障碍名称。
   await expect(page.getByRole('button', { name: 'Confirm' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await expect(modal.locator('[data-action="cancel"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
 
   // 弹窗内内核编辑器保持既有可访问语义（role=textbox）。

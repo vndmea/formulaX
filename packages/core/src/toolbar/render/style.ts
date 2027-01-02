@@ -81,7 +81,7 @@ export const TOOLBAR_CSS = `
 .fx-toolbar__button-label { min-inline-size: 0; }
 .fx-toolbar__button--palette {
   display: grid;
-  grid-template-rows: 30px minmax(24px, auto) 5px;
+  grid-template-rows: 30px minmax(32px, auto) 5px;
   justify-items: center;
   align-content: center;
   gap: 2px;
@@ -100,7 +100,7 @@ export const TOOLBAR_CSS = `
   overflow: hidden;
   color: var(--fx-toolbar-muted, #666);
   text-align: center;
-  line-height: 12px;
+  line-height: 16px;
 }
 .fx-toolbar__chevron {
   grid-row: 3;
@@ -253,7 +253,7 @@ export const TOOLBAR_CSS = `
 }
 .fx-toolbar__unit .fx-toolbar__button--palette {
   min-block-size: 54px;
-  grid-template-rows: 22px 15px 4px;
+  grid-template-rows: 22px 16px 4px;
   padding: 3px 1px;
 }
 .fx-toolbar__unit .fx-toolbar__button--palette > svg { inline-size: 22px; block-size: 22px; }
@@ -299,8 +299,7 @@ export const TOOLBAR_CSS = `
   align-self: stretch;
   inline-size: 36px;
   min-block-size: 54px;
-  grid-template-rows: 22px 15px;
-  margin-inline-start: auto;
+  grid-template-rows: 22px 16px;
   padding: 3px 1px;
 }
 .fx-toolbar__special--more > svg { inline-size: 22px; block-size: 22px; }
