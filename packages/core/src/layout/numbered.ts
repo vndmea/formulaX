@@ -32,7 +32,8 @@ export function layoutNumberedFormula(
   }
   const labelsByRow = new Map<number, FormulaNumberingLabel>();
   const legacy = options.numbered === undefined && options.numberingLabels === undefined;
-  if (options.numbered !== false) {
+  // A host can still supply labels from the prior document while clearing it.
+  if (options.numbered !== false && doc.root.children.length !== 0) {
     const labels = options.numberingLabels ?? (!legacy || (structured && isNumberingEnv(structured.env))
       ? computeFormulaNumberingFromDoc(doc, options.display ?? 'block') : []);
     for (const label of labels) labelsByRow.set(label.rowIndex, label);

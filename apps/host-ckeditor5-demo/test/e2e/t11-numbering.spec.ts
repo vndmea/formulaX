@@ -157,3 +157,25 @@ test('numbered modal wraps on resize and keeps the editor and footer aligned', a
   await confirmModal(page);
   await expect(fieldRoot(page, 'a').locator('[data-fx-id="eq-one"]')).toHaveAttribute('data-latex', latex);
 });
+
+test('clearing a numbered preset restores the initial blank editor geometry', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openBlankHost(page);
+  await page.locator('#insert-numbered-block').click();
+  const modal = dialog(page);
+  const svg = modal.locator('.formula-editor__svg');
+  const placeholder = svg.locator('[data-fx-box="placeholder"] rect');
+  await expect(placeholder).toBeVisible();
+  const blank = await svg.getAttribute('viewBox');
+  const blankWidth = await placeholder.getAttribute('width');
+  await modal.getByRole('button', { name: 'Formula presets', exact: true }).click();
+  await modal.getByRole('button', { name: 'Quadratic formula', exact: true }).click();
+  await expect(svg.locator('[data-fx-box="equationNumber"]')).toHaveCount(1);
+  await expect(modal.locator('.formula-editor__input')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Backspace');
+  await expect(svg.locator('[data-fx-box="equationNumber"]')).toHaveCount(0);
+  await expect(svg).toHaveAttribute('viewBox', blank!);
+  await expect(placeholder).toHaveAttribute('width', blankWidth!);
+  await expect(modal.getByRole('checkbox', { name: 'Show number' })).toBeChecked();
+});

@@ -129,3 +129,55 @@ for (const example of slotExamples) {
     }
   });
 }
+
+test('typing after an empty superscript keeps the text in place when the base is filled', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 780 });
+  await page.goto('/t10-toolbar.html');
+  await page.evaluate(() => window.t10Editor.loadLatex(''));
+  await page.locator('.fx-toolbar > .fx-toolbar__strip [data-fx-toolbar-palette="p.scripts"]').click();
+  await page.locator('.fx-toolbar__panel:visible [data-fx-toolbar-item="t.sup"]').click();
+  const baseSelection = await page.evaluate(() => window.t10Editor.getSelection());
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.type('a');
+  const svg = page.locator('#formula .formula-editor__svg');
+  const trailing = svg.locator('text').getByText('a', { exact: true });
+  const before = await bounds(trailing);
+  const base = svg.locator('[data-fx-box="placeholder"][data-fx-row-id="' + baseSelection?.rowId + '"] rect');
+  const surface = page.locator('#formula [data-fx-role="surface"]');
+  await surface.screenshot({ path: testInfo.outputPath('superscript-before-base-fill.png') });
+  await base.click();
+  await page.keyboard.type('x');
+  const after = await bounds(trailing);
+  const baseGlyph = await bounds(svg.locator('text').getByText('x', { exact: true }));
+  expect(Math.abs(after.top - before.top)).toBeLessThanOrEqual(1);
+  expect(Math.abs(after.top - baseGlyph.top)).toBeLessThanOrEqual(1);
+  await surface.screenshot({ path: testInfo.outputPath('superscript-after-base-fill.png') });
+});
+
+test('clearing each long toolbar preset restores the initial empty document and SVG', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 780 });
+  await page.goto('/t10-toolbar.html');
+  await page.evaluate(() => window.t10Editor.loadLatex(''));
+  const svg = page.locator('#formula .formula-editor__svg');
+  const measure = () => svg.evaluate((element) => ({
+    viewBox: element.getAttribute('viewBox'),
+    width: element.getAttribute('width'),
+    placeholder: element.querySelector('[data-fx-box="placeholder"] rect')?.getAttribute('width'),
+  }));
+  const empty = await measure();
+  expect(empty.placeholder).toBe('80');
+  const toolbar = page.locator('.fx-toolbar > .fx-toolbar__strip');
+  const panel = page.getByRole('dialog', { name: 'Formula presets', exact: true });
+  for (const preset of ['Quadratic formula', 'Binomial theorem']) {
+    await toolbar.getByRole('button', { name: 'Formula presets', exact: true }).click();
+    await panel.getByRole('button', { name: preset, exact: true }).click();
+    await expect(page.locator('#formula .formula-editor__input')).toBeFocused();
+    expect(await page.evaluate(() => window.t10Editor.getLatex())).not.toBe('');
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Backspace');
+    await expect.poll(() => page.evaluate(() => window.t10Editor.getLatex())).toBe('');
+    await expect.poll(measure).toEqual(empty);
+  }
+});

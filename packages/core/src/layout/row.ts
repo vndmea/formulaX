@@ -85,8 +85,14 @@ export function layoutRow(
 
   if (firstIndex === nodes.length && !nodes.some((node) => node.type === 'breakControl')) {
     box.width = fontSize * (role === 'root' ? 2.5 : 0.875);
-    box.height = fontSize * 1.25;
-    box.ascent = box.height / 2;
+    // A vacant base/body should reserve the same vertical space as ordinary math.
+    // Otherwise inserting its first glyph changes the baseline of adjacent content.
+    const reference = role === 'base' || role === 'body'
+      ? layoutNode({ type: 'symbol', id: row.id, value: 'x' }, fontSize, metrics, rootFontSize,
+        textStyle, mathFamily, middleHeight, scriptStyle, undefined, displayMode, declarationStyle)
+      : undefined;
+    box.height = reference?.height || fontSize * 1.25;
+    box.ascent = reference?.height ? reference.ascent : box.height / 2;
     const placeholder = { ...box, kind: 'placeholder' as const, placeholderRole: role };
     for (const item of items) item.y = box.ascent;
     box.children = [...items, placeholder];
