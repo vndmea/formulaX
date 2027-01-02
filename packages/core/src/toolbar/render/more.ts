@@ -11,6 +11,7 @@ interface MoreOptions {
   readonly presetPanel: ReturnType<typeof createPresetPanel> | undefined;
   getSnapshot: ToolbarRendererContext['getSnapshot'];
   render(snapshot: ToolbarViewSnapshot): void;
+  updatePanelStops(): void;
   renderNode(node: ViewNode, parentKey: string, seen: Set<string>): HTMLElement;
   renderItem(item: ToolbarViewItem, key: string): HTMLButtonElement;
   quickSymbolWindow(
@@ -19,12 +20,13 @@ interface MoreOptions {
 }
 
 export function createMore({
-  root, messages, presetPanel, getSnapshot, render, renderNode, renderItem, quickSymbolWindow,
+  root, messages, presetPanel, getSnapshot, render, updatePanelStops, renderNode, renderItem, quickSymbolWindow,
 }: MoreOptions) {
   const document = root.ownerDocument;
   let mountedPresets: ReturnType<NonNullable<typeof presetPanel>['mount']> | undefined;
   let moreTabs: ToolbarTabs | undefined;
   let symbolTabs: ToolbarTabs | undefined;
+  let symbolSections = new Map<string, { element: HTMLElement; heading: HTMLHeadingElement; items: HTMLElement }>();
   let moreSelection = '';
   let symbolSelection = '';
 
@@ -34,10 +36,85 @@ export function createMore({
     orderChildren(parent, [mountedPresets.element]);
   }
 
+  function symbolButtons(
+    ids: readonly string[], itemById: ReadonlyMap<string, ToolbarViewItem>, seen: Set<string>, prefix: string,
+  ): HTMLButtonElement[] {
+    return ids.flatMap((id) => {
+      const item = itemById.get(id);
+      if (!item) return [];
+      const key = prefix + ':' + id;
+      seen.add(key);
+      return [renderItem(item, key)];
+    });
+  }
+
+  function scrollToSymbols(id: string, smooth: boolean): void {
+    const section = symbolSections.get(id);
+    const scroller = symbolTabs?.body;
+    if (!section || !scroller) return;
+    const top = section.element.offsetTop;
+    if (smooth && scroller.scrollTo) scroller.scrollTo({ top, behavior: 'smooth' });
+    else scroller.scrollTop = top;
+  }
+
+  function renderScrollingSymbols(
+    parent: HTMLElement, snapshot: ToolbarViewSnapshot, itemById: ReadonlyMap<string, ToolbarViewItem>, seen: Set<string>,
+  ): void {
+    const prefix = root.id + '-symbol';
+    if (!symbolTabs) {
+      const view = createToolbarTabs(document, prefix, messages.symbols, true, (id, pointer) => {
+        symbolSelection = id;
+        updatePanelStops();
+        const reducedMotion = document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        scrollToSymbols(id, pointer && !reducedMotion);
+      }, true);
+      symbolTabs = view;
+      view.body.addEventListener('scroll', () => {
+        if (symbolTabs !== view) return;
+        const top = view.body.getBoundingClientRect().top;
+        const active = Array.from(symbolSections).find(([, { element }]) =>
+          element.getBoundingClientRect().bottom > top + 1);
+        if (!active || active[0] === view.selected) return;
+        view.select(active[0]);
+        symbolSelection = view.selected;
+        updatePanelStops();
+      });
+    }
+    const view = symbolTabs;
+    const tabs = snapshot.symbolPicker?.tabs ?? [];
+    view.update(tabs, symbolSelection);
+    symbolSelection = view.selected;
+    symbolSections = new Map(tabs.map(({ id, label, ids }) => {
+      let section = symbolSections.get(id);
+      if (!section) {
+        const element = document.createElement('section');
+        element.className = 'fx-toolbar__symbol-category';
+        element.id = prefix + '-' + id + '-body';
+        element.setAttribute('role', 'tabpanel');
+        element.setAttribute('aria-labelledby', prefix + '-' + id);
+        const heading = document.createElement('h3');
+        heading.className = 'fx-toolbar__symbol-heading fx-toolbar__panel-title';
+        const items = document.createElement('div');
+        items.className = 'fx-toolbar__items';
+        element.append(heading, items);
+        section = { element, heading, items };
+      }
+      section.heading.textContent = label;
+      orderChildren(section.items, symbolButtons(ids, itemById, seen, 'symbol:' + id));
+      return [id, section];
+    }));
+    orderChildren(view.body, Array.from(symbolSections.values(), ({ element }) => element));
+    orderChildren(parent, [view.element]);
+  }
+
   function renderSymbolContent(
     parent: HTMLElement, snapshot: ToolbarViewSnapshot, itemById: ReadonlyMap<string, ToolbarViewItem>,
     seen: Set<string>, includeQuick = false,
   ): void {
+    if (!includeQuick) {
+      renderScrollingSymbols(parent, snapshot, itemById, seen);
+      return;
+    }
     const tabs = snapshot.symbolPicker?.tabs ?? [];
     const view = symbolTabs ??= createToolbarTabs(document, root.id + '-symbol', messages.symbols, false, (id) => {
       symbolSelection = id;
@@ -47,16 +124,8 @@ export function createMore({
     symbolSelection = view.selected;
     view.body.classList.add('fx-toolbar__items');
     const tab = tabs.find(({ id }) => id === view.selected);
-    const buttons = (tab?.ids ?? []).flatMap((id) => {
-      const item = itemById.get(id);
-      if (!item) return [];
-      const key = 'symbol:' + id;
-      seen.add(key);
-      return [renderItem(item, key)];
-    });
-    orderChildren(view.body, buttons);
-    const quick = includeQuick ? quickSymbolWindow(snapshot, itemById, seen) : undefined;
-    orderChildren(parent, quick ? [quick, view.element] : [view.element]);
+    orderChildren(view.body, symbolButtons(tab?.ids ?? [], itemById, seen, 'symbol'));
+    orderChildren(parent, [quickSymbolWindow(snapshot, itemById, seen), view.element]);
   }
 
   function renderMoreContent(
@@ -93,17 +162,21 @@ export function createMore({
     mountedPresets = undefined;
     moreTabs = undefined;
     symbolTabs = undefined;
+    symbolSections.clear();
   }
 
   function scope(panel: Panel | undefined): HTMLElement | undefined {
     if (panel?.special === 'more') return moreTabs?.body;
-    if (panel?.special === 'symbols') return symbolTabs?.body;
+    if (panel?.special === 'symbols') return symbolSections.get(symbolSelection)?.element;
     return panel?.element;
   }
 
   function focus(panel: Panel): void {
     if (panel.special === 'more') moreTabs?.focus();
-    else if (panel.special === 'symbols') symbolTabs?.focus();
+    else if (panel.special === 'symbols') {
+      symbolTabs?.focus();
+      scrollToSymbols(symbolSelection, false);
+    }
     else if (panel.special === 'presets') mountedPresets?.focus();
   }
 

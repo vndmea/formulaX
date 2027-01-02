@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import { writeFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFormulaEditor } from '../src/browser';
+import { builtins, itemKinds } from '../src/toolbar/catalog';
 import type { FormulaEditorHandle } from '../src/browser';
 import { createToolbar, createLocalStorageUsageStorage, createToolbarUsage } from '../src/toolbar';
 import type {
@@ -150,6 +152,37 @@ describe('toolbar registration and controlled actions', () => {
     expect(await ui.invoke('s.pi')).toEqual({ status: 'applied' });
     expect(await ui.invoke('t.fraction')).toEqual({ status: 'unavailable' });
   });
+});
+
+it('audits every built-in action on a fresh formula', async () => {
+  const actions = builtins('en');
+  const { ui, editor } = mount({
+    layout: itemKinds.map(id => ({
+      id, children: actions.filter(item => item.kind === id).map(item => ({ type: 'item', id: item.id })),
+    })),
+  });
+  const contextual = new Set(['u.insert-row', 'u.delete-row', 'u.insert-column', 'u.delete-column']);
+  const results = [];
+  const failures: string[] = [];
+
+  for (const { id, label } of actions) {
+    editor.loadLatex('');
+    const before = editor.getSelection();
+    const { status } = await ui.invoke(id);
+    const latex = editor.getLatex();
+    const selection = editor.getSelection();
+    const caret = selection?.rowId === before?.rowId ? 'root' : 'slot';
+    const expected = id === 'u.undo' || id === 'u.redo' ? 'unavailable' : contextual.has(id) ? 'noop' : 'applied';
+    if (status !== expected || (status === 'applied' && !latex)) failures.push(id + ': ' + status);
+    if ((id === 't.sup' || id === 't.sub' || (id.startsWith('u.') && expected === 'applied')) && caret !== 'slot') {
+      failures.push(id + ': caret stayed in root');
+    }
+    results.push({ id, label, status, latex, caret, offset: selection?.offset });
+  }
+
+  const report = process.env.FORMULAX_TOOLBAR_AUDIT;
+  if (report) writeFileSync(report, JSON.stringify(results, null, 2) + '\n');
+  expect(failures).toEqual([]);
 });
 
 describe('toolbar usage', () => {

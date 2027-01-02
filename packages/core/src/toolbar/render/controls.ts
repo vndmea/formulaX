@@ -56,6 +56,8 @@ export function createButtons(
     control.tooltip = hint;
     control.icon = icon;
     control.button.setAttribute('aria-label', label);
+    if (hint) control.button.title = hint;
+    else control.button.removeAttribute('title');
     const children: Node[] = [];
     if (icon) {
       const image = icon(document);

@@ -49,8 +49,8 @@ function icon(glyph: string, color?: string): ToolbarIcon {
   };
 }
 
-function insertLatex(context: ToolbarActionContext, source: string): ToolbarActionResult {
-  const result = context.commands.insertLatex(source);
+function insertLatex(context: ToolbarActionContext, source: string, focusFirstSlot = false): ToolbarActionResult {
+  const result = context.commands.insertLatex(source, focusFirstSlot ? { focusFirstSlot } : undefined);
   if (result.ok) return applied(result.changed);
   return result.reason === 'invalid' ? { status: 'rejected', diagnostics: result.diagnostics } : { status: 'rejected' };
 }
@@ -78,10 +78,13 @@ function wrap(
 ): ItemDefinition {
   return {
     name, label, glyph,
-    enabled: (state) => state.hasSingleMathRange,
+    enabled: (state) => state.hasSingleMathRange || (state.mode === 'math' && state.selection === 'caret'),
     run(ctx) {
       const selected = ctx.commands.getSelectedMathLatex();
-      return selected === null ? applied(false) : insertLatex(ctx, prefix + selected + suffix);
+      if (selected !== null) return insertLatex(ctx, prefix + selected + suffix);
+      return ctx.getState().selection === 'caret'
+        ? insertLatex(ctx, prefix + suffix, true)
+        : applied(false);
     },
   };
 }
@@ -91,8 +94,8 @@ const templates: ItemDefinition[] = [
   structure('root', ['Square root', '平方根'], '√', { type: 'radical', indexed: false }),
   structure('indexed-root', ['Indexed root', '带指数的根式'], 'ⁿ√', { type: 'radical', indexed: true }),
   latex('binomial', ['Binomial coefficient example', '二项式系数示例'], '(ⁿₖ)', '\\binom{n}{k}'),
-  structure('sup', ['Superscript', '上标'], 'x²', { type: 'scripts', role: 'sup' }),
-  structure('sub', ['Subscript', '下标'], 'xᵢ', { type: 'scripts', role: 'sub' }),
+  structure('sup', ['Superscript', '上标'], 'x²', { type: 'scripts', role: 'sup', allowEmptyBase: true }),
+  structure('sub', ['Subscript', '下标'], 'xᵢ', { type: 'scripts', role: 'sub', allowEmptyBase: true }),
 ];
 
 const delimiterItems = [

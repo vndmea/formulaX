@@ -4,6 +4,7 @@ export const presetPanelStyle = `
   gap: 6px;
   inline-size: min(410px, 100%);
   min-inline-size: 0;
+  padding: 5px;
 }
 .fx-toolbar .fx-preset__status,
 .fx-toolbar .fx-preset__error,
@@ -25,9 +26,11 @@ export const presetPanelStyle = `
   list-style: none;
 }
 .fx-toolbar .fx-preset__row {
+  --fx-preset-action-width: 28px;
+  --fx-preset-action-gap: 4px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px;
+  gap: var(--fx-preset-action-gap);
   align-items: center;
 }
 .fx-toolbar .fx-preset__button {
@@ -43,13 +46,21 @@ export const presetPanelStyle = `
 .fx-toolbar .fx-preset__row-actions {
   display: grid;
   gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+}
+.fx-toolbar .fx-preset__row:is(:hover, :focus-within) > .fx-preset__row-actions {
+  opacity: 1;
+  pointer-events: auto;
 }
 .fx-toolbar .fx-preset__icon-button {
   display: grid;
   place-items: center;
-  inline-size: 28px;
+  inline-size: var(--fx-preset-action-width);
   block-size: 28px;
   padding: 0;
+  border: none;
+  background: transparent;
 }
 .fx-toolbar .fx-preset__icon-button svg { inline-size: 16px; block-size: 16px; }
 .fx-toolbar .fx-preset__button[aria-disabled="true"] { opacity: .56; cursor: default; }
@@ -67,9 +78,10 @@ export const presetPanelStyle = `
 .fx-toolbar .fx-preset__preview {
   display: block;
   min-inline-size: 0;
+  margin-inline-start: min(15%, calc(var(--fx-preset-action-width) + var(--fx-preset-action-gap)));
   overflow: auto;
 }
-.fx-toolbar .fx-preset__preview svg { display: block; }
+.fx-toolbar .fx-preset__preview svg { display: block; margin-inline: auto; }
 .fx-toolbar .fx-preset__actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .fx-toolbar .fx-preset__editor {
   display: grid;

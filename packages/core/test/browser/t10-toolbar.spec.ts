@@ -261,3 +261,65 @@ test.describe('fractional ribbon widths', () => {
     await expect(ribbon.locator('[data-fx-toolbar-unit]')).toHaveCount(15);
   });
 });
+
+test('starts superscripts and subscripts in an empty editor and preserves existing bases', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 780 });
+  await page.goto('/t10-toolbar.html');
+  const scripts = page.locator(strip).locator('[data-fx-toolbar-palette="p.scripts"]');
+  const current = () => page.evaluate(() => window.t10Editor.getLatex());
+
+  for (const [id, key, latex] of [
+    ['t.sup', 'Tab', 'x^{2}'],
+    ['t.sub', 'ArrowDown', 'x_{2}'],
+    ['t.sup', 'ArrowUp', 'x^{2}'],
+    ['t.sub', 'Tab', 'x_{2}'],
+  ]) {
+    await page.evaluate(() => window.t10Editor.loadLatex(''));
+    await scripts.click();
+    await page.locator('.fx-toolbar__panel:visible').locator(action(id)).click();
+    expect(await page.evaluate(() => window.t10Editor.save())).toMatchObject({ ok: false, reason: 'incomplete' });
+    await page.keyboard.type('x');
+    await page.keyboard.press(key);
+    await page.keyboard.type('2');
+    await expect.poll(current).toBe(latex);
+    expect(await page.evaluate(() => window.t10Editor.save())).toEqual({ ok: true, latex });
+  }
+
+  await page.evaluate(() => window.t10Editor.loadLatex('x'));
+  await scripts.click();
+  await page.locator('.fx-toolbar__panel:visible').locator(action('t.sup')).click();
+  await page.keyboard.type('3');
+  await expect.poll(current).toBe('x^{3}');
+
+  await page.evaluate(() => {
+    window.t10Editor.loadLatex('x+y');
+    window.t10Editor.focus();
+  });
+  await page.keyboard.press('ControlOrMeta+a');
+  await scripts.click();
+  await page.locator('.fx-toolbar__panel:visible').locator(action('t.sub')).click();
+  await page.keyboard.type('1');
+  await expect.poll(current).toBe('{x+y}_{1}');
+});
+
+test('inserts a style at the caret or applies it to a math selection', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 780 });
+  await page.goto('/t10-toolbar.html');
+  const style = page.locator(strip).locator('[data-fx-toolbar-palette="p.style"]');
+  const current = () => page.evaluate(() => window.t10Editor.getLatex());
+
+  await page.evaluate(() => window.t10Editor.loadLatex(''));
+  await style.click();
+  await page.locator('.fx-toolbar__panel:visible').locator(action('u.bold')).click();
+  await page.keyboard.type('x');
+  await expect.poll(current).toBe(String.raw`\mathbf{x}`);
+
+  await page.evaluate(() => {
+    window.t10Editor.loadLatex('a+b');
+    window.t10Editor.focus();
+  });
+  await page.keyboard.press('ControlOrMeta+a');
+  await style.click();
+  await page.locator('.fx-toolbar__panel:visible').locator(action('u.italic')).click();
+  await expect.poll(current).toBe(String.raw`\mathit{a+b}`);
+});

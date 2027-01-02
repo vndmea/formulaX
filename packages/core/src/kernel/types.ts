@@ -563,7 +563,7 @@ export type FormulaRowRole =
 export type FormulaStructure =
   | { type: 'frac' }
   | { type: 'radical'; indexed?: boolean }
-  | { type: 'scripts'; role: FormulaScriptRole }
+  | { type: 'scripts'; role: FormulaScriptRole; allowEmptyBase?: boolean }
   | { type: 'delimiters'; open: FormulaDelimiter; close?: FormulaDelimiter; stretchy?: boolean }
   | { type: 'delimiterSize'; command: string; delimiter: FormulaDelimiter }
   | { type: 'function'; name: string }

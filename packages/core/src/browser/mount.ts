@@ -336,11 +336,11 @@ export function createFormulaEditor(options: FormulaEditorOptions): FormulaEdito
         if (session.insertStructure(structure)) focus();
         return before !== session.getDoc();
       },
-      insertLatex(source: string): FormulaEditorInsertResult {
+      insertLatex(source: string, options?: { focusFirstSlot?: boolean }): FormulaEditorInsertResult {
         if (lifecycle.signal.aborted) return { ok: false, reason: 'disposed' };
         if (composition.active) return { ok: false, reason: 'composing' };
         const before = session.getDoc();
-        const result = session.pasteLatex(source);
+        const result = session.pasteLatex(source, options?.focusFirstSlot);
         if (!result.ok) return { ok: false, reason: 'invalid', diagnostics: result.diagnostics };
         const changed = before !== session.getDoc();
         if (changed) focus();

@@ -99,9 +99,14 @@ export function createFocus({
     const panel = getOpenPanel()?.element;
     if (panel?.contains(control.button)) {
       const item = control.button.getBoundingClientRect();
-      const frame = panel.getBoundingClientRect();
-      if (item.bottom > frame.bottom - 3) panel.scrollTop += item.bottom - frame.bottom + 3;
-      if (item.top < frame.top + 3) panel.scrollTop -= frame.top - item.top + 3;
+      const gallery = control.button.closest<HTMLElement>('.fx-toolbar__tabs--scroll > .fx-toolbar__tab-body');
+      const scroller = gallery ?? panel;
+      const frame = scroller.getBoundingClientRect();
+      const heading = gallery && control.button.closest('.fx-toolbar__symbol-category')
+        ?.querySelector('.fx-toolbar__symbol-heading');
+      const top = frame.top + (heading?.getBoundingClientRect().height ?? 0);
+      if (item.bottom > frame.bottom - 3) scroller.scrollTop += item.bottom - frame.bottom + 3;
+      if (item.top < top + 3) scroller.scrollTop -= top - item.top + 3;
     }
   }
 

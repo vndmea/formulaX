@@ -87,6 +87,7 @@ function renderToolbar(
   });
   const panelContent = createMore({
     root, messages, presetPanel, getSnapshot, render, renderNode,
+    updatePanelStops: () => focus.updateStops(),
     renderItem: buttons.renderItem, quickSymbolWindow: palette.quickSymbolWindow,
   });
   const ribbon = createRibbon({
@@ -117,6 +118,15 @@ function renderToolbar(
     tooltipFor = control;
     control.button.setAttribute('aria-describedby', tooltip.id);
     tooltip.textContent = control.tooltip;
+    const icon = control.available ? control.button.querySelector('svg') : null;
+    if (icon) {
+      const preview = icon.cloneNode(true) as SVGSVGElement;
+      const bounds = icon.getBoundingClientRect();
+      preview.classList.add('fx-toolbar__preview-icon');
+      preview.style.inlineSize = Math.ceil(bounds.width * 1.45) + 'px';
+      preview.style.blockSize = Math.ceil(bounds.height * 1.45) + 'px';
+      tooltip.prepend(preview);
+    }
     reveal(tooltip);
     placeLayer(tooltip, control.button, { ideal: 230, maximum: false });
   }
@@ -125,7 +135,11 @@ function renderToolbar(
     frameId = undefined;
     if (openPanel) {
       const width = openPanel.special === 'more' ? 510 : openPanel.special ? 425 : 328;
-      placeLayer(openPanel.element, openPanel.trigger.button, { ideal: width, maximum: true });
+      const trigger = openPanel.trigger.button;
+      const alignWith = openPanel.special === 'symbols'
+        ? trigger.closest<HTMLElement>('.fx-toolbar__quick-window') ?? trigger
+        : trigger;
+      placeLayer(openPanel.element, trigger, { ideal: width, maximum: true }, alignWith);
     }
     if (tooltipFor) placeLayer(tooltip, tooltipFor.button, { ideal: 230, maximum: false });
   }
@@ -287,8 +301,9 @@ function renderToolbar(
 
     const capture = { ...listenerOptions, capture: true };
     document.addEventListener('scroll', (event) => {
-      if (openPanel?.element === event.target) {
-        hideTooltip();
+      if (openPanel?.element.contains(event.target as Node)) {
+        if (tooltipFor?.button.matches(':focus-visible')) schedulePosition();
+        else hideTooltip();
         return;
       }
       schedulePosition();

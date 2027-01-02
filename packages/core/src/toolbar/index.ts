@@ -68,9 +68,9 @@ function mountToolbar(
 
   const commands: FormulaEditorMountedCommands = {
     insertStructure: (structure) => !signal.aborted && context.commands.insertStructure(structure),
-    insertLatex: (source) => signal.aborted
+    insertLatex: (source, options) => signal.aborted
       ? { ok: false, reason: 'disposed' }
-      : context.commands.insertLatex(source),
+      : context.commands.insertLatex(source, options),
     undo: () => !signal.aborted && context.commands.undo(),
     redo: () => !signal.aborted && context.commands.redo(),
     focus: () => { if (!signal.aborted) context.commands.focus(); },

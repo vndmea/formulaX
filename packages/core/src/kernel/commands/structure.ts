@@ -127,10 +127,15 @@ export function insertStructureAtSelection(
       }
       const existing = item?.type === 'customOperator' || (!range && item?.type === 'scripts') ? item : undefined;
       const hasBase = baseItems.some((node) => node.type !== 'declaration');
+      const script = createRow();
+      if (!range && !hasBase && structure.allowEmptyBase === true) {
+        const base = createRow();
+        const node: FormulaNode = { type: 'scripts', id: createNodeId('scripts'), base, [structure.role]: script };
+        return replaceItems(doc, row, start, end, [node], { rowId: base.id, offset: 0 });
+      }
       if (!hasBase || (!range && !existing && !canAttachScript(item)) || existing?.[structure.role]) {
         return { doc, selection, changed: false };
       }
-      const script = createRow();
       const bracket = bracketDecoration(item);
       if (bracket && bracketNoteRole(bracket.command) === structure.role) {
         if (bracket.note) return { doc, selection, changed: false };

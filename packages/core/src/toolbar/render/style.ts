@@ -206,6 +206,14 @@ export const TOOLBAR_CSS = `
   pointer-events: none;
   overflow-wrap: anywhere;
 }
+.fx-toolbar__preview-icon {
+  display: block;
+  max-inline-size: 100%;
+  margin: 0 auto 3px;
+  border-radius: 2px;
+  background: var(--fx-toolbar-surface, #fff);
+  color: var(--fx-toolbar-text, #000);
+}
 .fx-toolbar__status:empty {
   position: absolute;
   inline-size: 1px;
@@ -402,6 +410,26 @@ export const TOOLBAR_CSS = `
   max-block-size: inherit;
 }
 .fx-toolbar__tabs--vertical > .fx-toolbar__tab-body { max-block-size: inherit; overflow: auto; }
+.fx-toolbar__panel--symbols { overflow: hidden; }
+.fx-toolbar__tabs--scroll {
+  grid-template-columns: minmax(0, min(34%, 8.5rem)) minmax(0, 1fr);
+  align-items: stretch;
+  block-size: min(25rem, var(--fx-toolbar-symbols-height, 25rem));
+}
+.fx-toolbar__tabs--scroll > .fx-toolbar__tab-body {
+  padding: 0;
+  position: relative;
+  overscroll-behavior: contain;
+  scroll-behavior: auto;
+  scroll-padding-block-start: 29px;
+}
+.fx-toolbar__symbol-category:last-child { min-block-size: 100%; }
+.fx-toolbar__symbol-heading {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+.fx-toolbar__symbol-category > .fx-toolbar__items { padding: 5px 6px; }
 .fx-toolbar__panel--more .fx-toolbar__quick {
   grid-template-columns: repeat(6, minmax(0, 21px));
   min-inline-size: 0;

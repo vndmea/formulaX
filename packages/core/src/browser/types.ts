@@ -38,7 +38,8 @@ export type FormulaEditorInsertResult =
 
 export interface FormulaEditorMountedCommands {
   insertStructure(structure: FormulaStructure): boolean;
-  insertLatex(source: string): FormulaEditorInsertResult;
+  /** Insert parsed LaTeX, optionally placing the caret at the end of its first editable slot. */
+  insertLatex(source: string, options?: { focusFirstSlot?: boolean }): FormulaEditorInsertResult;
   undo(): boolean;
   redo(): boolean;
   focus(): void;

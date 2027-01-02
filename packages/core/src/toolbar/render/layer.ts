@@ -27,13 +27,20 @@ function frameFor(anchor: HTMLElement): Frame {
   return frame;
 }
 
-export function placeLayer(layer: HTMLElement, anchor: HTMLElement, widths: { ideal: number; maximum: boolean }): void {
+export function placeLayer(
+  layer: HTMLElement,
+  anchor: HTMLElement,
+  widths: { ideal: number; maximum: boolean },
+  alignWith = anchor,
+): void {
   const frame = frameFor(anchor);
   const bounds = anchor.getBoundingClientRect();
   const margin = 6;
   const width = Math.max(0, Math.min(widths.ideal, frame.right - frame.left - margin * 2));
   layer.style.maxWidth = width + 'px';
   if (widths.maximum) layer.style.width = width + 'px';
+  const symbolPanel = layer.classList.contains('fx-toolbar__panel--symbols');
+  if (symbolPanel) layer.style.removeProperty('--fx-toolbar-symbols-height');
   const layerBounds = layer.getBoundingClientRect();
   const naturalHeight = widths.maximum
     ? layer.scrollHeight + layer.offsetHeight - layer.clientHeight
@@ -44,9 +51,13 @@ export function placeLayer(layer: HTMLElement, anchor: HTMLElement, widths: { id
   const opensAbove = naturalHeight > below && above > below;
   const available = opensAbove ? above : below;
   if (widths.maximum) layer.style.maxHeight = available + 'px';
+  if (symbolPanel) {
+    layer.style.setProperty('--fx-toolbar-symbols-height', Math.max(0, available - 2) + 'px');
+  }
   const height = widths.maximum ? Math.min(naturalHeight, available) : naturalHeight;
   const latestLeft = Math.max(frame.left + margin, frame.right - fittedWidth - margin);
-  layer.style.left = Math.min(Math.max(bounds.left, frame.left + margin), latestLeft) + 'px';
+  const alignedLeft = alignWith === anchor ? bounds.left : alignWith.getBoundingClientRect().left;
+  layer.style.left = Math.min(Math.max(alignedLeft, frame.left + margin), latestLeft) + 'px';
   layer.style.top = Math.max(frame.top + margin, opensAbove ? bounds.top - height - margin : bounds.bottom + margin) + 'px';
 }
 

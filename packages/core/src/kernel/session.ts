@@ -69,7 +69,7 @@ export interface KernelSession {
   setRange(anchor: FormulaCaretSelection, head: FormulaCaretSelection): void;
   selectAll(): void;
   copySelection(): FormulaSaveResult;
-  pasteLatex(source: string): FormulaLoadResult;
+  pasteLatex(source: string, focusFirstSlot?: boolean): FormulaLoadResult;
   undo(): boolean;
   redo(): boolean;
   canUndo(): boolean;
@@ -257,7 +257,7 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
       const root = hasOrphanMiddle(slice) ? wrapOrphanMiddleRow(slice) : slice;
       return saveDoc({ ...doc, root });
     },
-    pasteLatex(source) {
+    pasteLatex(source, focusFirstSlot = false) {
       const mode = textSelectionMode(doc, selection);
       if (mode === 'formulaTag') {
         if (!source) return { ok: true };
@@ -318,7 +318,11 @@ export function createKernelSession(options: KernelSessionOptions = {}): KernelS
           type: 'duplicate-script', position: source.search(/\S/), message: 'the base already has a superscript',
         }] };
       }
-      return applyCommand(result, 'structure')
+      const slot = focusFirstSlot ? getChildRows(nodes[0])[0]?.row : undefined;
+      const inserted = slot && result.changed && findRowEntry(result.doc.root, slot.id)
+        ? { ...result, selection: { rowId: slot.id, offset: slot.children.length } }
+        : result;
+      return applyCommand(inserted, 'structure')
         ? { ok: true }
         : { ok: false, diagnostics: [{
           type: 'invalid-character', position: 0, message: 'this structure cannot be pasted here',

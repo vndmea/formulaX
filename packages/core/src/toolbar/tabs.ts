@@ -5,6 +5,7 @@ export interface ToolbarTabs {
   readonly body: HTMLDivElement;
   readonly selected: string;
   update(tabs: readonly Tab[], preferred?: string): void;
+  select(id: string): void;
   focus(): void;
 }
 
@@ -13,7 +14,8 @@ export function createToolbarTabs(
   id: string,
   name: string,
   vertical: boolean,
-  onSelect: (id: string) => void,
+  onSelect: (id: string, pointer: boolean) => void,
+  scrolling = false,
 ): ToolbarTabs {
   const element = document.createElement('div');
   element.className = 'fx-toolbar__tabs';
@@ -25,7 +27,8 @@ export function createToolbarTabs(
   list.setAttribute('aria-orientation', vertical ? 'vertical' : 'horizontal');
   const body = document.createElement('div');
   body.className = 'fx-toolbar__tab-body';
-  body.setAttribute('role', 'tabpanel');
+  if (scrolling) element.classList.add('fx-toolbar__tabs--scroll');
+  else body.setAttribute('role', 'tabpanel');
   element.append(list, body);
   let selected = '';
   let buttons = new Map<string, HTMLButtonElement>();
@@ -39,19 +42,27 @@ export function createToolbarTabs(
     }
     const current = buttons.get(next);
     if (!current) return;
-    body.id = current.id + '-body';
-    body.setAttribute('aria-labelledby', current.id);
+    if (!scrolling) {
+      body.id = current.id + '-body';
+      body.setAttribute('aria-labelledby', current.id);
+    }
     if (moveFocus) {
       current.focus({ preventScroll: true });
-      current.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      if (!scrolling) current.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+    if (scrolling) {
+      const tab = current.getBoundingClientRect();
+      const frame = list.getBoundingClientRect();
+      if (tab.bottom > frame.bottom) list.scrollTop += tab.bottom - frame.bottom;
+      if (tab.top < frame.top) list.scrollTop -= frame.top - tab.top;
     }
   }
 
   list.addEventListener('click', (event) => {
     const next = (event.target as Element).closest<HTMLButtonElement>('[role="tab"]')?.dataset.tab;
-    if (next === undefined || next === selected) return;
+    if (next === undefined || (!scrolling && next === selected)) return;
     activate(next, true);
-    onSelect(next);
+    onSelect(next, event.detail > 0);
   });
   list.addEventListener('keydown', (event) => {
     const ids = [...buttons.keys()];
@@ -60,14 +71,15 @@ export function createToolbarTabs(
     const backward = vertical ? 'ArrowUp' : 'ArrowLeft';
     if (!ids.length || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
       ![forward, backward, 'Home', 'End'].includes(key)) return;
-    const index = ids.indexOf(selected);
+    const focused = (event.target as HTMLButtonElement).dataset.tab ?? selected;
+    const index = ids.indexOf(focused);
     const next = key === 'Home' ? ids[0] : key === 'End' ? ids[ids.length - 1]
       : ids[(index + (key === forward ? 1 : -1) + ids.length) % ids.length];
     event.preventDefault();
     event.stopPropagation();
-    if (next === selected) return;
+    if (next === focused) return;
     activate(next, true);
-    onSelect(next);
+    onSelect(next, false);
   });
 
   return {
@@ -97,7 +109,7 @@ export function createToolbarTabs(
         const bodyId = button.id + '-body';
         button.setAttribute('aria-controls', bodyId);
         let placeholder = element.querySelector<HTMLElement>('[data-tab-body="' + key + '"]');
-        if (key === next) placeholder?.remove();
+        if (scrolling || key === next) placeholder?.remove();
         else {
           if (!placeholder) {
             placeholder = document.createElement('div');
@@ -115,6 +127,7 @@ export function createToolbarTabs(
       }
       activate(next, false);
     },
+    select(id) { if (id !== selected && buttons.has(id)) activate(id, false); },
     focus() { activate(selected, true); },
   };
 }
