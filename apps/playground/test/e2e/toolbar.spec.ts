@@ -38,9 +38,13 @@ for (const width of [320, 768, 1280, 1800]) {
       const panel = toolbar.getByRole('dialog', { name: 'More', exact: true });
       const tabs = panel.getByRole('tablist', { name: 'More', exact: true });
       await expect(tabs).toHaveAttribute('aria-orientation', 'vertical');
-      await expect(tabs.getByRole('tab', { selected: true })).toBeFocused();
+      const activeTab = tabs.getByRole('tab', { selected: true });
+      await expect(activeTab).toBeFocused();
+      const contentId = await activeTab.getAttribute('aria-controls');
+      if (!contentId) throw new Error('The selected More tab has no aria-controls target.');
+      const activePanel = panel.getByRole('tabpanel').and(panel.locator('[id="' + contentId + '"]'));
       const left = await tabs.boundingBox();
-      const content = await panel.getByRole('tabpanel').boundingBox();
+      const content = await activePanel.boundingBox();
       if (!left || !content) throw new Error('Missing More tab list or active panel.');
       expect(left.x + left.width).toBeLessThanOrEqual(content.x + 1);
       await page.screenshot({ path: testInfo.outputPath('playground-more-' + width + '.png') });
