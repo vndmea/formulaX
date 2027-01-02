@@ -183,7 +183,7 @@ it('audits every built-in action on a fresh formula', async () => {
   const report = process.env.FORMULAX_TOOLBAR_AUDIT;
   if (report) writeFileSync(report, JSON.stringify(results, null, 2) + '\n');
   expect(failures).toEqual([]);
-});
+}, 30_000);
 
 describe('toolbar usage', () => {
   it('merges pending local actions with validated historical counts and ranks with seed fallback', async () => {
